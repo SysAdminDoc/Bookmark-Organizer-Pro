@@ -435,6 +435,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   so 400 rows took about six times as long as 100. Now rows are saved and
   recorded 500 at a time, and the app can show the library between those
   steps. A 5,000-row import joins the performance gate.
+- Link checks, title lookups and page saves refuse 6to4 addresses (the ones
+  starting with 2002:). On Python 3.11 one of these could point back at your own
+  PC or at a cloud metadata address and get past the private address check.
+  Newer Pythons already refused them, and now every version does.
 - The list in Help > Keyboard Shortcuts can be translated. Its rows used to
   stay in English in every language.
 - Read Later and Workflows in the sidebar are filled in when the app opens. They

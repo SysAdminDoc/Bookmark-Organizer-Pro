@@ -43,6 +43,11 @@ class URLUtilities:
 
     # NAT64 well-known prefix (RFC 6052) — embeds an IPv4 address in the low bits.
     _NAT64_PREFIX = ipaddress.ip_network("64:ff9b::/96")
+    # 6to4 (RFC 3056, deprecated by RFC 7526) embeds an IPv4 address in bits 16-48.
+    # Python 3.11 calls every address here global, so 2002:7f00:1:: (loopback)
+    # passed the guard there while 3.12 and newer refuse the whole prefix. It is
+    # refused outright so the answer is the same on every interpreter.
+    _SIXTOFOUR_PREFIX = ipaddress.ip_network("2002::/16")
 
     @classmethod
     def _ip_is_blocked(cls, ip) -> bool:
@@ -56,6 +61,8 @@ class URLUtilities:
         behave differently.
         """
         if isinstance(ip, ipaddress.IPv6Address):
+            if ip in cls._SIXTOFOUR_PREFIX:
+                return True
             if ip.ipv4_mapped is not None:
                 ip = ip.ipv4_mapped
             elif ip in cls._NAT64_PREFIX:

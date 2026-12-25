@@ -60,6 +60,16 @@ class TestSsrfIpClassification(unittest.TestCase):
             self.assertTrue(self.U._ip_is_blocked(ipaddress.ip_address(addr)),
                             f"{addr} should be blocked")
 
+    def test_blocks_6to4_on_every_interpreter(self):
+        """Python 3.11 calls 2002::/16 global, so the guard must not rely on it."""
+        for addr in [
+            "2002:7f00:1::",            # 6to4 around 127.0.0.1
+            "2002:a9fe:a9fe::",         # 6to4 around the metadata address
+            "2002:808:808::",           # 6to4 around a public address, still refused
+        ]:
+            self.assertTrue(self.U._ip_is_blocked(ipaddress.ip_address(addr)),
+                            f"{addr} should be blocked")
+
     def test_allows_public_addresses(self):
         for addr in ["8.8.8.8", "1.1.1.1", "93.184.216.34"]:
             self.assertFalse(self.U._ip_is_blocked(ipaddress.ip_address(addr)),
