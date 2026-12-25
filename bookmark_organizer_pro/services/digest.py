@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import List, Optional, Sequence
 
+from bookmark_organizer_pro.i18n import format_message, format_month_day
 from bookmark_organizer_pro.models import Bookmark
 
 
@@ -54,7 +55,9 @@ class DailyDigestService:
         if on_this_day:
             sections.append(DigestSection(
                 title="On this day",
-                description=f"Bookmarks saved on {today.strftime('%B %d')} in previous years.",
+                description=format_message(
+                    "Bookmarks saved on {date} in previous years.", date=format_month_day(today),
+                ),
                 bookmarks=on_this_day,
             ))
 

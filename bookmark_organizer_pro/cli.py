@@ -12,9 +12,9 @@ from typing import List
 
 from bookmark_organizer_pro.constants import APP_NAME, APP_VERSION, MASTER_BOOKMARKS_FILE
 from bookmark_organizer_pro.core import CategoryManager, get_category_icon
+from bookmark_organizer_pro.i18n import format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.managers import BookmarkManager, TagManager
-from bookmark_organizer_pro.text_format import pluralize
 
 
 def _format_rule_conditions(rule) -> str:
@@ -28,6 +28,20 @@ def _format_rule_actions(rule) -> str:
     return ", ".join(
         f"{action['action']}={action.get('value')}" for action in rule.actions
     )
+
+
+def _rule_run_counts(report) -> str:
+    """Word the four totals an organization preview or run reports."""
+    return ", ".join((
+        format_plural("{count} bookmark", "{count} bookmarks",
+                      report.affected_count, count=report.affected_count),
+        format_plural("{count} change", "{count} changes",
+                      report.change_count, count=report.change_count),
+        format_plural("{count} conflict", "{count} conflicts",
+                      report.conflict_count, count=report.conflict_count),
+        format_plural("{count} error", "{count} errors",
+                      report.error_count, count=report.error_count),
+    ))
 
 
 # =============================================================================
@@ -846,7 +860,11 @@ Examples:
                 adopting = suggestions[:room]
                 for suggestion in adopting:
                     service.add_rule(suggestion.to_rule_document())
-                print(f"Saved {pluralize(len(adopting), 'rule')}. Run 'rules preview' before applying.")
+                print(format_plural(
+                    "Saved {count} rule. Run 'rules preview' before applying.",
+                    "Saved {count} rules. Run 'rules preview' before applying.",
+                    len(adopting), count=len(adopting),
+                ))
                 if len(adopting) < len(suggestions):
                     print(f"Skipped {len(suggestions) - len(adopting)}: "
                           f"the rule store holds at most {MAX_RULES}.")
@@ -871,13 +889,9 @@ Examples:
             if ns.as_json:
                 print(json.dumps(preview.to_dict(), indent=2, ensure_ascii=False))
             else:
-                print(
-                    "Organization preview: "
-                    f"{pluralize(preview.affected_count, 'bookmark')}, "
-                    f"{pluralize(preview.change_count, 'change')}, "
-                    f"{pluralize(preview.conflict_count, 'conflict')}, "
-                    f"{pluralize(preview.error_count, 'error')}"
-                )
+                print(format_message(
+                    "Organization preview: {counts}", counts=_rule_run_counts(preview),
+                ))
                 for conflict in preview.conflicts[:10]:
                     print(f"  conflict: {conflict.message}")
                 for error in preview.errors[:10]:
@@ -889,11 +903,10 @@ Examples:
             if ns.as_json:
                 print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
             else:
-                print(
-                    f"Organization run {report.status}: {pluralize(report.affected_count, 'bookmark')}, "
-                    f"{pluralize(report.change_count, 'change')}, {pluralize(report.conflict_count, 'conflict')}, "
-                    f"{pluralize(report.error_count, 'error')}"
-                )
+                print(format_message(
+                    "Organization run {status}: {counts}",
+                    status=report.status, counts=_rule_run_counts(report),
+                ))
                 for error in report.errors[:10]:
                     print(f"  error: {error}")
             return 1 if report.status in {"failed", "stale"} else 0
@@ -903,7 +916,11 @@ Examples:
             if ns.as_json:
                 print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
             else:
-                print(f"Organization undo {report.status}: {pluralize(report.affected_count, 'bookmark')}")
+                print(format_plural(
+                    "Organization undo {status}: {count} bookmark",
+                    "Organization undo {status}: {count} bookmarks",
+                    report.affected_count, status=report.status, count=report.affected_count,
+                ))
                 for error in report.errors[:10]:
                     print(f"  error: {error}")
             return 1 if report.status in {"failed", "undo_conflict", "no_undo"} else 0
@@ -924,7 +941,10 @@ Examples:
             return self._usage_error(f"usage: bop rules {action} <path>")
         if action == "import":
             count = service.import_rules(ns.target, replace=ns.replace)
-            print(json.dumps({"imported": count}) if ns.as_json else f"Imported {pluralize(count, 'organization rule')}.")
+            print(json.dumps({"imported": count}) if ns.as_json else format_plural(
+                "Imported {count} organization rule.", "Imported {count} organization rules.",
+                count, count=count,
+            ))
             return 0
         if action == "export":
             path = service.export_rules(ns.target)
@@ -1062,7 +1082,11 @@ Examples:
             for error in result.errors or ("No bookmarks were purged",):
                 self._error(f"Trash purge failed: {error}")
             return 1
-        print(f"✓ Permanently purged {pluralize(result.purged_count, 'bookmark')} from Trash")
+        print("✓ " + format_plural(
+            "Permanently purged {count} bookmark from Trash",
+            "Permanently purged {count} bookmarks from Trash",
+            result.purged_count, count=result.purged_count,
+        ))
         return 0
 
     def _cmd_search(self, ns: argparse.Namespace):
@@ -1139,8 +1163,12 @@ Examples:
                       f"(n={r['support']}, share={r.get('share', 0):.0%}, "
                       f"conf={r['avg_confidence']}){flag}")
         if report["summary"].get("suspect_flagged"):
-            print(f"\n  ({pluralize(report['summary']['suspect_flagged'], 'candidate')} flagged suspect "
-                  f"as search-engine/portal or sensitive reclassification)")
+            flagged = report["summary"]["suspect_flagged"]
+            print("\n  (" + format_plural(
+                "{count} candidate flagged suspect as search-engine/portal or sensitive reclassification",
+                "{count} candidates flagged suspect as search-engine/portal or sensitive reclassification",
+                flagged, count=flagged,
+            ) + ")")
         print()
         return 0
 
@@ -1215,14 +1243,36 @@ Examples:
         plan = importer.plan(directory)
         summary = plan.summary()
 
-        print(f"Scanned {pluralize(summary['files'], 'file')} in {directory}")
-        print(f"  {summary['unique_files']} unique, {pluralize(summary['duplicate_files'], 'byte-identical duplicate')} skipped")
+        print(format_plural(
+            "Scanned {count} file in {folder}", "Scanned {count} files in {folder}",
+            summary["files"], count=summary["files"], folder=directory,
+        ))
+        print("  " + format_plural(
+            "{unique} unique, {count} byte-identical duplicate skipped",
+            "{unique} unique, {count} byte-identical duplicates skipped",
+            summary["duplicate_files"],
+            unique=summary["unique_files"], count=summary["duplicate_files"],
+        ))
         for source in plan.unique_files:
             print(f"    {Path(source.path).name}: {source.format}, {source.entries} entries")
         for source in plan.unreadable_files:
             print(f"    {Path(source.path).name}: skipped ({source.error})")
-        print(f"  {summary['parsed_entries']} entries merged to {summary['unique_urls']} unique URLs "
-              f"({summary['merged']} collapsed, {pluralize(summary['conflicts'], 'field conflict')})")
+        print("  " + format_message(
+            "{entries} merged to {urls} ({merged} collapsed, {conflicts})",
+            entries=format_plural(
+                "{count} entry", "{count} entries",
+                summary["parsed_entries"], count=summary["parsed_entries"],
+            ),
+            urls=format_plural(
+                "{count} unique URL", "{count} unique URLs",
+                summary["unique_urls"], count=summary["unique_urls"],
+            ),
+            merged=summary["merged"],
+            conflicts=format_plural(
+                "{count} field conflict", "{count} field conflicts",
+                summary["conflicts"], count=summary["conflicts"],
+            ),
+        ))
 
         if not plan.bookmarks:
             self._error("Nothing to import: no readable bookmarks were found")
@@ -1433,10 +1483,11 @@ Top Domains:
         if verdicts:
             print("Reader View: " + ", ".join(f"{count} {state}" for state, count in verdicts.items()))
         if missing:
-            return self._failure(
-                f"{pluralize(missing, 'requested bookmark')} "
-                f"{'was' if missing == 1 else 'were'} not found"
-            )
+            return self._failure(format_plural(
+                "{count} requested bookmark was not found",
+                "{count} requested bookmarks were not found",
+                missing, count=missing,
+            ))
         return 0
 
     def _cmd_transcript(self, ns: argparse.Namespace):
@@ -1546,10 +1597,11 @@ Top Domains:
         print(f"Indexed {total_chunks} chunks across {len(ids)} bookmarks "
               f"({emb.backend}, dim={emb.dim}).")
         if missing:
-            return self._failure(
-                f"{pluralize(missing, 'requested bookmark')} "
-                f"{'was' if missing == 1 else 'were'} not found"
-            )
+            return self._failure(format_plural(
+                "{count} requested bookmark was not found",
+                "{count} requested bookmarks were not found",
+                missing, count=missing,
+            ))
         return 0
 
     def _cmd_semantic(self, ns: argparse.Namespace):
@@ -1770,7 +1822,10 @@ Top Domains:
                 print(f"  {cfg.name if cfg else fid}: {n} new")
             failures = sum(1 for count in results.values() if count < 0)
             if failures:
-                return self._failure(f"{pluralize(failures, 'feed')} failed to fetch")
+                return self._failure(format_plural(
+                    "{count} feed failed to fetch", "{count} feeds failed to fetch",
+                    failures, count=failures,
+                ))
             return 0
         return self._usage_error("usage: feed {list|add|remove|fetch} [arguments]")
 
@@ -1828,7 +1883,10 @@ Top Domains:
 
         if ns.action == "clear":
             removed = ledger.clear(job_type=ns.job_type, outcome=ns.outcome or "")
-            print(f"Cleared {pluralize(removed, 'local job record')}.")
+            print(format_plural(
+                "Cleared {count} local job record.", "Cleared {count} local job records.",
+                removed, count=removed,
+            ))
             return
 
         if ns.action == "retry":
@@ -1900,7 +1958,9 @@ Top Domains:
                 bookmark.embedding_model = self._embedder().identity["id"]
                 bookmark.embedding_dim = self._embedder().dim
                 self.bookmark_manager.save_bookmarks()
-            return bool(count), f"indexed {pluralize(count, 'chunk')}"
+            return bool(count), format_plural(
+                "indexed {count} chunk", "indexed {count} chunks", count, count=count,
+            )
         if record.job_type == "metadata":
             from bookmark_organizer_pro.utils.metadata import fetch_page_metadata
             metadata = fetch_page_metadata(bookmark.url)
@@ -1930,7 +1990,9 @@ Top Domains:
             if len(matches) != 1:
                 return False, "feed no longer exists or domain is ambiguous"
             count = FeedIngestor(registry, self.bookmark_manager.add_bookmark).fetch_one(matches[0].id)
-            return True, f"added {pluralize(count, 'item')}"
+            return True, format_plural(
+                "added {count} item", "added {count} items", count, count=count,
+            )
         return False, f"retry is unavailable for {record.job_type} jobs"
 
     @staticmethod
@@ -1961,7 +2023,7 @@ Top Domains:
         if report.failed or report.pending:
             print(
                 f"  review the rows that did not land: "
-                f"bop import-sessions rejected {report.session_id[:12]} --out rejected.csv"
+                f"bop imports rejected {report.session_id[:12]} --out rejected.csv"
             )
 
     def _cmd_import_sessions(self, ns: argparse.Namespace):
@@ -1993,7 +2055,10 @@ Top Domains:
                 rows = sessions.rejected_rows(ns.session_id)
                 if getattr(ns, "out", None):
                     written = sessions.write_rejected_rows(ns.session_id, ns.out)
-                    print(f"Wrote {len(rows)} rejected {pluralize(len(rows), 'row')}: {written}")
+                    print(format_plural(
+                        "Wrote {count} rejected row: {path}", "Wrote {count} rejected rows: {path}",
+                        len(rows), count=len(rows), path=written,
+                    ))
                 elif ns.as_json:
                     print(json.dumps(rows, indent=2))
                 else:
@@ -2346,10 +2411,12 @@ Top Domains:
             if not page.items:
                 print("(no reader highlights)")
                 return 0
-            print(
-                f"{pluralize(page.total, 'matching highlight')}; showing "
-                f"{page.offset + 1}-{page.offset + len(page.items)}"
-            )
+            print(format_plural(
+                "{count} matching highlight; showing {first}-{last}",
+                "{count} matching highlights; showing {first}-{last}",
+                page.total, count=page.total,
+                first=page.offset + 1, last=page.offset + len(page.items),
+            ))
             for item in page.items:
                 title = item.bookmark_title or "(missing bookmark)"
                 preview = item.preview or "(empty highlight)"
@@ -2421,7 +2488,10 @@ Top Domains:
             if not due:
                 print("No highlights due for review.")
                 return 0
-            print(f"{pluralize(len(due), 'highlight')} due for review:")
+            print(format_plural(
+                "{count} highlight due for review:", "{count} highlights due for review:",
+                len(due), count=len(due),
+            ))
             for item in due[:20]:
                 preview = " ".join(item.text.split())[:60]
                 next_r = item.sr_next_review or "new"
@@ -2528,15 +2598,17 @@ Top Domains:
                 result = workspace.import_file(reader_args[0])
             except (OSError, ValueError, RuntimeError) as exc:
                 return self._failure(f"Reader import failed: {exc}")
-            print(
-                f"{pluralize(result.imported, 'highlight')} imported, "
-                f"{result.already_present} already in the library"
-            )
+            print(format_plural(
+                "{count} highlight imported, {present} already in the library",
+                "{count} highlights imported, {present} already in the library",
+                result.imported, count=result.imported, present=result.already_present,
+            ))
             if result.kept_extra_fields:
-                print(
-                    f"{pluralize(result.kept_extra_fields, 'highlight')} kept extra fields "
-                    "that will be written back on a JSON-LD export"
-                )
+                print(format_plural(
+                    "{count} highlight kept extra fields that will be written back on a JSON-LD export",
+                    "{count} highlights kept extra fields that will be written back on a JSON-LD export",
+                    result.kept_extra_fields, count=result.kept_extra_fields,
+                ))
             for url in result.unmatched_urls:
                 print(f"no bookmark for this page, so its highlights were left out: {url}")
             for issue in result.issues:

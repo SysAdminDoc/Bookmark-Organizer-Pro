@@ -25,6 +25,9 @@ import json
 import locale
 import re
 import sys
+import unicodedata
+from dataclasses import dataclass
+from datetime import date, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from string import Formatter
@@ -74,6 +77,7 @@ EXTENSION_DIR = Path(__file__).resolve().parent.parent / "browser-extension"
 
 _translation: gettext.GNUTranslations | gettext.NullTranslations = gettext.NullTranslations()
 _active_language = "en"
+_PSEUDO_LANGUAGES = {"qps-ploc", "en-xa", "qps-plocm", "ar-xb"}
 _RTL_LANGUAGES = {"ar", "dv", "fa", "he", "ku", "ps", "ur", "qps-plocm"}
 _PSEUDO_ACCENTS = str.maketrans(
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
@@ -147,6 +151,139 @@ def format_plural(singular: str, plural: str, n: int, /, **values) -> str:
     return ngettext(singular, plural, n).format(**values)
 
 
+@dataclass(frozen=True)
+class _DateStyle:
+    """How one locale writes a date and a time of day."""
+
+    order: str
+    months: tuple[str, ...]
+    day_periods: tuple[str, str] | None  # None means a 24-hour clock.
+
+
+# Used until setup_locale() runs, and whenever the system can't describe its
+# own locale in a form these helpers can lay out.
+_ENGLISH_DATES = _DateStyle(
+    "mdy",
+    ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+    ("AM", "PM"),
+)
+_date_style = _ENGLISH_DATES
+_system_collation = False
+
+
+def _probe_date_style() -> _DateStyle | None:
+    """Read the date conventions of the locale that is set right now."""
+    probe = datetime(2003, 11, 22, 15, 4, 5)
+    numeric = probe.strftime("%x")
+    positions = {"y": numeric.find("03"), "m": numeric.find("11"), "d": numeric.find("22")}
+    months = tuple(datetime(2003, month, 1).strftime("%b") for month in range(1, 13))
+    if min(positions.values()) < 0 or len(set(months)) != 12 or not all(months):
+        # Hijri and Buddhist calendars land here: the stored dates are
+        # Gregorian, so relabelling them would show a wrong year.
+        return None
+    periods = (datetime(2003, 1, 1, 9).strftime("%p"), probe.strftime("%p"))
+    twenty_four_hour = "15" in probe.strftime("%X") or not all(periods)
+    return _DateStyle(
+        "".join(sorted(positions, key=positions.__getitem__)),
+        months,
+        None if twenty_four_hour else periods,
+    )
+
+
+def _read_date_style(names: Sequence[str]) -> _DateStyle:
+    """Ask the C library how the first usable locale writes dates.
+
+    The locale is only borrowed. Leaving LC_TIME set would change every
+    strftime() in the process, the ones that stamp files included.
+    """
+    ctype = locale.setlocale(locale.LC_CTYPE)
+    clock = locale.setlocale(locale.LC_TIME)
+    try:
+        for name in names:
+            try:
+                # LC_CTYPE has to match or non-ASCII month names decode as noise.
+                locale.setlocale(locale.LC_CTYPE, name)
+                locale.setlocale(locale.LC_TIME, name)
+                style = _probe_date_style()
+            except (locale.Error, UnicodeError):
+                continue
+            if style is not None:
+                return style
+    finally:
+        locale.setlocale(locale.LC_TIME, clock)
+        try:
+            locale.setlocale(locale.LC_CTYPE, ctype)
+        except locale.Error:
+            # Windows can report a name it won't take back, such as one with
+            # an accent. An empty name is what Python itself starts with.
+            locale.setlocale(locale.LC_CTYPE, "")
+    return _ENGLISH_DATES
+
+
+def _use_system_collation(names: Sequence[str]) -> bool:
+    """Turn on the system's sort order when it has a usable one."""
+    for name in names:
+        try:
+            locale.setlocale(locale.LC_COLLATE, name)
+            # The C locale, and macOS for most languages, compare code points.
+            # That puts "b" after "C", which is worse than the built-in key.
+            if (
+                locale.strxfrm("b") < locale.strxfrm("C")
+                and locale.strxfrm("\u00e9tude") < locale.strxfrm("Zebra")
+            ):
+                return True
+        except (locale.Error, OSError):
+            continue
+    return False
+
+
+def collation_key(value: object) -> tuple[str, str, str]:
+    """Return the one key every list of names in the app sorts by.
+
+    With a usable system locale this is its own order, so Swedish keeps its
+    accented letters after z. The fallback ignores case and accents first, then
+    puts the plain spelling before the accented one and lower case before upper.
+    """
+    text = unicodedata.normalize("NFKC", str(value)).replace("\0", "")
+    if _system_collation:
+        return (locale.strxfrm(text), "", "")
+    folded = base = text.casefold()
+    if not folded.isascii():
+        folded = unicodedata.normalize("NFD", folded)
+        base = "".join(character for character in folded if not unicodedata.combining(character))
+    return (base, folded, text.swapcase())
+
+
+def format_date(value: date) -> str:
+    """Format a date with a short month name, in the locale's own order."""
+    if _date_style.order == "ymd":
+        return f"{value.year:04d}-{value.month:02d}-{value.day:02d}"
+    return {
+        "mdy": "{month} {day}, {year}",
+        "dmy": "{day} {month} {year}",
+    }.get(_date_style.order, "{month} {day}, {year}").format(
+        month=_date_style.months[value.month - 1], day=value.day, year=value.year,
+    )
+
+
+def format_month_day(value: date) -> str:
+    """Format a date without its year."""
+    if _date_style.order == "ymd":
+        return f"{value.month:02d}-{value.day:02d}"
+    month = _date_style.months[value.month - 1]
+    return f"{value.day} {month}" if _date_style.order == "dmy" else f"{month} {value.day}"
+
+
+def format_datetime(value: datetime, *, separator: str = " ", seconds: bool = False) -> str:
+    """Format a date and a time of day on the locale's 12 or 24-hour clock."""
+    tail = f":{value.minute:02d}" + (f":{value.second:02d}" if seconds else "")
+    if _date_style.day_periods is None:
+        clock = f"{value.hour:02d}{tail}"
+    else:
+        clock = f"{value.hour % 12 or 12}{tail} {_date_style.day_periods[value.hour >= 12]}"
+    return f"{format_date(value)}{separator}{clock}"
+
+
 def pseudo_localize(message: str, *, rtl: bool = False) -> str:
     """Expand a message while preserving interpolation tokens for layout QA."""
     parts = _FORMAT_TOKEN.split(message)
@@ -202,18 +339,41 @@ def layout_anchor(anchor: str, lang: str | None = None) -> str:
     )
 
 
+def _system_language() -> str:
+    """Return the language the user reads, as a tag like ``de_DE``."""
+    if sys.platform == "win32":
+        import ctypes
+
+        # getlocale() gives a display name here, such as "Arabic_Saudi Arabia",
+        # which matches no catalog and no right-to-left check.
+        tag = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage())
+        if tag:
+            return tag
+    return locale.getlocale()[0] or "en"
+
+
 def setup_locale(lang: str = ""):
     """Initialize translations for *lang* (or the system default).
 
     Call once at app startup. Safe to call multiple times — later calls
     replace the active translation.
     """
-    global _active_language, _translation
-    if not lang:
-        lang = locale.getlocale()[0] or "en"
+    global _active_language, _translation, _date_style, _system_collation
+    if lang:
+        tag = locale.normalize(lang.replace("-", "_")).split(".", 1)[0]
+        names = [f"{tag}.UTF-8", lang]
+    else:
+        # The dates and sort order follow the user's own region, which can
+        # differ from the language they read.
+        lang = _system_language()
+        names = [""]
 
     normalized = lang.replace("_", "-").lower()
     _active_language = normalized
+    _date_style, _system_collation = _ENGLISH_DATES, False
+    if normalized not in _PSEUDO_LANGUAGES:
+        _date_style = _read_date_style(names)
+        _system_collation = _use_system_collation(names)
     if normalized in {"qps-ploc", "en-xa"}:
         _translation = PseudoTranslations()
         return

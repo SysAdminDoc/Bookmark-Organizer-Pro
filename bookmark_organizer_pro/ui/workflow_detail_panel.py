@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable, Optional
 from urllib.parse import urlparse
 
-from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.i18n import _, format_datetime, format_message
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.extraction_templates import (
     format_structured_value,
@@ -46,7 +46,7 @@ def _format_date(value: str) -> str:
         parsed = datetime.fromisoformat(str(value or "").replace("Z", "+00:00"))
     except (TypeError, ValueError):
         return display_or_fallback(value)
-    return parsed.strftime("%b %d, %Y · %I:%M %p").replace(" 0", " ")
+    return format_datetime(parsed, separator=" · ")
 
 
 def _next_action(bookmark: Bookmark) -> tuple[str, str, str, str]:

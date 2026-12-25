@@ -42,6 +42,50 @@ def test_pseudo_locales_expand_preserve_placeholders_and_mirror_layouts():
         i18n.setup_locale("en")
 
 
+def test_dates_follow_the_locale_and_leave_the_process_alone():
+    import locale
+    from datetime import datetime
+
+    saved = datetime(2026, 12, 5, 15, 4, 9)
+    i18n.setup_locale("de_DE")
+    try:
+        if i18n._date_style is i18n._ENGLISH_DATES:
+            pytest.skip("this system has no German locale")
+        assert i18n.format_date(saved) == "5 Dez 2026"
+        assert i18n.format_month_day(saved) == "5 Dez"
+        assert i18n.format_datetime(saved, seconds=True) == "5 Dez 2026 15:04:09"
+        # File stamps and exports use strftime() and must not turn German.
+        assert locale.setlocale(locale.LC_TIME) == "C"
+        assert saved.strftime("%b") == "Dec"
+    finally:
+        i18n.setup_locale("en")
+
+
+def test_dates_and_sorting_fall_back_when_the_system_has_no_such_locale(monkeypatch):
+    import locale
+    from datetime import datetime
+
+    real_setlocale = locale.setlocale
+
+    def without_german(category, name=None):
+        if str(name).startswith("de"):
+            raise locale.Error("unsupported locale setting")
+        return real_setlocale(category, name)
+
+    try:
+        with monkeypatch.context() as patched:
+            patched.setattr(locale, "setlocale", without_german)
+            i18n.setup_locale("de_DE")
+        saved = datetime(2026, 12, 5, 0, 4)
+        assert i18n.format_datetime(saved, separator=" · ") == "Dec 5, 2026 · 12:04 AM"
+        titles = ["漢字", "Zebra", "Étude", "Strauss", "étude", "Straße", "Etude"]
+        assert sorted(titles, key=i18n.collation_key) == [
+            "Etude", "étude", "Étude", "Straße", "Strauss", "Zebra", "漢字",
+        ]
+    finally:
+        i18n.setup_locale("en")
+
+
 def test_formatted_messages_translate_before_interpolation(monkeypatch):
     class Translation:
         def gettext(self, message):

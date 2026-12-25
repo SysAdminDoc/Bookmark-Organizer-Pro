@@ -11,7 +11,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Dict, Mapping, Optional, Sequence, Tuple
 
-from .foundation import format_compact_count, pluralize, truncate_middle
+from bookmark_organizer_pro.i18n import format_message, format_plural
+
+from .foundation import format_compact_count, truncate_middle
 
 
 @dataclass(frozen=True)
@@ -194,16 +196,28 @@ def build_collection_summary(
         )
     elif query:
         title = "Search Results"
-        detail = (
-            f"Showing {pluralize(visible_count, 'bookmark')} for "
-            f"“{truncate_middle(query, 64)}” out of {format_compact_count(total_count)} total."
+        detail = format_plural(
+            "Showing {count} bookmark for “{query}” out of {total} total.",
+            "Showing {count} bookmarks for “{query}” out of {total} total.",
+            visible_count,
+            count=visible_count,
+            query=truncate_middle(query, 64),
+            total=format_compact_count(total_count),
         )
     elif quick_filter:
         title = f"{quick_filter.title()} View"
-        detail = f"Showing {pluralize(visible_count, 'bookmark')} in this focused view."
+        detail = format_plural(
+            "Showing {count} bookmark in this focused view.",
+            "Showing {count} bookmarks in this focused view.",
+            visible_count, count=visible_count,
+        )
     elif current_category:
         title = current_category
-        detail = f"Showing {pluralize(visible_count, 'bookmark')} in this category."
+        detail = format_plural(
+            "Showing {count} bookmark in this category.",
+            "Showing {count} bookmarks in this category.",
+            visible_count, count=visible_count,
+        )
     else:
         category_counts = stats.get("category_counts", {})
         if not isinstance(category_counts, Mapping):
@@ -212,10 +226,16 @@ def build_collection_summary(
             1 for count in category_counts.values()
             if _safe_int(count) > 0
         )
-        category_phrase = pluralize(active_category_count, "category", "categories")
         title = "Library Overview"
-        detail = (
-            f"{pluralize(total_count, 'bookmark')} organized across {category_phrase}."
+        detail = format_message(
+            "{bookmarks} organized across {categories}.",
+            bookmarks=format_plural(
+                "{count} bookmark", "{count} bookmarks", total_count, count=total_count,
+            ),
+            categories=format_plural(
+                "{count} category", "{count} categories",
+                active_category_count, count=active_category_count,
+            ),
         )
 
     return CollectionSummaryViewModel(title=title, detail=detail, metrics=metrics)
@@ -272,7 +292,11 @@ def build_collection_pulse(
         action = (
             "broken",
             "Review broken links",
-            f"Check {pluralize(metrics['broken'], 'link')} that could not be reached.",
+            format_plural(
+                "Check {count} link that could not be reached.",
+                "Check {count} links that could not be reached.",
+                metrics["broken"], count=metrics["broken"],
+            ),
         )
     elif _safe_int(stats.get("snapshot_failures", 0)):
         failures = _safe_int(stats.get("snapshot_failures", 0))
@@ -280,7 +304,11 @@ def build_collection_pulse(
         action = (
             "snapshots",
             "Retry failed snapshots",
-            f"Review {pluralize(failures, 'snapshot')} that could not be preserved.",
+            format_plural(
+                "Review {count} snapshot that could not be preserved.",
+                "Review {count} snapshots that could not be preserved.",
+                failures, count=failures,
+            ),
         )
     elif _safe_int(stats.get("duplicate_bookmarks", 0)):
         duplicates = _safe_int(stats.get("duplicate_bookmarks", 0))
@@ -288,14 +316,22 @@ def build_collection_pulse(
         action = (
             "duplicates",
             "Resolve duplicate bookmarks",
-            f"Review {pluralize(duplicates, 'duplicate')} and keep the best copy.",
+            format_plural(
+                "Review {count} duplicate and keep the best copy.",
+                "Review {count} duplicates and keep the best copy.",
+                duplicates, count=duplicates,
+            ),
         )
     elif needs_review:
         health_label = "Good"
         action = (
             "untagged",
             "Organize unfinished items",
-            f"Add context to {pluralize(needs_review, 'bookmark')} that need tags or a collection.",
+            format_plural(
+                "Add context to {count} bookmark that needs tags or a collection.",
+                "Add context to {count} bookmarks that need tags or a collection.",
+                needs_review, count=needs_review,
+            ),
         )
     else:
         health_label = "Healthy" if score >= 70 else "Good"

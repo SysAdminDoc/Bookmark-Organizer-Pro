@@ -6,7 +6,13 @@ import tkinter as tk
 from datetime import datetime, timedelta
 from typing import Dict, List, Set
 
-from bookmark_organizer_pro.i18n import _
+from bookmark_organizer_pro.i18n import (
+    _,
+    collation_key,
+    format_date,
+    format_month_day,
+    format_plural,
+)
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.ui.feedback import ToastNotification
 from bookmark_organizer_pro.ui.foundation import DesignTokens, display_or_fallback, truncate_middle
@@ -26,12 +32,12 @@ def _relative_added(value: str, now: datetime | None = None) -> str:
     now = now or datetime.now()
     delta = max(0, (now.date() - parsed.date()).days)
     if delta == 0:
-        return "Today"
+        return _("Today")
     if delta == 1:
-        return "Yesterday"
+        return _("Yesterday")
     if delta < 7:
-        return f"{delta} days ago"
-    return parsed.strftime("%b %d, %Y")
+        return format_plural("{count} day ago", "{count} days ago", delta, count=delta)
+    return format_date(parsed)
 
 
 def _bookmark_status(bookmark: Bookmark) -> str:
@@ -61,8 +67,8 @@ def _saved_cell(value: str, now: datetime | None = None) -> str:
     now = now or datetime.now()
     age_in_days = max(0, (now.date() - parsed.date()).days)
     if age_in_days < 7:
-        return f"{_relative_added(value, now)}\n{parsed.strftime('%b %d')}"
-    return f"{parsed.strftime('%b %d')}\n{parsed.strftime('%Y')}"
+        return f"{_relative_added(value, now)}\n{format_month_day(parsed)}"
+    return f"{format_month_day(parsed)}\n{parsed.year}"
 
 
 def _saved_sort_value(value: str) -> datetime | None:
@@ -175,12 +181,9 @@ class BookmarkViewMixin:
         if query:
             bookmarks.sort(key=lambda b: not b.is_pinned)
         else:
-            # Decorate-sort-undecorate: title.lower() as a sort key is recomputed
-            # on every comparison, which is O(n log n) lowerings rather than n.
-            decorated = [(not b.is_pinned, b.title.lower(), index, b)
-                         for index, b in enumerate(bookmarks)]
-            decorated.sort(key=lambda row: row[:3])
-            bookmarks = [row[3] for row in decorated]
+            # The key a Title column sort uses, so clicking that header after a
+            # refresh keeps names in the same order. sort() calls it once each.
+            bookmarks.sort(key=lambda b: (not b.is_pinned, collation_key(b.title)))
 
         if self.count_label and not bookmarks and not total_bookmarks:
             self.count_label.configure(text=_("Library"))
@@ -255,8 +258,10 @@ class BookmarkViewMixin:
             else:
                 set_semantic_state(
                     "ready",
-                    _("{count} bookmarks in the current view.").format(
-                        count=len(bookmarks),
+                    format_plural(
+                        "{count} bookmark in the current view.",
+                        "{count} bookmarks in the current view.",
+                        len(bookmarks), count=len(bookmarks),
                     ),
                 )
         self._populate_list_view(bookmarks)
@@ -385,9 +390,9 @@ class BookmarkViewMixin:
             return
 
         parts = [
-            _("{visible} of {total} bookmarks").format(
-                visible=visible,
-                total=total,
+            format_plural(
+                "{visible} of {total} bookmark", "{visible} of {total} bookmarks",
+                total, visible=visible, total=total,
             )
         ]
         # The count above covers the whole view, so say when only its first
@@ -405,7 +410,10 @@ class BookmarkViewMixin:
             )
         elif selected_rows:
             parts.append(
-                _("{count} rows selected").format(count=len(selected_rows))
+                format_plural(
+                    "{count} row selected", "{count} rows selected",
+                    len(selected_rows), count=len(selected_rows),
+                )
             )
 
         sorted_header = next(

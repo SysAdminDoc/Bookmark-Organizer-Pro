@@ -212,6 +212,12 @@ expand copy for layout checks, and missing extension keys use a visible
 humanized fallback instead of exposing raw identifiers. Add human translations
 separately rather than generating them.
 
+Counts go through `format_plural()`, and the check fails if a message builds its
+noun in Python instead. Dates on screen use `format_date()`, `format_datetime()`
+or `format_month_day()`, and sorted lists use `collation_key()`, all from
+`i18n.py`. They read the system's regional settings and fall back to English
+dates and an accent-insensitive order when the system has none to offer.
+
 ### v6 CLI quickstart
 
 ```bash

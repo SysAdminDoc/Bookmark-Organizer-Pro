@@ -548,22 +548,35 @@ class TestBookmarkTableRefresh(unittest.TestCase):
 
         self.assertEqual(["charlie", "Alpha", "beta"], [bm.title for bm in app.populated])
 
-    def test_the_sort_key_is_computed_once_per_record(self):
-        library = self._library()
-        lowered = []
+    def test_a_refresh_and_a_title_sort_order_names_alike_with_one_key_each(self):
+        from bookmark_organizer_pro.app_mixins.bookmarks import _table_sort_value
+        from bookmark_organizer_pro.i18n import collation_key
+        from bookmark_organizer_pro.ui.treeview import TableRowSource
 
-        class CountingTitle(str):
-            def lower(self):
-                lowered.append(str(self))
-                return str.lower(self)
-
-        for bm in library:
-            bm.title = CountingTitle(bm.title)
+        shuffled = ["漢字", "Zebra", "Étude", "Strauss", "étude", "Straße", "Etude"]
+        ordered = ["Etude", "étude", "Étude", "Straße", "Strauss", "Zebra", "漢字"]
+        library = []
+        for index, title in enumerate(shuffled, 1):
+            library.append(bookmark(index, f"https://example.com/{index}"))
+            library[-1].title = title
         app = RefreshHarness(library)
+        source = TableRowSource(
+            ((bm.id, bm) for bm in library),
+            build_row=lambda _position, bm: bm.title,
+            sort_value=_table_sort_value,
+        )
 
-        app._refresh_bookmark_list()
+        for owner, run in (
+            ("bookmark_organizer_pro.app_mixins.bookmarks", app._refresh_bookmark_list),
+            ("bookmark_organizer_pro.ui.treeview", lambda: source.sort("title")),
+        ):
+            with patch(f"{owner}.collation_key", side_effect=collation_key) as key:
+                run()
+            keyed = sorted(call.args[0] for call in key.call_args_list)
+            self.assertEqual(sorted(shuffled), keyed, owner)
 
-        self.assertEqual(sorted(lowered), sorted(str(bm.title) for bm in library))
+        self.assertEqual(ordered, [bm.title for bm in app.populated])
+        self.assertEqual(ordered, source.take(source.total))
 
 
 class StandInWidget:

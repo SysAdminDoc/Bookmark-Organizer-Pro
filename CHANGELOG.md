@@ -242,6 +242,21 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   a column still sorts all of them, and Ctrl+A still selects the whole view.
   The accessible table gains the most, since it used to add rows one by one.
 - Refreshing the table while zoomed in keeps the zoomed row height.
+- Titles with accents and other alphabets sort where you'd look for them. `Étude`
+  used to land after `Zebra`. The list now follows your system's own sort order,
+  or a built-in one that ignores accents and case when the system doesn't have
+  one. The first view and a click on the Title header agree now, and so do the
+  collection, tag and highlight lists.
+- Dates follow your region. A German PC shows `5 Dez 2026` with a 24-hour clock,
+  Trash, credentials and reports included. Exported files and backup names keep
+  their fixed format.
+- Messages with a count can be translated properly now, and they're worded right
+  for one item. "Selected 1 bookmarks" and "Cleared tags from 1 bookmarks" are
+  gone.
+- The import summary no longer says "3 duplicates duplicates skipped", and
+  `bop imports rejected --out` no longer says "Wrote 3 rejected 3 rows".
+- When a command line import leaves rows behind, the hint it prints now names a
+  command that exists, `bop imports rejected`.
 - The performance gate can now catch an operation that gets slower than it
   should as the library grows. It held every collection size to the same
   stopwatch limit, so a change that made something scale badly still passed as

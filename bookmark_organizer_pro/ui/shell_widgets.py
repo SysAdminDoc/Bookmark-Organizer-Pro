@@ -6,7 +6,7 @@ import tkinter as tk
 from enum import Enum
 from typing import Callable, List, Tuple
 
-from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.i18n import _, format_message, format_plural
 
 from .foundation import FONTS, DesignTokens
 from .tk_interactions import make_keyboard_activatable, route_pointer_to_control
@@ -297,7 +297,7 @@ class StatusBar(tk.Frame, ThemedWidget):
                 "{selected} selected • {total} total", selected=selected, total=total,
             )
         else:
-            text = format_message("{total} bookmarks", total=total)
+            text = format_plural("{count} bookmark", "{count} bookmarks", total, count=total)
         self.counts_label.configure(text=text)
     
     def show_progress(self, value: float, message: str = ""):

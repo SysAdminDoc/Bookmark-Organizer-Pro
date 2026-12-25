@@ -244,6 +244,7 @@ def _worker_case(case: str, library: Path, save_target: Path, categories: Path, 
     # operation timer starts only after the data needed by that operation is in
     # memory, making the rows comparable rather than measuring setup repeatedly.
     from bookmark_organizer_pro.core.storage_manager import StorageManager
+    from bookmark_organizer_pro.i18n import collation_key
     from bookmark_organizer_pro.search import SearchEngine
 
     if case == "startup_warm":
@@ -274,7 +275,7 @@ def _worker_case(case: str, library: Path, save_target: Path, categories: Path, 
         started = time.perf_counter()
         ordered = sorted(
             bookmarks,
-            key=lambda bookmark: (bookmark.title.casefold(), bookmark.created_at, bookmark.id),
+            key=lambda bookmark: (collation_key(bookmark.title), bookmark.created_at, bookmark.id),
         )
         duration_ms = (time.perf_counter() - started) * 1000
         return {"duration_ms": duration_ms, "count": len(ordered)}

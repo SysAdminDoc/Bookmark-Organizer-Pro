@@ -35,7 +35,7 @@ from bookmark_organizer_pro.ui.cleanup_review import (
                 build_tag_lint_review_groups,
                 build_url_duplicate_review_groups,
 )
-from bookmark_organizer_pro.ui.foundation import FONTS, pluralize, readable_text_on
+from bookmark_organizer_pro.ui.foundation import FONTS, readable_text_on
 from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
 from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
 from bookmark_organizer_pro.ui.organization_rules import OrganizationRulesDialog
@@ -620,13 +620,15 @@ class ToolsActionsMixin:
             bm.parent_category = ""
         self.bookmark_manager.save_bookmarks()
         self._refresh_all()
-        self._set_status(format_message(
+        self._set_status(format_plural(
+            "Flattened {count} bookmark out of folders; restore available from Tools",
             "Flattened {count} bookmarks out of folders; restore available from Tools",
-            count=len(categorized),
+            len(categorized), count=len(categorized),
         ))
-        self._toast(format_message(
+        self._toast(format_plural(
+            "Moved {count} bookmark out of folders; safepoint ready",
             "Moved {count} bookmarks out of folders; safepoint ready",
-            count=len(categorized),
+            len(categorized), count=len(categorized),
         ), "success")
 
     def _clear_all_categories(self):
@@ -659,12 +661,15 @@ class ToolsActionsMixin:
             bm.ai_tags = []
         self.bookmark_manager.save_bookmarks()
         self._refresh_all()
-        self._set_status(format_message(
+        self._set_status(format_plural(
+            "Cleared tags from {count} bookmark; restore available from Tools",
             "Cleared tags from {count} bookmarks; restore available from Tools",
-            count=len(tagged),
+            len(tagged), count=len(tagged),
         ))
-        self._toast(format_message(
-            "Cleared tags from {count} bookmarks; safepoint ready", count=len(tagged),
+        self._toast(format_plural(
+            "Cleared tags from {count} bookmark; safepoint ready",
+            "Cleared tags from {count} bookmarks; safepoint ready",
+            len(tagged), count=len(tagged),
         ), "success")
 
     def _organize_selected(self):
@@ -684,13 +689,16 @@ class ToolsActionsMixin:
                 changed += 1
         self.bookmark_manager.save_bookmarks()
         self._refresh_all()
-        self._set_status(format_message(
+        total = len(self.selected_bookmarks)
+        self._set_status(format_plural(
+            "Organized {total} bookmark ({changed} re-categorized)",
             "Organized {total} bookmarks ({changed} re-categorized)",
-            total=len(self.selected_bookmarks), changed=changed,
+            total, total=total, changed=changed,
         ))
-        self._show_toast(format_message(
+        self._show_toast(format_plural(
+            "Re-categorized {changed} of {total} bookmark",
             "Re-categorized {changed} of {total} bookmarks",
-            changed=changed, total=len(self.selected_bookmarks),
+            total, changed=changed, total=total,
         ), "success")
 
     def _categorize_all_bookmarks(self):
@@ -748,18 +756,25 @@ class ToolsActionsMixin:
                 self._refresh_all()
                 
                 if self._cat_cancelled:
-                    self._set_status(format_message(
-                        "Cancelled. Changed {count} bookmarks.", count=self._cat_changed,
+                    self._set_status(format_plural(
+                        "Cancelled. Changed {count} bookmark.",
+                        "Cancelled. Changed {count} bookmarks.",
+                        self._cat_changed, count=self._cat_changed,
                     ))
-                    self._toast(format_message(
-                        "Categorization cancelled after {count} changes", count=self._cat_changed,
+                    self._toast(format_plural(
+                        "Categorization cancelled after {count} change",
+                        "Categorization cancelled after {count} changes",
+                        self._cat_changed, count=self._cat_changed,
                     ), "warning")
                 else:
-                    self._set_status(format_message(
-                        "Categorized {count} bookmarks", count=self._cat_changed,
+                    self._set_status(format_plural(
+                        "Categorized {count} bookmark", "Categorized {count} bookmarks",
+                        self._cat_changed, count=self._cat_changed,
                     ))
-                    self._toast(format_message(
+                    self._toast(format_plural(
+                        "Categorized {count} bookmark; {unchanged} unchanged",
                         "Categorized {count} bookmarks; {unchanged} unchanged",
+                        self._cat_changed,
                         count=self._cat_changed, unchanged=self._cat_unchanged,
                     ), "success")
                 return
@@ -842,13 +857,15 @@ class ToolsActionsMixin:
             self._refresh_category_list()
             self._refresh_analytics()
             
-            self._set_status(format_message(
+            self._set_status(format_plural(
+                "Imported {imported} category, updated {updated}",
                 "Imported {imported} categories, updated {updated}",
-                imported=imported, updated=updated,
+                imported, imported=imported, updated=updated,
             ))
-            self._toast(format_message(
+            self._toast(format_plural(
+                "Imported {imported} category; updated {updated}; total {total}",
                 "Imported {imported} categories; updated {updated}; total {total}",
-                imported=imported, updated=updated,
+                imported, imported=imported, updated=updated,
                 total=len(self.category_manager.categories),
             ), "success")
             
@@ -965,24 +982,30 @@ class ToolsActionsMixin:
             broken = latest["broken"]
             rate_limited = latest["rate_limited"]
             status = "Cancelled" if self._link_check_cancelled else "Complete"
-            self._set_status(format_message(
+            self._set_status(format_plural(
+                "{status}: Found {broken} broken link",
                 "{status}: Found {broken} broken links",
-                status=status, broken=broken,
+                broken, status=status, broken=broken,
             ))
             self._refresh_all()
             if self._link_check_cancelled:
                 return
+            checked = format_plural(
+                "Checked {checked} link, found {broken} broken",
+                "Checked {checked} links, found {broken} broken",
+                latest["done"], checked=latest["done"], broken=broken,
+            )
             if rate_limited:
-                self._show_toast(format_message(
-                    "Checked {checked} links, found {broken} broken; "
-                    "{limited} hosts rate limited and left unchanged",
-                    checked=latest["done"], broken=broken, limited=rate_limited,
-                ), "warning")
+                self._show_toast("; ".join((
+                    checked,
+                    format_plural(
+                        "{limited} host rate limited and left unchanged",
+                        "{limited} hosts rate limited and left unchanged",
+                        rate_limited, limited=rate_limited,
+                    ),
+                )), "warning")
             else:
-                self._show_toast(format_message(
-                    "Checked {checked} links, found {broken} broken",
-                    checked=latest["done"], broken=broken,
-                ), "success" if broken == 0 else "warning")
+                self._show_toast(checked, "success" if broken == 0 else "warning")
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -1019,15 +1042,20 @@ class ToolsActionsMixin:
             if removed:
                 self.bookmark_manager.save_bookmarks()
                 self._refresh_all()
-            self._set_status(format_message(
-                "Removed {count} duplicates; restore available from Tools", count=removed,
+            self._set_status(format_plural(
+                "Removed {count} duplicate; restore available from Tools",
+                "Removed {count} duplicates; restore available from Tools",
+                removed, count=removed,
             ))
-            self._toast(format_message(
-                "Removed {count} duplicate bookmarks; safepoint ready", count=removed,
+            self._toast(format_plural(
+                "Removed {count} duplicate bookmark; safepoint ready",
+                "Removed {count} duplicate bookmarks; safepoint ready",
+                removed, count=removed,
             ), "success")
-            return (
-                f"Removed {pluralize(removed, 'duplicate bookmark')}. "
-                "Restore is available from this dialog or Tools."
+            return format_plural(
+                "Removed {count} duplicate bookmark. Restore is available from this dialog or Tools.",
+                "Removed {count} duplicate bookmarks. Restore is available from this dialog or Tools.",
+                removed, count=removed,
             )
 
         self._show_cleanup_review_dialog(
@@ -1142,9 +1170,10 @@ class ToolsActionsMixin:
                 "Removed {count} smart duplicate bookmarks; safepoint ready",
                 removed, count=removed,
             ), "success")
-            return (
-                f"Removed {pluralize(removed, 'duplicate bookmark')}. "
-                "Restore is available from this dialog or Tools."
+            return format_plural(
+                "Removed {count} duplicate bookmark. Restore is available from this dialog or Tools.",
+                "Removed {count} duplicate bookmarks. Restore is available from this dialog or Tools.",
+                removed, count=removed,
             )
 
         total = sum(len(getattr(group, "bookmark_ids", [])) - 1 for group in raw_groups)
@@ -1152,10 +1181,18 @@ class ToolsActionsMixin:
             "Smart Duplicate Review",
             " ".join(part for part in (
                 format_message("Scope: {collection}.", collection=scope) if scope else "",
-                f"Found {pluralize(len(review_groups), 'group')} and "
-                f"{pluralize(total, 'extra bookmark')}.",
+                format_message(
+                    "Found {groups} and {extras}.",
+                    groups=format_plural(
+                        "{count} group", "{count} groups",
+                        len(review_groups), count=len(review_groups),
+                    ),
+                    extras=format_plural(
+                        "{count} extra bookmark", "{count} extra bookmarks", total, count=total,
+                    ),
+                ),
                 coverage_text,
-                "Select only the groups you want to apply.",
+                _("Select only the groups you want to apply."),
             ) if part),
             review_groups,
             _apply,
@@ -1232,9 +1269,10 @@ class ToolsActionsMixin:
                     "Applied {count} tag merges; safepoint ready",
                     applied, count=applied,
                 ), "success")
-                return (
-                    f"Applied {pluralize(applied, 'tag merge')}. "
-                    "Restore is available from this dialog or Tools."
+                return format_plural(
+                    "Applied {count} tag merge. Restore is available from this dialog or Tools.",
+                    "Applied {count} tag merges. Restore is available from this dialog or Tools.",
+                    applied, count=applied,
                 )
             except Exception as exc:
                 detail = format_message("Tag lint apply failed: {error}", error=exc)
@@ -1243,7 +1281,11 @@ class ToolsActionsMixin:
 
         self._show_cleanup_review_dialog(
             "Tag Cleanup Review",
-            f"Found {pluralize(len(review_groups), 'tag issue group')}. Select the merges to apply.",
+            format_plural(
+                "Found {count} tag issue group. Select the merges to apply.",
+                "Found {count} tag issue groups. Select the merges to apply.",
+                len(review_groups), count=len(review_groups),
+            ),
             review_groups,
             _apply,
         )
@@ -1274,12 +1316,16 @@ class ToolsActionsMixin:
             return
 
         bms = self.bookmark_manager.get_all_bookmarks()
-        lines = [f"{pluralize(len(collections), 'smart collection')}:\n"]
+        lines = [format_plural(
+            "{count} smart collection:", "{count} smart collections:",
+            len(collections), count=len(collections),
+        ) + "\n"]
         for sc in collections:
             matching = [b for b in bms if sc.matches(b)]
-            lines.append(
-                f"  {sc.icon or '#'} {sc.name}: {pluralize(len(matching), 'bookmark')}"
+            matched = format_plural(
+                "{count} bookmark", "{count} bookmarks", len(matching), count=len(matching),
             )
+            lines.append(f"  {sc.icon or '#'} {sc.name}: {matched}")
             filters = []
             if sc.filters.tags:
                 filters.append(f"tags={','.join(sc.filters.tags)}")
@@ -1296,8 +1342,11 @@ class ToolsActionsMixin:
         self._show_nonblocking_report(
             "Smart Collections",
             lines,
-            f"Smart collections: {len(collections)} defined",
-            f"Listed {pluralize(len(collections), 'smart collection')}",
+            format_message("Smart collections: {count} defined", count=len(collections)),
+            format_plural(
+                "Listed {count} smart collection", "Listed {count} smart collections",
+                len(collections), count=len(collections),
+            ),
         )
 
     def _show_read_later_queue(self):
@@ -1327,7 +1376,10 @@ class ToolsActionsMixin:
         broken = [r for r in records if r.status >= 400 or r.status == 0]
         redirected = [r for r in records if 300 <= r.status < 400]
 
-        lines = [f"{pluralize(len(records), 'dead/redirected link')} on file:\n"]
+        lines = [format_plural(
+            "{count} dead/redirected link on file:", "{count} dead/redirected links on file:",
+            len(records), count=len(records),
+        ) + "\n"]
         if broken:
             lines.append(f"  Broken ({len(broken)}):")
             for r in broken[:15]:
@@ -1344,8 +1396,16 @@ class ToolsActionsMixin:
         self._show_nonblocking_report(
             "Dead Link Scan Results",
             lines,
-            f"Dead link results: {len(records)} saved records",
-            f"Loaded {pluralize(len(records), 'saved dead-link result')}",
+            format_plural(
+                "Dead link results: {count} saved record",
+                "Dead link results: {count} saved records",
+                len(records), count=len(records),
+            ),
+            format_plural(
+                "Loaded {count} saved dead-link result",
+                "Loaded {count} saved dead-link results",
+                len(records), count=len(records),
+            ),
         )
 
     def _view_snapshot_failures(self):
@@ -1358,7 +1418,11 @@ class ToolsActionsMixin:
 
         retryable = sum(1 for record in records if record.retry_eligible)
         lines = [
-            f"{pluralize(len(records), 'failed snapshot')} on file; {retryable} retryable.\n"
+            format_plural(
+                "{count} failed snapshot on file; {retryable} retryable.",
+                "{count} failed snapshots on file; {retryable} retryable.",
+                len(records), count=len(records), retryable=retryable,
+            ) + "\n"
         ]
         for record in records[:20]:
             title = record.title or record.url or "Untitled bookmark"
@@ -1378,13 +1442,24 @@ class ToolsActionsMixin:
                 lines.append(f"  Next retry after: {record.next_retry_at}")
             lines.append("")
         if len(records) > 20:
-            lines.append(f"... and {pluralize(len(records) - 20, 'more failure')}")
+            lines.append(format_plural(
+                "... and {count} more failure", "... and {count} more failures",
+                len(records) - 20, count=len(records) - 20,
+            ))
 
         self._show_nonblocking_report(
             "Snapshot Failure Report",
             lines,
-            f"Snapshot failures: {len(records)} saved records",
-            f"Loaded {pluralize(len(records), 'snapshot failure record')}",
+            format_plural(
+                "Snapshot failures: {count} saved record",
+                "Snapshot failures: {count} saved records",
+                len(records), count=len(records),
+            ),
+            format_plural(
+                "Loaded {count} snapshot failure record",
+                "Loaded {count} snapshot failure records",
+                len(records), count=len(records),
+            ),
             actions=[
                 ("Retry Failed", self._retry_snapshot_failures, "primary"),
                 ("Clear Reports", self._clear_snapshot_failures, "danger"),
@@ -1503,8 +1578,10 @@ class ToolsActionsMixin:
             return
 
         self._set_status("Redownloading all favicons...")
-        self._toast(format_message(
-            "Redownloading favicons for {count} bookmarks", count=len(bookmarks),
+        self._toast(format_plural(
+            "Redownloading favicons for {count} bookmark",
+            "Redownloading favicons for {count} bookmarks",
+            len(bookmarks), count=len(bookmarks),
         ), "info")
         self.favicon_manager.redownload_all_favicons(bookmarks)
 
@@ -1604,21 +1681,26 @@ class ToolsActionsMixin:
         threading.Thread(target=_worker, daemon=True).start()
 
     def _on_sqlite_migrate_done(self, count, path):
-        self._set_status(format_message("Migrated {count} bookmarks to SQLite", count=count))
-        self._show_toast(format_message(
-            "SQLite migration complete: {count} bookmarks", count=count,
-        ), "success")
+        migrated = format_plural(
+            "Migrated {count} bookmark to SQLite", "Migrated {count} bookmarks to SQLite",
+            count, count=count,
+        )
+        self._set_status(migrated)
+        self._show_toast(migrated, "success")
         self._show_nonblocking_report(
             "Migration Complete",
             [
-                f"Migrated {pluralize(count, 'bookmark')} to:",
+                format_plural(
+                    "Migrated {count} bookmark to:", "Migrated {count} bookmarks to:",
+                    count, count=count,
+                ),
                 str(path),
                 "",
                 "To use SQLite as the runtime backend, set the environment variable:",
                 "  BOOKMARK_STORAGE_BACKEND=sqlite",
                 "or pass --backend sqlite to the CLI.",
             ],
-            format_message("Migrated {count} bookmarks to SQLite", count=count),
+            migrated,
         )
 
     def _on_sqlite_migrate_error(self, exc):

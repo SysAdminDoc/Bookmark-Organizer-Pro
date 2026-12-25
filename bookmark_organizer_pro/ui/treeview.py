@@ -12,6 +12,7 @@ from tkinter import ttk
 from typing import Callable, Dict, Iterable, List, Mapping, Sequence
 
 from bookmark_organizer_pro.constants import SETTINGS_FILE
+from bookmark_organizer_pro.i18n import collation_key
 from bookmark_organizer_pro.services.settings_store import (
     SettingsStore,
     load_settings,
@@ -68,8 +69,7 @@ def _typed_sort_key(value: object) -> tuple | None:
         if math.isfinite(numeric):
             return (0, numeric)
         return None
-    text = unicodedata.normalize("NFKC", str(value)).casefold()
-    return (1, text)
+    return (1, collation_key(value))
 
 
 def sort_table_item_ids(

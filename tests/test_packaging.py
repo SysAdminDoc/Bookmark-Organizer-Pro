@@ -821,19 +821,17 @@ vm.runInContext(`(async () => {
 
         self.assertEqual(offenders, [], "\n".join(offenders))
 
-    def test_no_translatable_string_has_its_noun_built_in_python(self):
-        """`format_message("Review {n}", n=pluralize(x, "broken link"))` hands
-        gettext a msgid with no noun in it, so "broken link" cannot be
-        translated at all. `format_plural` puts both wordings in the catalogue,
-        which is what the POT generator already knows how to extract.
+    def test_no_shown_count_has_its_noun_built_in_python(self):
+        """`pluralize(x, "broken link")` only knows English, and a caller that
+        hands its result to a label or a translator leaves "broken link" out of
+        the catalogue. `format_plural` puts both wordings in it.
 
-        `pluralize` is still right for report bodies and log lines, which never
-        reach the catalogue. This only forbids nesting it inside a translator.
+        A log line is the one place left for `pluralize`, because log text is
+        never translated. Everything else ends up in front of a person.
         """
         import ast
 
         root = Path(__file__).resolve().parents[1]
-        translators = {"_", "format_message", "gettext", "ngettext"}
         offenders = []
 
         for source in sorted((root / "bookmark_organizer_pro").rglob("*.py")):
@@ -841,21 +839,26 @@ vm.runInContext(`(async () => {
             if "pluralize(" not in text:
                 continue
             relative = source.relative_to(root).as_posix()
-            for node in ast.walk(ast.parse(text, filename=relative)):
-                if not isinstance(node, ast.Call):
-                    continue
-                name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
-                if name not in translators:
-                    continue
-                for child in ast.walk(node):
-                    if (
-                        isinstance(child, ast.Call)
-                        and getattr(child.func, "id", None) == "pluralize"
-                    ):
-                        offenders.append(f"{relative}:{node.lineno}")
-                        break
+            calls = [
+                node for node in ast.walk(ast.parse(text, filename=relative))
+                if isinstance(node, ast.Call)
+            ]
+            logged = {
+                id(child)
+                for call in calls
+                if isinstance(call.func, ast.Attribute)
+                and getattr(call.func.value, "id", None) in {"log", "logger"}
+                for child in ast.walk(call)
+            }
+            offenders += [
+                f"{relative}:{call.lineno}" for call in calls
+                if "pluralize" in {
+                    getattr(call.func, "id", None), getattr(call.func, "attr", None),
+                }
+                and id(call) not in logged
+            ]
 
-        self.assertEqual(sorted(set(offenders)), [], "\n".join(sorted(set(offenders))))
+        self.assertEqual(offenders, [], "\n".join(offenders))
 
     def test_product_strings_avoid_em_and_en_dashes(self):
         """The writing rule covers anything a person reads, which includes the

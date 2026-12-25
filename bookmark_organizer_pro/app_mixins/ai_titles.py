@@ -267,7 +267,9 @@ Respond with ONLY valid JSON in this exact format:
                 ),
                 parent=self.root
             )
-            self._set_status(format_message("Updated {count} titles", count=applied))
+            self._set_status(format_plural(
+                "Updated {count} title", "Updated {count} titles", applied, count=applied,
+            ))
         
         def select_all():
             for _old_title, _new_title, var in check_vars:

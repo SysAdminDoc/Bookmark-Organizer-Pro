@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import List
 
 from bookmark_organizer_pro.ai import create_failover_client
-from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.ai_audit_log import log_categorize, log_title_improvement
@@ -34,9 +34,10 @@ class AiCategorizationMixin:
         if not bookmarks:
             return
 
-        self._set_status(format_message(
+        self._set_status(format_plural(
+            "Categorizing {count} bookmark with {provider}",
             "Categorizing {count} bookmarks with {provider}",
-            count=len(bookmarks), provider=self._ai_provider_name(),
+            len(bookmarks), count=len(bookmarks), provider=self._ai_provider_name(),
         ))
         if hasattr(self, "_show_toast"):
             self._show_toast("Assistant categorization started", "info")
@@ -242,8 +243,10 @@ class AiCategorizationMixin:
             self.bookmark_manager.save_bookmarks()
             self.category_manager.save_categories()
 
-            summary = format_message(
+            summary = format_plural(
+                "Done: {processed} processed, {categorized} categorized, {titles} title improved",
                 "Done: {processed} processed, {categorized} categorized, {titles} titles improved",
+                titles_changed,
                 processed=processed, categorized=applied_count, titles=titles_changed,
             )
             if failover_count:

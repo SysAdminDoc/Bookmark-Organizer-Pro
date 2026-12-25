@@ -7,7 +7,7 @@ import tkinter as tk
 from pathlib import Path
 from typing import List
 
-from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.i18n import _, format_datetime, format_message, format_plural
 from bookmark_organizer_pro.importers import (
     BrowserProfileImporter,
     BrowserProfileSessionImporter,
@@ -17,7 +17,7 @@ from bookmark_organizer_pro.importers import (
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.recovery_workflow import RecoveryWorkflow
 from bookmark_organizer_pro.ui.bookmark_workflows import SelectiveExportDialog
-from bookmark_organizer_pro.ui.foundation import FONTS, pluralize
+from bookmark_organizer_pro.ui.foundation import FONTS
 from bookmark_organizer_pro.ui.import_center import ImportCenterDialog, ImportSource, build_import_sources
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
 from bookmark_organizer_pro.ui.widgets import ModernButton, get_theme
@@ -156,7 +156,7 @@ class ImportExportMixin:
                 kind = f"safepoint · {m.group(1)}" if m else "safepoint"
             else:
                 kind = "auto-backup"
-            lb.insert(tk.END, f"  {mtime.strftime('%Y-%m-%d  %H:%M:%S')}    [{kind}]    {size // 1024} KB")
+            lb.insert(tk.END, f"  {format_datetime(mtime, separator='  ', seconds=True)}    [{kind}]    {size // 1024} KB")
             names.append(name)
         if names:
             lb.selection_set(0)
@@ -282,11 +282,17 @@ class ImportExportMixin:
             f"Import preflight for {label}: {preflight.total} valid, "
             f"{preflight.losses} losses; coverage {fields}; causes {causes}"
         )
-        headline = _("Importing {total} from {source}; {losses} parse losses").format(
-            total=pluralize(preflight.total, "bookmark"),
-            source=label,
-            losses=preflight.losses,
-        )
+        headline = "; ".join((
+            format_plural(
+                "Importing {count} bookmark from {source}",
+                "Importing {count} bookmarks from {source}",
+                preflight.total, count=preflight.total, source=label,
+            ),
+            format_plural(
+                "{count} parse loss", "{count} parse losses",
+                preflight.losses, count=preflight.losses,
+            ),
+        ))
         self._set_status(headline)
         if preflight.losses:
             self._show_toast(
@@ -785,18 +791,20 @@ class ImportExportMixin:
 
         tk.Label(
             dlg,
-            text=(
-                _("{found} in the file. {added} imported. {dupes} duplicates skipped.").format(
-                    found=pluralize(report.found, "record"),
-                    added=pluralize(added, "bookmark"),
-                    dupes=pluralize(dupes, "duplicate"),
-                )
-                if report is not None
-                else _("{added} imported. {dupes} duplicates skipped.").format(
-                    added=pluralize(added, "bookmark"),
-                    dupes=pluralize(dupes, "duplicate"),
-                )
-            ),
+            text=" ".join(sentence for sentence in (
+                format_plural(
+                    "{count} record in the file.", "{count} records in the file.",
+                    report.found, count=report.found,
+                ) if report is not None else "",
+                format_plural(
+                    "{count} bookmark imported.", "{count} bookmarks imported.",
+                    added, count=added,
+                ),
+                format_plural(
+                    "{count} duplicate skipped.", "{count} duplicates skipped.",
+                    dupes, count=dupes,
+                ),
+            ) if sentence),
             bg=theme.bg_primary,
             fg=theme.text_secondary,
             font=FONTS.body(),
@@ -963,10 +971,20 @@ class ImportExportMixin:
         # No _set_status here: _begin_import_session sets its own one statement
         # later, so this only ever flickered. The toast is what the user reads.
         self._show_toast(
-            _("{urls} merged from {entries}; {duplicates} duplicate files skipped").format(
-                urls=pluralize(summary["unique_urls"], "unique bookmark"),
-                entries=pluralize(summary["parsed_entries"], "entry"),
-                duplicates=summary["duplicate_files"],
+            format_message(
+                "{urls} merged from {entries}; {files} skipped",
+                urls=format_plural(
+                    "{count} unique bookmark", "{count} unique bookmarks",
+                    summary["unique_urls"], count=summary["unique_urls"],
+                ),
+                entries=format_plural(
+                    "{count} entry", "{count} entries",
+                    summary["parsed_entries"], count=summary["parsed_entries"],
+                ),
+                files=format_plural(
+                    "{count} duplicate file", "{count} duplicate files",
+                    summary["duplicate_files"], count=summary["duplicate_files"],
+                ),
             ),
             "info",
         )

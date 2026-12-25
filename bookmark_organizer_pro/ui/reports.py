@@ -9,6 +9,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, List, Mapping, Tuple
 
+from bookmark_organizer_pro.i18n import format_datetime
+
 from .theme import ThemeColors
 
 
@@ -31,7 +33,7 @@ class ReportGenerator:
         """Generate an HTML analytics report with escaped user data."""
         stats = self.bookmark_manager.get_statistics()
         theme = self.theme_provider()
-        generated_at = datetime.now().strftime("%Y-%m-%d %H:%M")
+        generated_at = format_datetime(datetime.now())
 
         category_rows = "\n".join(
             self._category_row(name, count, _int_stat(stats, "total_bookmarks") or 1)
@@ -132,7 +134,7 @@ class ReportGenerator:
         lines = [
             "=" * 60,
             "BOOKMARK ANALYTICS REPORT",
-            f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
+            f"Generated: {format_datetime(datetime.now())}",
             "=" * 60,
             "",
             "SUMMARY",

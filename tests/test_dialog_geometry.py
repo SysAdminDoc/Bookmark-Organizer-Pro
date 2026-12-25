@@ -44,7 +44,7 @@ def test_trash_rows_keep_deletion_and_archive_as_independent_state():
     assert len(rows) == 1
     assert rows[0].bookmark_id == 17
     assert rows[0].archive_state == "Archived"
-    assert rows[0].deleted_at == "2026-08-23 10:20"
+    assert rows[0].deleted_at == "Aug 23, 2026 10:20 AM"
 
 
 def test_trash_purge_ui_is_immediate_and_runs_bundle_work_off_the_ui_thread():

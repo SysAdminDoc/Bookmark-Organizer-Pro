@@ -10,7 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import Any, Callable, Dict, List
 
 from bookmark_organizer_pro.constants import APP_VERSION
-from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.i18n import _, collation_key, format_message, format_plural
 from bookmark_organizer_pro.importers import OPMLExporter
 from bookmark_organizer_pro.io_formats import XBELHandler
 from bookmark_organizer_pro.logging_config import log
@@ -18,7 +18,7 @@ from bookmark_organizer_pro.managers import BookmarkManager
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.utils.runtime import atomic_json_write, csv_safe_cell
 
-from .foundation import FONTS, format_compact_count, pluralize
+from .foundation import FONTS, format_compact_count
 from .quick_add import DEFAULT_CATEGORY
 from .tk_interactions import bind_scoped_mousewheel, make_keyboard_activatable
 from .widget_controls import ModernButton, ThemedWidget, Tooltip
@@ -177,7 +177,7 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         category_names = {cat for cat in categories if cat}
         for bookmark in bookmark_manager.get_all_bookmarks():
             category_names.add(bookmark.category or DEFAULT_CATEGORY)
-        categories = sorted(category_names, key=lambda value: value.lower())
+        categories = sorted(category_names, key=collation_key)
         counts = bookmark_manager.get_category_counts()
 
         if not categories:
@@ -254,19 +254,32 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         bookmark_count = len(self._selected_bookmarks())
         fmt = self.format_var.get().upper()
         if not selected_cats:
-            summary = "Choose at least one category before exporting."
-            button_text = "Choose Categories"
+            summary = _("Choose at least one category before exporting.")
+            button_text = _("Choose Categories")
             state = "disabled"
         elif bookmark_count == 0:
-            summary = f"{pluralize(len(selected_cats), 'category')} selected, but no bookmarks match."
-            button_text = "Nothing to Export"
+            summary = format_plural(
+                "{count} category selected, but no bookmarks match.",
+                "{count} categories selected, but no bookmarks match.",
+                len(selected_cats), count=len(selected_cats),
+            )
+            button_text = _("Nothing to Export")
             state = "disabled"
         else:
-            summary = (
-                f"{pluralize(bookmark_count, 'bookmark')} selected across "
-                f"{pluralize(len(selected_cats), 'category')} as {fmt}."
+            summary = format_message(
+                "{bookmarks} selected across {categories} as {format}.",
+                bookmarks=format_plural(
+                    "{count} bookmark", "{count} bookmarks", bookmark_count, count=bookmark_count,
+                ),
+                categories=format_plural(
+                    "{count} category", "{count} categories",
+                    len(selected_cats), count=len(selected_cats),
+                ),
+                format=fmt,
             )
-            button_text = f"Export {format_compact_count(bookmark_count)}"
+            button_text = format_message(
+                "Export {count}", count=format_compact_count(bookmark_count),
+            )
             state = "normal"
         self.export_summary_label.configure(text=summary)
         if getattr(self, "export_button", None):

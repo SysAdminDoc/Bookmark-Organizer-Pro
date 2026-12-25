@@ -9,7 +9,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Callable, Iterable
 
-from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.i18n import _, format_datetime, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 
@@ -37,9 +37,9 @@ def build_trash_rows(bookmarks: Iterable[Bookmark]) -> list[TrashRow]:
         if bookmark.id is None or not bookmark.is_deleted:
             continue
         try:
-            deleted_at = datetime.fromisoformat(
-                bookmark.deleted_at.replace("Z", "+00:00")
-            ).strftime("%Y-%m-%d %H:%M")
+            deleted_at = format_datetime(
+                datetime.fromisoformat(bookmark.deleted_at.replace("Z", "+00:00"))
+            )
         except ValueError:
             deleted_at = bookmark.deleted_at.replace("T", " ", 1)[:16]
         rows.append(

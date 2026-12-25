@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from bookmark_organizer_pro.ai import AI_PROVIDERS, TAG_VOCABULARY_MODES, create_ai_client
-from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.services.ollama_manager import (
     OLLAMA_DEFAULT_URL,
     OLLAMA_DOWNLOAD_URL,
@@ -15,7 +15,7 @@ from bookmark_organizer_pro.services.ollama_manager import (
     OllamaStatus,
 )
 from bookmark_organizer_pro.ui.components import ScrollableFrame
-from bookmark_organizer_pro.ui.foundation import FONTS, pluralize
+from bookmark_organizer_pro.ui.foundation import FONTS
 from bookmark_organizer_pro.ui.widgets import ModernButton, apply_window_chrome, get_theme
 
 
@@ -264,7 +264,11 @@ class AiSettingsMixin:
                 start_btn.set_state("normal")
             else:
                 n = len(status.models)
-                ollama_status_var.set(_("Running, {models} available").format(models=pluralize(n, 'model')))
+                ollama_status_var.set(format_plural(
+                    "Running, {count} model available",
+                    "Running, {count} models available",
+                    n, count=n,
+                ))
                 ollama_dot.configure(fg=theme.accent_success)
                 setup_btn.set_state("disabled")
                 start_btn.set_state("disabled")

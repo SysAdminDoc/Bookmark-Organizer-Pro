@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Callable, Dict, List, Set
 
-from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.i18n import _, collation_key, format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 
 from .foundation import FONTS
@@ -47,7 +47,10 @@ class BulkTagEditorDialog(tk.Toplevel, ThemedWidget):
         header.pack_propagate(False)
         
         tk.Label(
-            header, text=format_message('Edit tags for {value_0} bookmarks', value_0=len(bookmarks)),
+            header, text=format_plural(
+                "Edit tags for {count} bookmark", "Edit tags for {count} bookmarks",
+                len(bookmarks), count=len(bookmarks),
+            ),
             bg=theme.bg_dark, fg=theme.text_primary,
             font=FONTS.header()
         ).pack(side=tk.LEFT, padx=20, pady=15)
@@ -103,7 +106,7 @@ class BulkTagEditorDialog(tk.Toplevel, ThemedWidget):
         row_frame.pack(fill=tk.X, padx=10, pady=10)
         col = 0
         
-        for tag in sorted(self.all_tags):
+        for tag in sorted(self.all_tags, key=collation_key):
             var = tk.BooleanVar(value=False)
             self.remove_vars[tag] = var
             

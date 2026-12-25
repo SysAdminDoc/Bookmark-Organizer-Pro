@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import tkinter as tk
+from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 from typing import Callable
 
-from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.i18n import _, format_datetime, format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services import FaviconWrapperGenerator
 from bookmark_organizer_pro.services.api import (
@@ -23,7 +24,7 @@ from bookmark_organizer_pro.services.mcp_auth import (
     REST_WRITE_SCOPE,
 )
 
-from .foundation import FONTS, DesignTokens, pluralize
+from .foundation import FONTS, DesignTokens
 from .tk_interactions import bind_scoped_mousewheel, make_keyboard_activatable
 from .widgets import ModernButton, Tooltip, apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
@@ -223,7 +224,7 @@ class CategoryManagementDialog(tk.Toplevel):
             
             # Count badge
             tk.Label(
-                row, text=pluralize(count, "bookmark"),
+                row, text=format_plural("{count} bookmark", "{count} bookmarks", count, count=count),
                 bg=theme.bg_secondary,
                 fg=theme.text_secondary, font=FONTS.small()
             ).pack(side=tk.LEFT)
@@ -342,11 +343,16 @@ class CategoryManagementDialog(tk.Toplevel):
             self._populate_categories()
             if self.on_change:
                 self.on_change()
-            moved = f"; moved {pluralize(count, 'bookmark')}" if count else ""
-            self._set_status(format_message(
-                "Deleted '{name}'{moved}. Restore Last Delete remains available after restart.",
-                name=name, moved=moved,
-            ))
+            if count:
+                self._set_status(format_plural(
+                    "Deleted '{name}'; moved {count} bookmark. Restore Last Delete remains available after restart.",
+                    "Deleted '{name}'; moved {count} bookmarks. Restore Last Delete remains available after restart.",
+                    count, name=name, count=count,
+                ))
+            else:
+                self._set_status(format_message(
+                    "Deleted '{name}'. Restore Last Delete remains available after restart.", name=name,
+                ))
             return
 
         bookmarks = list(self.bookmark_manager.get_bookmarks_by_category(name))
@@ -369,11 +375,16 @@ class CategoryManagementDialog(tk.Toplevel):
         self._populate_categories()
         if self.on_change:
             self.on_change()
-        moved = f"; moved {pluralize(count, 'bookmark')}" if count else ""
-        self._set_status(format_message(
-            "Deleted '{name}'{moved}. Restore Last Delete is available.",
-            name=name, moved=moved,
-        ))
+        if count:
+            self._set_status(format_plural(
+                "Deleted '{name}'; moved {count} bookmark. Restore Last Delete is available.",
+                "Deleted '{name}'; moved {count} bookmarks. Restore Last Delete is available.",
+                count, name=name, count=count,
+            ))
+        else:
+            self._set_status(format_message(
+                "Deleted '{name}'. Restore Last Delete is available.", name=name,
+            ))
 
     def _restore_last_deleted_category(self):
         recovery = getattr(self, "_category_delete_recovery", None)
@@ -827,7 +838,7 @@ class CredentialSecurityDialog(tk.Toplevel):
             "reason": _("Reason"),
         }
         audit_widths = {
-            "timestamp": 145,
+            "timestamp": 155,
             "name": 150,
             "audience": 70,
             "operation": 190,
@@ -887,7 +898,10 @@ class CredentialSecurityDialog(tk.Toplevel):
         text = str(value or "")
         if not text:
             return fallback
-        return text.replace("T", " ")[:16]
+        try:
+            return format_datetime(datetime.fromisoformat(text.replace("Z", "+00:00")))
+        except ValueError:
+            return text.replace("T", " ")[:16]
 
     def _refresh(self):
         selected = self.inventory.selection()

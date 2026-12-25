@@ -6,8 +6,8 @@ import time
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
+from bookmark_organizer_pro.i18n import format_plural
 from bookmark_organizer_pro.models import Bookmark
-from bookmark_organizer_pro.text_format import pluralize
 
 
 class Command:
@@ -145,7 +145,10 @@ class MoveBookmarksCommand(Command):
         self.manager.save_bookmarks()
     
     def description(self) -> str:
-        return f"Move {pluralize(len(self.ids), 'bookmark')} to {self.new_category}"
+        return format_plural(
+            "Move {count} bookmark to {category}", "Move {count} bookmarks to {category}",
+            len(self.ids), count=len(self.ids), category=self.new_category,
+        )
     
     def can_merge(self, other: Command) -> bool:
         return isinstance(other, MoveBookmarksCommand) and other.new_category == self.new_category
@@ -179,7 +182,10 @@ class DeleteBookmarksCommand(Command):
                 self.manager.restore_from_trash(bid)
 
     def description(self) -> str:
-        return f"Move {pluralize(len(self.ids), 'bookmark')} to Trash"
+        return format_plural(
+            "Move {count} bookmark to Trash", "Move {count} bookmarks to Trash",
+            len(self.ids), count=len(self.ids),
+        )
 
 
 class AddBookmarksCommand(Command):
@@ -204,7 +210,10 @@ class AddBookmarksCommand(Command):
         self.manager.save_bookmarks()
     
     def description(self) -> str:
-        return f"Add {pluralize(len(self.bookmarks), 'bookmark')}"
+        return format_plural(
+            "Add {count} bookmark", "Add {count} bookmarks",
+            len(self.bookmarks), count=len(self.bookmarks),
+        )
 
 
 class BulkCategorizeCommand(Command):
@@ -242,7 +251,10 @@ class BulkCategorizeCommand(Command):
         self.manager.save_bookmarks()
     
     def description(self) -> str:
-        return f"Categorize {pluralize(len(self.changes), 'bookmark')}"
+        return format_plural(
+            "Categorize {count} bookmark", "Categorize {count} bookmarks",
+            len(self.changes), count=len(self.changes),
+        )
 
 
 class TagBookmarksCommand(Command):
@@ -307,4 +319,7 @@ class TagBookmarksCommand(Command):
         self.manager.save_bookmarks()
     
     def description(self) -> str:
-        return f"Update tags on {pluralize(len(self.ids), 'bookmark')}"
+        return format_plural(
+            "Update tags on {count} bookmark", "Update tags on {count} bookmarks",
+            len(self.ids), count=len(self.ids),
+        )

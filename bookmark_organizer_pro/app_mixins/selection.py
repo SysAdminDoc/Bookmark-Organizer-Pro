@@ -34,7 +34,10 @@ class SelectionActionsMixin:
             self._update_right_rail_selection()
         if hasattr(self, "_refresh_table_semantic_status"):
             self._refresh_table_semantic_status()
-        self._set_status(format_message("Selected {count} bookmarks", count=len(all_items)))
+        self._set_status(format_plural(
+            "Selected {count} bookmark", "Selected {count} bookmarks",
+            len(all_items), count=len(all_items),
+        ))
         return "break"  # Prevent default behavior
 
     def _on_selection_change(self, event):

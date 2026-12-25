@@ -12,7 +12,6 @@ from bookmark_organizer_pro.services.auto_snapshot import SnapshotScheduler
 from bookmark_organizer_pro.services.mcp_auth import MCP_TOKENS_FILE, MCPTokenManager
 from bookmark_organizer_pro.services.settings_store import load_settings, update_settings
 from bookmark_organizer_pro.services.snapshot import SnapshotArchiver
-from bookmark_organizer_pro.ui.foundation import pluralize
 
 
 class LifecycleActionsMixin:
@@ -123,7 +122,9 @@ class LifecycleActionsMixin:
             if hasattr(self, 'status_total_label') and self.status_total_label:
                 if total is None:
                     total = len(self.bookmark_manager.get_all_bookmarks())
-                self.status_total_label.configure(text=pluralize(total, "bookmark"))
+                self.status_total_label.configure(text=format_plural(
+                    "{count} bookmark", "{count} bookmarks", total, count=total,
+                ))
             
             if hasattr(self, 'status_selected_label') and self.status_selected_label:
                 selected = len(self.selected_bookmarks) if hasattr(self, 'selected_bookmarks') else 0

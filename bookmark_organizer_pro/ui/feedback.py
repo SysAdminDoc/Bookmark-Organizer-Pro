@@ -6,7 +6,7 @@ import tkinter as tk
 from datetime import datetime
 from typing import Optional
 
-from bookmark_organizer_pro.i18n import _
+from bookmark_organizer_pro.i18n import _, format_date, format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 
 from .foundation import FONTS, readable_text_on
@@ -89,11 +89,14 @@ class HoverPreview:
         # Stats
         stats_parts = []
         if bookmark.visit_count > 0:
-            stats_parts.append(f"👁️ {bookmark.visit_count} visits")
+            stats_parts.append("👁️ " + format_plural(
+                "{count} visit", "{count} visits",
+                bookmark.visit_count, count=bookmark.visit_count,
+            ))
         if bookmark.created_at:
             try:
                 created = datetime.fromisoformat(bookmark.created_at.replace('Z', '+00:00'))
-                stats_parts.append(f"📅 Added {created.strftime('%Y-%m-%d')}")
+                stats_parts.append("📅 " + format_message("Added {date}", date=format_date(created)))
             except Exception:
                 pass
         

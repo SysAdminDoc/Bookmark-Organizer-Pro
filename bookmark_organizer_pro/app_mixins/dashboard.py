@@ -136,7 +136,10 @@ class DashboardActionsMixin:
         if query or quick_filter or self.current_category:
             context = summary.detail
         else:
-            context = _("{total} bookmarks · {pinned} pinned · {read_later} read later").format(
+            context = format_plural(
+                "{total} bookmark · {pinned} pinned · {read_later} read later",
+                "{total} bookmarks · {pinned} pinned · {read_later} read later",
+                total_count,
                 total=format_compact_count(total_count),
                 pinned=format_compact_count(summary.metrics.get("pinned", 0)),
                 read_later=format_compact_count(read_later),
@@ -145,7 +148,10 @@ class DashboardActionsMixin:
         self.view_hint_label.configure(text=_("Updated just now"))
         if getattr(self, "library_footer_label", None):
             self.library_footer_label.configure(
-                text=_("Showing {visible} of {total} bookmarks").format(
+                text=format_plural(
+                    "Showing {visible} of {total} bookmark",
+                    "Showing {visible} of {total} bookmarks",
+                    total_count,
                     visible=format_compact_count(visible_count),
                     total=format_compact_count(total_count),
                 )

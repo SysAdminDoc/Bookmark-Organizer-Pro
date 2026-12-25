@@ -10,10 +10,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from bookmark_organizer_pro.text_format import pluralize
 from typing import Any, Callable
 
 from bookmark_organizer_pro.constants import DATA_DIR
+from bookmark_organizer_pro.i18n import format_plural
 from bookmark_organizer_pro.services.atomic_document_store import AtomicDocumentStore
 from bookmark_organizer_pro.services.job_ledger import JobLedger, redact_job_error
 from bookmark_organizer_pro.utils import normalize_url
@@ -331,8 +331,14 @@ class ImportSessionManager:
                 manager.import_library_extras(extras)
             report = self._finalize(session_id, started, manager, on_progress)
             if report.failed:
-                job.fail(f"{pluralize(report.failed, 'import row')} failed", retryable=True,
-                         bytes_processed=self._source_size(paths))
+                job.fail(
+                    format_plural(
+                        "{count} import row failed", "{count} import rows failed",
+                        report.failed, count=report.failed,
+                    ),
+                    retryable=True,
+                    bytes_processed=self._source_size(paths),
+                )
             else:
                 job.succeed(bytes_processed=self._source_size(paths))
             return report

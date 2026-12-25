@@ -5,8 +5,8 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import messagebox
 
-from bookmark_organizer_pro.i18n import _
-from bookmark_organizer_pro.ui.foundation import FONTS, format_compact_count, pluralize, truncate_middle
+from bookmark_organizer_pro.i18n import _, collation_key, format_message, format_plural
+from bookmark_organizer_pro.ui.foundation import FONTS, format_compact_count, truncate_middle
 from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable, route_pointer_to_control
 from bookmark_organizer_pro.ui.widgets import ModernButton, Tooltip, apply_window_chrome, get_theme
 
@@ -28,7 +28,7 @@ class CategoryActionsMixin:
         categories = sorted(
             set(self.category_manager.get_sorted_categories()) |
             {cat for cat, count in counts.items() if count > 0},
-            key=lambda name: name.lower()
+            key=collation_key,
         )
         self.categories_frame.bind("<Button-3>", self._show_add_category_menu)
 
@@ -118,7 +118,11 @@ class CategoryActionsMixin:
             route_pointer_to_control(row, name_lbl, count_lbl)
             row.bind("<FocusIn>", lambda e, r=row, n=name_lbl, cl=count_lbl, c=cat: on_enter(e, r, n, cl, c), add="+")
             row.bind("<FocusOut>", lambda e, r=row, n=name_lbl, cl=count_lbl, c=cat: on_leave(e, r, n, cl, c), add="+")
-            Tooltip(row, f"Show {cat} ({pluralize(count, 'bookmark')})")
+            Tooltip(row, format_plural(
+                "Show {category} ({count} bookmark)",
+                "Show {category} ({count} bookmarks)",
+                count, category=cat, count=count,
+            ))
         
         # Also bind right-click on empty space for "Add Category"
         self.categories_frame.bind("<Button-3>", self._show_add_category_menu)
@@ -277,6 +281,13 @@ class CategoryActionsMixin:
         self._refresh_bookmark_list()
         self._refresh_analytics()
         if hasattr(self, "_show_toast"):
-            moved = f" ({pluralize(count, 'bookmark')} → Uncategorized)" if count else ""
-            self._show_toast(_("Deleted category '{category}'{moved}").format(category=category, moved=moved), "info")
+            if count:
+                message = format_plural(
+                    "Deleted category '{category}' ({count} bookmark → Uncategorized)",
+                    "Deleted category '{category}' ({count} bookmarks → Uncategorized)",
+                    count, category=category, count=count,
+                )
+            else:
+                message = format_message("Deleted category '{category}'", category=category)
+            self._show_toast(message, "info")
             self._set_status(_("Deleted category: {category}").format(category=category))

@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from bookmark_organizer_pro.i18n import format_plural
 from bookmark_organizer_pro.logging_config import log
-from bookmark_organizer_pro.text_format import pluralize
 
 
 ProgressCallback = Callable[[str, str, str], None]
@@ -46,11 +46,15 @@ class RecoveryWorkflow:
         status = self.manager.storage_status
         expected_count = getattr(status, "count", len(bookmarks)) if status else len(bookmarks)
         if expected_count != len(bookmarks):
-            return False, (
-                f"storage reports {pluralize(expected_count, 'bookmark')}, "
-                f"but {len(bookmarks)} loaded"
+            return False, format_plural(
+                "storage reports {count} bookmark, but {loaded} loaded",
+                "storage reports {count} bookmarks, but {loaded} loaded",
+                expected_count, count=expected_count, loaded=len(bookmarks),
             )
-        return True, f"validated {pluralize(len(bookmarks), 'bookmark')}"
+        return True, format_plural(
+            "validated {count} bookmark", "validated {count} bookmarks",
+            len(bookmarks), count=len(bookmarks),
+        )
 
     def restore(self, backup_name: str) -> RecoveryResult:
         """Restore one verified backup, rolling back if activation validation fails."""
@@ -128,8 +132,11 @@ class RecoveryWorkflow:
             self._progress("ok", "Validated salvaged library", detail)
             return RecoveryResult(
                 "salvage", True,
-                f"Recovered and validated {pluralize(count, 'bookmark')}. "
-                f"Damaged source: {preserved}",
+                format_plural(
+                    "Recovered and validated {count} bookmark. Damaged source: {path}",
+                    "Recovered and validated {count} bookmarks. Damaged source: {path}",
+                    count, count=count, path=preserved,
+                ),
                 source,
                 preserved_source=preserved,
                 recovered_count=count,

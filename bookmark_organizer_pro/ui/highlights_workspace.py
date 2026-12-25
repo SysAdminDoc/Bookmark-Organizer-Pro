@@ -6,7 +6,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.i18n import _, collation_key, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.highlight_workspace import (
     HighlightWorkspacePage,
@@ -257,7 +257,7 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
         self._bookmark_choices = {choices[0]: None}
         bookmarks = sorted(
             self.bookmark_manager.get_all_bookmarks(),
-            key=lambda item: (str(item.title or item.url).casefold(), int(item.id or 0)),
+            key=lambda item: (collation_key(item.title or item.url), int(item.id or 0)),
         )
         for bookmark in bookmarks:
             try:

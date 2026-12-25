@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import List
 
 from bookmark_organizer_pro.ai import create_failover_client
-from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.ai_audit_log import log_summary, log_tag_suggestion
@@ -370,8 +370,9 @@ class AiEnrichmentMixin:
 
             operation.check()
             self.bookmark_manager.save_bookmarks()
-            dialog.signal_finish(format_message(
-                "Done: {count} summaries generated", count=updated,
+            dialog.signal_finish(format_plural(
+                "Done: {count} summary generated", "Done: {count} summaries generated",
+                updated, count=updated,
             ))
             self._post_to_ui(self._refresh_all)
 

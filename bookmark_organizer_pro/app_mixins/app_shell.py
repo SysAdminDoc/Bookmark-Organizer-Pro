@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from bookmark_organizer_pro.constants import APP_NAME
-from bookmark_organizer_pro.i18n import _, format_message, pgettext
+from bookmark_organizer_pro.i18n import _, collation_key, format_message, pgettext
 from bookmark_organizer_pro.services.ai_operation import (
     AIBudgetExceeded,
     AICancellationToken,
@@ -1063,7 +1063,7 @@ class AppShellMixin:
         )
         menu.add_command(label=_("All collections"), command=lambda: self._select_category(""))
         counts = self.bookmark_manager.get_category_counts()
-        active = sorted((name for name, count in counts.items() if count), key=str.lower)
+        active = sorted((name for name, count in counts.items() if count), key=collation_key)
         if active:
             menu.add_separator()
         for category in active[:20]:
@@ -1089,7 +1089,7 @@ class AppShellMixin:
                 counts[tag] = counts.get(tag, 0) + 1
         if counts:
             menu.add_separator()
-        for tag, count in sorted(counts.items(), key=lambda item: (-item[1], item[0].lower()))[:20]:
+        for tag, count in sorted(counts.items(), key=lambda item: (-item[1], collation_key(item[0])))[:20]:
             menu.add_command(
                 label=format_message('#{value_0}  ·  {value_1}', value_0=tag, value_1=count),
                 command=lambda value=tag: self._set_library_search(f"tag:{value}"),

@@ -7,10 +7,10 @@ from dataclasses import dataclass
 from tkinter import ttk
 from typing import Callable, Iterable, List, Mapping, Sequence
 
-from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 
-from .foundation import FONTS, pluralize, truncate_middle
+from .foundation import FONTS, truncate_middle
 from .tk_interactions import bind_scoped_mousewheel
 from .widgets import ModernButton, apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
@@ -55,9 +55,16 @@ def build_url_duplicate_review_groups(dupes: Mapping[str, Sequence[Bookmark]]) -
         groups.append(CleanupReviewGroup(
             key=f"url:{index}:{keep.id}",
             title=truncate_middle(canonical_url or keep.url, 90),
-            subtitle=f"{pluralize(len(extras), 'duplicate bookmark')} will be removed; earliest item is kept.",
+            subtitle=format_plural(
+                "{count} duplicate bookmark will be removed; earliest item is kept.",
+                "{count} duplicate bookmarks will be removed; earliest item is kept.",
+                len(extras), count=len(extras),
+            ),
             items=tuple(items),
-            action_label=f"Remove {pluralize(len(extras), 'duplicate')}",
+            action_label=format_plural(
+                "Remove {count} duplicate", "Remove {count} duplicates",
+                len(extras), count=len(extras),
+            ),
         ))
     return groups
 
@@ -84,9 +91,16 @@ def build_hybrid_duplicate_review_groups(report, bookmarks_by_id: Mapping[int, B
         groups.append(CleanupReviewGroup(
             key=f"hybrid:{index}:{canonical_id}",
             title=format_message('{value_0} match for #{value_1}', value_0=method.title(), value_1=canonical_id),
-            subtitle=f"Confidence {confidence:.2f}; {pluralize(len(extras), 'duplicate bookmark')} will be removed.",
+            subtitle=format_plural(
+                "Confidence {confidence}; {count} duplicate bookmark will be removed.",
+                "Confidence {confidence}; {count} duplicate bookmarks will be removed.",
+                len(extras), confidence=f"{confidence:.2f}", count=len(extras),
+            ),
             items=tuple(items),
-            action_label=f"Remove {pluralize(len(extras), 'duplicate')}",
+            action_label=format_plural(
+                "Remove {count} duplicate", "Remove {count} duplicates",
+                len(extras), count=len(extras),
+            ),
         ))
     return groups
 
@@ -111,9 +125,21 @@ def build_tag_lint_review_groups(report) -> List[CleanupReviewGroup]:
         groups.append(CleanupReviewGroup(
             key=f"tag:{index}:{canonical}",
             title=format_message("Normalize to '{value_0}'", value_0=canonical),
-            subtitle=f"{pluralize(bookmark_count, 'bookmark')} affected; {pluralize(len(variants), 'variant tag')}.",
+            subtitle="; ".join((
+                format_plural(
+                    "{count} bookmark affected", "{count} bookmarks affected",
+                    bookmark_count, count=bookmark_count,
+                ),
+                format_plural(
+                    "{count} variant tag.", "{count} variant tags.",
+                    len(variants), count=len(variants),
+                ),
+            )),
             items=items,
-            action_label=f"Merge {pluralize(len(variants), 'variant')}",
+            action_label=format_plural(
+                "Merge {count} variant", "Merge {count} variants",
+                len(variants), count=len(variants),
+            ),
         ))
     return groups
 
@@ -272,8 +298,12 @@ class CleanupReviewDialog(tk.Toplevel):
     def _selection_changed(self) -> None:
         count = len(self.selected_keys())
         self._status_var.set(
-            f"{pluralize(count, 'group')} selected. A safepoint will be created before changes."
-            if count else "Nothing selected. Choose at least one group to continue."
+            format_plural(
+                "{count} group selected. A safepoint will be created before changes.",
+                "{count} groups selected. A safepoint will be created before changes.",
+                count, count=count,
+            )
+            if count else _("Nothing selected. Choose at least one group to continue.")
         )
         enabled = bool(count and not self._apply_in_progress and not self._applied)
         self.apply_button.set_state("normal" if enabled else "disabled")
