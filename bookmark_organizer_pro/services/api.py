@@ -840,6 +840,8 @@ class BookmarkAPI:
             def _route_template(path_parts):
                 if not path_parts:
                     return "/"
+                if path_parts == ["bookmarks", "merge"]:
+                    return "/bookmarks/merge"
                 if path_parts[0] == "bookmarks" and len(path_parts) > 1:
                     return "/bookmarks/:id"
                 if path_parts[0] == "trash" and len(path_parts) > 1:
@@ -862,6 +864,7 @@ class BookmarkAPI:
                             "GET /bookmarks",
                             "GET /bookmarks/:id",
                             "POST /bookmarks",
+                            "POST /bookmarks/merge",
                             "DELETE /bookmarks/:id",
                             "GET /trash",
                             "POST /trash/:id/restore",
@@ -1234,6 +1237,73 @@ class BookmarkAPI:
                     "anchor_status": highlight.anchor_status,
                 }
 
+            def _merge_typed_details(self, bookmark_manager) -> None:
+                """Add a form's tags, notes and read-later flag to a saved row.
+
+                A save of a page that is already in the library leaves the row
+                as it was, so the extension offers this afterward. Nothing on
+                the row is replaced: tags are added, notes are appended once.
+                """
+                body = self._read_request_body(_MAX_BOOKMARK_BODY_BYTES, label="Request body")
+                if body is None:
+                    return
+                try:
+                    data = json.loads(body)
+                except json.JSONDecodeError:
+                    self._send_json({"error": "Invalid JSON"}, 400)
+                    return
+                if not isinstance(data, dict):
+                    self._send_json({"error": "JSON body must be an object"}, 400)
+                    return
+                existing = bookmark_manager.find_by_url(str(data.get('url') or '').strip())
+                if existing is None:
+                    self._send_json({"error": "Bookmark not found"}, 404)
+                    return
+                typed_tags = data.get('tags', [])
+                if isinstance(typed_tags, str):
+                    typed_tags = typed_tags.split(',')
+                elif not isinstance(typed_tags, list):
+                    typed_tags = []
+                tags = list(existing.tags or [])
+                known = {tag.casefold() for tag in tags}
+                added_tags = []
+                for tag in (str(value).strip() for value in typed_tags):
+                    if tag and tag.casefold() not in known:
+                        known.add(tag.casefold())
+                        tags.append(tag)
+                        added_tags.append(tag)
+                notes = str(data.get('notes') or '').strip()[:5000]
+                current_notes = str(existing.notes or '')
+                notes_added = bool(notes) and notes not in current_notes
+                read_later_added = (
+                    _coerce_bool(data.get('read_later')) and not existing.read_later
+                )
+                changes = {}
+                if added_tags:
+                    changes['tags'] = tags
+                if notes_added:
+                    changes['notes'] = (
+                        f"{current_notes.rstrip()}\n\n{notes}" if current_notes.strip() else notes
+                    )
+                if read_later_added:
+                    changes['read_later'] = True
+                    changes['read_later_position'] = sum(
+                        1 for bookmark in bookmark_manager.get_all_bookmarks() if bookmark.read_later
+                    )
+                updated = (
+                    bookmark_manager.update_bookmark(existing.id, **changes)
+                    if changes else existing
+                )
+                if updated is None:
+                    self._send_json({"error": "Bookmark not found"}, 404)
+                    return
+                self._send_json({
+                    **asdict(updated),
+                    "added_tags": added_tags,
+                    "notes_added": notes_added,
+                    "read_later_added": read_later_added,
+                })
+
             @_answers_failures
             def do_POST(self):
                 path_parts, _ = self._parse_path()
@@ -1274,6 +1344,10 @@ class BookmarkAPI:
                     return
 
                 if not self._check_browser_origin(discard_body=True, mutating=True):
+                    return
+
+                if path_parts == ['bookmarks', 'merge']:
+                    self._merge_typed_details(bookmark_manager)
                     return
 
                 if (

@@ -149,13 +149,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: A Settings switch, "Accept saves from the browser", runs the API inside the desktop process on the shared manager. With it on, an extension save appears in the open window with no terminal. A status line shows running, stopped or port in use. The switch is off by default and its state persists.
   Complexity: M
 
-- [ ] P1: R-224: Report every extension save outcome
-  Why: A right-click save can fail with no sign at all, a queued save silently loses its page copy, and a duplicate discards the notes and tags the user just typed under a success message.
-  Evidence: `browser-extension/background.js:108`, `:111` and `:132` return `not_configured`, `unsupported_url` or `failed`, and the click handler only refreshes the queue badge (`:158-163`). "Save link" stores the tab's title for the linked URL (`:149-150`). `normalizePendingSave` (`shared.js:694`) omits `browser_snapshot`. A failed page capture is reported as an API failure (`popup.js:156`, `sidepanel.js:417`). On 409 the typed notes, tags and read-later flag are dropped (`popup.js:186`, `sidepanel.js:448`).
-  Touches: `browser-extension/background.js`, `shared.js`, `popup.js`, `sidepanel.js`, `services/api.py`, `tests/test_browser_extension.py`
-  Acceptance: Each context-menu outcome changes the action badge or title, and an unpaired browser opens Options. A saved link never carries the tab's title. A save whose page copy fails is stored without the copy and says so. On 409 the popup offers to add the typed tags and notes to the existing bookmark. One test per case checks the stored record and the message.
-  Complexity: M
-
 - [ ] P1: R-226: Make purge safe and keep the window responsive
   Why: Emptying Trash freezes every screen that reads the library, can leave rows whose files are already gone, and keeps a full-library archive each time with nothing pruning them.
   Evidence: `bookmark_organizer_pro/managers/bookmarks.py:1197` holds the manager lock while the bundle is built and verified (`:1281`). Files are unlinked at `:1332` before the record save at `:1350`. One artifact path outside the data folder makes `_owned_artifact_paths` (`:1178`) raise and blocks "Purge all". Nothing prunes `backups/trash/trash_purge_*.zip`.

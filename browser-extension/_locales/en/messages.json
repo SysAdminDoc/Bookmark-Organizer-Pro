@@ -210,6 +210,38 @@
   "alreadyInLibrary": {
     "message": "Already in your library."
   },
+  "alreadyInLibraryDetailsNotAdded": {
+    "message": "Already in your library. Your tags and notes were not added to it."
+  },
+  "addDetailsToSaved": {
+    "message": "Add them to the saved bookmark"
+  },
+  "detailsAddedToSaved": {
+    "message": "Added your tags and notes to the saved bookmark."
+  },
+  "detailsAlreadyOnSaved": {
+    "message": "The saved bookmark already has these tags and notes."
+  },
+  "savedBookmarkGone": {
+    "message": "That bookmark is no longer in your library. Save the page again."
+  },
+  "detailsNotAdded": {
+    "message": "The saved bookmark could not be updated ($STATUS$).",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "offlineCopyFailed": {
+    "message": "The page did not allow an offline copy, so none was kept."
+  },
+  "offlineCopyNotQueued": {
+    "message": "The offline copy cannot wait in the journal, so this save goes through without it."
+  },
+  "pairBeforeSaving": {
+    "message": "This browser is not paired with the app yet. Pair it in Options, then save again."
+  },
   "saveSelectionAsHighlight": {
     "message": "Save the selected text as a highlight"
   },

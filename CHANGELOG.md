@@ -150,6 +150,16 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   now goes through the same sanitizer as extension captures and opens under a
   policy that blocks scripts and network access. Copies saved earlier are
   sanitized the first time you open them.
+- A save from the right-click menu always shows its result on the toolbar button
+  now. A check mark means it's saved. A red ! means it failed, and hovering over
+  the button says why. With no token, or a browser the app hasn't paired yet,
+  Options opens. A saved link is titled with its own address instead of the
+  title of the page it sat on. When a page won't allow an offline copy, the
+  popup and side panel save the bookmark without one and tell you, where they
+  used to claim the app couldn't be reached. A save that has to wait in the
+  retry journal says its offline copy won't come along. And when the page is
+  already in your library, you get a button that adds the tags, notes and Read
+  Later you typed to the saved bookmark instead of quietly dropping them.
 - On a display scaled to 125% or more, the app name in the top left isn't cut
   off at both ends anymore, and the line under it shows in full. The settings
   button at the bottom of the sidebar used to vanish at that size too. It stays

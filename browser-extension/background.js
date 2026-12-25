@@ -162,12 +162,84 @@ async function quickSave(url, title, notes, source = "context_menu", highlight =
   // Every capture surface reports the same three outcomes. Returning a bare
   // boolean here meant a context-menu save that was queued, or refused because
   // the queue was full, looked exactly like a failure that had been recorded.
-  if (saved) return { outcome: "saved", saved: true, queued: false, dropped: false };
+  if (saved) {
+    const existing = result.status === 409 || Boolean(result.body?.attached_to_existing);
+    return { outcome: "saved", saved: true, queued: false, dropped: false, existing };
+  }
   if (result.queued) return { outcome: "queued", saved: false, queued: true, dropped: false };
   if (result.dropped) {
     return { outcome: "dropped", saved: false, queued: false, dropped: true, message: result.message };
   }
-  return { outcome: "failed", saved: false, queued: false, dropped: false };
+  // The API refuses an Origin it has not paired, and pairing happens in Options.
+  if (result.status === 403) {
+    return { outcome: "unpaired", saved: false, queued: false, dropped: false, status: 403 };
+  }
+  return { outcome: "failed", saved: false, queued: false, dropped: false, status: result.status };
+}
+
+const OUTCOME_FLASH_MS = 5000;
+
+async function openOptions() {
+  try {
+    await api.runtime.openOptionsPage();
+  } catch { /* the badge still names the fix */ }
+}
+
+// A short-lived badge for an outcome that needs nothing more from the user.
+async function flashOutcome(text, color, message) {
+  const action = actionApi();
+  if (!action) return;
+  try {
+    if (action.setBadgeText) await action.setBadgeText({ text });
+    if (action.setBadgeBackgroundColor) await action.setBadgeBackgroundColor({ color });
+    if (action.setTitle) await action.setTitle({ title: `Bookmark Organizer Pro: ${message}` });
+  } catch { return; }
+  // The waiting count, or an alert that still stands, comes back afterward.
+  setTimeout(() => { refreshPendingBadge().catch(() => {}); }, OUTCOME_FLASH_MS);
+}
+
+// A badge that stays until a save succeeds or Options holds a working token.
+async function raiseSaveAlert(kind, message, url) {
+  try {
+    await setPendingAlert({
+      schema: "bookmark-organizer-pro/pending-alert",
+      kind,
+      message,
+      url,
+      at: new Date().toISOString()
+    });
+    await refreshPendingBadge();
+  } catch {
+    await flashOutcome("!", "#b42318", message);
+  }
+}
+
+// A context-menu save has no panel to report into, so the toolbar button is
+// the only place its outcome can land, whichever outcome it is.
+async function reportQuickSave(result, url) {
+  if (result.outcome === "saved") {
+    return flashOutcome("\u2713", "#15803d", result.existing
+      ? extensionMessage("alreadyInLibrary", [], "Already in your library.")
+      : extensionMessage("savedToLibrary", [], "Saved to your library."));
+  }
+  if (result.outcome === "unsupported_url") {
+    return flashOutcome("\u00d7", "#6b7280", extensionMessage(
+      "openWebPage", [], "Open an HTTP or HTTPS page before saving."
+    ));
+  }
+  if (result.outcome === "not_configured" || result.outcome === "unpaired") {
+    await raiseSaveAlert("setup", result.outcome === "unpaired"
+      ? extensionMessage("pairBeforeSaving", [], "This browser is not paired with the app yet. Pair it in Options, then save again.")
+      : extensionMessage("addTokenBeforeSaving", [], "Add the local API token in Options before saving."), url);
+    return openOptions();
+  }
+  if (result.outcome === "failed") {
+    return raiseSaveAlert("failed", extensionMessage(
+      "saveFailed", [String(result.status)], `Save failed (${result.status}).`
+    ), url);
+  }
+  // A queued save shows the waiting count, and a refused one its alert.
+  return refreshPendingBadge();
 }
 
 api.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -188,17 +260,19 @@ api.contextMenus.onClicked.addListener(async (info, tab) => {
   const pageUrl = info.pageUrl || (tab && tab.url) || "";
   // A passage belongs to the page it was read on, even when the click landed
   // on a link inside it.
-  const url = isSelection ? pageUrl : info.linkUrl || pageUrl;
-  const title = tab && tab.title || url;
+  const savingLink = !isSelection && Boolean(info.linkUrl);
+  const url = savingLink ? info.linkUrl : pageUrl;
+  // The tab's title names the page the link sits on, not the link. Firefox
+  // passes the link's own text; Chromium passes nothing, so the address stands in.
+  const title = savingLink ? String(info.linkText || "").trim() || url : tab && tab.title || url;
   const highlight = isSelection
     ? await captureSelection(tab && tab.id, { frameId: info.frameId, fallbackText: info.selectionText })
     : null;
 
   const source = isSelection ? "selection" : "context_menu";
   const result = await quickSave(url, title, "", source, highlight);
-  // A context-menu save has no panel to report into, so the badge is the only
-  // place the outcome can land. Ignoring it was how a queued or refused capture
-  // became invisible.
-  await refreshPendingBadge();
+  // Ignoring the outcome was how a failed, queued or refused capture became
+  // invisible.
+  await reportQuickSave(result, url);
   return result;
 });

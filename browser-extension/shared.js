@@ -176,6 +176,32 @@ async function saveBookmarkPayload(
   }
 }
 
+// What the form held beyond the page itself, or null when nothing was typed.
+// A save that finds the page already saved keeps that row as it was, so these
+// are what the user would lose without an offer to add them.
+function typedDetailsFor(payload) {
+  const tags = uniqueTagValues(payload.tags || []);
+  const notes = String(payload.notes || "").trim();
+  if (!tags.length && !notes && !payload.read_later) return null;
+  return { url: payload.url, tags, notes, read_later: Boolean(payload.read_later) };
+}
+
+async function mergeBookmarkDetails(details, config) {
+  const response = await fetch(`${baseUrl(config)}/bookmarks/merge`, {
+    method: "POST",
+    headers: authHeaders(config),
+    body: JSON.stringify({
+      url: details.url,
+      tags: details.tags || [],
+      notes: details.notes || "",
+      read_later: Boolean(details.read_later)
+    })
+  });
+  let body = {};
+  try { body = await response.json(); } catch { /* response body is optional */ }
+  return { status: response.status, body };
+}
+
 // Runs inside the page, so it cannot use anything else in this file.
 function captureSelectionInDocument(contextChars, maxChars) {
   const selection = window.getSelection();
@@ -940,10 +966,10 @@ async function flagRejectedToken(url) {
 
 async function clearRejectedTokenAlert() {
   // A pairing that just succeeded proved the new token, so the warning about
-  // the old one is stale. Anything else on the badge still stands.
+  // the old one, or about having none, is stale. Anything else still stands.
   try {
     const alert = await getPendingAlert();
-    if (alert?.kind !== "token") return;
+    if (alert?.kind !== "token" && alert?.kind !== "setup") return;
     await clearPendingAlert();
     await refreshPendingBadge();
   } catch { /* the next successful save clears it instead */ }

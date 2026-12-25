@@ -2,7 +2,7 @@
           baseUrl, authHeaders, isSaveableUrl, loadCategories, saveBookmarkPayload, captureSanitizedPage,
           getPendingSaves, retryPendingSaves, clearPendingSaves, getClearedPendingSaves,
           restoreClearedPendingSaves, renderPendingSaves, exportPendingSaves, loadTagsForInput,
-          normalizeTagInput, onPendingSavesChanged */
+          normalizeTagInput, onPendingSavesChanged, typedDetailsFor, mergeBookmarkDetails */
 
 const RECENT_PAGE_SIZE = 30;
 const SEARCH_PAGE_SIZE = 30;
@@ -14,6 +14,7 @@ let searchRequestId = 0;
 let searchOffset = 0;
 let searchQuery = "";
 let searchLoading = false;
+let pendingMerge = null;
 
 class ApiResponseError extends Error {
   constructor(status) {
@@ -409,25 +410,34 @@ async function saveBookmark() {
     read_later: document.getElementById("addReadLater").checked
   };
 
+  offerMerge(null);
   try {
     saveBtn.disabled = true;
     saveBtn.textContent = extensionMessage("saving", [], "Saving...");
+    let copy = "";
     if (document.getElementById("addCaptureSnapshot").checked) {
       setAddStatus(extensionMessage("sanitizingPage", [], "Sanitizing this page before upload..."), "info");
-      const tabs = await queryTabs({ active: true, currentWindow: true });
-      if (!tabs[0] || tabs[0].url !== url) throw new Error("The active page changed before capture.");
-      payload.browser_snapshot = await captureSanitizedPage(tabs[0].id);
+      try {
+        const tabs = await queryTabs({ active: true, currentWindow: true });
+        if (!tabs[0] || tabs[0].url !== url) throw new Error("The active page changed before capture.");
+        payload.browser_snapshot = await captureSanitizedPage(tabs[0].id);
+      } catch {
+        // The bookmark matters more than its copy, so it is saved without one.
+        copy = "failed";
+      }
     }
     const result = await saveBookmarkPayload(payload, config, { source: "side_panel" });
+    // The journal keeps no page copies, so a queued save goes without its copy.
+    if (result.queued && payload.browser_snapshot) copy = "not_queued";
     if (result.status === 401) {
       // Checked before the queue outcome: retrying cannot fix a replaced token,
       // so naming the token matters more than naming the journal.
-      setAddStatus(result.queued
+      setAddStatus(withCopyNote(result.queued
         ? extensionMessage("tokenRejectedSaveKept", [], "The API token was rejected. This save is kept in the retry journal. Paste the current token in Options, then retry.")
-        : extensionMessage("invalidToken", [], "Invalid API token. Check Options."), "error");
+        : extensionMessage("invalidToken", [], "Invalid API token. Check Options."), copy), "error");
       await refreshPendingPanel();
     } else if (result.queued) {
-      setAddStatus(extensionMessage("queuedSave", [], "API unavailable. Save added to the retry journal."), "warning");
+      setAddStatus(withCopyNote(extensionMessage("queuedSave", [], "API unavailable. Save added to the retry journal."), copy), "warning");
       await refreshPendingPanel();
     } else if (result.dropped) {
       // The queue refused it. Reporting the transport status here would say
@@ -441,14 +451,21 @@ async function saveBookmark() {
       // must not be reported as though this form's fields were saved.
       const attached = result.body && result.body.attached_to_existing;
       const preserved = result.body && result.body.browser_snapshot;
-      setAddStatus(attached
+      setAddStatus(withCopyNote(attached
         ? extensionMessage("offlineCopyAddedToExisting", [], "Already in your library. Offline copy added; the saved details were kept.")
         : preserved
           ? extensionMessage("savedWithOfflineCopy", [], "Saved with a sanitized offline copy. No cookies were sent.")
-          : extensionMessage("savedToLibrary", [], "Saved to your library."), "success");
+          : extensionMessage("savedToLibrary", [], "Saved to your library."), copy), copy ? "warning" : "success");
+      offerMerge(attached ? typedDetailsFor(payload) : null);
       loadRecent();
     } else if (result.status === 409) {
-      setAddStatus(extensionMessage("alreadyInLibrary", [], "Already in your library."), "success");
+      // The row stays as it was, so what was typed here would be lost unless
+      // the user chooses to add it.
+      const typed = typedDetailsFor(payload);
+      setAddStatus(withCopyNote(typed
+        ? extensionMessage("alreadyInLibraryDetailsNotAdded", [], "Already in your library. Your tags and notes were not added to it.")
+        : extensionMessage("alreadyInLibrary", [], "Already in your library."), copy), "success");
+      offerMerge(typed);
     } else {
       setAddStatus(extensionMessage("saveFailed", [String(result.status)], `Save failed (${result.status}).`), "error");
     }
@@ -464,6 +481,52 @@ function setAddStatus(message, tone) {
   const el = document.getElementById("addStatus");
   el.textContent = message;
   el.dataset.tone = tone || "info";
+}
+
+// Says what became of an offline copy that was asked for.
+function withCopyNote(message, copy) {
+  if (copy === "failed") {
+    return `${message} ${extensionMessage("offlineCopyFailed", [], "The page did not allow an offline copy, so none was kept.")}`;
+  }
+  if (copy === "not_queued") {
+    return `${message} ${extensionMessage("offlineCopyNotQueued", [], "The offline copy cannot wait in the journal, so this save goes through without it.")}`;
+  }
+  return message;
+}
+
+// Shows or hides the offer to add the typed details to the bookmark already saved.
+function offerMerge(details) {
+  pendingMerge = details;
+  document.getElementById("addMergeDetails").hidden = !details;
+}
+
+async function mergeIntoExisting() {
+  const details = pendingMerge;
+  if (!details) return;
+  const button = document.getElementById("addMergeDetails");
+  button.disabled = true;
+  try {
+    const result = await mergeBookmarkDetails(details, await getConfig());
+    if (isSavedStatus(result.status)) {
+      offerMerge(null);
+      const changed = result.body && (
+        (result.body.added_tags || []).length || result.body.notes_added || result.body.read_later_added
+      );
+      setAddStatus(changed
+        ? extensionMessage("detailsAddedToSaved", [], "Added your tags and notes to the saved bookmark.")
+        : extensionMessage("detailsAlreadyOnSaved", [], "The saved bookmark already has these tags and notes."), "success");
+      loadRecent();
+    } else if (result.status === 404) {
+      offerMerge(null);
+      setAddStatus(extensionMessage("savedBookmarkGone", [], "That bookmark is no longer in your library. Save the page again."), "error");
+    } else {
+      setAddStatus(extensionMessage("detailsNotAdded", [String(result.status)], `The saved bookmark could not be updated (${result.status}).`), "error");
+    }
+  } catch {
+    setAddStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. Start the app or run: bop api-server"), "error");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function importReadingList() {
@@ -601,6 +664,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("addSaveBtn").addEventListener("click", saveBookmark);
+  document.getElementById("addMergeDetails").addEventListener("click", () => {
+    mergeIntoExisting().catch(() => setAddStatus(extensionMessage("saveFailedGeneric", [], "Save failed."), "error"));
+  });
   document.getElementById("importReadingListBtn").addEventListener("click", importReadingList);
   document.getElementById("openOptions").addEventListener("click", () => {
     openOptionsPage().catch(() => {

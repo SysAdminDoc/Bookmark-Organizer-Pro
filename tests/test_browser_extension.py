@@ -1925,6 +1925,56 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
         )
         self.assertIn("offlineCopyAddedToExisting", messages)
 
+    def test_typed_details_merge_into_the_saved_row_without_replacing_it(self):
+        """A 409 leaves the row as it was, and the merge route adds what was typed."""
+        import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = self._make_manager(tmp)
+            api = main.BookmarkAPI(
+                manager,
+                port=0,
+                extension_origins_file=Path(tmp) / "approved-origins.json",
+            )
+            try:
+                api.start()
+                token = self._api_token()
+                base_url = f"http://127.0.0.1:{api.port}"
+                url = "https://merge.example.com/page"
+                status, body = self._post_json(
+                    base_url,
+                    {"url": url, "title": "Original", "tags": ["keep"], "notes": "First note"},
+                    token,
+                )
+                self.assertEqual(status, 201, body)
+                status, body = self._post_json(base_url, {"url": url, "tags": ["new"]}, token)
+                self.assertEqual(status, 409, body)
+
+                typed = {"url": url, "tags": "Keep, new", "notes": "Typed", "read_later": True}
+                status, body = self._post_json(base_url, typed, token, path="/bookmarks/merge")
+                self.assertEqual(status, 200, body)
+                self.assertEqual(
+                    (body["added_tags"], body["notes_added"], body["read_later_added"]),
+                    (["new"], True, True),
+                )
+                stored = manager.find_by_url(url)
+                self.assertEqual(stored.title, "Original")
+                self.assertEqual(stored.tags, ["keep", "new"])
+                self.assertEqual(stored.notes, "First note\n\nTyped")
+                self.assertTrue(stored.read_later)
+
+                # The same details sent again change nothing.
+                status, body = self._post_json(base_url, typed, token, path="/bookmarks/merge")
+                self.assertEqual((status, body["added_tags"], body["notes_added"]), (200, [], False))
+                self.assertEqual(manager.find_by_url(url).notes, "First note\n\nTyped")
+
+                status, _ = self._post_json(
+                    base_url, {"url": "https://missing.example.com/"}, token, path="/bookmarks/merge"
+                )
+                self.assertEqual(status, 404)
+            finally:
+                api.stop()
+
     def test_authenticated_browser_snapshot_is_sanitized_and_stored(self):
         import main
 
@@ -2586,4 +2636,245 @@ vm.runInContext(`(async () => {
         )
         self.assertEqual(result["before"], result["after"])
         self.assertTrue(result["snapshotGone"])
+
+
+class TestEverySaveOutcomeIsReported(unittest.TestCase):
+    """R-224: no save ends without telling the user what happened to it."""
+
+    CONTEXT_MENU_HARNESS = r"""
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const folder = path.dirname(process.argv[1]);
+const state = {};
+const badge = { text: "", title: "" };
+const posted = [];
+let token = "t";
+let optionsOpened = 0;
+let answer = null;
+let clicked;
+const chrome = {
+  storage: { local: {
+    async get(keys) {
+      return JSON.parse(JSON.stringify(Object.fromEntries(
+        Object.entries(keys).map(([key, fallback]) => [key, key in state ? state[key] : fallback])
+      )));
+    },
+    async set(values) { Object.assign(state, JSON.parse(JSON.stringify(values))); },
+    async remove(_keys) {}
+  } },
+  action: {
+    async setBadgeText({ text }) { badge.text = text; },
+    async setBadgeBackgroundColor(_details) {},
+    async setTitle({ title }) { badge.title = title; }
+  },
+  runtime: {
+    getURL: name => name,
+    sendMessage: async (_message) => ({}),
+    openOptionsPage: async () => { optionsOpened += 1; },
+    onInstalled: { addListener() {} },
+    onMessage: { addListener() {} }
+  },
+  contextMenus: { create() {}, onClicked: { addListener(listener) { clicked = listener; } } }
+};
+const context = vm.createContext({
+  chrome, console, setTimeout: () => 0,
+  fetch: async (_url, request) => { posted.push(JSON.parse(request.body)); return answer(); },
+  CredentialVault: { getToken: async () => token }
+});
+context.importScripts = (...names) => names.filter(name => name !== "credential-vault.js")
+  .forEach(name => vm.runInContext(fs.readFileSync(path.join(folder, name), "utf8"), context));
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
+
+const tab = { id: 1, url: "https://example.com/article", title: "The article" };
+const reply = status => async () => ({ status, json: async () => ({}) });
+const results = {};
+async function run(name, info, respond, tokenValue = "t") {
+  token = tokenValue;
+  optionsOpened = 0;
+  posted.length = 0;
+  answer = respond;
+  const outcome = await clicked({ menuItemId: "save-to-bop", pageUrl: tab.url, ...info }, tab);
+  results[name] = {
+    outcome: outcome.outcome, badge: { ...badge }, optionsOpened,
+    posted: posted.map(item => ({ url: item.url, title: item.title })),
+    alert: state.pendingSavesAlert ? state.pendingSavesAlert.kind : null
+  };
+}
+(async () => {
+  await run("link", { linkUrl: "https://other.example/linked" }, reply(201));
+  await run("namedLink", { linkUrl: "https://other.example/named", linkText: " Named link " }, reply(201));
+  await run("existing", {}, reply(409));
+  await run("unsupported", { pageUrl: "chrome://extensions/" }, reply(201));
+  await run("failed", {}, reply(422));
+  await run("unpaired", {}, reply(403));
+  await run("unconfigured", {}, reply(201), "");
+  await run("queued", {}, async () => { throw new Error("offline"); });
+  process.stdout.write(JSON.stringify(results));
+})().catch(error => { console.error(error.stack); process.exit(1); });
+"""
+
+    SURFACE_HARNESS = r"""
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const folder = process.argv[1];
+const surface = process.argv[2];
+const elements = {};
+function element(id) {
+  if (!elements[id]) {
+    elements[id] = {
+      id, value: "", checked: false, hidden: false, disabled: false, textContent: "", innerHTML: "",
+      dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      addEventListener() {}, setAttribute() {}, appendChild() {}, querySelectorAll: () => []
+    };
+  }
+  return elements[id];
+}
+let created = 0;
+const document = {
+  getElementById: element,
+  createElement: () => element(`created-${created++}`),
+  querySelectorAll: () => [],
+  addEventListener() {}
+};
+const tab = { id: 1, url: "https://example.com/article", title: "The article" };
+const requests = [];
+let respond = null;
+const chrome = {
+  storage: { local: { async get(keys) { return { ...keys }; }, async set(_values) {} }, onChanged: { addListener() {} } },
+  runtime: {
+    getURL: name => name,
+    sendMessage: async (_message) => ({ ok: true, config: { apiPort: 8765, apiToken: "t" } })
+  },
+  tabs: { query: async (_info) => [tab] },
+  scripting: { executeScript: async (_details) => { throw new Error("Cannot access contents of the page"); } }
+};
+const fetch = async (url, request = {}) => {
+  const entry = { path: new URL(url).pathname, body: request.body ? JSON.parse(request.body) : null };
+  requests.push(entry);
+  const { status, body } = respond(entry);
+  return { status, ok: status < 400, json: async () => body };
+};
+const context = vm.createContext({ chrome, console, document, fetch, URL, setTimeout: () => 0, clearTimeout() {} });
+for (const file of ["i18n.js", "shared.js", surface]) {
+  vm.runInContext(fs.readFileSync(path.join(folder, file), "utf8"), context);
+}
+const run = code => vm.runInContext(`(async () => { ${code} })()`, context);
+const popup = surface === "popup.js";
+const ids = popup
+  ? { tags: "tags", notes: "notes", later: "readLater", copy: "captureSnapshot", status: "status", merge: "mergeDetails" }
+  : { tags: "addTags", notes: "addNotes", later: "addReadLater", copy: "addCaptureSnapshot", status: "addStatus", merge: "addMergeDetails" };
+(async () => {
+  if (popup) await run(`activeTab = ${JSON.stringify(tab)};`);
+  else Object.assign(element("addPageTitle").dataset, { url: tab.url, tabTitle: tab.title, tabId: "1" });
+  element(ids.tags).value = "alpha, beta";
+  element(ids.notes).value = "Mine";
+  element(ids.later).checked = true;
+  element(ids.copy).checked = true;
+
+  respond = () => ({ status: 201, body: {} });
+  await run("await saveBookmark();");
+  const copyFailed = {
+    posted: requests.find(item => item.path === "/bookmarks").body,
+    status: element(ids.status).textContent,
+    offered: !element(ids.merge).hidden
+  };
+
+  element(ids.copy).checked = false;
+  respond = item => item.path === "/bookmarks" && item.body
+    ? { status: 409, body: { error: "Bookmark already exists" } }
+    : { status: 200, body: {} };
+  await run("await saveBookmark();");
+  const duplicate = { status: element(ids.status).textContent, offered: !element(ids.merge).hidden };
+
+  requests.length = 0;
+  respond = item => item.path === "/bookmarks/merge"
+    ? { status: 200, body: { added_tags: ["alpha"], notes_added: true, read_later_added: true } }
+    : { status: 200, body: {} };
+  await run("await mergeIntoExisting();");
+  const merged = {
+    request: requests.find(item => item.path === "/bookmarks/merge").body,
+    status: element(ids.status).textContent,
+    offered: !element(ids.merge).hidden
+  };
+  process.stdout.write(JSON.stringify({ copyFailed, duplicate, merged }));
+})().catch(error => { console.error(error.stack); process.exit(1); });
+"""
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the extension service-worker harness")
+    def test_each_context_menu_outcome_reaches_the_toolbar_button(self):
+        completed = subprocess.run(
+            ["node", "-e", self.CONTEXT_MENU_HARNESS, str(EXT_DIR / "background.js")],
+            capture_output=True, text=True, encoding="utf-8", check=False, timeout=20,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        results = json.loads(completed.stdout)
+
+        link = results["link"]
+        self.assertEqual((link["outcome"], link["badge"]["text"]), ("saved", "\u2713"))
+        self.assertIn("Saved to your library", link["badge"]["title"])
+        # The tab's title names the page the link sits on, never the link.
+        self.assertEqual(
+            link["posted"], [{"url": "https://other.example/linked", "title": "https://other.example/linked"}]
+        )
+        self.assertEqual(results["namedLink"]["posted"][0]["title"], "Named link")
+
+        self.assertEqual(results["existing"]["badge"]["text"], "\u2713")
+        self.assertIn("Already in your library", results["existing"]["badge"]["title"])
+
+        unsupported = results["unsupported"]
+        self.assertEqual((unsupported["badge"]["text"], unsupported["posted"]), ("\u00d7", []))
+        self.assertIn("HTTP or HTTPS", unsupported["badge"]["title"])
+
+        failed = results["failed"]
+        self.assertEqual((failed["badge"]["text"], failed["alert"]), ("!", "failed"))
+        self.assertIn("Save failed (422)", failed["badge"]["title"])
+
+        unpaired = results["unpaired"]
+        self.assertEqual((unpaired["optionsOpened"], unpaired["alert"]), (1, "setup"))
+        self.assertIn("Pair it in Options", unpaired["badge"]["title"])
+
+        unconfigured = results["unconfigured"]
+        self.assertEqual((unconfigured["optionsOpened"], unconfigured["posted"]), (1, []))
+        self.assertEqual(unconfigured["badge"]["text"], "!")
+        self.assertIn("API token in Options", unconfigured["badge"]["title"])
+
+        queued = results["queued"]
+        self.assertEqual((queued["outcome"], queued["badge"]["text"], queued["alert"]), ("queued", "1", None))
+        self.assertIn("waiting to retry", queued["badge"]["title"])
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the extension surface harness")
+    def test_a_failed_page_copy_still_saves_and_a_duplicate_offers_the_typed_details(self):
+        for surface in ("popup.js", "sidepanel.js"):
+            with self.subTest(surface=surface):
+                completed = subprocess.run(
+                    ["node", "-e", self.SURFACE_HARNESS, str(EXT_DIR), surface],
+                    capture_output=True, text=True, encoding="utf-8", check=False, timeout=20,
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                result = json.loads(completed.stdout)
+
+                copy_failed = result["copyFailed"]
+                self.assertNotIn("browser_snapshot", copy_failed["posted"])
+                self.assertEqual(copy_failed["posted"]["url"], "https://example.com/article")
+                self.assertIn("Saved to your library", copy_failed["status"])
+                self.assertIn("did not allow an offline copy", copy_failed["status"])
+                self.assertFalse(copy_failed["offered"])
+
+                self.assertIn("tags and notes were not added", result["duplicate"]["status"])
+                self.assertTrue(result["duplicate"]["offered"])
+
+                merged = result["merged"]
+                self.assertEqual(
+                    merged["request"],
+                    {
+                        "url": "https://example.com/article",
+                        "tags": ["alpha", "beta"],
+                        "notes": "Mine",
+                        "read_later": True,
+                    },
+                )
+                self.assertIn("Added your tags and notes", merged["status"])
+                self.assertFalse(merged["offered"])
 

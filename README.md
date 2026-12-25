@@ -483,6 +483,13 @@ The popup and side panel show each pending title, source, time, and failure
 reason. A save that fails again stays in the queue, you can export the queue as
 JSON, and **Clear** can be undone from the same panel.
 
+A save from the right-click menu shows how it went on the toolbar button. You
+get a check mark when it's saved, or a red ! when it isn't, and hovering over
+the button tells you why. If the page is already in your library, the popup and
+side panel offer to add the tags, notes and Read Later you typed to the saved
+bookmark. Nothing on it gets replaced. Scripts can do the same with
+`POST /bookmarks/merge`.
+
 The popup and side panel can optionally save a sanitized offline copy of the
 active signed-in page. Capture removes scripts, forms, event handlers, remote
 assets, cookies, and storage client-side; the authenticated API enforces an
