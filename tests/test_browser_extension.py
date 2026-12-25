@@ -3102,6 +3102,132 @@ const names = id => element(id).children.map(option => option.value);
         self.assertEqual(offline["firstRun"], bundled)
 
 
+class TestAddressBarSearch(unittest.TestCase):
+    """R-246: "bop" and a query in the address bar searches the library."""
+
+    OMNIBOX_HARNESS = r"""
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const folder = path.dirname(process.argv[1]);
+const firefox = process.argv[2] === "firefox";
+const state = {};
+const listeners = {};
+const defaults = [];
+const opened = [];
+const requests = [];
+let answer = null;
+const chrome = {
+  storage: { local: {
+    async get(keys) {
+      return JSON.parse(JSON.stringify(Object.fromEntries(
+        Object.entries(keys).map(([key, fallback]) => [key, key in state ? state[key] : fallback])
+      )));
+    },
+    async set(values) { Object.assign(state, JSON.parse(JSON.stringify(values))); },
+    async remove(_keys) {}
+  } },
+  action: { async setBadgeText(_details) {}, async setBadgeBackgroundColor(_details) {}, async setTitle(_details) {} },
+  runtime: {
+    getURL: name => `${firefox ? "moz-extension" : "chrome-extension"}://abc/${name}`,
+    sendMessage: async (_message) => ({}),
+    openOptionsPage: async () => {},
+    onInstalled: { addListener() {} },
+    onMessage: { addListener() {} }
+  },
+  contextMenus: { create() {}, onClicked: { addListener() {} } },
+  tabs: {
+    async update(details) { opened.push({ how: "update", ...details }); },
+    async create(details) { opened.push({ how: "create", ...details }); }
+  },
+  omnibox: {
+    setDefaultSuggestion(details) { defaults.push(details.description); },
+    onInputStarted: { addListener(listener) { listeners.started = listener; } },
+    onInputChanged: { addListener(listener) { listeners.changed = listener; } },
+    onInputEntered: { addListener(listener) { listeners.entered = listener; } }
+  }
+};
+const context = vm.createContext({
+  chrome, console, setTimeout: () => 0,
+  fetch: async (url, _request) => { requests.push(url); return answer(); },
+  CredentialVault: { getToken: async () => "t" }
+});
+context.importScripts = (...names) => names.filter(name => name !== "credential-vault.js")
+  .forEach(name => vm.runInContext(fs.readFileSync(path.join(folder, name), "utf8"), context));
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const suggestions = text => new Promise(resolve => listeners.changed(text, rows => resolve([...rows])));
+const reply = (status, body) => async () => ({ status, ok: status < 400, json: async () => body });
+const hits = [
+  { title: "Rust <Book> & more", url: "https://doc.rust-lang.org/book/" },
+  { title: "Not a web page", url: "javascript:alert(1)" },
+  { title: "Rust by Example", url: "https://doc.rust-lang.org/rust-by-example/" }
+];
+(async () => {
+  listeners.started();
+  const ready = defaults[defaults.length - 1];
+  answer = reply(200, { count: 3, results: hits });
+  const rows = await suggestions("  rust book ");
+  const found = { request: requests[requests.length - 1], first: defaults[defaults.length - 1], rows };
+  listeners.entered("rust book", "currentTab");
+  await settle();
+  listeners.entered("https://doc.rust-lang.org/rust-by-example/", "newBackgroundTab");
+  await settle();
+
+  answer = async () => { throw new TypeError("Failed to fetch"); };
+  const offlineRows = await suggestions("rust");
+  const offline = { first: defaults[defaults.length - 1], rows: offlineRows };
+  answer = reply(400, { error: "Invalid search query", diagnostics: [{ column: 5, message: "Unclosed quote" }] });
+  await suggestions('tag:"x');
+  const invalid = defaults[defaults.length - 1];
+  process.stdout.write(JSON.stringify({ ready, found, opened, offline, invalid }));
+})().catch(error => { console.error(error.stack); process.exit(1); });
+"""
+
+    def _run(self, browser):
+        completed = subprocess.run(
+            ["node", "-e", self.OMNIBOX_HARNESS, str(EXT_DIR / "background.js"), browser],
+            capture_output=True, text=True, encoding="utf-8", check=False, timeout=20,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        return json.loads(completed.stdout)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the extension service-worker harness")
+    def test_the_keyword_lists_matches_opens_the_choice_and_names_an_unreachable_api(self):
+        for name in ("manifest.json", "manifest.firefox.json"):
+            manifest = json.loads((EXT_DIR / name).read_text(encoding="utf-8"))
+            self.assertEqual(manifest.get("omnibox"), {"keyword": "bop"}, name)
+
+        chromium = self._run("chromium")
+        self.assertEqual(chromium["ready"], "Enter a query to search bookmarks.")
+        found = chromium["found"]
+        self.assertEqual(found["request"], "http://127.0.0.1:8765/search?q=rust%20book&limit=6")
+        # Chromium parses the row as XML, so the title is escaped.
+        self.assertEqual(found["first"], "Open Rust &lt;Book&gt; &amp; more")
+        # The first row is the best match. The list holds the rest, web pages only.
+        self.assertEqual(found["rows"], [{
+            "content": "https://doc.rust-lang.org/rust-by-example/",
+            "description": "Rust by Example <url>https://doc.rust-lang.org/rust-by-example/</url>",
+        }])
+        self.assertEqual(chromium["opened"], [
+            {"how": "update", "url": "https://doc.rust-lang.org/book/"},
+            {"how": "create", "url": "https://doc.rust-lang.org/rust-by-example/", "active": False},
+        ])
+        self.assertIn("Cannot reach the local API", chromium["offline"]["first"])
+        self.assertIn("Accept saves from the browser", chromium["offline"]["first"])
+        self.assertEqual(chromium["offline"]["rows"], [])
+        self.assertIn("Column 5: Unclosed quote", chromium["invalid"])
+
+        firefox = self._run("firefox")
+        # Firefox shows the text as written.
+        self.assertEqual(firefox["found"]["first"], "Open Rust <Book> & more")
+        self.assertEqual(
+            firefox["found"]["rows"][0]["description"],
+            "Rust by Example (https://doc.rust-lang.org/rust-by-example/)",
+        )
+
+
 class TestDesktopAcceptsBrowserSaves(SharedExtensionRegistryGuard, unittest.TestCase):
     """R-221: the desktop runs the extension's API itself, behind a Settings switch."""
 

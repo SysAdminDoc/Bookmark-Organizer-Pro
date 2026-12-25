@@ -39,6 +39,9 @@
     "page": "options.html",
     "open_in_tab": true
   },
+  "omnibox": {
+    "keyword": "bop"
+  },
   "permissions": [
     "activeTab",
     "scripting",

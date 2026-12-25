@@ -54,6 +54,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   (the browser asks for its tab permission first). The category and tag lists
   are now your own from the app, and the extension keeps a copy so they still
   show while the app is closed.
+- Search your library from the address bar. Type `bop`, a space and what
+  you're after, and matching bookmarks show up as suggestions. The first row
+  opens the best match and Enter opens whichever row you pick. If the app
+  isn't reachable, that row says so and tells you how to turn it on. Works in
+  both the Chrome and Firefox builds.
 - The visual smoke opens the main window and every dialog with stretched text,
   the way a longer language would fill them, and again from right to left. It
   lists each place where text is cut off or a button is pushed out of view.

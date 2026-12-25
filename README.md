@@ -512,6 +512,13 @@ running. The bundled starter list is only used before the app has ever
 answered. Scripts can do the same lookup with `GET /bookmarks?url=` and the
 same edit with `POST /bookmarks/update`.
 
+You can search the library without opening anything. Type `bop` in the address
+bar, press space, then type what you're looking for. Matches come from the
+app's `/search` route, so the same query syntax works here. The first row opens
+the best match and the rows under it are the next few hits. If a query can't be
+parsed, the first row names the column where it went wrong. If the app isn't
+running, the first row says so instead.
+
 The popup and side panel can optionally save a sanitized offline copy of the
 active signed-in page. Capture removes scripts, forms, event handlers, remote
 assets, cookies, and storage client-side; the authenticated API enforces an

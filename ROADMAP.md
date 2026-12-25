@@ -221,13 +221,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: `has:highlights`, `has:snapshot`, `has:transcript` and `has:redirect` filter correctly. A single quoted word matches whole words only. Parentheses group OR and exclusion. The search help lists each addition. CLI, REST and MCP search share the parser.
   Complexity: M
 
-- [ ] P2: R-246: Search the library from the address bar
-  Why: Reaching the library takes more clicks than the browser's own bookmarks, and a typed keyword closes that gap without a hotkey.
-  Evidence: Linkwarden v2.17.0 of 2026-11-10 added "type `lw`, press space, then type what you're looking for" (https://github.com/linkwarden/linkwarden/releases). Neither manifest here declares an `omnibox` key.
-  Touches: both extension manifests, `browser-extension/background.js`, `services/api.py` search route, `tests/test_browser_extension.py`
-  Acceptance: Typing `bop`, a space and a query in the address bar lists matching bookmarks from the local API, and Enter opens the chosen one. With the API unreachable the suggestion row says so. Chromium and Firefox builds both declare the keyword.
-  Complexity: S
-
 - [ ] P2: R-247: Find similar bookmarks and suggest where to file
   Why: Raindrop charges for Find similar, DEVONthink is known for it, and this product already has local embeddings to do it with.
   Evidence: Raindrop's 7.0 beta of 2026-12-03 adds Find similar (https://blog.raindrop.io/v7/). DEVONthink lists suggested groups with a relevance score beside similar documents (https://download.devontechnologies.com/download/devonthink/3.8.2/DEVONthink.help/Contents/Resources/pgs/inspectors-seealso.html). Nothing in the app lists the nearest saved items for a bookmark. The hybrid matcher in `bookmark_organizer_pro/services/dup_hybrid.py` only pairs duplicates.

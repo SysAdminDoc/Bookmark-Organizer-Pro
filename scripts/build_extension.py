@@ -188,7 +188,10 @@ def validate_manifest(target: str, manifest: dict) -> None:
 
 
 def validate_parity(chromium: dict, firefox: dict) -> None:
-    for key in ("manifest_version", "name", "description", "default_locale", "version", "icons", "action", "commands"):
+    for key in (
+        "manifest_version", "name", "description", "default_locale", "version", "icons", "action",
+        "commands", "omnibox",
+    ):
         if chromium.get(key) != firefox.get(key):
             raise ValueError(f"Extension manifests disagree on shared field {key}")
     if set(chromium.get("host_permissions", [])) != set(firefox.get("host_permissions", [])):

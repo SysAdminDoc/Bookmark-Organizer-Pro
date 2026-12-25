@@ -301,3 +301,131 @@ api.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
   // the tab stays unmarked until the extension is opened on it.
   (url ? markTabFromUrl(tabId, url) : markSavedTab(tabId, false)).catch(() => null);
 });
+
+// Typing "bop", a space and a query in the address bar searches the library.
+const OMNIBOX_LIMIT = 6;
+let omniboxRequest = 0;
+// The best match for the latest query. The first row stands for it, but the
+// browser hands back only the typed text when that row is chosen.
+let omniboxTopHit = null;
+
+function omniboxUsesMarkup() {
+  // Chromium reads a description as XML. Firefox shows it as plain text.
+  return !String(api.runtime.getURL("")).startsWith("moz-extension:");
+}
+
+function omniboxText(value) {
+  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (!omniboxUsesMarkup()) return text;
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
+function omniboxRow(bookmark) {
+  const title = omniboxText(bookmark.title || bookmark.url);
+  const url = omniboxText(bookmark.url);
+  return {
+    content: bookmark.url,
+    description: omniboxUsesMarkup() ? `${title} <url>${url}</url>` : `${title} (${url})`
+  };
+}
+
+async function searchFromOmnibox(text) {
+  const query = String(text || "").trim();
+  if (!query) return { status: "empty", hits: [] };
+  const config = await getTrustedConfig();
+  if (!config.apiToken) return { status: "not_configured", hits: [] };
+  let response;
+  try {
+    response = await fetch(
+      `${baseUrl(config)}/search?q=${encodeURIComponent(query)}&limit=${OMNIBOX_LIMIT}`,
+      { headers: authHeaders(config) },
+    );
+  } catch {
+    return { status: "unreachable", hits: [] };
+  }
+  let body = {};
+  try { body = await response.json(); } catch { /* the status still says what happened */ }
+  if (response.status === 400) {
+    const problem = (body.diagnostics || [])[0] || {};
+    return { status: "invalid", hits: [], problem };
+  }
+  if (response.status === 401) return { status: "rejected", hits: [] };
+  if (response.status === 403) return { status: "unpaired", hits: [] };
+  if (!response.ok) return { status: "failed", hits: [] };
+  // Only a web address is opened from the address bar.
+  const hits = (body.results || []).filter(item => item && isSaveableUrl(item.url));
+  return { status: hits.length ? "found" : "none", hits, query };
+}
+
+function omniboxSummary(result) {
+  switch (result.status) {
+    case "found": {
+      const title = result.hits[0].title || result.hits[0].url;
+      return extensionMessage("omniboxOpenTopMatch", [title], `Open ${title}`);
+    }
+    case "none":
+      return extensionMessage("searchNoMatches", [result.query], `No bookmarks matched "${result.query}".`);
+    case "unreachable":
+      return extensionMessage("apiUnavailable", [], "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, or run: bop api-server");
+    case "not_configured":
+      return extensionMessage("addTokenToConnect", [], "Add the local API token in Options to connect.");
+    case "rejected":
+      return extensionMessage("invalidToken", [], "Invalid API token. Check Options.");
+    case "unpaired":
+      return extensionMessage("pairBeforeSearching", [], "This browser is not paired with the app yet. Pair it in Options to search.");
+    case "invalid": {
+      const column = String(result.problem.column || 1);
+      const problem = String(result.problem.message || "");
+      return extensionMessage("omniboxInvalidQuery", [column, problem], `That search can't be read. Column ${column}: ${problem}`);
+    }
+    case "failed":
+      return extensionMessage("searchError", [], "Search could not be completed. Check the local API and try again.");
+    default:
+      return extensionMessage("searchReady", [], "Enter a query to search bookmarks.");
+  }
+}
+
+function setOmniboxDefault(message) {
+  try {
+    api.omnibox.setDefaultSuggestion({ description: omniboxText(message) });
+  } catch { /* the row keeps its last text */ }
+}
+
+async function suggestFromOmnibox(text, suggest) {
+  const request = ++omniboxRequest;
+  const result = await searchFromOmnibox(text);
+  // A later keystroke owns the list now.
+  if (request !== omniboxRequest) return;
+  omniboxTopHit = result.hits.length ? { query: String(text).trim(), url: result.hits[0].url } : null;
+  setOmniboxDefault(omniboxSummary(result));
+  // The first row already names the best match, so the list starts after it.
+  suggest(result.hits.slice(1).map(omniboxRow));
+}
+
+async function openFromOmnibox(url, disposition) {
+  if (disposition === "currentTab") return api.tabs.update({ url });
+  return api.tabs.create({ url, active: disposition !== "newBackgroundTab" });
+}
+
+async function enterFromOmnibox(text, disposition) {
+  const chosen = String(text || "").trim();
+  // A suggestion row carries its bookmark's address.
+  if (isSaveableUrl(chosen)) return openFromOmnibox(chosen, disposition);
+  // The first row carries the typed text. Enter can come before the answer.
+  const top = omniboxTopHit && omniboxTopHit.query === chosen
+    ? omniboxTopHit.url
+    : (await searchFromOmnibox(chosen)).hits[0]?.url;
+  if (top) return openFromOmnibox(top, disposition);
+  return null;
+}
+
+api.omnibox?.onInputStarted?.addListener(() => {
+  setOmniboxDefault(omniboxSummary({ status: "empty", hits: [] }));
+});
+api.omnibox?.onInputChanged?.addListener((text, suggest) => {
+  suggestFromOmnibox(text, suggest).catch(() => setOmniboxDefault(omniboxSummary({ status: "failed", hits: [] })));
+});
+api.omnibox?.onInputEntered?.addListener((text, disposition) => {
+  enterFromOmnibox(text, disposition).catch(() => null);
+});

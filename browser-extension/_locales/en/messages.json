@@ -292,6 +292,28 @@
   "pairBeforeSaving": {
     "message": "This browser is not paired with the app yet. Pair it in Options, then save again."
   },
+  "pairBeforeSearching": {
+    "message": "This browser is not paired with the app yet. Pair it in Options to search."
+  },
+  "omniboxOpenTopMatch": {
+    "message": "Open $TITLE$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "omniboxInvalidQuery": {
+    "message": "That search can't be read. Column $COLUMN$: $PROBLEM$",
+    "placeholders": {
+      "column": {
+        "content": "$1"
+      },
+      "problem": {
+        "content": "$2"
+      }
+    }
+  },
   "saveSelectionAsHighlight": {
     "message": "Save the selected text as a highlight"
   },
