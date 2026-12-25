@@ -389,6 +389,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   stopped with a "charmap" error and exit code 1 over the check mark it
   prints. Commands run through `main.py` now write UTF-8 to pipes and files,
   the way `bop` already did.
+- A search index left from before the versioned format is reported as one to
+  rebuild with `bop embed` again, instead of as missing. The check for it
+  read LanceDB's table list the wrong way and never found the old table.
 - Undo Last Assistant Action takes back assistant summaries and accepted title
   suggestions now. Neither kept an undo record, so the undo skipped past them
   and reverted the assistant run before instead.

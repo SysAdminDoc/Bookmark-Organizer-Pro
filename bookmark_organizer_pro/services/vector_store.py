@@ -172,13 +172,24 @@ def _lance_table_names(database) -> list:
     current name keeps the suite free of the deprecation warning it emitted on
     every connection, and the older name stays as an explicit fallback for the
     lower end of the supported range rather than an accident.
+
+    `list_tables()` answers with a response object, one page at a time, whose
+    names sit in `.tables`. Iterating the object itself yields its fields as
+    pairs, so a legacy "bookmarks" table was never found.
     """
     for attribute in ("list_tables", "table_names"):
         lister = getattr(database, attribute, None)
         if lister is None:
             continue
         try:
-            return list(lister())
+            response = lister()
+            if not hasattr(response, "tables"):
+                return list(response)
+            names = list(response.tables or ())
+            while getattr(response, "page_token", None):
+                response = lister(page_token=response.page_token)
+                names.extend(response.tables or ())
+            return names
         except Exception as exc:
             log.debug(f"LanceDB {attribute}() failed: {exc}")
     return []

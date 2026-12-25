@@ -7,6 +7,7 @@ and ReadLaterQueue using isolated temp directories.
 
 import ast
 import importlib
+import importlib.util
 import json
 import os
 import shutil
@@ -4329,6 +4330,17 @@ class TestLanceTableDiscovery(unittest.TestCase):
 
         self.assertEqual(["bookmarks"], _lance_table_names(Modern()))
         self.assertEqual(["list_tables"], calls)
+
+    @pytest.mark.skipif(importlib.util.find_spec("lancedb") is None, reason="LanceDB is not installed")
+    def test_a_real_connection_finds_a_legacy_bookmarks_table(self):
+        import lancedb
+
+        from bookmark_organizer_pro.services.vector_store import _lance_table_names
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            database = lancedb.connect(folder)
+            database.create_table("bookmarks", data=[{"id": 1}])
+            self.assertEqual(["bookmarks"], _lance_table_names(database))
 
     def test_the_deprecated_api_still_answers_an_older_connection(self):
         from bookmark_organizer_pro.services.vector_store import _lance_table_names
