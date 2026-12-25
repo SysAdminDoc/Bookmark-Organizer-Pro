@@ -856,7 +856,6 @@ class ToolsActionsMixin:
             self.category_manager._rebuild_patterns()
             self.category_manager.save_categories()
             self._refresh_category_list()
-            self._refresh_analytics()
             
             self._set_status(format_plural(
                 "Imported {imported} category, updated {updated}",

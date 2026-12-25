@@ -161,7 +161,6 @@ def test_pointer_and_wheel_contracts_enumerate_custom_surfaces():
     click_surfaces = (
         "bookmark_organizer_pro/app_mixins/app_shell.py",
         "bookmark_organizer_pro/app_mixins/categories.py",
-        "bookmark_organizer_pro/app_mixins/dashboard.py",
         "bookmark_organizer_pro/ui/feedback.py",
         "bookmark_organizer_pro/ui/shell_widgets.py",
         "bookmark_organizer_pro/ui/widget_chat_panel.py",

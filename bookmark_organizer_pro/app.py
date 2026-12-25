@@ -70,7 +70,7 @@ class FinalBookmarkOrganizerApp(
             - Header: Logo, search bar, toolbar buttons
             - Left Sidebar: Categories, quick filters
             - Main Content: Bookmark list/grid
-            - Right Sidebar: Analytics dashboard
+            - Right Sidebar: Details of the selected bookmark, or the assistant
             - Status Bar: Status, counts, progress
         
         Attributes:
@@ -147,7 +147,6 @@ class FinalBookmarkOrganizerApp(
         
         # Placeholder attributes (set before UI is built to prevent errors)
         self.status_label = None
-        self.analytics_frame = None
         self.categories_frame = None
         self.tree = None
         self.grid_canvas = None
@@ -216,9 +215,6 @@ class FinalBookmarkOrganizerApp(
 
         # Surface durable import work left pending by cancellation or a prior crash.
         self.root.after(500, self._reopen_incomplete_import_sessions)
-
-        # Start analytics polling (update every 30 seconds)
-        self._start_analytics_polling()
 
         # Say so when a local client keeps being refused.
         self._start_credential_watch()

@@ -21,7 +21,6 @@ class LifecycleActionsMixin:
         """Load bookmarks and display - non-blocking"""
         self._refresh_category_list()
         self._refresh_bookmark_list()
-        self._refresh_analytics()
 
         recovery_required = self.bookmark_manager.recovery_required
         if not recovery_required:
@@ -77,7 +76,6 @@ class LifecycleActionsMixin:
         """Refresh all displays"""
         self._refresh_category_list()
         self._refresh_bookmark_list()
-        self._refresh_analytics()
         if hasattr(self, "_refresh_read_later_sidebar"):
             try:
                 self._refresh_read_later_sidebar()
@@ -134,24 +132,6 @@ class LifecycleActionsMixin:
                     self.status_selected_label.configure(text="")
         except Exception:
             pass
-
-    def _start_analytics_polling(self):
-        """Start periodic analytics refresh"""
-        self._analytics_poll_id = None
-        self._poll_analytics()
-    
-    def _poll_analytics(self):
-        """Poll and refresh analytics periodically"""
-        if getattr(self, "_closing", False):
-            return
-        try:
-            self._refresh_analytics()
-        except Exception:
-            log.warning("Analytics poll failed", exc_info=True)
-
-        # Schedule next poll (30 seconds) unless the app is shutting down.
-        if not getattr(self, "_closing", False):
-            self._analytics_poll_id = self.root.after(30000, self._poll_analytics)
 
     CREDENTIAL_POLL_MS = 15_000
     # A client that keeps failing should not raise a toast every poll.
@@ -354,9 +334,7 @@ class LifecycleActionsMixin:
         """Handle close — stop timers and background work before tearing down."""
         self._closing = True
 
-        for attr in (
-            "_analytics_poll_id", "_credential_poll_id", "_grid_after_id", "_search_after",
-        ):
+        for attr in ("_credential_poll_id", "_grid_after_id", "_search_after"):
             after_id = getattr(self, attr, None)
             if after_id:
                 try:

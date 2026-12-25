@@ -283,7 +283,6 @@ class CategoryActionsMixin:
 
         self._refresh_category_list()
         self._refresh_bookmark_list()
-        self._refresh_analytics()
         if hasattr(self, "_show_toast"):
             if count:
                 message = format_plural(

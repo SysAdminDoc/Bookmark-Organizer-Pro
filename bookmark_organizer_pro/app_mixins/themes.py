@@ -67,7 +67,6 @@ class ThemeActionsMixin:
             except Exception:
                 pass
 
-        self._last_analytics_stats = None
         self.root.configure(bg=theme.bg_primary)
         apply_window_chrome(self.root)
         self._create_menu()

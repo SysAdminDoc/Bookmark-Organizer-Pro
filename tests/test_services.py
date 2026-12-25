@@ -3474,7 +3474,6 @@ class TestSnapshotScheduler:
 
         harness.root = Root()
         harness._closing = False
-        harness._analytics_poll_id = None
         harness._grid_after_id = None
         harness._search_after = None
         harness._dead_link_scanner = None
