@@ -5,18 +5,19 @@ PyInstaller spec file for Bookmark Organizer Pro
 Usage:
     pyinstaller packaging/bookmark_organizer.spec --clean --noconfirm
 
-This will create a standalone executable in the 'dist' folder.
+This creates dist/BookmarkOrganizerPro/, a folder holding BookmarkOrganizerPro.exe
+and everything it loads. Set BOP_BUILD_MODE=onefile for a single executable
+instead (scripts/build_release.py --onefile). A onefile build unpacks the whole
+app, about 660 MB, into a fresh temp folder on every start, which took from 56
+seconds to over four minutes on a busy PC, so the folder build is the default.
 
 Requirements:
     pip install pyinstaller
-
-Options:
-    --onefile: Create single executable (default)
-    --windowed: No console window (default for GUI)
 """
 
 from pathlib import Path
 import json
+import os
 import sys
 
 from PyInstaller.utils.hooks import collect_all
@@ -27,6 +28,9 @@ from PyInstaller.utils.hooks import collect_all
 
 APP_NAME = "Bookmark Organizer Pro"
 APP_VERSION = "6.16.0"
+BUILD_MODE = os.environ.get("BOP_BUILD_MODE", "onedir")
+if BUILD_MODE not in {"onedir", "onefile"}:
+    raise SystemExit(f"BOP_BUILD_MODE must be onedir or onefile, not {BUILD_MODE!r}")
 SCRIPT_NAME = "main.py"
 ICON_FILE = "bookmark_organizer.ico"
 PNG_ICON_FILE = "bookmark_organizer.png"
@@ -252,20 +256,12 @@ version_info = (
     else None
 )
 
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
-    [],
+exe_options = dict(
     name='BookmarkOrganizerPro',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,  # Compress with UPX if available
     upx_exclude=[],
-    runtime_tmpdir=None,
     console=False,  # No console window (GUI app)
     disable_windowed_traceback=False,
     target_arch=None,
@@ -275,23 +271,39 @@ exe = EXE(
     version=version_info,  # PyInstaller EXE() reads kwargs['version'] for the Windows version resource
 )
 
-# =============================================================================
-# COLLECT (for --onedir mode, uncomment if needed)
-# =============================================================================
-
-# If you want a folder instead of single file, uncomment this and
-# comment out the 'a.binaries, a.zipfiles, a.datas' in EXE above:
-
-# coll = COLLECT(
-#     exe,
-#     a.binaries,
-#     a.zipfiles,
-#     a.datas,
-#     strip=False,
-#     upx=True,
-#     upx_exclude=[],
-#     name='BookmarkOrganizerPro',
-# )
+if BUILD_MODE == "onefile":
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.zipfiles,
+        a.datas,
+        [],
+        upx=True,  # Compress with UPX if available
+        runtime_tmpdir=None,
+        **exe_options,
+    )
+else:
+    exe = EXE(
+        pyz,
+        a.scripts,
+        [],
+        exclude_binaries=True,
+        upx=False,
+        **exe_options,
+    )
+    # UPX stays off here: a packed DLL is unpacked in memory on every load,
+    # which is the start-up cost the folder build exists to remove.
+    coll = COLLECT(
+        exe,
+        a.binaries,
+        a.zipfiles,
+        a.datas,
+        strip=False,
+        upx=False,
+        upx_exclude=[],
+        name='BookmarkOrganizerPro',
+    )
 
 # =============================================================================
 # macOS APP BUNDLE (uncomment for macOS builds)

@@ -14,6 +14,20 @@ def _artifact(tmp_path: Path) -> Path:
     return path
 
 
+def test_default_artifact_is_the_folder_build_when_one_exists(tmp_path: Path):
+    onefile = tmp_path / "dist" / "BookmarkOrganizerPro.exe"
+    folder_build = tmp_path / "dist" / "BookmarkOrganizerPro" / "BookmarkOrganizerPro.exe"
+    onefile.parent.mkdir(parents=True)
+    onefile.write_bytes(b"old onefile build")
+
+    assert smoke.default_artifact(tmp_path, "win32") == onefile
+
+    folder_build.parent.mkdir()
+    folder_build.write_bytes(b"folder build")
+
+    assert smoke.default_artifact(tmp_path, "win32") == folder_build
+
+
 def _contract(version: str = "6.11.0", *, dirty: bool = False) -> dict:
     return {
         "ok": True,

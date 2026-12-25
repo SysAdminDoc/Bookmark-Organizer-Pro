@@ -562,6 +562,37 @@ raise SystemExit(entry())
         self.assertEqual(module.venv_python(Path("env"), "win32"), Path("env/Scripts/python.exe"))
         self.assertEqual(module.venv_python(Path("env"), "linux"), Path("env/bin/python"))
 
+    def test_the_folder_build_ships_as_a_zip_that_unpacks_into_one_folder(self):
+        """R-271: the onefile build unpacked 660 MB on every start."""
+        module = _load_release_builder()
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            program = module.release_executable(dist, onefile=False, platform="win32")
+            self.assertEqual(program, dist / "BookmarkOrganizerPro" / "BookmarkOrganizerPro.exe")
+            self.assertEqual(
+                module.release_executable(dist, onefile=True, platform="win32"),
+                dist / "BookmarkOrganizerPro.exe",
+            )
+            (program.parent / "_internal" / "lingua").mkdir(parents=True)
+            program.write_bytes(b"MZ program")
+            (program.parent / "_internal" / "lingua" / "models.pyd").write_bytes(b"model")
+
+            archive = module.zip_release_folder(program.parent, "6.16.0", platform="win32")
+
+            self.assertEqual(archive, dist / "BookmarkOrganizerPro-6.16.0-windows-x64.zip")
+            with zipfile.ZipFile(archive) as bundle:
+                names = set(bundle.namelist())
+                self.assertEqual(b"MZ program", bundle.read("BookmarkOrganizerPro/BookmarkOrganizerPro.exe"))
+            self.assertIn("BookmarkOrganizerPro/_internal/lingua/models.pyd", names)
+            self.assertTrue(all(name.startswith("BookmarkOrganizerPro/") for name in names), names)
+
+    def test_the_zip_is_named_from_the_version_the_release_venv_reads(self):
+        """The build interpreter lacks the app's dependencies, so it can't import the package."""
+        from bookmark_organizer_pro.constants import APP_VERSION
+
+        module = _load_release_builder()
+        self.assertEqual(module.release_version(Path(sys.executable)), APP_VERSION)
+
     def test_pyinstaller_runtime_hook_guards_multiprocessing(self):
         spec_text = (ROOT / "packaging" / "bookmark_organizer.spec").read_text(encoding="utf-8")
         hook_text = (ROOT / "packaging" / "runtime_hook_multiprocessing.py").read_text(

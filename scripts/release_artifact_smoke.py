@@ -34,8 +34,10 @@ class SmokeResult:
 
 
 def default_artifact(root: Path = ROOT, platform: str = sys.platform) -> Path:
+    """The folder build's program when there is one, else the onefile build."""
     name = "BookmarkOrganizerPro.exe" if platform.startswith("win") else "BookmarkOrganizerPro"
-    return root / "dist" / name
+    folder_build = root / "dist" / "BookmarkOrganizerPro" / name
+    return folder_build if folder_build.is_file() else root / "dist" / name
 
 
 def check_artifact_file(path: Path) -> None:

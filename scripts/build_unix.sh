@@ -25,7 +25,7 @@ echo ""
 echo "============================================"
 echo "BUILD SUCCESSFUL"
 echo "============================================"
-echo "Executable: dist/BookmarkOrganizerPro"
+echo "Program: dist/BookmarkOrganizerPro/BookmarkOrganizerPro"
 echo ""
 
 # macOS: Create app bundle

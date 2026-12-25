@@ -30,5 +30,6 @@ echo.
 echo ============================================
 echo BUILD SUCCESSFUL
 echo ============================================
-echo Executable: dist\BookmarkOrganizerPro.exe
+echo Program: dist\BookmarkOrganizerPro\BookmarkOrganizerPro.exe
+echo Download: dist\BookmarkOrganizerPro-*-windows-x64.zip
 echo.

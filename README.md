@@ -167,7 +167,7 @@ python scripts/build_extension.py all
 python scripts/extension_e2e_smoke.py --extension-dir build/browser-extension/chromium
 python scripts/extension_firefox_smoke.py
 python scripts/dependency_vulnerability_audit.py
-python scripts/release_artifact_smoke.py --artifact dist/BookmarkOrganizerPro.exe
+python scripts/release_artifact_smoke.py --artifact dist/BookmarkOrganizerPro/BookmarkOrganizerPro.exe
 python -m bookmark_organizer_pro.i18n --check
 ```
 
@@ -1345,24 +1345,33 @@ chmod +x scripts/build_unix.sh
 
 ### Build Output
 
-The executable will be created in the `dist/` folder:
-- **Windows**: `dist/BookmarkOrganizerPro.exe`
-- **macOS**: `dist/BookmarkOrganizerPro` (or .app bundle)
-- **Linux**: `dist/BookmarkOrganizerPro`
+The build is a folder, `dist/BookmarkOrganizerPro/`, with the program inside it
+(`BookmarkOrganizerPro.exe` on Windows). On Windows the build also zips that
+folder as `dist/BookmarkOrganizerPro-<version>-windows-x64.zip`.
+
+To install it, unzip the folder anywhere you like and run
+`BookmarkOrganizerPro.exe` from inside it. Keep the files together, since the
+program loads them from its own folder. To update, close the app and replace the
+whole folder with the new one. Your library and settings live in your user data
+folder (`~/.bookmark_organizer`, or `BOOKMARK_DATA_DIR` if you set it), not in
+the app folder, so they carry over.
+
+`python scripts/build_release.py --onefile` builds a single
+`dist/BookmarkOrganizerPro.exe` instead. It's one file to copy around, but it
+unpacks about 660 MB to a temp folder every time it starts, so it opens much
+more slowly.
 
 ### Customizing the Build
 
 Edit `packaging/bookmark_organizer.spec` to customize:
 
 ```python
-# Single file vs folder
-# Default is single file. For folder, uncomment COLLECT section
-
 # Console window
 console=False  # Set to True for debugging
 
-# UPX compression
-upx=True  # Set to False if UPX not installed
+# UPX compression applies to the --onefile build only. The folder build leaves
+# its DLLs uncompressed so they load straight from disk.
+upx=True
 
 # macOS app bundle
 # Uncomment BUNDLE section for .app creation
@@ -1372,7 +1381,7 @@ upx=True  # Set to False if UPX not installed
 
 The spec file already excludes unnecessary packages. For smaller builds:
 
-1. Use UPX: Install UPX and ensure `upx=True` in spec
+1. Use UPX for a `--onefile` build: install UPX and keep `upx=True` in the spec
 2. Remove unused features: Comment out unused hidden_imports
 3. Strip debug info: Set `strip=True` (may cause issues on some systems)
 
@@ -1386,7 +1395,7 @@ The distribution includes these icon files:
 
 **Windows:**
 ```batch
-signtool sign /f certificate.pfx /p password /t http://timestamp.url dist\BookmarkOrganizerPro.exe
+signtool sign /f certificate.pfx /p password /t http://timestamp.url dist\BookmarkOrganizerPro\BookmarkOrganizerPro.exe
 ```
 
 **macOS:**

@@ -34,6 +34,36 @@ def venv_python(path: Path, platform: str = sys.platform) -> Path:
     return Path(path) / scripts / executable
 
 
+def release_executable(dist_dir: Path, *, onefile: bool, platform: str = sys.platform) -> Path:
+    """Where PyInstaller leaves the program for the chosen build mode."""
+    name = "BookmarkOrganizerPro.exe" if platform.startswith("win") else "BookmarkOrganizerPro"
+    return Path(dist_dir) / name if onefile else Path(dist_dir) / "BookmarkOrganizerPro" / name
+
+
+def zip_release_folder(folder: Path, version: str, platform: str = sys.platform) -> Path:
+    """Zip a folder build with the folder itself at the top, ready to unpack anywhere."""
+    folder = Path(folder)
+    suffix = "windows-x64" if platform.startswith("win") else platform
+    archive = folder.parent / f"BookmarkOrganizerPro-{version}-{suffix}.zip"
+    archive.unlink(missing_ok=True)
+    built = shutil.make_archive(
+        str(archive.with_suffix("")), "zip", root_dir=folder.parent, base_dir=folder.name
+    )
+    return Path(built)
+
+
+def release_version(python: Path) -> str:
+    """The app version, read by the release venv's interpreter.
+
+    The package needs its dependencies to import, and only the release venv
+    has them, so the interpreter running this script can't import it.
+    """
+    return subprocess.run(
+        [str(python), "-c", "from bookmark_organizer_pro.constants import APP_VERSION; print(APP_VERSION)"],
+        cwd=ROOT, text=True, capture_output=True, check=True,
+    ).stdout.strip()
+
+
 def _run(command: Sequence[str | Path], *, env: dict[str, str] | None = None) -> None:
     subprocess.run([str(part) for part in command], cwd=ROOT, env=env, check=True)
 
@@ -54,8 +84,13 @@ def build_release(
     allow_dirty: bool = False,
     allow_unlocked_target: bool = False,
     smoke: bool = True,
+    onefile: bool = False,
 ) -> Path:
-    """Create, package, and smoke a release using the declared profile."""
+    """Create, package, and smoke a release using the declared profile.
+
+    The default is a folder build, zipped for download. ``onefile`` builds the
+    single executable instead, which unpacks itself on every start.
+    """
     if not allow_dirty and not _is_clean_worktree():
         raise ReleaseBuildError("release builds require a clean Git worktree")
 
@@ -96,6 +131,7 @@ def build_release(
         env["BOP_ALLOW_DIRTY_RELEASE"] = "1"
     if allow_unlocked_target:
         env["BOP_ALLOW_UNLOCKED_RELEASE"] = "1"
+    env["BOP_BUILD_MODE"] = "onefile" if onefile else "onedir"
     metadata_dir = ROOT / "build" / "release_metadata"
     _run([python, "scripts/package_contract_audit.py", "--prepare-build-metadata", metadata_dir], env=env)
     _run([
@@ -103,13 +139,15 @@ def build_release(
         "--clean", "--noconfirm", "--workpath", work_dir, "--distpath", dist_dir,
     ], env=env)
 
-    artifact = dist_dir / ("BookmarkOrganizerPro.exe" if sys.platform.startswith("win") else "BookmarkOrganizerPro")
+    artifact = release_executable(Path(dist_dir), onefile=onefile)
     if smoke:
         smoke_command: list[str | Path] = [python, "scripts/release_artifact_smoke.py", "--artifact", artifact]
         if allow_dirty:
             smoke_command.append("--allow-dirty")
         _run(smoke_command, env=env)
-    return artifact
+    if onefile:
+        return artifact
+    return zip_release_folder(artifact.parent, release_version(python))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -121,6 +159,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--allow-dirty", action="store_true")
     parser.add_argument("--allow-unlocked-target", action="store_true")
     parser.add_argument("--skip-smoke", action="store_true")
+    parser.add_argument(
+        "--onefile", action="store_true",
+        help="build one self-unpacking executable instead of the zipped folder (slower to start)",
+    )
     args = parser.parse_args(argv)
     try:
         artifact = build_release(
@@ -131,6 +173,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             allow_dirty=args.allow_dirty,
             allow_unlocked_target=args.allow_unlocked_target,
             smoke=not args.skip_smoke,
+            onefile=args.onefile,
         )
     except (OSError, ReleaseBuildError, audit.ContractError, subprocess.CalledProcessError) as exc:
         print(f"release build failed: {exc}", file=sys.stderr)

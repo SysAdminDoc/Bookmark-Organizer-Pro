@@ -10,6 +10,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   and a passed connection test now say so in a toast. They used to stop you
   with a box you had to click away. Picking a fallback icon proxy takes effect
   right away, and its toast says what gets shared and has an Undo.
+- The Windows download is a zip with a folder inside instead of one big
+  .exe. The single file unpacked about 660 MB into a temp folder on every
+  start, so on a busy PC even `--version` could take a minute or more. From
+  the unpacked folder it answers in under 3 seconds and the window shows in
+  about 12, measured on a busy PC. Unzip it anywhere and run
+  BookmarkOrganizerPro.exe. The zip is 374 MB against 310 MB for the old file.
 - The Windows build is made with Python 3.14 now. The 3.11 line it used has had
   no Windows installer since 2024, so the build was missing the standard
   library's fixes from the last two years.
