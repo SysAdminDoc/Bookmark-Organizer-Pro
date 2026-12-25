@@ -72,6 +72,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Exporting highlights from Reader View to a folder it can't write to, or over a
+  file that's open elsewhere, now says so. It used to look like nothing happened.
 - Extracting text from a page that has none no longer counts as a success. The
   job reports "The page has no readable text" and can be retried.
 - Sending command line output to a file or another program no longer ends in a

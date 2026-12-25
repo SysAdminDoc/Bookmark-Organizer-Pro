@@ -266,6 +266,22 @@ def test_reader_says_what_it_has_and_extracting_again_can_change_it(tmp_path, mo
     assert dialog.text_content == article
 
 
+def test_reader_reports_a_highlight_export_that_could_not_be_written(tmp_path, monkeypatch):
+    dialog = object.__new__(ReaderViewDialog)
+    dialog.bookmark = Bookmark(id=9, url="https://news.example/story", title="Story")
+    dialog.store = SimpleNamespace(list_for_bookmark=lambda _id: [])
+    dialog.status = _Control()
+    blocked = tmp_path / "notes.md"
+    blocked.mkdir()
+    monkeypatch.setattr(
+        "bookmark_organizer_pro.ui.reader_view.filedialog.asksaveasfilename",
+        lambda **_kwargs: str(blocked),
+    )
+
+    dialog._export_highlights()
+    assert dialog.status.config["text"].startswith("Could not export the highlights: ")
+
+
 def test_reader_undo_keyboard_contract_is_bound_to_session_action():
     source = (ROOT / "bookmark_organizer_pro/ui/reader_view.py").read_text(encoding="utf-8")
     assert 'self.bind("<Control-z>", self._undo_deleted_highlight)' in source

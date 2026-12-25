@@ -948,10 +948,17 @@ class ReaderViewDialog(tk.Toplevel):
         )
         if not output_path:
             return
-        path = export_annotations(
-            [self.bookmark],
-            self.store.list_for_bookmark(int(self.bookmark.id)),
-            output_path,
-            output_format=annotation_format_for_path(output_path),
-        )
+        try:
+            path = export_annotations(
+                [self.bookmark],
+                self.store.list_for_bookmark(int(self.bookmark.id)),
+                output_path,
+                output_format=annotation_format_for_path(output_path),
+            )
+        except (OSError, ValueError) as exc:
+            log.warning("Reader highlight export failed", exc_info=True)
+            self.status.configure(
+                text=_("Could not export the highlights: {error}").format(error=str(exc))
+            )
+            return
         self.status.configure(text=_("Exported {name}").format(name=path.name))

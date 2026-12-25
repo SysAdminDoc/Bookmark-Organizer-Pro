@@ -1220,6 +1220,10 @@ msgstr ""
 msgid "Could not export bookmarks:\n\n{value_0}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/reader_view.py:961
+msgid "Could not export the highlights: {error}"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/tools.py:1628
 msgid "Could not migrate to SQLite:\n\n{value_0}"
 msgstr ""
@@ -1696,7 +1700,7 @@ msgstr ""
 #: bookmark_organizer_pro/ui/graph_view.py:520
 #: bookmark_organizer_pro/ui/highlights_workspace.py:495
 #: bookmark_organizer_pro/ui/organization_rules.py:650
-#: bookmark_organizer_pro/ui/reader_view.py:957
+#: bookmark_organizer_pro/ui/reader_view.py:964
 msgid "Exported {name}"
 msgstr ""
 
