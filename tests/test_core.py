@@ -1270,6 +1270,52 @@ class TestSearchQuery(unittest.TestCase):
         self.assertEqual(query.ast.groups[0][0].value, "Python guide")
         self.assertEqual(query.ast.to_dict()["type"], "or")
 
+    def test_parentheses_group_or_and_exclusion_and_quoted_words_match_whole(self):
+        python_beta = Bookmark(id=1, url="https://example.com/p", title="Python beta notes")
+        rust = Bookmark(id=2, url="https://example.com/r", title="Rust book")
+        google = Bookmark(id=3, url="https://example.com/g", title="Google search tips")
+        draft = Bookmark(id=4, url="https://example.com/d", title="Rust draft")
+
+        def found(raw_query):
+            query = SearchQuery(raw_query)
+            self.assertTrue(query.valid, query.diagnostics)
+            return [bm.id for bm in (python_beta, rust, google, draft) if query.matches(bm)]
+
+        self.assertEqual(found("(python OR rust) -beta"), [2, 4])
+        self.assertEqual(found("rust -(draft OR beta)"), [2])
+        self.assertEqual(found("-(python OR rust)"), [3])
+        self.assertEqual(found('"tip"'), [])
+        self.assertEqual(found('"tips"'), [3])
+        self.assertEqual(found("tip"), [3])
+        self.assertEqual(found("url:https://en.wikipedia.org/wiki/Rust_(language)"), [])
+        for raw_query, code in (
+            ("(python OR rust", "unbalanced_group"),
+            ("python)", "unbalanced_group"),
+            ("()", "empty_group"),
+            ("(python OR)", "trailing_operator"),
+        ):
+            with self.subTest(query=raw_query):
+                self.assertEqual(SearchQuery(raw_query).diagnostics[0].code, code)
+
+    def test_has_filters_find_highlights_page_copies_transcripts_and_redirects(self):
+        from bookmark_organizer_pro import constants
+        from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
+
+        plain = Bookmark(id=1, url="https://example.com/1", title="Plain")
+        copied = Bookmark(id=2, url="https://example.com/2", title="Copied", snapshot_path="snapshots/2.html")
+        video = Bookmark(id=3, url="https://example.com/3", title="Video", youtube_transcript_path="t/3.txt")
+        moved = Bookmark(id=4, url="https://example.com/4", title="Moved",
+                         custom_data={"redirect_url": "https://example.org/4"})
+        with tempfile.TemporaryDirectory() as folder:
+            store_file = Path(folder) / "reader_annotations.json"
+            with patch.object(constants, "READER_ANNOTATIONS_FILE", store_file):
+                ReaderAnnotationStore(store_file).add_from_text(1, "A passage worth keeping.", 2, 9)
+                found = {
+                    value: [bm.id for bm in (plain, copied, video, moved) if SearchQuery(f"has:{value}").matches(bm)]
+                    for value in ("highlights", "snapshot", "transcript", "redirect")
+                }
+        self.assertEqual(found, {"highlights": [1], "snapshot": [2], "transcript": [3], "redirect": [4]})
+
     def test_invalid_search_conformance_corpus_fails_closed(self):
         from tests import SEARCH_CONFORMANCE_CASES
 

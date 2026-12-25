@@ -2,7 +2,7 @@
 
 import re as stdlib_re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import regex as safe_regex
 
 from .i18n import N_, _
+from .logging_config import log
 from .models import Bookmark
 
 
@@ -21,6 +22,7 @@ REGEX_QUERY_BUDGET_SECONDS = 0.5
 # server client costs the whole library many times over. Refuse it up front.
 MAX_SEARCH_QUERY_CHARS = 1_000
 MAX_SEARCH_QUERY_TERMS = 32
+HAS_FILTER_VALUES = frozenset({"notes", "tags", "highlights", "snapshot", "transcript", "redirect"})
 
 
 def search_input_problem(query: str) -> str:
@@ -42,8 +44,11 @@ _SYNTAX_HELP_SECTIONS: Tuple[Tuple[str, Tuple[Tuple[str, str], ...]], ...] = (
     (N_("Basic Search:"), (
         ("python flask", N_('Search for "python" AND "flask"')),
         ('"exact phrase"', N_("Search for exact phrase")),
+        ('"go"', N_("One quoted word matches whole words only")),
         ("python OR rust", N_("Match either AND group")),
         ("-deprecated", N_("Exclude a matching clause")),
+        ("(python OR rust) -beta", N_("Parentheses group OR and exclusion")),
+        ("-(draft OR old)", N_("Exclude everything the group matches")),
     )),
     (N_("Field Filters:"), (
         ("title:python", N_("Search title only")),
@@ -76,6 +81,10 @@ _SYNTAX_HELP_SECTIONS: Tuple[Tuple[str, Tuple[Tuple[str, str], ...]], ...] = (
         ("content:keyword", N_("Search extracted page text")),
         ("has:notes", N_("Has notes")),
         ("has:tags", N_("Has tags")),
+        ("has:highlights", N_("Has reader highlights")),
+        ("has:snapshot", N_("Has a saved page copy")),
+        ("has:transcript", N_("Has a video transcript")),
+        ("has:redirect", N_("The link check found a redirect")),
         ("visits:>5", N_("Visited more than 5 times")),
     )),
     (N_("Regex Search:"), (
@@ -84,8 +93,9 @@ _SYNTAX_HELP_SECTIONS: Tuple[Tuple[str, Tuple[Tuple[str, str], ...]], ...] = (
     )),
     (N_("Grammar:"), (
         ('query := and_expr ("OR" and_expr)*', ""),
-        ('and_expr := clause (("AND")? clause)*', ""),
-        ('clause := ["-"] (term | field ":" value)', ""),
+        ('and_expr := unary (("AND")? unary)*', ""),
+        ('unary := ["-"] ("(" query ")" | clause)', ""),
+        ('clause := term | field ":" value', ""),
     )),
     (N_("Malformed queries return no results and identify the error column."), ()),
     (N_("Examples:"), (
@@ -169,6 +179,17 @@ class _SearchToken:
     start: int
     end: int
     quoted: bool = False
+    # "(" or "-(" opens a group and ")" closes one. Empty for every other token.
+    group: str = ""
+
+
+class _QueryTooComplex(Exception):
+    """Raised when expanding parentheses would make too many AND groups."""
+
+
+# Parentheses are expanded into the OR-of-AND form the matcher runs, and a
+# negated group multiplies out. This caps what one query may grow into.
+MAX_SEARCH_AND_GROUPS = 64
 
 
 def migrate_legacy_search_query(query: str) -> str:
@@ -188,12 +209,14 @@ class SearchQuery:
     Grammar::
 
         query    := and_expr ("OR" and_expr)*
-        and_expr := clause (("AND")? clause)*
-        clause   := ["-"] (term | field ":" value)
+        and_expr := unary (("AND")? unary)*
+        unary    := ["-"] ("(" query ")" | clause)
+        clause   := term | field ":" value
 
     Adjacent clauses imply AND. OR has lower precedence. Quoted values may
-    contain spaces. Invalid input produces positional diagnostics and never
-    evaluates as a broader query.
+    contain spaces, and one quoted word matches whole words. Groups are
+    expanded into the same OR-of-AND tree the matcher runs. Invalid input
+    produces positional diagnostics and never evaluates as a broader query.
     """
 
     def __init__(self, raw_query: str = ""):
@@ -212,6 +235,10 @@ class SearchQuery:
         self.date_before: Optional[datetime] = None
         self.has_notes: Optional[bool] = None
         self.has_tags: Optional[bool] = None
+        self.has_highlights: Optional[bool] = None
+        self.has_snapshot: Optional[bool] = None
+        self.has_transcript: Optional[bool] = None
+        self.has_redirect: Optional[bool] = None
         self.is_pinned: Optional[bool] = None
         self.is_archived: Optional[bool] = None
         self.is_broken: Optional[bool] = None
@@ -258,6 +285,28 @@ class SearchQuery:
                 continue
             if token_start is None:
                 token_start = index
+
+            if quote_start is None and char == "(" and not token_was_quoted and "".join(chars) in {"", "-"}:
+                marker = "-(" if chars else "("
+                tokens.append(_SearchToken(marker, token_start, index + 1, group=marker))
+                chars = []
+                token_start = None
+                index += 1
+                continue
+
+            if quote_start is None and char == ")":
+                current = "".join(chars)
+                # A ")" closing a "(" inside the value, as in a Wikipedia
+                # address or an unquoted regex, belongs to the value.
+                if current.count("(") <= current.count(")"):
+                    if current or token_was_quoted:
+                        tokens.append(_SearchToken(current, token_start, index, quoted=token_was_quoted))
+                    tokens.append(_SearchToken(")", index, index + 1, group=")"))
+                    chars = []
+                    token_start = None
+                    token_was_quoted = False
+                    index += 1
+                    continue
 
             if char == '"':
                 token_was_quoted = True
@@ -335,7 +384,7 @@ class SearchQuery:
         tokens = self._tokenize(query)
         terms = [
             token for token in tokens
-            if token.quoted or token.value.upper() not in {"AND", "OR"}
+            if not token.group and (token.quoted or token.value.upper() not in {"AND", "OR"})
         ]
         if len(terms) > MAX_SEARCH_QUERY_TERMS:
             extra = terms[MAX_SEARCH_QUERY_TERMS]
@@ -346,50 +395,147 @@ class SearchQuery:
                 len(query),
             )
             return
-        groups: List[List[SearchClause]] = [[]]
-        expecting_clause = True
-        previous_operator = ""
 
-        for token in tokens:
-            operator = token.value.upper()
-            if not token.quoted and operator in {"AND", "OR"}:
-                if expecting_clause:
-                    self._diagnose(
-                        "unexpected_operator",
-                        f"{operator} must follow a search clause.",
-                        token.start,
-                        token.end,
-                    )
-                    previous_operator = operator
+        # One frame per open parenthesis. Each frame collects OR groups of AND
+        # nodes, and every node is already in OR-of-AND form.
+        frames: List[Dict[str, Any]] = [self._new_frame(None)]
+        try:
+            for token in tokens:
+                frame = frames[-1]
+                if token.group in {"(", "-("}:
+                    frames.append(self._new_frame(token))
                     continue
-                if operator == "OR":
-                    groups.append([])
-                expecting_clause = True
-                previous_operator = operator
-                continue
+                if token.group == ")":
+                    if len(frames) == 1:
+                        self._diagnose(
+                            "unbalanced_group", "This ) has no ( before it.", token.start, token.end,
+                        )
+                        continue
+                    self._close_frame(frames, token)
+                    continue
 
-            clause = self._parse_clause(token)
-            if clause is not None:
-                groups[-1].append(clause)
-                expecting_clause = False
-                previous_operator = ""
+                operator = token.value.upper()
+                if not token.quoted and operator in {"AND", "OR"}:
+                    frame["last"] = token
+                    if frame["expecting"]:
+                        self._diagnose(
+                            "unexpected_operator",
+                            f"{operator} must follow a search clause.",
+                            token.start,
+                            token.end,
+                        )
+                        frame["previous"] = operator
+                        continue
+                    if operator == "OR":
+                        frame["groups"].append([])
+                    frame["expecting"] = True
+                    frame["previous"] = operator
+                    continue
 
-        if tokens and expecting_clause and previous_operator:
-            last = tokens[-1]
+                clause = self._parse_clause(token)
+                if clause is not None:
+                    frame["groups"][-1].append(((clause,),))
+                    frame["expecting"] = False
+                    frame["previous"] = ""
+
+            root = frames[0]
+            if tokens and root["expecting"] and root["previous"]:
+                last = tokens[-1]
+                self._diagnose(
+                    "trailing_operator",
+                    f"{root['previous']} must be followed by a search clause.",
+                    last.start,
+                    last.end,
+                )
+            for frame in frames[1:]:
+                opener = frame["opener"]
+                self._diagnose(
+                    "unbalanced_group", "This ( is never closed.", opener.start, opener.end,
+                )
+
+            if self.diagnostics:
+                self.ast = SearchAST(())
+                return
+            groups = self._frame_dnf(root)
+        except _QueryTooComplex:
             self._diagnose(
-                "trailing_operator",
-                f"{previous_operator} must be followed by a search clause.",
-                last.start,
-                last.end,
+                "query_too_complex",
+                f"The parentheses expand to more than {MAX_SEARCH_AND_GROUPS} alternatives.",
+                0,
+                len(query),
             )
-
-        if self.diagnostics:
             self.ast = SearchAST(())
             return
 
         normalized_groups = tuple(tuple(group) for group in groups if group)
         self.ast = SearchAST(normalized_groups)
         self._populate_compatibility_fields()
+
+    @staticmethod
+    def _new_frame(opener: Optional[_SearchToken]) -> Dict[str, Any]:
+        return {
+            "opener": opener,
+            "groups": [[]],
+            "expecting": True,
+            "previous": "",
+            "last": None,
+        }
+
+    def _close_frame(self, frames: List[Dict[str, Any]], closer: _SearchToken) -> None:
+        frame = frames.pop()
+        opener = frame["opener"]
+        if frame["expecting"] and frame["previous"]:
+            last = frame["last"] or closer
+            self._diagnose(
+                "trailing_operator",
+                f"{frame['previous']} must be followed by a search clause.",
+                last.start,
+                last.end,
+            )
+            return
+        if not any(frame["groups"]):
+            self._diagnose(
+                "empty_group", "Parentheses must hold a search clause.", opener.start, closer.end,
+            )
+            return
+        dnf = self._frame_dnf(frame)
+        if opener.group == "-(":
+            dnf = self._negate_dnf(dnf)
+        parent = frames[-1]
+        parent["groups"][-1].append(tuple(dnf))
+        parent["expecting"] = False
+        parent["previous"] = ""
+
+    @staticmethod
+    def _frame_dnf(frame: Dict[str, Any]) -> List[Tuple[SearchClause, ...]]:
+        """OR the frame's groups, each the AND (cross product) of its nodes."""
+        result: List[Tuple[SearchClause, ...]] = []
+        for group in frame["groups"]:
+            if not group:
+                continue
+            product: List[Tuple[SearchClause, ...]] = [()]
+            for node in group:
+                product = [left + right for left in product for right in node]
+                if len(product) > MAX_SEARCH_AND_GROUPS:
+                    raise _QueryTooComplex()
+            result.extend(product)
+            if len(result) > MAX_SEARCH_AND_GROUPS:
+                raise _QueryTooComplex()
+        return result
+
+    @staticmethod
+    def _negate_dnf(dnf: List[Tuple[SearchClause, ...]]) -> List[Tuple[SearchClause, ...]]:
+        """NOT (a b OR c) is (NOT a OR NOT b) AND NOT c, multiplied back out."""
+        result: List[Tuple[SearchClause, ...]] = [()]
+        for conjunction in dnf:
+            result = [
+                accumulated + (replace(clause, negated=not clause.negated),)
+                for accumulated in result
+                for clause in conjunction
+            ]
+            if len(result) > MAX_SEARCH_AND_GROUPS:
+                raise _QueryTooComplex()
+        return result
 
     def _parse_clause(self, token: _SearchToken) -> Optional[SearchClause]:
         raw = token.value
@@ -419,7 +565,10 @@ class SearchQuery:
             return SearchClause("tag", value, token.start, token.end, negated=negated)
 
         if ":" not in raw or stdlib_re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", raw):
-            return SearchClause("term", raw, token.start, token.end, negated=negated)
+            # One quoted word matches whole words, so "go" stops finding
+            # "google". A quoted phrase with spaces is still a plain substring.
+            kind = "word" if token.quoted and not any(char.isspace() for char in raw) else "term"
+            return SearchClause(kind, raw, token.start, token.end, negated=negated)
 
         field, value = raw.split(":", 1)
         field_lower = field.lower()
@@ -470,10 +619,10 @@ class SearchQuery:
                 return None
         elif field_lower == "has":
             value = value.lower()
-            if value not in {"notes", "tags"}:
+            if value not in HAS_FILTER_VALUES:
                 self._diagnose(
                     "invalid_has_filter",
-                    "has: supports only notes or tags.",
+                    "has: supports notes, tags, highlights, snapshot, transcript or redirect.",
                     token.start,
                     token.end,
                 )
@@ -541,7 +690,7 @@ class SearchQuery:
     def _populate_compatibility_fields(self) -> None:
         for group_index, group in enumerate(self.ast.groups):
             for clause in group:
-                if clause.kind == "term":
+                if clause.kind in {"term", "word"}:
                     if clause.negated:
                         self.excluded_terms.append(str(clause.value))
                     elif group_index:
@@ -639,6 +788,8 @@ class SearchQuery:
 
         if clause.kind == "term":
             matched = value_lower in self._searchable_text(bookmark).lower()
+        elif clause.kind == "word":
+            matched = bool(_whole_word(value_lower).search(self._searchable_text(bookmark)))
         elif clause.kind == "domain":
             domain = bookmark.domain.lower()
             matched = domain == value_lower or domain.endswith("." + value_lower)
@@ -674,11 +825,19 @@ class SearchQuery:
                 created >= value if clause.kind == "after" else created <= value
             )
         elif clause.kind == "has":
-            matched = (
-                bool(bookmark.notes)
-                if value == "notes"
-                else bool(all_tags)
-            )
+            if value == "notes":
+                matched = bool(bookmark.notes)
+            elif value == "tags":
+                matched = bool(all_tags)
+            elif value == "highlights":
+                matched = _bookmark_key(bookmark) in _highlighted_bookmark_ids()
+            elif value == "snapshot":
+                matched = bool(getattr(bookmark, "snapshot_path", ""))
+            elif value == "transcript":
+                matched = bool(getattr(bookmark, "youtube_transcript_path", ""))
+            else:
+                custom = getattr(bookmark, "custom_data", None)
+                matched = isinstance(custom, dict) and bool(custom.get("redirect_url"))
         elif clause.kind == "is":
             if value == "pinned":
                 matched = bookmark.is_pinned
@@ -839,6 +998,46 @@ class SearchEngine:
             for example, description in rows:
                 lines.append(f"  {example.ljust(width)}   {description}".rstrip())
         return "\n".join(lines) + "\n"
+
+
+@lru_cache(maxsize=256)
+def _whole_word(word: str) -> Any:
+    # Not \b: a word like "c++" ends in a non-word character, where \b fails.
+    return stdlib_re.compile(rf"(?<!\w){stdlib_re.escape(word)}(?!\w)", stdlib_re.IGNORECASE)
+
+
+def _bookmark_key(bookmark: Bookmark) -> int:
+    try:
+        return int(bookmark.id)
+    except (AttributeError, TypeError, ValueError):
+        return -1
+
+
+# (file, mtime, size) of the highlight store and the bookmark ids it holds, so
+# has:highlights reads the file once and again only after it changes.
+_HIGHLIGHT_IDS: Tuple[Optional[Tuple[str, int, int]], frozenset] = (None, frozenset())
+
+
+def _highlighted_bookmark_ids() -> frozenset:
+    global _HIGHLIGHT_IDS
+    from . import constants as app_constants
+
+    path = app_constants.READER_ANNOTATIONS_FILE
+    try:
+        stat = path.stat()
+    except OSError:
+        return frozenset()
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    if _HIGHLIGHT_IDS[0] != key:
+        from .services.reader_annotations import ReaderAnnotationStore
+
+        try:
+            ids = frozenset(int(item.bookmark_id) for item in ReaderAnnotationStore(path).list_all())
+        except Exception as exc:
+            log.warning("has:highlights could not read the highlight store: %s", exc)
+            return frozenset()
+        _HIGHLIGHT_IDS = (key, ids)
+    return _HIGHLIGHT_IDS[1]
 
 
 @lru_cache(maxsize=256)

@@ -23,7 +23,7 @@ SEARCH_FILTER_HINTS = [
     ("before:", "before:2025-01-01 for anything created before that date"),
     ("after:", "after:2025-01-01 for anything created after that date"),
     ("is:", "is:pinned  is:in-progress  is:finished  is:unread  is:broken  is:stale  is:archived  is:recent  is:untagged"),
-    ("has:", "has:notes  has:tags"),
+    ("has:", "has:notes  has:tags  has:highlights  has:snapshot  has:transcript  has:redirect"),
     ("visits:", "visits:>5 for anything visited more than N times"),
     ("regex:", "regex:pattern runs a time-bounded regular expression"),
     ("#", "#python is shorthand for a tag"),

@@ -151,13 +151,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Entering `http://192.168.1.20:11434` either works after one plain line saying traffic leaves this PC, or the field refuses it with the reason. Nothing is rewritten silently.
   Complexity: S
 
-- [ ] P2: R-244: Extend the search grammar
-  Why: Rivals search by what an item has and by whole words, and "find it again" is the complaint users voice most.
-  Evidence: `has:` accepts only `notes` and `tags` (`bookmark_organizer_pro/search.py:373`), and a quoted term is a substring test. https://github.com/sissbruecker/linkding/issues/1510 reports the same substring behavior as a bug. Karakeep added notes and highlights qualifiers (https://github.com/karakeep-app/karakeep/pull/3053), and Linkwarden's search takes parentheses (https://docs.linkwarden.app/usage/advanced-search).
-  Touches: `search.py`, search help text, `cli.py`, `services/api.py`, `mcp_server.py`, `tests/test_search.py`
-  Acceptance: `has:highlights`, `has:snapshot`, `has:transcript` and `has:redirect` filter correctly. A single quoted word matches whole words only. Parentheses group OR and exclusion. The search help lists each addition. CLI, REST and MCP search share the parser.
-  Complexity: M
-
 - [ ] P2: R-247: Find similar bookmarks and suggest where to file
   Why: Raindrop charges for Find similar, DEVONthink is known for it, and this product already has local embeddings to do it with.
   Evidence: Raindrop's 7.0 beta of 2026-12-03 adds Find similar (https://blog.raindrop.io/v7/). DEVONthink lists suggested groups with a relevance score beside similar documents (https://download.devontechnologies.com/download/devonthink/3.8.2/DEVONthink.help/Contents/Resources/pgs/inspectors-seealso.html). Nothing in the app lists the nearest saved items for a bookmark. The hybrid matcher in `bookmark_organizer_pro/services/dup_hybrid.py` only pairs duplicates.
