@@ -25,6 +25,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- The visual smoke opens the main window and every dialog with stretched text,
+  the way a longer language would fill them, and again from right to left. It
+  lists each place where text is cut off or a button is pushed out of view.
 - Assistant Settings has a real model list. Every model shows its context window,
   whether it runs locally or sends data to the provider, and whether it's been
   retired. Pick a retired one and you're told the date and what to use instead

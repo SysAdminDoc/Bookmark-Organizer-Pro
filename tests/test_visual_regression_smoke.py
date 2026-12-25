@@ -547,3 +547,180 @@ class TestCaptureStaysOffTheUsersScreen(unittest.TestCase):
             "        _prepare_background_window(credential_dialog)",
             source,
         )
+
+
+class _Box:
+    """A laid-out widget: 8 px per character, filling what its container gives it."""
+
+    def __init__(self, master, width, *, text="", inset=0, kind="Frame"):
+        self.master = master
+        self.text = text
+        self.inset = inset
+        self.kind = kind
+        self.width = width
+        self.children = []
+        self.tk = self
+        if master is not None:
+            master.children.append(self)
+
+    def keys(self):
+        return ("text", "font") if self.text else ()
+
+    def cget(self, option):
+        return {"text": self.text, "font": "TkDefaultFont"}[option]
+
+    def call(self, *args):
+        assert args[:2] == ("font", "measure")
+        return len(args[-1]) * 8
+
+    def configure(self, *, width):
+        self.width = width
+
+    def winfo_width(self):
+        return self.master.winfo_width() - self.inset if self.text else self.width
+
+    winfo_reqwidth = winfo_width
+
+    def winfo_height(self):
+        return 20
+
+    winfo_reqheight = winfo_height
+
+    def winfo_rootx(self):
+        return self.inset
+
+    def winfo_rooty(self):
+        return 0
+
+    def winfo_ismapped(self):
+        return True
+
+    def winfo_manager(self):
+        return "pack"
+
+    def winfo_class(self):
+        return self.kind
+
+    def winfo_name(self):
+        return self.kind.lower()
+
+    def winfo_children(self):
+        return list(self.children)
+
+    def update_idletasks(self):
+        """Nothing is pending: every size above is worked out when it's read."""
+
+    update = update_idletasks
+
+
+def test_expanded_text_gate_fails_once_a_container_is_too_narrow(monkeypatch):
+    from bookmark_organizer_pro.i18n import pseudo_localize
+
+    window = _Box(None, 1280)
+    container = _Box(window, 600)
+    button = _Box(container, 0, text=pseudo_localize("Save bookmark"), kind="Button")
+    # Library data is shortened on purpose, so its length isn't a layout fault.
+    _Box(container, 0, text="A very long bookmark title " * 9, kind="Label")
+
+    smoke.assert_expanded_text_fits(window)
+    smoke.assert_gate_sees_overflow(window, container)
+    assert container.width < len(button.text) * 8
+    with unittest.TestCase().assertRaisesRegex(smoke.VisualSmokeError, "Button:button.*text needs"):
+        smoke.assert_expanded_text_fits(window)
+
+    container.width = 600
+    container.inset = 1000
+    with unittest.TestCase().assertRaisesRegex(smoke.VisualSmokeError, "outside its container"):
+        smoke.assert_expanded_text_fits(window)
+
+    # A gate that lets everything through is reported rather than trusted.
+    monkeypatch.setattr(smoke, "assert_expanded_text_fits", lambda _window: None)
+    with unittest.TestCase().assertRaisesRegex(smoke.VisualSmokeError, "the gate passed it"):
+        smoke.assert_gate_sees_overflow(window, container)
+
+
+def test_pseudo_locale_phase_opens_every_modal_dialog():
+    import ast
+
+    from bookmark_organizer_pro.app import FinalBookmarkOrganizerApp
+    from scripts import pseudo_locale_surfaces as catalog
+    from tests.test_accessibility_contracts import (
+        MODAL_SOURCE_DIRS,
+        _modal_targets,
+        _scope_parents,
+    )
+
+    package = Path(__file__).resolve().parents[1] / "bookmark_organizer_pro"
+    modals = set()
+    for directory in MODAL_SOURCE_DIRS:
+        for source in sorted((package / directory).rglob("*.py")):
+            tree = ast.parse(source.read_text(encoding="utf-8"))
+            parents = _scope_parents(tree)
+            for scope, _receiver in _modal_targets(tree):
+                names = [getattr(parents[scope], "name", ""), scope.name]
+                builder = ".".join(name for name in names if name not in {"", "__init__"})
+                modals.add(f"{source.relative_to(package).as_posix()}:{builder}")
+    assert modals <= {surface.built_by for surface in catalog.SURFACES}
+
+    # Each entry has to call its builder in a way the builder accepts.
+    app = mock.create_autospec(FinalBookmarkOrganizerApp, instance=True)
+    app.bookmark_manager = app.category_manager = app.command_stack = mock.Mock()
+    fixtures = catalog.SurfaceFixtures(**{
+        name: mock.Mock() for name in catalog.SurfaceFixtures.__dataclass_fields__
+    } | {"app": app, "bookmarks": [types.SimpleNamespace(url="https://example.com", title="One")]})
+    dialogs = {
+        name: mock.create_autospec(value) for name, value in vars(catalog).items()
+        if isinstance(value, type) and name.endswith(("Dialog", "Modal", "Picker"))
+    }
+    with mock.patch.multiple(catalog, DeadLinkScanner=mock.Mock(), **dialogs):
+        for surface in catalog.SURFACES:
+            surface.open(fixtures)
+            owner, _dot, method = surface.built_by.split(":")[1].partition(".")
+            if owner in dialogs:
+                called = getattr(dialogs[owner].return_value, method) if method else dialogs[owner]
+                assert called.called, surface.name
+    for surface in catalog.SURFACES:
+        method = surface.built_by.rpartition(".")[2]
+        if surface.built_by.startswith("app_mixins/") and method.startswith("_"):
+            assert getattr(app, method).called, surface.name
+
+
+def test_pseudo_locale_phase_reports_every_failure_and_restores_the_language(monkeypatch, tmp_path):
+    from bookmark_organizer_pro import i18n
+    from scripts import pseudo_locale_surfaces as catalog
+
+    language = i18n.active_language()
+    root = mock.Mock()
+    rendered = []
+    windows = []
+
+    def render(_window, _output_dir, name):
+        rendered.append((i18n.active_language(), name))
+        if name.endswith(("-about", "-rtl-themes")):
+            raise smoke.VisualSmokeError("too wide")
+        return name
+
+    def surface(name):
+        return catalog.Surface(name, "", lambda _fixtures: windows.append(name))
+
+    monkeypatch.setattr(catalog, "SURFACES", (surface("about"), surface("trash")))
+    monkeypatch.setattr(catalog, "RTL_SURFACES", (surface("themes"),))
+    monkeypatch.setattr(smoke, "_open_windows", lambda _root: list(windows))
+    monkeypatch.setattr(smoke, "destroy_window", windows.remove)
+    monkeypatch.setattr(smoke, "_prove_overflow_gate", lambda _root: None)
+    monkeypatch.setattr(smoke, "_render_expanded", render)
+
+    with unittest.TestCase().assertRaises(smoke.VisualSmokeError) as raised:
+        smoke.verify_pseudo_locale(types.SimpleNamespace(root=root, app=mock.Mock()), tmp_path)
+
+    assert rendered == [
+        ("qps-ploc", "desktop-pseudo-main"),
+        ("qps-ploc", "desktop-pseudo-about"),
+        ("qps-ploc", "desktop-pseudo-trash"),
+        ("qps-plocm", "desktop-pseudo-rtl-main"),
+        ("qps-plocm", "desktop-pseudo-rtl-themes"),
+    ]
+    assert str(raised.exception).splitlines()[1:] == [
+        "desktop-pseudo-about: too wide", "desktop-pseudo-rtl-themes: too wide",
+    ]
+    assert (windows, i18n.active_language()) == ([], language)

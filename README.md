@@ -154,7 +154,11 @@ MV3 extension surfaces, and fails on blank captures, missing
 critical text, extension console errors, or horizontal overflow. It checks the
 offscreen claim rather than asserting it: every window is positioned outside the
 virtual desktop before it is shown, each one is verified to be there, and a run
-that changed which window has focus fails. Install
+that changed which window has focus fails. The desktop run ends by opening the
+main window and every dialog with strings about a third longer than English at
+1280x720, then the main window, Assistant Settings and Themes again from right to
+left. It fails with a list of every surface where text is cut off or a control
+leaves its container. Those captures start with `desktop-pseudo`. Install
 Playwright browsers once with `python -m playwright install chromium firefox`
 if an extension smoke reports a missing browser runtime.
 The accessibility smoke verifies extension labels, status regions, tab roles,

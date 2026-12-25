@@ -44,6 +44,16 @@ DESKTOP_SMOKE_THEMES = ("github_dark", "github_light", "solarized_dark")
 # and overflow show up first, which is far cheaper than the full matrix.
 THEME_SWEEP_VIEWPORT = (1540, 980, 1.25)
 
+# Translations run longer than English, so every surface is rendered once more
+# with expanded strings at the smallest laptop size the app supports. The second
+# locale also lays out from right to left.
+PSEUDO_LOCALE_VIEWPORT = (1280, 720)
+PSEUDO_LOCALE = "qps-ploc"
+PSEUDO_RTL_LOCALE = "qps-plocm"
+EXPANDED_TEXT_MARK = "\N{MATHEMATICAL LEFT WHITE SQUARE BRACKET}"
+LAYOUT_TOLERANCE = 8
+DIALOG_MARGIN = 24
+
 
 def theme_sweep_names() -> tuple[str, ...]:
     """Built-in themes that the deep matrix above does not already cover."""
@@ -424,8 +434,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default="all",
         help="surface group to capture",
     )
-    parser.add_argument("--total-timeout", type=float, default=300.0)
-    parser.add_argument("--phase-timeout", type=float, default=180.0)
+    parser.add_argument("--total-timeout", type=float, default=600.0)
+    parser.add_argument("--phase-timeout", type=float, default=420.0)
     return parser.parse_args(argv)
 
 
@@ -693,6 +703,93 @@ def assert_no_horizontal_overflow(window) -> None:
             )
     if failures:
         raise VisualSmokeError("horizontal overflow: " + ", ".join(failures[:8]))
+
+
+def _expanded_text_problem(widget, text: str) -> str:
+    """Say what cuts off a widget's own text, or return an empty string."""
+    options = widget.keys()
+    font = str(widget.cget("font")) if "font" in options else ""
+    if font:
+        needed = max(
+            int(widget.tk.call("font", "measure", font, "-displayof", str(widget), line))
+            for line in text.splitlines()
+        )
+        wraps_at = int(str(widget.cget("wraplength")) or 0) if "wraplength" in options else 0
+        needed = min(needed, wraps_at) if wraps_at else needed
+    else:
+        # Themed widgets keep their font in a style, so go by what they ask for.
+        needed = widget.winfo_reqwidth() - LAYOUT_TOLERANCE
+    if needed > widget.winfo_width():
+        return f"text needs {needed} px and has {widget.winfo_width()}"
+    if widget.winfo_reqheight() > widget.winfo_height() + LAYOUT_TOLERANCE:
+        return f"text needs {widget.winfo_reqheight()} px of height and has {widget.winfo_height()}"
+    return ""
+
+
+def assert_expanded_text_fits(window) -> None:
+    """Fail when expanded text is cut off or pushes a widget out of its container.
+
+    Only translated text is measured. Titles and addresses from the library are
+    shortened on purpose, and a table heading can be widened by hand.
+    """
+    window.update_idletasks()
+    failures: list[str] = []
+    stack = list(window.winfo_children())
+    while stack:
+        widget = stack.pop()
+        manager = widget.winfo_manager()
+        if manager == "wm":
+            continue
+        options = widget.keys()
+        text = str(widget.cget("text")) if "text" in options else ""
+        label = f"{widget.winfo_class()}:{widget.winfo_name()}:{text!r}"
+        if not widget.winfo_ismapped():
+            # Tk unmaps a packed or gridded widget when no space is left for it.
+            if (
+                manager in {"pack", "grid"}
+                and widget.winfo_reqwidth() > 1
+                and widget.winfo_reqheight() > 1
+            ):
+                failures.append(f"{label} has no room in its container")
+            continue
+        container = widget.master
+        left, top, right, bottom = _widget_bounds(widget)
+        inner_left, inner_top, inner_right, inner_bottom = _widget_bounds(container)
+        # What a canvas holds is meant to be taller than the canvas.
+        scrolls = container.winfo_class() == "Canvas"
+        if (
+            left < inner_left - LAYOUT_TOLERANCE
+            or right > inner_right + LAYOUT_TOLERANCE
+            or not scrolls and (
+                top < inner_top - LAYOUT_TOLERANCE or bottom > inner_bottom + LAYOUT_TOLERANCE)
+        ):
+            failures.append(f"{label} is outside its container")
+        elif EXPANDED_TEXT_MARK in text:
+            problem = _expanded_text_problem(widget, text)
+            if problem:
+                failures.append(f"{label} {problem}")
+        # The virtual table draws library data and manages its own parts.
+        if type(widget).__name__ != "Sheet":
+            stack.extend(widget.winfo_children())
+    if failures:
+        shown = ", ".join(failures[:8])
+        more = f" and {len(failures) - 8} more" if len(failures) > 8 else ""
+        raise VisualSmokeError(f"expanded text does not fit: {shown}{more}")
+
+
+def assert_gate_sees_overflow(window, container) -> None:
+    """Narrow a container until its expanded text can't fit, and require a failure."""
+    assert_expanded_text_fits(window)
+    width = container.winfo_width()
+    while width > LAYOUT_TOLERANCE:
+        width = width * 3 // 4
+        container.configure(width=width)
+        window.update()
+        try:
+            assert_expanded_text_fits(window)
+        except VisualSmokeError:
+            return
+    raise VisualSmokeError("expanded text overflowed its container and the gate passed it")
 
 
 def _widget_bounds(widget) -> tuple[int, int, int, int]:
@@ -1028,6 +1125,136 @@ def verify_dialog_viewports(root, theme_manager, bookmark) -> None:
                     destroy_window(about)
     finally:
         _set_scaling(root, baseline, 1.0)
+
+
+def _open_windows(widget) -> list:
+    """Every dialog open under a widget, each one before the windows it owns."""
+    found = []
+    for child in widget.winfo_children():
+        # A toast comes and goes by itself and isn't part of any surface.
+        if child.winfo_class() == "Toplevel" and type(child).__name__ != "ToastNotification":
+            found.append(child)
+        found.extend(_open_windows(child))
+    return found
+
+
+def _render_expanded(window, output_dir: Path, name: str) -> CaptureResult:
+    """Check one surface at the laptop size, then capture it whether or not it passed."""
+    width, height = PSEUDO_LOCALE_VIEWPORT
+    if getattr(window, "master", None) is not None:
+        # A dialog keeps its own size unless the laptop screen is smaller. It's
+        # read first, because getting a window ready to capture grows it to
+        # whatever its content asks for, which would hide a clipped layout.
+        window.update_idletasks()
+        own_width, own_height = window.geometry().split("+")[0].split("-")[0].split("x")
+        width = min(int(own_width), width - 2 * DIALOG_MARGIN)
+        height = min(int(own_height), height - 2 * DIALOG_MARGIN)
+    hwnd = _prepare_background_window(window)
+    # Only the size is set, since a position would bring the window on screen.
+    window.geometry(f"{width}x{height}")
+    window.update()
+    _assert_window_offscreen(hwnd)
+
+    problems = []
+    for check in (
+        lambda: assert_realized_viewport(window, width, height),
+        lambda: assert_actionable_controls_inside(window),
+        lambda: assert_no_horizontal_overflow(window),
+        lambda: assert_expanded_text_fits(window),
+        # Without this a phase that never switched language would pass.
+        lambda: require_text(
+            name, f"{window.title()}\n{collect_tk_text(window)}", (EXPANDED_TEXT_MARK,)),
+    ):
+        try:
+            check()
+        except VisualSmokeError as exc:
+            problems.append(str(exc))
+    path = output_dir / f"{name}.png"
+    _capture_background_window(window, hwnd).save(path)
+    if problems:
+        raise VisualSmokeError("; ".join(problems))
+    # Some dialogs are smaller than the usual floor for a capture.
+    return CaptureResult(name, path, *assert_image_healthy(path, min_width=1, min_height=1))
+
+
+def _prove_overflow_gate(root) -> None:
+    """Run the overflow gate against a container that really is too narrow."""
+    import tkinter as tk
+
+    from bookmark_organizer_pro.i18n import _
+
+    probe = tk.Toplevel(root)
+    try:
+        container = tk.Frame(probe, width=600, height=80)
+        container.pack_propagate(False)
+        container.pack()
+        tk.Label(container, text=_("Save bookmark")).pack(fill=tk.X)
+        _prepare_background_window(probe)
+        probe.update()
+        assert_gate_sees_overflow(probe, container)
+    finally:
+        destroy_window(probe)
+
+
+def verify_pseudo_locale(fixtures, output_dir: Path) -> list[CaptureResult]:
+    """Render the main window and every dialog with expanded strings.
+
+    All of them are rendered before anything is reported, so one run lists every
+    layout that needs work. The normal language is back when this returns.
+    """
+    from bookmark_organizer_pro import i18n
+    from scripts.pseudo_locale_surfaces import RTL_SURFACES, SURFACES
+
+    root, app = fixtures.root, fixtures.app
+    language = i18n.active_language()
+    results: list[CaptureResult] = []
+    failures: list[str] = []
+
+    def render(window, name: str) -> None:
+        try:
+            results.append(_render_expanded(window, output_dir, name))
+        except VisualSmokeError as exc:
+            failures.append(f"{name}: {exc}")
+
+    try:
+        for locale_name, prefix, surfaces in (
+            (PSEUDO_LOCALE, "desktop-pseudo", SURFACES),
+            (PSEUDO_RTL_LOCALE, "desktop-pseudo-rtl", RTL_SURFACES),
+        ):
+            i18n.setup_locale(locale_name)
+            app._apply_theme_live()
+            root.update()
+            if locale_name == PSEUDO_LOCALE:
+                _prove_overflow_gate(root)
+            render(root, f"{prefix}-main")
+            for surface in surfaces:
+                # A dialog stays unmapped while its owner is hidden, so it can't
+                # show up on screen before it's moved off it.
+                root.withdraw()
+                name = f"{prefix}-{surface.name}"
+                already_open = {str(window) for window in _open_windows(root)}
+                try:
+                    surface.open(fixtures)
+                except Exception as exc:
+                    failures.append(f"{name}: didn't open, {type(exc).__name__}: {exc}")
+                opened = [
+                    window for window in _open_windows(root) if str(window) not in already_open
+                ]
+                if opened:
+                    render(opened[-1], name)
+                else:
+                    failures.append(f"{name}: no window opened")
+                for window in reversed(opened):
+                    destroy_window(window)
+    finally:
+        i18n.setup_locale(language)
+        app._apply_theme_live()
+        root.update()
+    if failures:
+        raise VisualSmokeError(
+            f"{len(failures)} surfaces break with expanded strings:\n" + "\n".join(failures)
+        )
+    return results
 
 
 def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
@@ -1963,6 +2190,28 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             )
         )
         destroy_window(graph_dialog)
+
+        # Last, so none of the captures above can pick up an expanded string.
+        from scripts.pseudo_locale_surfaces import SurfaceFixtures
+
+        results.extend(verify_pseudo_locale(
+            SurfaceFixtures(
+                root=root,
+                app=app,
+                theme_manager=theme_manager,
+                bookmarks=sample_bookmarks,
+                dependencies=dependencies,
+                credentials=credential_manager,
+                new_credential=visual_credential,
+                library=trash_manager,
+                dead_links_file=dead_link_results,
+                saved_searches=saved_searches,
+                smart_collections=smart_collections,
+                reader_bookmark=reader_bookmark,
+                reader_store=reader_store,
+            ),
+            output_dir,
+        ))
     finally:
         try:
             app._on_close()

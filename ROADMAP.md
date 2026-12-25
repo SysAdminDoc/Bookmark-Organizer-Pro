@@ -66,13 +66,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: The due count opens a review surface that presents due highlights, records a grade through `record_review`, and advances the schedule, or the count is removed from the dashboard; review pace and source weight are settable from that surface or deleted; the surface passes the modal dialog contract from R-184 and the theme, focus-order, 200% scaling, and localized-copy checks the existing workspaces pass; the CLI-only features named above are each given a desktop entry point or documented in the README as command-line only, so no capability is silently invisible.
   Complexity: M
 
-- [ ] P2: R-196: Run a pseudo-locale and RTL pass in the visual smoke
-  Why: The expansion helper exists and has a unit test, but no gate renders the desktop under it, so nothing proves the Tk layout survives longer translated strings at the supported viewport. This is the same shape as the theme gate already flagged in open item R-156.
-  Evidence: `bookmark_organizer_pro/i18n.py:147-166` `is_rtl()` and `pseudo_localize()`; the only caller outside the module is `tests/test_i18n.py:24`; `scripts/visual_regression_smoke.py` contains no pseudo-locale or RTL reference
-  Touches: `scripts/visual_regression_smoke.py`, `bookmark_organizer_pro/i18n.py`, `tests/test_visual_regression_smoke.py`
-  Acceptance: The smoke gains a pseudo-locale phase rendering the core desktop surfaces and every modal dialog with expanded strings at the supported laptop geometry, failing on clipping, horizontal overflow, or a control pushed outside its container; the RTL variant runs on at least the main window and one dense dialog; the gate is proved by shrinking one container until an expanded string overflows and watching it fail; normal-locale captures are unaffected. Depends on R-185 so the strings being expanded are the ones translators actually see.
-  Complexity: M
-
 - [ ] P2: R-197: Cover the modules that carry lint exemptions or no tests at all
   Why: `mcp_server.py` has a file-wide `F821` exemption, so a genuine `NameError` there is invisible to the lint gate. A long tail of modules, concentrated in the Tkinter layer, has no test reference either.
   Evidence: `pyproject.toml` per-file-ignores exempt `bookmark_organizer_pro/mcp_server.py` from `F821`; no test references `services/zotero_interop.py`; all eight AI app_mixins plus `bookmark_crud.py`, `command_palette.py`, `zoom.py`, eleven UI modules including the six `workflow_*` files, and `desktop_bootstrap.py`, `logging_config.py`, `text_format.py` have no test reference
@@ -558,3 +551,10 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Touches: `bookmark_organizer_pro/mcp_server.py`, `tests/test_mcp_tools.py`
   Acceptance: After the FastMCP 4 decision in R-200, `search_bookmarks` returns a card that supporting clients render and others ignore. Titles and text in the card are escaped, and nothing from a saved page can run in it.
   Complexity: L
+
+- [ ] P3: R-270: Put the search syntax help in the translation catalog
+  Why: The Search Syntax window and the search box's help both show one long English text in every language. It's a plain string that never passes through `_()`, so the catalog doesn't list it and the pseudo-locale phase shows it unexpanded.
+  Evidence: `bookmark_organizer_pro/search.py` `SearchEngine.get_syntax_help()` returns a literal; it is shown by `bookmark_organizer_pro/app_mixins/app_shell.py` `_show_search_syntax_help` and `bookmark_organizer_pro/ui/widget_controls.py` `_show_help`
+  Touches: `bookmark_organizer_pro/search.py`, `locale/bop.pot`, `tests/test_i18n.py`
+  Acceptance: Section titles and descriptions are separate catalog entries and the query examples beside them are not, so a translator can't break the syntax; the columns still line up with a longer description; the English text reads the same as today.
+  Complexity: S
