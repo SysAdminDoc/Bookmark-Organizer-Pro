@@ -133,6 +133,58 @@ class TestBoundedEgress(unittest.TestCase):
             streamed.get("https://example.com")
 
     @patch(
+        "bookmark_organizer_pro.services.egress.URLUtilities.resolve_public_addresses",
+        return_value=(["127.0.0.1"], "allowed"),
+    )
+    @patch(
+        "bookmark_organizer_pro.services.egress.URLUtilities.check_safe_url",
+        return_value=(True, "allowed"),
+    )
+    def test_slow_drip_body_is_cut_at_the_total_deadline(self, _safe, _resolve):
+        import http.server
+        import threading
+        import time
+
+        import requests
+
+        stop = threading.Event()
+
+        class Drip(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "400")
+                self.end_headers()
+                try:
+                    # Each byte lands well inside the read timeout, so only the
+                    # total deadline can end this.
+                    for _byte in range(400):
+                        if stop.is_set():
+                            return
+                        self.wfile.write(b"x")
+                        self.wfile.flush()
+                        time.sleep(0.02)
+                except OSError:
+                    pass
+
+            def log_message(self, *_args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Drip)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            client = BoundedEgressClient(
+                EgressPolicy(total_timeout_seconds=0.6, request_timeout_seconds=5.0),
+            )
+            started = time.monotonic()
+            with self.assertRaises(requests.Timeout):
+                client.get(f"http://example.test:{server.server_port}/drip")
+            self.assertLess(time.monotonic() - started, 4.0)
+        finally:
+            stop.set()
+            server.shutdown()
+            server.server_close()
+
+    @patch(
         "bookmark_organizer_pro.services.egress.URLUtilities.check_safe_url",
         return_value=(False, "blocked network address"),
     )

@@ -637,6 +637,7 @@ class BookmarkManager:
         """
         self.stop_file_watcher()
         self._watch_mtime = self._get_mtime()
+        self._watch_signature = self._library_signature()
         self._watch_revision = getattr(self, "_storage_revision", 0)
         self._watch_callback = on_reload
         self._watch_scheduler = callback_scheduler
@@ -665,6 +666,11 @@ class BookmarkManager:
         while not self._watch_stop.wait(self._watch_interval):
             try:
                 self._follow_library_move()
+                # Reading the revision parses the whole JSON library, so an
+                # unchanged size, modified time and file identity stop here.
+                signature = self._library_signature()
+                if signature == self._watch_signature:
+                    continue
                 current = self._get_mtime()
                 get_revision = getattr(self.storage, "current_revision", None)
                 revision = get_revision() if callable(get_revision) else None
@@ -673,10 +679,16 @@ class BookmarkManager:
                 continue
             revision_changed = revision is not None and revision != self._watch_revision
             if revision_changed or (current != self._watch_mtime and current > 0):
+                log.info("Bookmark file changed externally — reloading")
+                try:
+                    self._load_bookmarks()
+                except Exception as exc:
+                    # The signature stays old, so the next poll tries again.
+                    log.warning(f"Could not reload the changed library: {exc}")
+                    continue
                 self._watch_mtime = current
                 self._watch_revision = revision
-                log.info("Bookmark file changed externally — reloading")
-                self._load_bookmarks()
+                self._watch_signature = signature
                 cb = self._watch_callback
                 if cb:
                     try:
@@ -684,6 +696,8 @@ class BookmarkManager:
                         scheduler(cb) if scheduler else cb()
                     except Exception as exc:
                         log.warning(f"Library reload callback failed: {exc}")
+            else:
+                self._watch_signature = signature
 
     def save_bookmarks(self):
         """Save all bookmarks to storage (thread-safe — holds lock through write)."""
@@ -1350,15 +1364,32 @@ class BookmarkManager:
         ``candidates`` lets a caller that already holds a snapshot search it
         instead of causing another full copy of the library.
         """
-        if candidates is not None:
-            bookmarks = candidates
-        elif category:
-            bookmarks = self.get_bookmarks_by_category(category)
-        else:
-            bookmarks = self.get_all_bookmarks()
-
-        results = self.search_engine.search(bookmarks, query)
+        results = self.search_engine.search(
+            self._search_candidates(category, candidates), query,
+        )
         return [bm for bm, score in results]
+
+    def search_bookmarks_with_diagnostics(
+        self, query: str, category: str = None, *, candidates: List[Bookmark] = None
+    ) -> Tuple[List[Bookmark], list]:
+        """Search and return the query's own diagnostics beside its results.
+
+        The servers answer several clients at once, so they can't read the
+        diagnostics back from the shared search engine afterwards.
+        """
+        results, diagnostics = self.search_engine.search_with_diagnostics(
+            self._search_candidates(category, candidates), query,
+        )
+        return [bm for bm, score in results], diagnostics
+
+    def _search_candidates(
+        self, category: str = None, candidates: List[Bookmark] = None
+    ) -> List[Bookmark]:
+        if candidates is not None:
+            return candidates
+        if category:
+            return self.get_bookmarks_by_category(category)
+        return self.get_all_bookmarks()
     
     def find_duplicates(self) -> Dict[str, List[Bookmark]]:
         """Find duplicate bookmarks using normalized URLs.
@@ -2246,26 +2277,31 @@ class BookmarkManager:
         }
         self._replace_export(filepath, json.dumps(data, indent=2, ensure_ascii=False))
 
-    @staticmethod
-    def _replace_export(filepath: str, text: str) -> None:
+    @classmethod
+    def _replace_export(cls, filepath: str, text: str) -> None:
         """Write an export so a failure partway leaves any earlier file alone."""
+        with cls._export_file(filepath) as f:
+            f.write(text)
+
+    @staticmethod
+    @contextlib.contextmanager
+    def _export_file(filepath, *, newline: Optional[str] = None):
+        """Open a temporary file beside ``filepath`` that replaces it only on success."""
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
         fd, temp_path = tempfile.mkstemp(dir=filepath.parent, suffix='.tmp', text=True)
         try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as f:
-                f.write(text)
+            with os.fdopen(fd, 'w', encoding='utf-8', newline=newline) as f:
+                yield f
             os.replace(temp_path, filepath)
-        except Exception:
+        except BaseException:
             if os.path.exists(temp_path):
                 os.remove(temp_path)
             raise
-    
+
     def export_csv(self, filepath: str):
         """Export bookmarks to CSV format"""
-        filepath = Path(filepath)
-        filepath.parent.mkdir(parents=True, exist_ok=True)
-        with open(filepath, 'w', encoding='utf-8', newline='') as f:
+        with self._export_file(filepath, newline='') as f:
             writer = csv.writer(f)
             writer.writerow(['Title', 'URL', 'Category', 'Tags', 'Notes',
                            'Created', 'Visits', 'Is Pinned'])
@@ -2283,16 +2319,15 @@ class BookmarkManager:
     
     def export_markdown(self, filepath: str):
         """Export bookmarks to Markdown format"""
+        live = self._iter_snapshot()
         by_category: Dict[str, List[Bookmark]] = {}
-        for bm in self._iter_snapshot():
+        for bm in live:
             by_category.setdefault(bm.category, []).append(bm)
 
-        filepath = Path(filepath)
-        filepath.parent.mkdir(parents=True, exist_ok=True)
-        with open(filepath, 'w', encoding='utf-8') as f:
+        with self._export_file(filepath) as f:
             f.write('# Bookmarks\n\n')
             f.write(f'Exported: {datetime.now().strftime("%Y-%m-%d %H:%M")}\n\n')
-            f.write(f'Total: {len(self.bookmarks)} bookmarks\n\n---\n\n')
+            f.write(f'Total: {len(live)} bookmarks\n\n---\n\n')
             
             for cat in sorted(by_category.keys()):
                 bookmarks = by_category[cat]
@@ -2330,9 +2365,7 @@ class BookmarkManager:
         for bm in self._iter_snapshot():
             by_category.setdefault(bm.category, []).append(bm)
 
-        filepath = Path(filepath)
-        filepath.parent.mkdir(parents=True, exist_ok=True)
-        with open(filepath, 'w', encoding='utf-8') as f:
+        with self._export_file(filepath) as f:
             for cat in sorted(by_category.keys()):
                 f.write(f"=== {cat} ===\n\n")
                 for bm in by_category[cat]:
@@ -2344,9 +2377,7 @@ class BookmarkManager:
     
     def export_urls_only(self, filepath: str):
         """Export just URLs"""
-        filepath = Path(filepath)
-        filepath.parent.mkdir(parents=True, exist_ok=True)
-        with open(filepath, 'w', encoding='utf-8') as f:
+        with self._export_file(filepath) as f:
             for bm in self._iter_snapshot():
                 f.write(bm.url + '\n')
     

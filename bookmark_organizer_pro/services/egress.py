@@ -8,6 +8,8 @@ from urllib.parse import urljoin, urlsplit
 
 import requests as _requests
 from requests.adapters import HTTPAdapter
+from urllib3 import exceptions as _urllib3_errors
+from urllib3.response import HTTPResponse as _RawHTTPResponse
 
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.url_utils import URLUtilities
@@ -223,16 +225,47 @@ class BoundedEgressClient:
         return max(0.1, min(float(value), limit))
 
     @staticmethod
-    def _read_bounded(response, max_bytes: int) -> bytes:
+    def _body_pieces(response):
+        """Yield the body as it arrives, at most one socket read per piece.
+
+        ``iter_content`` asks urllib3 for 64 KiB at a time, and that read
+        blocks until 64 KiB has come in. A server sending a byte every few
+        seconds never trips the per-read timeout, so the total deadline went
+        unchecked. ``read1`` returns whatever one read brought.
+        """
+        raw = getattr(response, "raw", None)
+        if not isinstance(raw, _RawHTTPResponse):
+            yield from response.iter_content(chunk_size=65_536)
+            return
+        # The same translation iter_content does, so callers keep catching
+        # requests exceptions.
+        try:
+            while True:
+                piece = raw.read1(65_536, decode_content=True)
+                if not piece:
+                    return
+                yield piece
+        except _urllib3_errors.ProtocolError as exc:
+            raise _requests.exceptions.ChunkedEncodingError(exc) from exc
+        except _urllib3_errors.DecodeError as exc:
+            raise _requests.exceptions.ContentDecodingError(exc) from exc
+        except _urllib3_errors.ReadTimeoutError as exc:
+            raise _requests.exceptions.ConnectionError(exc) from exc
+        except _urllib3_errors.SSLError as exc:
+            raise _requests.exceptions.SSLError(exc) from exc
+
+    @classmethod
+    def _read_bounded(cls, response, max_bytes: int, deadline: float | None = None) -> bytes:
         chunks = bytearray()
-        for chunk in response.iter_content(chunk_size=65_536):
-            if not chunk:
-                continue
-            chunks.extend(chunk)
+        for chunk in cls._body_pieces(response):
+            if chunk:
+                chunks.extend(chunk)
             if len(chunks) > max_bytes:
                 raise EgressResponseTooLarge(
                     f"Response exceeded the {max_bytes}-byte egress ceiling"
                 )
+            if deadline is not None and time.monotonic() > deadline:
+                raise _requests.Timeout("Outbound response exceeded its total deadline")
         return bytes(chunks)
 
     @staticmethod
@@ -295,7 +328,7 @@ class BoundedEgressClient:
                 response.url = current_url
                 if not caller_stream and current_method != "HEAD":
                     try:
-                        response._content = self._read_bounded(response, max_bytes)
+                        response._content = self._read_bounded(response, max_bytes, deadline)
                         response._content_consumed = True
                     except Exception:
                         response.close()

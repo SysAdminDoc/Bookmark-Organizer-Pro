@@ -137,13 +137,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Note (2026-12-25): the `DesignTokens` sizes in `ui/foundation.py` (`SIDEBAR_WIDTH` 256, `RIGHT_SIDEBAR_WIDTH` 336, `HEADER_HEIGHT` 70) are pixels while fonts are points, so larger text overflows fixed-size containers. The main header and the sidebar footer now grow with their content, but the sidebars keep a fixed pixel width. Moving scaling to `dpi / 72` makes text larger still, so the 150% capture must also show no clipped label in the header, both sidebars and the dialog headers.
   Complexity: S
 
-- [ ] P2: R-241: Close the remaining races and unsafe writes
-  Why: Four small defects can hand one client another's warnings, kill the reload thread for good, hold a worker past its deadline and leave a half-written export.
-  Evidence: `last_diagnostics` is shared state on the search engine, read after the search in threaded servers (`bookmark_organizer_pro/mcp_server.py:684`, `services/api.py:1017`). The file watcher parses the whole library every five seconds, and an exception in `_load_bookmarks` ends its thread (`managers/bookmarks.py:465-479`). The 120-second deadline is not checked while a body streams (`services/egress.py:228-238`). CSV, Markdown, TXT and URL exports write in place (`managers/bookmarks.py:1764`, `:1788`, `:1831`, `:1845`) and the Markdown total counts trashed rows (`:1791`).
-  Touches: `search.py`, `mcp_server.py`, `services/api.py`, `managers/bookmarks.py`, `services/egress.py`, `tests/test_egress.py`, `tests/test_core.py`
-  Acceptance: Search returns its diagnostics with its results. The watcher checks size and modified time before parsing and survives a load error. A slow-drip body is cut at the deadline. The four exports write through a temporary file and `os.replace`, and the Markdown count leaves out Trash.
-  Complexity: M
-
 - [ ] P2: R-243: Honor or refuse a remote Ollama address in plain sight
   Why: Assistant Settings offers a Server field, and any address that is not local is silently replaced with localhost.
   Evidence: `bookmark_organizer_pro/ai.py:326-328` rewrites a non-local URL and only logs it.

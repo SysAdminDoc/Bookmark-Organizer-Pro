@@ -245,6 +245,16 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   names the rule by row and name. Extraction templates refuse a field with an
   unsafe or unreadable selector when the file loads instead of failing on every
   page, and the log names the template and field.
+- Four small races and unsafe writes are gone. When two clients searched the
+  local API or MCP server at once, one could get the other's "invalid query"
+  answer. Each search now carries its own. The desktop's library watcher used
+  to read the whole file every five seconds and stopped for good after one
+  failed reload. It now looks at size and modified time first, and a failed
+  reload is tried again on the next check. A server that dribbles a page out a
+  byte at a time is cut off at the two-minute limit instead of holding a
+  worker forever. CSV, Markdown, text and URL-list exports are written to a
+  temporary file first, so a failure leaves your earlier export alone, and the
+  Markdown total no longer counts bookmarks in Trash.
 - The Windows build no longer flashes a console window when it locks down a
   credential file, fetches a YouTube transcript with yt-dlp, checks the Ollama
   version or saves a page with monolith or single-file. Locking a credential

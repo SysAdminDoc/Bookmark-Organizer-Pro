@@ -812,8 +812,8 @@ def t_search(query: str, limit: int = 25) -> List[Dict] | Dict[str, Any]:
     query = _text(query, MAX_SEARCH_QUERY_CHARS, "query")
     limit = _clamp_limit(limit, 25)
     s = _services()
-    results = s.bookmark_manager.search_bookmarks(query)[:limit]
-    diagnostics = s.bookmark_manager.search_engine.last_diagnostics
+    results, diagnostics = s.bookmark_manager.search_bookmarks_with_diagnostics(query)
+    results = results[:limit]
     if diagnostics:
         return {
             "error": "Invalid search query",

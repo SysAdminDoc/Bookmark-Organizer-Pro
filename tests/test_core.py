@@ -1397,6 +1397,34 @@ class TestSearchQuery(unittest.TestCase):
         self.assertEqual(engine.search([bookmark], "/python/"), [])
         self.assertEqual(engine.last_diagnostics[0].code, "legacy_regex_syntax")
 
+    def test_each_search_carries_its_own_diagnostics_on_a_shared_engine(self):
+        import threading
+
+        bookmark = Bookmark(id=1, url="https://example.com", title="Python")
+        engine = SearchEngine()
+        answers = {}
+        start = threading.Barrier(2)
+
+        def ask(name, query):
+            start.wait()
+            for _round in range(200):
+                answers[name] = engine.search_with_diagnostics([bookmark], query)
+
+        threads = [
+            threading.Thread(target=ask, args=("broken", "/python/")),
+            threading.Thread(target=ask, args=("fine", "python")),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        results, diagnostics = answers["broken"]
+        self.assertEqual((results, diagnostics[0].code), ([], "legacy_regex_syntax"))
+        self.assertEqual(answers["fine"][1], [])
+        self.assertEqual([bm for bm, _score in answers["fine"][0]], [bookmark])
+        # Only the desktop's single-threaded search() leaves them on the engine.
+        self.assertEqual(engine.last_diagnostics, [])
+
 
 class TestValidators(unittest.TestCase):
     """Test URL/path validators against platform and malformed-input edge cases."""
@@ -2186,6 +2214,83 @@ class TestMainAppManagers(_LocalAPIServerMixin, unittest.TestCase):
 
             for target in targets:
                 self.assertTrue(target.exists(), target)
+
+    def test_plain_exports_leave_the_old_file_on_failure_and_count_only_live_rows(self):
+        class Unwritable:
+            def __str__(self):
+                raise OSError("disk full")
+
+            __format__ = __add__ = __radd__ = lambda self, *_args: str(self)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = self._make_manager(tmp)
+            manager.add_bookmark(Bookmark(id=1, url="https://one.example", title="One"), save=False)
+            manager.add_bookmark(
+                Bookmark(id=2, url="https://gone.example", title="Gone",
+                         deleted_at="2026-12-01T00:00:00"),
+                save=False,
+            )
+            markdown = Path(tmp) / "bookmarks.md"
+            manager.export_markdown(str(markdown))
+            self.assertIn("Total: 1 bookmarks", markdown.read_text(encoding="utf-8"))
+            self.assertNotIn("gone.example", markdown.read_text(encoding="utf-8"))
+
+            broken = Bookmark(id=3, url="https://three.example", title="Three")
+            manager.add_bookmark(broken, save=False)
+            broken.title = broken.url = Unwritable()
+            exports = {
+                "bookmarks.csv": manager.export_csv,
+                "bookmarks.md": manager.export_markdown,
+                "bookmarks.txt": manager.export_txt,
+                "urls.txt": manager.export_urls_only,
+            }
+            for name, export in exports.items():
+                with self.subTest(export=name):
+                    target = Path(tmp) / name
+                    target.write_text("earlier export\n", encoding="utf-8")
+                    with self.assertRaises(OSError):
+                        export(str(target))
+                    self.assertEqual(target.read_text(encoding="utf-8"), "earlier export\n")
+            self.assertEqual(list(Path(tmp).glob("*.tmp")), [])
+
+    def test_file_watcher_skips_unchanged_files_and_survives_a_failed_reload(self):
+        import threading
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = self._make_manager(tmp)
+            manager.add_bookmark(Bookmark(id=1, url="https://one.example", title="One"))
+            revision_reads = []
+            read_revision = manager.storage.current_revision
+            load = manager._load_bookmarks
+            attempts = []
+            reloaded = threading.Event()
+
+            def counted_revision():
+                revision_reads.append(1)
+                return read_revision()
+
+            def flaky_load():
+                attempts.append(1)
+                if len(attempts) == 1:
+                    raise OSError("the file is in use by another program")
+                load()
+
+            with patch.object(manager.storage, "current_revision", counted_revision), \
+                 patch.object(manager, "_load_bookmarks", flaky_load):
+                manager.start_file_watcher(interval=0.02, on_reload=reloaded.set)
+                try:
+                    time.sleep(0.3)
+                    self.assertEqual(revision_reads, [])
+                    other_program = self._make_manager(tmp)
+                    other_program.add_bookmark(
+                        Bookmark(id=2, url="https://two.example", title="Two"),
+                    )
+                    self.assertTrue(reloaded.wait(10))
+                finally:
+                    manager.stop_file_watcher()
+            self.assertGreaterEqual(len(attempts), 2)
+            self.assertIsNotNone(manager.get_bookmark(2))
 
     def test_full_markdown_export_escapes_user_fields(self):
         from bookmark_organizer_pro.services.extraction_templates import STRUCTURED_METADATA_KEY

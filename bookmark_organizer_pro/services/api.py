@@ -1131,8 +1131,9 @@ class BookmarkAPI:
                 elif path_parts[0] == 'search':
                     query = params.get('q', [''])[0]
                     if query:
-                        results = bookmark_manager.search_bookmarks(query)
-                        diagnostics = bookmark_manager.search_engine.last_diagnostics
+                        results, diagnostics = (
+                            bookmark_manager.search_bookmarks_with_diagnostics(query)
+                        )
                         if diagnostics:
                             self._send_json({
                                 "error": "Invalid search query",

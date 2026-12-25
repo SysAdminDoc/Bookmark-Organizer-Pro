@@ -919,18 +919,34 @@ class SearchEngine:
 
     def search(self, bookmarks: List[Bookmark], query: str,
                fuzzy: bool = False) -> List[Tuple[Bookmark, float]]:
-        """Search bookmarks with query. Returns (bookmark, relevance_score) tuples."""
+        """Search bookmarks with query. Returns (bookmark, relevance_score) tuples.
+
+        Also leaves the diagnostics on ``last_diagnostics`` for the desktop,
+        which searches on one thread. A server answering several clients at
+        once calls :meth:`search_with_diagnostics` instead.
+        """
+        results, diagnostics, ast = self._search(bookmarks, query)
+        self.last_diagnostics = diagnostics
+        self.last_ast = ast
+        return results
+
+    def search_with_diagnostics(
+        self, bookmarks: List[Bookmark], query: str,
+    ) -> Tuple[List[Tuple[Bookmark, float]], List[SearchDiagnostic]]:
+        """Search and return this query's own diagnostics with its results."""
+        results, diagnostics, _ast = self._search(bookmarks, query)
+        return results, diagnostics
+
+    def _search(
+        self, bookmarks: List[Bookmark], query: str,
+    ) -> Tuple[List[Tuple[Bookmark, float]], List[SearchDiagnostic], SearchAST]:
         query = str(query or "")
-        self.last_diagnostics = []
-        self.last_ast = SearchAST(())
         if not query.strip():
-            return []
+            return [], [], SearchAST(())
 
         parsed = SearchQuery(query)
-        self.last_diagnostics = list(parsed.diagnostics)
-        self.last_ast = parsed.ast
         if not parsed.valid:
-            return []
+            return [], list(parsed.diagnostics), parsed.ast
 
         parsed.begin_evaluation()
 
@@ -940,12 +956,10 @@ class SearchEngine:
                 score = self._calculate_relevance(bm, parsed)
                 results.append((bm, score))
             if not parsed.valid:
-                self.last_diagnostics = list(parsed.diagnostics)
-                return []
+                return [], list(parsed.diagnostics), parsed.ast
 
         results.sort(key=lambda x: x[1], reverse=True)
-        self.last_diagnostics = list(parsed.diagnostics)
-        return results
+        return results, list(parsed.diagnostics), parsed.ast
 
     def _calculate_relevance(self, bookmark: Bookmark, query: SearchQuery) -> float:
         """Calculate relevance score for a bookmark"""
