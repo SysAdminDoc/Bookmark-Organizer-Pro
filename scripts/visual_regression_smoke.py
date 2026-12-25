@@ -82,6 +82,7 @@ DESKTOP_SURFACES = (
     "desktop-trash-workspace-1280x720",
     "desktop-dead-links-1280x720",
     "desktop-saved-searches",
+    "desktop-smart-collections-1280x720",
     "desktop-snapshot-failures-sidebar",
     "desktop-export-dialog",
     "desktop-reader-view",
@@ -1048,6 +1049,10 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
     )
     from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
     from bookmark_organizer_pro.services.saved_searches import SavedSearchStore
+    from bookmark_organizer_pro.services.smart_collections import (
+        SmartCollectionFilter,
+        SmartCollectionManager,
+    )
     from bookmark_organizer_pro.services.snapshot import SnapshotBackendAttempt, SnapshotFailureStore
     from bookmark_organizer_pro.theme_runtime import get_theme, get_theme_manager
     from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
@@ -1060,6 +1065,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
     from bookmark_organizer_pro.ui.read_later_queue import ReadLaterQueueDialog
     from bookmark_organizer_pro.ui.reader_view import ReaderViewDialog
     from bookmark_organizer_pro.ui.saved_searches import SavedSearchesDialog
+    from bookmark_organizer_pro.ui.smart_collections import SmartCollectionsDialog
     from bookmark_organizer_pro.ui.trash import TrashDialog
     from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
     from bookmark_organizer_pro.ui.organization_rules import OrganizationRulesDialog
@@ -1740,6 +1746,45 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             )
         )
         destroy_window(saved_searches_dialog)
+
+        smart_collections = SmartCollectionManager(trash_root / "smart_collections.json")
+        research = smart_collections.create(
+            "Research reading", SmartCollectionFilter(categories=["Research"], after="2020-01-01"),
+        )
+        smart_collections_dialog = SmartCollectionsDialog(
+            root, smart_collections,
+            get_bookmarks=trash_manager.get_all_bookmarks,
+            post_to_ui=app._post_to_ui,
+            apply=lambda _collection: None,
+            on_change=lambda: None,
+        )
+        apply_screen_aware_geometry(
+            smart_collections_dialog, 1000, 680, screen_width=1280, screen_height=720,
+        )
+        counted_by = time.monotonic() + 10
+        while smart_collections_dialog.tree.set(research.id, "matches") == "…":
+            if time.monotonic() > counted_by:
+                raise RuntimeError("smart collection matches were never counted")
+            root.update()
+            time.sleep(0.02)
+        smart_collections_dialog.update()
+        _prepare_background_window(smart_collections_dialog)
+        assert_actionable_controls_inside(smart_collections_dialog)
+        smart_collection_actions = (
+            "Show in library", "Count matches", "Save as new", "Save changes", "Clear form",
+            "Delete", "Undo delete", "Start a new list", "Close",
+        )
+        assert_named_controls_visible(smart_collections_dialog, smart_collection_actions)
+        results.append(
+            capture_tk_window(
+                smart_collections_dialog,
+                output_dir,
+                "desktop-smart-collections-1280x720",
+                ("Smart collections", "Research reading", "1 smart collection.",
+                 *smart_collection_actions),
+            )
+        )
+        destroy_window(smart_collections_dialog)
 
         export_dialog = SelectiveExportDialog(root, app.bookmark_manager)
         results.append(

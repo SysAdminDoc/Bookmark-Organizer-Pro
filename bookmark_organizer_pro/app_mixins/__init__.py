@@ -12,6 +12,7 @@ from .import_export import ImportExportMixin
 from .lifecycle import LifecycleActionsMixin
 from .saved_searches import SavedSearchActionsMixin
 from .selection import SelectionActionsMixin
+from .smart_collections import SmartCollectionActionsMixin
 from .themes import ThemeActionsMixin
 from .tools import ToolsActionsMixin
 from .zoom import ZoomActionsMixin
@@ -29,6 +30,7 @@ __all__ = [
     "LifecycleActionsMixin",
     "SavedSearchActionsMixin",
     "SelectionActionsMixin",
+    "SmartCollectionActionsMixin",
     "ThemeActionsMixin",
     "ToolsActionsMixin",
     "ZoomActionsMixin",

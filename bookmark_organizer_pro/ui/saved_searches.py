@@ -21,6 +21,7 @@ from .workspace_widgets import (
     flow_buttons,
     labelled_entry,
     prepare_workspace,
+    workspace_checkbutton,
     workspace_header,
     workspace_table,
     wrap_to_width,
@@ -102,17 +103,12 @@ class SavedSearchesDialog(tk.Toplevel):
             entry.bind("<Return>", lambda _event: self._submit())
 
     def _build_recent(self, parent) -> None:
-        theme = get_theme()
-        row = tk.Frame(parent, bg=theme.bg_primary)
+        row = tk.Frame(parent, bg=get_theme().bg_primary)
         row.pack(fill=tk.X, pady=(6, 0))
         self.remember_var = tk.BooleanVar(self, value=True)
-        self.remember_check = tk.Checkbutton(
-            row, text=_("Remember recent searches on this computer"),
-            variable=self.remember_var, command=self._toggle_remember,
-            bg=theme.bg_primary, fg=theme.text_primary, selectcolor=theme.bg_tertiary,
-            activebackground=theme.bg_primary, activeforeground=theme.text_primary,
-            font=FONTS.small(), anchor="w", highlightthickness=1,
-            highlightbackground=theme.bg_primary, highlightcolor=theme.border_active,
+        self.remember_check = workspace_checkbutton(
+            row, _("Remember recent searches on this computer"), self.remember_var,
+            self._toggle_remember,
         )
         self.remember_check.pack(side=tk.LEFT)
         self.clear_button = ModernButton(

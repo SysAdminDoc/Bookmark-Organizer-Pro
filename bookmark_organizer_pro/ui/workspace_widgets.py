@@ -64,17 +64,29 @@ def wrap_to_width(label) -> None:
     label.bind("<Configure>", lambda event: label.configure(wraplength=max(120, event.width - 4)))
 
 
-def labelled_entry(form, row: int, label: str, variable) -> ttk.Entry:
-    """One row of a form: a label, then an entry that takes the rest of the width."""
+def labelled_entry(form, row: int, label: str, variable, *, column: int = 0) -> ttk.Entry:
+    """A label and its entry in a form grid. Entries share the width between them."""
     theme = get_theme()
     tk.Label(
         form, text=label, bg=theme.bg_primary, fg=theme.text_secondary,
         font=FONTS.small(), anchor="w",
-    ).grid(row=row, column=0, sticky="w", padx=(0, 10), pady=3)
+    ).grid(row=row, column=2 * column, sticky="w", padx=(18 if column else 0, 10), pady=3)
     entry = ttk.Entry(form, textvariable=variable)
-    entry.grid(row=row, column=1, sticky="ew", pady=3)
-    form.grid_columnconfigure(1, weight=1)
+    entry.grid(row=row, column=2 * column + 1, sticky="ew", pady=3)
+    form.grid_columnconfigure(2 * column + 1, weight=1)
     return entry
+
+
+def workspace_checkbutton(parent, text: str, variable, command=None) -> tk.Checkbutton:
+    """A themed on/off switch that shows when it has the keyboard."""
+    theme = get_theme()
+    return tk.Checkbutton(
+        parent, text=text, variable=variable, command=command or "",
+        bg=theme.bg_primary, fg=theme.text_primary, selectcolor=theme.bg_tertiary,
+        activebackground=theme.bg_primary, activeforeground=theme.text_primary,
+        font=FONTS.small(), anchor="w", highlightthickness=1,
+        highlightbackground=theme.bg_primary, highlightcolor=theme.border_active,
+    )
 
 
 def workspace_table(parent, style_name: str, columns: Sequence[tuple[str, str, int, bool]],
@@ -157,5 +169,5 @@ def flow_buttons(frame, buttons: Sequence, available_width: int, *, gap: int = 6
 
 __all__ = [
     "display_scale", "flow_buttons", "flow_columns", "labelled_entry", "prepare_workspace",
-    "workspace_header", "workspace_table", "wrap_to_width",
+    "workspace_checkbutton", "workspace_header", "workspace_table", "wrap_to_width",
 ]

@@ -40,6 +40,7 @@ class CommandPaletteActionsMixin:
             (_("Flatten All Folders"), "", self._flatten_all_folders),
             (_("Clear All Categories"), "", self._clear_all_categories),
             (_("Clear All Tags"), "", self._clear_all_tags),
+            (_("Smart Collections"), "", self._show_smart_collections),
             (_("Assistant Settings"), "", self._show_ai_settings),
             (_("Assistant Categorize Selected"), "", self._ai_categorize),
             (_("Suggest Tags"), "", self._ai_suggest_tags),

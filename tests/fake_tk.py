@@ -73,6 +73,9 @@ class FakeTcl:
     def call(self, *args):
         if len(args) == 1 and isinstance(args[0], tuple):
             args = args[0]
+        # Tcl ends the command at the None tkinter passes when it is only asking.
+        if None in args:
+            args = args[:args.index(None)]
         head, rest = str(args[0]), args[1:]
         if head in self.widgets:
             return self._widget_command(self.widgets[head], str(rest[0]), rest[1:])
@@ -108,6 +111,11 @@ class FakeTcl:
                 entry if isinstance(entry, (tuple, list)) else (entry,))}
             widget["rows"] = [item for item in rows if item not in gone]
             widget["selection"] = tuple(i for i in widget["selection"] if i not in gone)
+        elif command == "set" and widget["class"] == "ttk::treeview":
+            cells = widget.setdefault("cells", {})
+            if len(args) == 3:
+                cells[str(args[0]), str(args[1])] = args[2]
+            return cells.get((str(args[0]), str(args[1])), "")
         elif command == "selection":
             if not args:
                 return widget["selection"]
@@ -135,8 +143,7 @@ class FakeTcl:
         return ""
 
     def _wm(self, what, window, *args):
-        # Tcl ends the command at the None tkinter passes when it is only asking.
-        if not args or args[0] is None:
+        if not args:
             return self.wm.get((what, window), ("",))[0]
         self.wm[(what, window)] = args
         return ""

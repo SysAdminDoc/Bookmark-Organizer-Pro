@@ -23,6 +23,7 @@ from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.atomic_document_store import (
     AtomicDocumentStore,
+    file_signature,
     require_list_document,
 )
 
@@ -32,16 +33,26 @@ _LIST_FILTER_FIELDS = ("tags", "categories", "domains", "content_types", "keywor
 READER_PROGRESS_STATES = {"", "unread", "in_progress", "finished"}
 
 
+class SmartCollectionError(ValueError):
+    """A collection that can't be saved, with the name of the field to correct."""
+
+    def __init__(self, field: str, message: str):
+        super().__init__(message)
+        self.field = field
+
+
 def _parse_datetime(value: str, field_name: str) -> datetime | None:
     if not isinstance(value, str):
-        raise ValueError(f"{field_name} must be an ISO-8601 string")
+        raise SmartCollectionError(field_name, f"{field_name} must be an ISO-8601 string")
     normalized = value.strip()
     if not normalized:
         return None
     try:
         parsed = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
     except ValueError as exc:
-        raise ValueError(f"{field_name} must be a valid ISO-8601 date or timestamp") from exc
+        raise SmartCollectionError(
+            field_name, f"{field_name} must be a valid ISO-8601 date or timestamp",
+        ) from exc
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
@@ -49,22 +60,22 @@ def _parse_datetime(value: str, field_name: str) -> datetime | None:
 
 def _normalize_domain(value: str) -> str:
     if not isinstance(value, str):
-        raise ValueError("domains entries must be strings")
+        raise SmartCollectionError("domains", "domains entries must be strings")
     domain = value.strip().lower().rstrip(".")
     if not domain or any(character in domain for character in "/@"):
-        raise ValueError(f"Invalid domain filter: {value!r}")
+        raise SmartCollectionError("domains", f"Invalid domain filter: {value!r}")
     try:
         return ipaddress.ip_address(domain.strip("[]")).compressed
     except ValueError:
         pass
     if ":" in domain:
-        raise ValueError(f"Invalid domain filter: {value!r}")
+        raise SmartCollectionError("domains", f"Invalid domain filter: {value!r}")
     try:
         domain = domain.encode("idna").decode("ascii")
     except UnicodeError as exc:
-        raise ValueError(f"Invalid domain filter: {value!r}") from exc
+        raise SmartCollectionError("domains", f"Invalid domain filter: {value!r}") from exc
     if len(domain) > 253 or any(not _DOMAIN_LABEL.fullmatch(label) for label in domain.split(".")):
-        raise ValueError(f"Invalid domain filter: {value!r}")
+        raise SmartCollectionError("domains", f"Invalid domain filter: {value!r}")
     return domain
 
 
@@ -127,7 +138,7 @@ def validate_smart_collection_filter(filters: SmartCollectionFilter) -> SmartCol
     after_dt = _parse_datetime(after, "after")
     before_dt = _parse_datetime(before, "before")
     if after_dt is not None and before_dt is not None and after_dt > before_dt:
-        raise ValueError("after must not be later than before")
+        raise SmartCollectionError("range", "after must not be later than before")
     normalized["after"] = after
     normalized["before"] = before
     return SmartCollectionFilter(**normalized)
@@ -272,6 +283,7 @@ class SmartCollectionManager:
         self._quarantined_entries: list[dict] = []
         self._committed_quarantined_entries: list[dict] = []
         self._diagnostics: list[SmartCollectionDiagnostic] = []
+        self._read_at: tuple[int, int] | None = None
         self._load()
 
     @property
@@ -323,6 +335,19 @@ class SmartCollectionManager:
                     log.warning(diagnostic.message)
             self._committed_collections = deepcopy(self._collections)
             self._committed_quarantined_entries = deepcopy(self._quarantined_entries)
+            self._read_at = file_signature(self.filepath)
+
+    def reload(self) -> None:
+        """Read the file again if something else has changed it."""
+        with self._lock:
+            if file_signature(self.filepath) != self._read_at:
+                self._load()
+
+    def start_over(self) -> None:
+        """Replace a damaged file with an empty one. Its copy stays in recovery."""
+        with self._lock:
+            self._store.start_over()
+            self._load()
 
     def _save(self):
         with self._lock:
@@ -337,10 +362,11 @@ class SmartCollectionManager:
             self._revision = revision
             self._committed_collections = deepcopy(self._collections)
             self._committed_quarantined_entries = deepcopy(self._quarantined_entries)
+            self._read_at = file_signature(self.filepath)
 
     def create(self, name: str, filters: SmartCollectionFilter, icon: str = "") -> SmartCollection:
         if not isinstance(name, str) or not name.strip():
-            raise ValueError("Smart collection name is required")
+            raise SmartCollectionError("name", "Smart collection name is required")
         filters = validate_smart_collection_filter(filters)
         now = datetime.now(timezone.utc).isoformat()
         sc = SmartCollection(
@@ -371,7 +397,7 @@ class SmartCollectionManager:
             candidate = deepcopy(current)
             if name is not None:
                 if not isinstance(name, str) or not name.strip():
-                    raise ValueError("Smart collection name is required")
+                    raise SmartCollectionError("name", "Smart collection name is required")
                 candidate.name = name.strip()
             if filters is not None:
                 candidate.filters = validate_smart_collection_filter(filters)
@@ -390,6 +416,14 @@ class SmartCollectionManager:
             self._save()
             return True
 
+    def restore(self, collection: SmartCollection, position: int) -> None:
+        """Put a deleted collection back in its place, under the ID it had."""
+        with self._lock:
+            entries = [item for item in self._collections.items() if item[0] != collection.id]
+            entries.insert(position, (collection.id, deepcopy(collection)))
+            self._collections = dict(entries)
+            self._save()
+
     def get(self, collection_id: str) -> Optional[SmartCollection]:
         with self._lock:
             collection = self._collections.get(collection_id)
@@ -398,10 +432,6 @@ class SmartCollectionManager:
     def list_all(self) -> List[SmartCollection]:
         with self._lock:
             return deepcopy(list(self._collections.values()))
-
-    def list_collections(self) -> List[SmartCollection]:
-        """Compatibility alias used by the desktop report surface."""
-        return self.list_all()
 
     def resolve(self, collection_id: str) -> Optional[SmartCollection]:
         """Resolve an exact ID or one unambiguous displayed prefix."""

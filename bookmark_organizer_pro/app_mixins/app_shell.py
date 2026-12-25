@@ -20,7 +20,7 @@ from bookmark_organizer_pro.services.processing_timeline import (
 from bookmark_organizer_pro.services.reader_suitability import MARGINAL, SUITABLE
 from bookmark_organizer_pro.ui.components import DragDropImportArea, ScrollableFrame
 from bookmark_organizer_pro.ui.feedback import EmptyState, FilteredEmptyState
-from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, readable_text_on
+from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, readable_text_on, truncate_middle
 from bookmark_organizer_pro.ui.reader_view import suitability_message
 from bookmark_organizer_pro.ui.shell_widgets import ViewMode
 from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable, route_pointer_to_control
@@ -1084,6 +1084,13 @@ class AppShellMixin:
                 label=format_message('{value_0}  ·  {value_1}', value_0=category, value_1=counts.get(category, 0)),
                 command=lambda value=category: self._select_category(value),
             )
+        menu.add_separator()
+        for collection in self._saved_smart_collections()[:20]:
+            menu.add_command(
+                label=truncate_middle(collection.name, 60),
+                command=lambda value=collection: self._apply_smart_collection(value),
+            )
+        menu.add_command(label=_("Smart collections…"), command=self._show_smart_collections)
         button = self.collection_filter_btn
         menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height() + 3)
 
@@ -1129,14 +1136,7 @@ class AppShellMixin:
 
     def _set_library_search(self, query: str):
         """Set a structured query through the shared search contract."""
-        self._suppress_search_callback = True
-        self.search_var.set(str(query or ""))
-        self.search_entry.configure(fg=get_theme().text_primary)
-        self._suppress_search_callback = False
-        self.search_query = str(query or "")
-        self.quick_filter = None
-        self.current_category = None
-        self._refresh_bookmark_list()
+        self._show_only(query=str(query or ""))
 
     def _apply_right_rail_visibility(self, visible: bool) -> None:
         """Show or hide the fixed rail without constraining the library viewport."""

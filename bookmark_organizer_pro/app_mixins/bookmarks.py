@@ -124,6 +124,7 @@ class BookmarkViewMixin:
         # whole library, and this method used to take four of them.
         library = self.bookmark_manager.get_all_bookmarks()
         total_bookmarks = len(library)
+        collection = getattr(self, "smart_collection", None)
 
         # Get base bookmarks - always start from all bookmarks for quick filters.
         # The category filter matches BookmarkManager.get_bookmarks_by_category
@@ -134,6 +135,8 @@ class BookmarkViewMixin:
                 bm for bm in library
                 if bm.category == category or bm.parent_category == category
             ]
+        elif collection is not None:
+            bookmarks = collection.evaluate(library)
         else:
             bookmarks = list(library)
         
@@ -206,7 +209,10 @@ class BookmarkViewMixin:
                 library=library,
             )
         if getattr(self, "collection_filter_btn", None):
-            self.collection_filter_btn.set_text(self.current_category or "All collections")
+            self.collection_filter_btn.set_text(
+                self.current_category
+                or (truncate_middle(collection.name, 28) if collection else "All collections")
+            )
         if getattr(self, "tag_filter_btn", None):
             tag_label = "All tags"
             if query.lower().startswith("tag:"):
@@ -222,7 +228,7 @@ class BookmarkViewMixin:
 
         # Toggle empty state vs list view
         if hasattr(self, 'empty_state'):
-            is_filtered_view = bool(query or quick_filter or self.current_category)
+            is_filtered_view = bool(query or quick_filter or self.current_category or collection)
             self.empty_state.pack_forget()
             if hasattr(self, 'filtered_empty_state'):
                 self.filtered_empty_state.pack_forget()
@@ -286,6 +292,7 @@ class BookmarkViewMixin:
             getattr(self, "search_query", ""),
             getattr(self, "quick_filter", None),
             getattr(self, "current_category", None),
+            getattr(getattr(self, "smart_collection", None), "id", None),
         )
         same_view = view == getattr(self, "_table_view", None)
         self._table_view = view

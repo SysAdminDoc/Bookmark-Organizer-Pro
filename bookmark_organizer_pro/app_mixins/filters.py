@@ -262,6 +262,7 @@ class FilterActionsMixin:
         self._set_search_validation([])
         self.quick_filter = None
         self.current_category = None
+        self.smart_collection = None
         self.active_filter = "All"
         if hasattr(self, 'clear_search_btn') and self.clear_search_btn:
             self.clear_search_btn.pack_forget()
@@ -278,6 +279,20 @@ class FilterActionsMixin:
         self._refresh_bookmark_list()
         self._set_status("Showing all bookmarks")
     
+    def _show_only(self, *, query: str = "", collection=None) -> None:
+        """Replace everything the main table is filtered by with one search or collection."""
+        self.quick_filter = None
+        self.active_filter = None
+        self.current_category = None
+        self.smart_collection = collection
+        for name in self.filter_buttons:
+            self._set_filter_visual(name, False)
+        self._set_search_silent(query)
+        self.search_entry.configure(fg=get_theme().text_primary)
+        self.search_query = query
+        self._refresh_category_list()
+        self._refresh_bookmark_list()
+
     def _filter_by_domain(self, domain: str):
         """Filter bookmarks by domain"""
         # Cancel any pending search refresh
@@ -290,6 +305,7 @@ class FilterActionsMixin:
         self.quick_filter = None
         self.active_filter = None
         self.current_category = None
+        self.smart_collection = None
         
         # Update filter buttons
         for name in self.filter_buttons:
@@ -336,6 +352,7 @@ class FilterActionsMixin:
         
         # Toggle category selection
         self.current_category = category if category != self.current_category else None
+        self.smart_collection = None
         self._refresh_category_list()
         self._refresh_bookmark_list()
         
@@ -388,6 +405,7 @@ class FilterActionsMixin:
         
         # Clear category selection (so All shows ALL bookmarks)
         self.current_category = None
+        self.smart_collection = None
         self.search_query = ""
         
         # Reset suppress flag after a brief delay

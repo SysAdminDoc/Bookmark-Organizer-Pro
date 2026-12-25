@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from bookmark_organizer_pro.app_mixins.filters import FilterActionsMixin
 from bookmark_organizer_pro.app_mixins.saved_searches import SavedSearchActionsMixin
 from bookmark_organizer_pro.services.atomic_document_store import AtomicDocumentRecoveryError
 from bookmark_organizer_pro.services.saved_searches import SavedSearch, SavedSearchStore
@@ -132,7 +133,7 @@ def test_the_workspace_reads_in_every_theme_scale_and_language(tmp_path, theme, 
         assert [text for text in shown_text(dialog) if "⟦" not in text] == []
 
 
-class _App(SavedSearchActionsMixin):
+class _App(SavedSearchActionsMixin, FilterActionsMixin):
     """The parts of the app the search box talks to."""
 
     def __init__(self, store):

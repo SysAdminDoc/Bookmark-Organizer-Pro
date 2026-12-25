@@ -1291,65 +1291,6 @@ class ToolsActionsMixin:
             _apply,
         )
 
-    def _show_smart_collections(self):
-        """Show smart collections in a dialog."""
-        try:
-            from bookmark_organizer_pro.services.smart_collections import SmartCollectionManager
-            mgr = SmartCollectionManager()
-            collections = mgr.list_collections()
-        except Exception:
-            collections = []
-
-        if not collections:
-            self._show_nonblocking_report(
-                "Smart Collections",
-                [
-                    "No smart collections defined.",
-                    "",
-                    "Create one with: bop smart-collections create <name>",
-                    "  --tags python,tutorial",
-                    "  --domains github.com",
-                    "  --keywords async",
-                ],
-                "No smart collections defined",
-                "No smart collections defined",
-            )
-            return
-
-        bms = self.bookmark_manager.get_all_bookmarks()
-        lines = [format_plural(
-            "{count} smart collection:", "{count} smart collections:",
-            len(collections), count=len(collections),
-        ) + "\n"]
-        for sc in collections:
-            matching = [b for b in bms if sc.matches(b)]
-            matched = format_plural(
-                "{count} bookmark", "{count} bookmarks", len(matching), count=len(matching),
-            )
-            lines.append(f"  {sc.icon or '#'} {sc.name}: {matched}")
-            filters = []
-            if sc.filters.tags:
-                filters.append(f"tags={','.join(sc.filters.tags)}")
-            if sc.filters.domains:
-                filters.append(f"domains={','.join(sc.filters.domains)}")
-            if sc.filters.keywords:
-                filters.append(f"keywords={','.join(sc.filters.keywords)}")
-            if sc.filters.categories:
-                filters.append(f"categories={','.join(sc.filters.categories)}")
-            if sc.filters.reader_state:
-                filters.append(f"reader_state={sc.filters.reader_state}")
-            if filters:
-                lines.append(f"    Filters: {'; '.join(filters)}")
-        self._show_nonblocking_report(
-            "Smart Collections",
-            lines,
-            format_message("Smart collections: {count} defined", count=len(collections)),
-            format_plural(
-                "Listed {count} smart collection", "Listed {count} smart collections",
-                len(collections), count=len(collections),
-            ),
-        )
-
     def _show_read_later_queue(self):
         """Open the dedicated Read Later queue workflow."""
         ReadLaterQueueDialog(

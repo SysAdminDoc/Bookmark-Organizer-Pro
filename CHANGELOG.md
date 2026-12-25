@@ -13,6 +13,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Smart collections can be built in the app. The Tools menu entry used to list them
+  and send you to the command line. Now you can create, edit and delete them, count
+  what a filter matches before you save it, undo a delete, and show a collection in
+  the main table, where a search narrows it further. The collection button above the
+  table lists them too.
 - Searches can be saved. The search box has a Saved menu that runs a named search
   or one of your recent ones, and a small workspace where you rename, reorder,
   edit and delete them. Saved searches are in the command palette too. The list

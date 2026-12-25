@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 61 service modules, 48 UI modules, and 55 test files.
+Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 61 service modules, 49 UI modules, and 56 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -506,6 +506,7 @@ default extraction untouched.
 - **Advanced Tagging**: User tags + AI-suggested tags with color coding
 - **Premium Library Workspace**: Guided first-run capture, organization, and rediscovery actions; a dense searchable bookmark table; a contextual Focus inspector with one state-aware next action; and cohesive empty, multi-selection, and on-demand assistant states
 - **Full-text Search**: Advanced syntax with filters, boolean operators, and highlighting
+- **Smart Collections**: Pick the keywords, tags, categories, sites, dates or reading state you care about, see how many bookmarks fit, and show the result in the main table. A collection keeps itself up to date as your library changes
 - **Saved Searches**: Name a search, put your list in order and run it from the search box or the command palette. Recent searches are listed there too, unless you switch that off
 - **Undo/Redo**: Full command history for all operations
 
@@ -673,6 +674,18 @@ searches you finished are kept on this computer in `saved_searches.json`. Clear
 Remember recent searches in the same menu and the list is emptied, along with its
 backup copy, and nothing more is written. Questions typed in AI mode are never
 kept.
+
+#### Smart Collections
+Open **Tools > Smart Collections**, or the collection button above the bookmark
+table. Fill in one or more filters with commas between values. Any value in a
+field can match, and every field you fill in has to. Put quotes around a value
+that has a comma of its own, such as `"Food, Drink"`.
+
+**Count matches** tries the filters without saving them. **Show in library**
+applies a saved collection to the main table, and typing in the search box then
+narrows it further. Pick **All collections** to go back to everything. A filter
+that can't work, like a date in the wrong form, is explained and nothing is
+saved. `bop smart-collections` reads and writes the same list.
 
 #### Structured Metadata Templates
 `bop ingest` applies built-in templates for common domains and can load custom

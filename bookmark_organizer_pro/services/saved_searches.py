@@ -16,6 +16,7 @@ from bookmark_organizer_pro.services.atomic_document_store import (
     AtomicDocumentRecoveryError,
     AtomicDocumentStatus,
     AtomicDocumentStore,
+    file_signature,
 )
 
 MAX_SAVED_SEARCHES = 200
@@ -112,13 +113,6 @@ class SavedSearchStore:
         """Integrity of the file as of the last read."""
         return self._store.status
 
-    def _signature(self) -> tuple[int, int] | None:
-        try:
-            details = self.filepath.stat()
-        except OSError:
-            return None
-        return details.st_mtime_ns, details.st_size
-
     def load(self) -> SearchMemory:
         """The current searches, read again only when the file has changed.
 
@@ -126,12 +120,12 @@ class SavedSearchStore:
         not read again until something replaces it.
         """
         with self._lock:
-            signature = self._signature()
+            signature = file_signature(self.filepath)
             if signature is None:
                 self._memory = SearchMemory()
             elif signature != self._read_at:
                 self._remember_document(self._store.load())
-                signature = self._signature()
+                signature = file_signature(self.filepath)
             self._read_at = signature
             return self._memory
 
@@ -150,7 +144,7 @@ class SavedSearchStore:
             if self.filepath.exists() and self.storage_status.recovery_required:
                 raise AtomicDocumentRecoveryError(self.storage_status.error)
             self._remember_document(self._store.update(mutate))
-            self._read_at = self._signature()
+            self._read_at = file_signature(self.filepath)
 
     # ---- named searches ----------------------------------------------------
     @staticmethod

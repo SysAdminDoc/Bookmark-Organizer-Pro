@@ -169,6 +169,7 @@ def build_collection_summary(
     query: str = "",
     quick_filter: str = "",
     current_category: Optional[str] = None,
+    smart_collection: str = "",
 ) -> CollectionSummaryViewModel:
     """Build the summary strip state for the current library view."""
     if not isinstance(stats, Mapping):
@@ -216,6 +217,13 @@ def build_collection_summary(
         detail = format_plural(
             "Showing {count} bookmark in this category.",
             "Showing {count} bookmarks in this category.",
+            visible_count, count=visible_count,
+        )
+    elif smart_collection:
+        title = smart_collection
+        detail = format_plural(
+            "Showing {count} bookmark in this smart collection.",
+            "Showing {count} bookmarks in this smart collection.",
             visible_count, count=visible_count,
         )
     else:

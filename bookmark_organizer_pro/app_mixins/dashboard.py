@@ -117,6 +117,7 @@ class DashboardActionsMixin:
         """Refresh the summary strip from the snapshot the refresh already holds."""
         if not getattr(self, 'collection_summary_frame', None):
             return
+        collection = getattr(self, "smart_collection", None)
         summary = build_collection_summary(
             visible_count=visible_count,
             total_count=total_count,
@@ -131,11 +132,12 @@ class DashboardActionsMixin:
             query=query,
             quick_filter=quick_filter,
             current_category=self.current_category,
+            smart_collection=getattr(collection, "name", ""),
         )
         heading = _("Library") if summary.title == "Library Overview" else _(summary.title)
         self.count_label.configure(text=heading)
         read_later = sum(1 for bookmark in library if bookmark.read_later)
-        if query or quick_filter or self.current_category:
+        if query or quick_filter or self.current_category or collection:
             context = summary.detail
         else:
             context = format_plural(

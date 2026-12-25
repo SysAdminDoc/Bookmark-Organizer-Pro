@@ -101,6 +101,19 @@ def _checksum(document: Any) -> str:
     return hashlib.sha256(_canonical_bytes(document)).hexdigest()
 
 
+def file_signature(path: Path) -> tuple[int, int] | None:
+    """What tells one version of a file from the next, or None when there is none.
+
+    A damaged document is copied to the recovery folder by every load, so a
+    store that is read often compares this first.
+    """
+    try:
+        details = path.stat()
+    except OSError:
+        return None
+    return details.st_mtime_ns, details.st_size
+
+
 def require_list_document(document: Any) -> None:
     """Validate a list-backed sidecar document."""
     if not isinstance(document, list):

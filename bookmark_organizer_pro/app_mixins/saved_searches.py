@@ -49,16 +49,7 @@ class SavedSearchActionsMixin:
         """Show a saved or recent search in the main table."""
         if getattr(self, "_nl_search_mode", False):
             self._toggle_nl_search()
-        self.quick_filter = None
-        self.active_filter = None
-        self.current_category = None
-        for name in self.filter_buttons:
-            self._set_filter_visual(name, False)
-        self._set_search_silent(query)
-        self.search_entry.configure(fg=get_theme().text_primary)
-        self.search_query = query
-        self._refresh_category_list()
-        self._refresh_bookmark_list()
+        self._show_only(query=query)
 
     def _manage_saved_searches(self, draft: str = "") -> None:
         """Open the saved-search workspace, with a search to name if there is one."""

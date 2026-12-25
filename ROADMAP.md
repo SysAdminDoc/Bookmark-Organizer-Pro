@@ -21,13 +21,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: Auto, Latin, ICU, Chinese, Japanese, and n-gram profiles map to documented LanceDB analyzers; profile and analyzer version are stored in the index contract; a change builds a new generation and switches only after validation; index and query analyzers match; model-backed profiles report unavailable until their local model exists and never download during indexing or query; accented Latin, CJK, mixed-script URL, and code-identifier fixtures prove recall without regressing English.
   Complexity: L
 
-- [ ] P2: R-169: Give smart collections desktop CRUD, preview, and apply workflows
-  Why: The service and CLI support versioned collections, but the desktop only displays a report and tells users to use the CLI.
-  Evidence: `bookmark_organizer_pro/app_mixins/tools.py:1206`; `bookmark_organizer_pro/cli.py`; `bookmark_organizer_pro/services/smart_collections.py`
-  Touches: smart-collection service, desktop workspace, search filter application, atomic persistence, accessibility and visual tests
-  Acceptance: Desktop users can create, edit, delete, preview result counts, and apply a saved collection to the main table; invalid filters fail before atomic persistence; empty, error, dark, light, 200% scaling, focus-order, and localized-copy states are tested.
-  Complexity: M
-
 - [ ] P2: R-172: Correct architecture and product documentation against live composition
   Why: Architecture docs still call thin `main.py` the large legacy UI entry point, and several product counts and surface claims have drifted.
   Evidence: `docs/ARCHITECTURE.md:4`; `main.py:10`; live composition in `bookmark_organizer_pro/app.py`; current counts in `README.md` and `CLAUDE.md`
