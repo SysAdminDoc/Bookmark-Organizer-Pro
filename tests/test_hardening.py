@@ -361,6 +361,7 @@ class TestMcpTokenAuth(unittest.TestCase):
                     good.token, mcp_auth.REST_READ_SCOPE,
                     operation="rest:GET:bookmarks", audience="rest",
                 ).allowed)
+            self.assertTrue(mgr.flush_uses())
 
             fresh = mcp_auth.MCPTokenManager(mgr.filepath)
             self.assertEqual(len(fresh._document["audit"]), 5)
@@ -372,6 +373,87 @@ class TestMcpTokenAuth(unittest.TestCase):
             self.assertEqual(fresh.failure_notice()["count"], 500)
             fresh.acknowledge_failures()
             self.assertIsNone(fresh.failure_notice())
+
+    def test_accepted_requests_write_the_store_once_a_minute_per_credential(self):
+        from bookmark_organizer_pro.services import mcp_auth
+
+        clock = [1000.0]
+        mgr = mcp_auth.MCPTokenManager(
+            Path(tempfile.mkdtemp()) / "mcp_tokens.json", clock=lambda: clock[0],
+        )
+        reader = mgr.create_credential(
+            "Extension", audience="rest", scopes=[mcp_auth.REST_READ_SCOPE],
+        )
+        writes = []
+        update = mgr._store.update
+
+        def counted(mutate):
+            writes.append(1)
+            return update(mutate)
+
+        start = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+        moments = iter(start + timedelta(seconds=second) for second in range(1000))
+
+        def stored():
+            document = json.loads(mgr.filepath.read_text(encoding="utf-8"))["document"]
+            return document["credentials"][reader.identifier], document["audit"]
+
+        def get():
+            return mgr.authorize(
+                reader.token, mcp_auth.REST_READ_SCOPE,
+                operation="rest:GET:bookmarks", audience="rest",
+            ).allowed
+
+        with mock.patch.object(mgr._store, "update", counted), \
+             mock.patch.object(mcp_auth, "_utc_now", lambda: next(moments)):
+            self.assertTrue(all(get() for _request in range(20)))
+            self.assertEqual(len(writes), 1)
+            self.assertEqual(stored()[0]["successful_uses"], 1)
+
+            clock[0] += mcp_auth.USE_WRITE_INTERVAL_SECONDS
+            self.assertTrue(get())
+            self.assertEqual(len(writes), 2)
+            record, audit = stored()
+            self.assertEqual(record["successful_uses"], 21)
+            self.assertEqual(record["last_used_at"], (start + timedelta(seconds=20)).isoformat())
+            self.assertEqual(sum(event["reason"] == "authorized" for event in audit), 21)
+
+            clock[0] += 5
+            self.assertTrue(all(get() for _request in range(3)))
+            self.assertEqual(len(writes), 2)
+            listed = mgr.list_credentials(audience="rest")[0]
+        self.assertEqual(listed["successful_uses"], 24)
+        self.assertEqual(listed["last_used_at"], (start + timedelta(seconds=23)).isoformat())
+        self.assertIsNone(mgr._use_timer)
+
+    @unittest.skipUnless(os.name == "nt", "Windows access lists")
+    def test_rewriting_a_restricted_file_keeps_its_acl_without_icacls(self):
+        import subprocess
+
+        from bookmark_organizer_pro.services import private_files
+
+        def access_entries(path):
+            listing = subprocess.run(
+                ["icacls", str(path)], capture_output=True, check=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            ).stdout.decode("utf-8", "replace")
+            return [line for line in listing.splitlines() if ":(" in line]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mcp_tokens.json"
+            private_files.atomic_write_private_text(path, "first")
+            restricted = access_entries(path)
+            self.assertEqual(len(restricted), 1)
+            self.assertNotIn("(I)", restricted[0])
+
+            with mock.patch.object(
+                private_files.subprocess, "run", wraps=subprocess.run,
+            ) as run:
+                private_files.atomic_write_private_text(path, "second")
+                private_files.restrict_private_file(path)
+            run.assert_not_called()
+            self.assertEqual(path.read_text(encoding="utf-8"), "second")
+            self.assertEqual(access_entries(path), restricted)
 
     def test_failed_attempts_climb_to_a_refusal_and_a_success_starts_over(self):
         from bookmark_organizer_pro.services.mcp_auth import AuthFailureThrottle

@@ -18,6 +18,7 @@ from typing import Any, Callable, Mapping
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.private_files import (
     atomic_copy_private_file,
+    publish_private_file,
     restrict_private_file,
 )
 
@@ -373,8 +374,9 @@ class AtomicDocumentStore:
             if migrated or decoded_revision != revision or decoded != document:
                 raise ValueError("atomic document verification failed")
             if self.sensitive:
-                restrict_private_file(temporary)
-            os.replace(temporary, self.path)
+                publish_private_file(temporary, self.path)
+            else:
+                os.replace(temporary, self.path)
             self._fsync_parent()
             self.revision = revision
             self.status = AtomicDocumentStatus(
@@ -402,8 +404,9 @@ class AtomicDocumentStore:
             with open(temporary, "rb+") as handle:
                 os.fsync(handle.fileno())
             if self.sensitive:
-                restrict_private_file(temporary)
-            os.replace(temporary, destination)
+                publish_private_file(temporary, destination)
+            else:
+                os.replace(temporary, destination)
         except Exception:
             Path(temporary).unlink(missing_ok=True)
             raise

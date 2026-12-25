@@ -230,6 +230,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- A busy extension or script no longer slows the local API and MCP server
+  down. Each accepted request used to rewrite the credential file and start
+  `icacls` to lock it down again, which could take seconds on a loaded PC.
+  Last-use times and audit entries are now written at most once a minute for
+  each credential, and the Credentials screen still shows every use when you
+  open it. A rewrite of a file that's already owner-only keeps its permissions
+  without starting `icacls` at all.
 - The search syntax help was English in every language, and its columns
   drifted in the app's font. Section titles and descriptions are now in the
   translation catalog while the query examples stay as typed, every

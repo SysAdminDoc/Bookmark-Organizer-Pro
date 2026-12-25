@@ -1769,3 +1769,4 @@ class BookmarkAPI:
             self._thread.join(timeout=2)
             self._thread = None
         self.credential_manager.flush_failures()
+        self.credential_manager.flush_uses()

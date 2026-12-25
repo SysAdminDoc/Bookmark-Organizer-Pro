@@ -45,6 +45,9 @@ FAILURE_WRITE_HOLD_SECONDS = 60.0
 FAILURE_BURST_WINDOW_SECONDS = 600
 # How many refusals a burst needs before the desktop says something about it.
 FAILURE_NOTICE_THRESHOLD = 5
+# Accepted requests are counted in memory and written at most this often per
+# credential, so steady traffic doesn't rewrite the store on every request.
+USE_WRITE_INTERVAL_SECONDS = 60.0
 LEGACY_REST_SOURCE = "legacy-rest-token"
 
 MCP_READ_SCOPE = "mcp:read"
@@ -262,18 +265,27 @@ class MCPTokenManager:
     metadata for both local protocols.
     """
 
-    def __init__(self, filepath: Path = MCP_TOKENS_FILE):
+    def __init__(
+        self,
+        filepath: Path = MCP_TOKENS_FILE,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.filepath = Path(filepath)
+        self._clock = clock
         self._tokens: Dict[str, dict] = {}
         self._document = self._empty_document()
         self._lock = threading.RLock()
         self._recovery_required = False
         self._using_legacy_fallback = False
-        self._signature: Optional[tuple[int, int]] = None
+        self._signature: Optional[tuple[int, int, int]] = None
         self._pending_failures: Dict[tuple[str, str, str, str], dict] = {}
         self._pending_since = 0.0
         self._pending_last = 0.0
         self._failure_timer: Optional[threading.Timer] = None
+        self._pending_uses: Dict[str, dict] = {}
+        self._uses_written_at: Dict[str, float] = {}
+        self._use_timer: Optional[threading.Timer] = None
         self._exit_flush_registered = False
         self._store = AtomicDocumentStore(
             self.filepath,
@@ -516,12 +528,14 @@ class MCPTokenManager:
         self._tokens = document.get("credentials", {})
         self._signature = None
 
-    def _file_signature(self) -> Optional[tuple[int, int]]:
+    def _file_signature(self) -> Optional[tuple[int, int, int]]:
+        # Every publish is a rename of a new file, so the file identity changes
+        # even when a rewrite lands in the same clock tick at the same size.
         try:
             details = self.filepath.stat()
         except OSError:
             return None
-        return details.st_mtime_ns, details.st_size
+        return details.st_ino, details.st_mtime_ns, details.st_size
 
     def _reload_if_changed(self) -> None:
         """Re-read the store only when another process has published to it."""
@@ -647,8 +661,7 @@ class MCPTokenManager:
         }
 
     @staticmethod
-    def _append_audit(
-        document: dict,
+    def _audit_event(
         *,
         credential_id: str,
         record: Optional[dict],
@@ -657,8 +670,8 @@ class MCPTokenManager:
         result: str,
         reason: str,
         timestamp: Optional[str] = None,
-    ) -> None:
-        event = {
+    ) -> dict:
+        return {
             "timestamp": timestamp or _isoformat(_utc_now()),
             "credential_id": credential_id,
             "name": str((record or {}).get("name", "")),
@@ -667,8 +680,11 @@ class MCPTokenManager:
             "result": "success" if result == "success" else "denied",
             "reason": str(reason)[:80],
         }
+
+    @classmethod
+    def _append_audit(cls, document: dict, **event_fields) -> None:
         audit = document.setdefault("audit", [])
-        audit.append(event)
+        audit.append(cls._audit_event(**event_fields))
         if len(audit) > MAX_AUDIT_EVENTS:
             del audit[:-MAX_AUDIT_EVENTS]
 
@@ -709,9 +725,12 @@ class MCPTokenManager:
             if self._failure_timer is None:
                 self._pending_since = now
                 self._arm_failure_timer(FAILURE_WRITE_QUIET_SECONDS)
-            if not self._exit_flush_registered:
-                self._exit_flush_registered = True
-                atexit.register(self._flush_at_exit, weakref.ref(self))
+            self._register_exit_flush()
+
+    def _register_exit_flush(self) -> None:
+        if not self._exit_flush_registered:
+            self._exit_flush_registered = True
+            atexit.register(self._flush_at_exit, weakref.ref(self))
 
     def _arm_failure_timer(self, seconds: float) -> None:
         timer = threading.Timer(seconds, self._failure_timer_fired)
@@ -738,6 +757,116 @@ class MCPTokenManager:
         manager = reference()
         if manager is not None:
             manager.flush_failures()
+            manager.flush_uses()
+
+    def _note_use(
+        self,
+        identifier: str,
+        record: dict,
+        *,
+        audience: str,
+        operation: str,
+        timestamp: str,
+    ) -> None:
+        """Count one accepted request, writing only once the credential's minute is up.
+
+        Raises the store's error when a due write fails, so the request is
+        refused the way it was when every use was written at once.
+        """
+        use = {
+            "count": 1,
+            "last_at": timestamp,
+            "events": [self._audit_event(
+                credential_id=identifier,
+                record=record,
+                audience=audience,
+                operation=operation,
+                result="success",
+                reason="authorized",
+                timestamp=timestamp,
+            )],
+        }
+        now = self._clock()
+        written = self._uses_written_at.get(identifier)
+        if written is None or now - written >= USE_WRITE_INTERVAL_SECONDS:
+            self._write_uses({identifier: use})
+            return
+        held = self._pending_uses.setdefault(
+            identifier, {"count": 0, "last_at": "", "events": []},
+        )
+        held["count"] += 1
+        held["last_at"] = timestamp
+        held["events"].extend(use["events"])
+        del held["events"][:-MAX_AUDIT_EVENTS]
+        if self._use_timer is None:
+            self._arm_use_timer(written + USE_WRITE_INTERVAL_SECONDS - now)
+        self._register_exit_flush()
+
+    def _arm_use_timer(self, seconds: float) -> None:
+        timer = threading.Timer(max(seconds, 0.1), self.flush_uses)
+        timer.daemon = True
+        self._use_timer = timer
+        timer.start()
+
+    def _write_uses(self, current: Optional[Dict[str, dict]] = None) -> None:
+        """Write every held use, plus ``current``, in one store update."""
+        batch: Dict[str, dict] = {}
+        for source in (self._pending_uses, current or {}):
+            for identifier, use in source.items():
+                merged = batch.setdefault(
+                    identifier, {"count": 0, "last_at": "", "events": []},
+                )
+                merged["count"] += use["count"]
+                merged["last_at"] = use["last_at"]
+                merged["events"].extend(use["events"])
+        if not batch:
+            return
+
+        def record_uses(document: dict) -> None:
+            credentials = document["credentials"]
+            events = []
+            for identifier, use in batch.items():
+                record = credentials.get(identifier)
+                if record is not None:
+                    record["successful_uses"] += use["count"]
+                    stored = _parse_timestamp(record.get("last_used_at"))
+                    latest = _parse_timestamp(use["last_at"])
+                    if stored is None or (latest is not None and latest > stored):
+                        record["last_used_at"] = use["last_at"]
+                events.extend(use["events"])
+            audit = document.setdefault("audit", [])
+            audit.extend(sorted(events, key=lambda event: event["timestamp"]))
+            if len(audit) > MAX_AUDIT_EVENTS:
+                del audit[:-MAX_AUDIT_EVENTS]
+
+        self._sync_views(self._store.update(record_uses))
+        self._pending_uses.clear()
+        written_at = self._clock()
+        for identifier in batch:
+            self._uses_written_at[identifier] = written_at
+        timer, self._use_timer = self._use_timer, None
+        if timer is not None:
+            timer.cancel()
+
+    def flush_uses(self) -> bool:
+        """Write the accepted requests still held in memory."""
+        with self._lock:
+            timer, self._use_timer = self._use_timer, None
+            if timer is not None:
+                timer.cancel()
+            if not self._pending_uses:
+                return False
+            if self._recovery_required or not self.filepath.parent.is_dir():
+                return False
+            try:
+                self._write_uses()
+            except (AtomicDocumentRecoveryError, OSError, ValueError) as exc:
+                log.error(
+                    "Accepted credential use could not be recorded: %s",
+                    type(exc).__name__,
+                )
+                return False
+            return True
 
     def flush_failures(self) -> bool:
         """Write every held burst in one store update."""
@@ -1045,61 +1174,45 @@ class MCPTokenManager:
                         tuple(record.get("scopes", [])),
                     )
                 return CredentialAuthResult(False, "credential_store_recovery_required")
-        decision: Dict[str, object] = {}
         now = _utc_now()
         timestamp = _isoformat(now)
         bearer = str(token or "")
 
-        def inspect(document: dict) -> None:
-            credentials = document["credentials"]
-            identifier, record = self._match_in(credentials, bearer)
-            if identifier is None or record is None:
-                raise _AuthorizationDenied("invalid_credential")
-
-            status = self._record_status(record, now)
-            reason = ""
-            if record.get("audience") != audience:
-                reason = "wrong_audience"
-            elif status == "revoked":
-                reason = "credential_revoked"
-            elif status == "expired":
-                reason = "credential_expired"
-            elif required_scope not in record.get("scopes", []):
-                reason = "insufficient_scope"
-            if reason:
-                raise _AuthorizationDenied(reason, identifier, record)
-
-            record["last_used_at"] = timestamp
-            record["successful_uses"] += 1
-            self._append_audit(
-                document,
-                credential_id=identifier,
-                record=record,
-                audience=audience,
-                operation=operation,
-                result="success",
-                reason="authorized",
-                timestamp=timestamp,
-            )
-            decision.update(credential_id=identifier, record=dict(record))
-
         with self._lock:
             try:
-                if self._match_in(self._tokens, bearer)[0] is None:
-                    # A secret nobody issued is settled from memory, so a flood
-                    # of them costs neither a read nor a write per request.
-                    self._reload_if_changed()
-                    if self._match_in(self._tokens, bearer)[0] is None:
-                        if self._recovery_required:
-                            return CredentialAuthResult(
-                                False, "credential_store_recovery_required",
-                            )
-                        raise _AuthorizationDenied("invalid_credential")
-                self._sync_views(self._store.update(inspect))
-            except _AuthorizationDenied as denied:
-                # Raised out of the update, so a refusal never rewrites the
-                # store on the request that caused it.
+                # Every request is settled from memory. The store is re-read
+                # only when another process has published to it, and accepted
+                # uses are written in batches, so neither a flood of unknown
+                # secrets nor steady traffic rewrites the file per request.
                 self._reload_if_changed()
+                if self._recovery_required:
+                    return CredentialAuthResult(False, "credential_store_recovery_required")
+                identifier, record = self._match_in(self._tokens, bearer)
+                if identifier is None or record is None:
+                    raise _AuthorizationDenied("invalid_credential")
+                status = self._record_status(record, now)
+                reason = ""
+                if record.get("audience") != audience:
+                    reason = "wrong_audience"
+                elif status == "revoked":
+                    reason = "credential_revoked"
+                elif status == "expired":
+                    reason = "credential_expired"
+                elif required_scope not in record.get("scopes", []):
+                    reason = "insufficient_scope"
+                if reason:
+                    raise _AuthorizationDenied(reason, identifier, record)
+                record = dict(record)
+                self._note_use(
+                    identifier,
+                    record,
+                    audience=audience,
+                    operation=operation,
+                    timestamp=timestamp,
+                )
+            except _AuthorizationDenied as denied:
+                # A refusal never rewrites the store on the request that
+                # caused it. It waits in the failure ring's burst.
                 self._record_failure(
                     peer=peer,
                     credential_id=denied.identifier,
@@ -1127,11 +1240,10 @@ class MCPTokenManager:
                 )
                 return CredentialAuthResult(False, reason)
 
-        record = decision["record"]
         return CredentialAuthResult(
             True,
             "authorized",
-            str(decision["credential_id"]),
+            str(identifier),
             str(record.get("name") or ""),
             str(record.get("audience") or audience),
             tuple(str(scope) for scope in record.get("scopes", [])),
@@ -1249,6 +1361,7 @@ class MCPTokenManager:
     ) -> list[dict]:
         with self._lock:
             self.flush_failures()
+            self.flush_uses()
             self._reload()
             if self._recovery_required:
                 return [{
@@ -1318,7 +1431,7 @@ class MCPTokenManager:
     def has_credentials(self, audience: Optional[str] = None) -> bool:
         """Return true after configuration, including revoked-only fail-closed state."""
         with self._lock:
-            self._reload()
+            self._reload_if_changed()
             if self._recovery_required:
                 return True
             credentials = self._tokens.values()
@@ -1350,6 +1463,7 @@ class MCPTokenManager:
         bounded = max(1, min(parsed_limit, MAX_AUDIT_EVENTS))
         with self._lock:
             self.flush_failures()
+            self.flush_uses()
             self._reload()
             events = [
                 {**event, "count": 1} for event in self._document.get("audit", [])
