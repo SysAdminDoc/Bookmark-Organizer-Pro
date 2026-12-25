@@ -243,6 +243,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   before any file is removed, so a failed save can't leave a bookmark pointing
   at files that are gone. A saved file outside the library folder no longer
   blocks "Purge all". It's left where it is and listed when the purge finishes.
+- Test Provider in Assistant Settings froze the whole window until the
+  provider answered, and an Ollama address you were only trying out stayed
+  in the settings afterwards. The test now runs in the background on a copy
+  of your settings, and the button reads "Testing…" until it's done.
 - The search syntax help was English in every language, and its columns
   drifted in the app's font. Section titles and descriptions are now in the
   translation catalog while the query examples stay as typed, every

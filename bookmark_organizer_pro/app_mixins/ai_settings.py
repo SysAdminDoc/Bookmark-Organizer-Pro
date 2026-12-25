@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -684,32 +685,39 @@ class AiSettingsMixin:
                 )
                 return
 
-            old_provider = self.ai_config.get_provider()
-            old_model = self.ai_config.get_model()
-            old_key = self.ai_config.get_api_key(provider)
-
-            self.ai_config._config["provider"] = provider
-            self.ai_config._config["model"] = model
-            self.ai_config._config.setdefault("api_keys", {})[provider] = key
+            if test_btn.state != "normal":
+                return
+            # The test runs on a copy of the settings, so nothing the rest of
+            # the app reads changes while it waits, and an unsaved Ollama
+            # address doesn't stay behind afterwards.
+            trial = copy.copy(self.ai_config)
+            trial._config = copy.deepcopy(self.ai_config._config)
+            trial._config["provider"] = provider
+            trial._config["model"] = model
+            trial._config.setdefault("api_keys", {})[provider] = key
             if provider == "ollama":
-                self.ai_config._config["ollama_url"] = ollama_url_var.get().strip() or OLLAMA_DEFAULT_URL
+                trial._config["ollama_url"] = ollama_url_var.get().strip() or OLLAMA_DEFAULT_URL
 
-            try:
-                client = create_ai_client(self.ai_config)
-                success, message = client.test_connection()
+            def finish(success: bool, message: str) -> None:
+                if not dialog.winfo_exists():
+                    return
+                test_btn.set_text(_("Test Provider"))
+                test_btn.set_state("normal")
                 if success:
                     self._show_toast(message, "success")
                 else:
                     messagebox.showerror(_("Connection Failed"), message, parent=dialog)
-            except Exception as e:
-                messagebox.showerror(_("Connection Failed"), str(e)[:300], parent=dialog)
-            finally:
-                self.ai_config._config["provider"] = old_provider
-                self.ai_config._config["model"] = old_model
-                if old_key:
-                    self.ai_config._config.setdefault("api_keys", {})[provider] = old_key
-                elif provider in self.ai_config._config.get("api_keys", {}):
-                    del self.ai_config._config["api_keys"][provider]
+
+            def worker() -> None:
+                try:
+                    success, message = create_ai_client(trial).test_connection()
+                except Exception as exc:
+                    success, message = False, str(exc)[:300]
+                self._post_to_ui(lambda: finish(success, message))
+
+            test_btn.set_text(_("Testing…"))
+            test_btn.set_state("disabled")
+            threading.Thread(target=worker, daemon=True).start()
 
         test_btn = ModernButton(
             body, text=_("Test Provider"), command=test_connection,
