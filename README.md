@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 59 service modules, 51 UI modules, and 57 test files.
+Executable product contract: 71 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 59 service modules, 51 UI modules, and 57 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -261,6 +261,12 @@ python -m bookmark_organizer_pro.cli delete 12345
 python -m bookmark_organizer_pro.cli trash list
 python -m bookmark_organizer_pro.cli trash restore 12345
 python -m bookmark_organizer_pro.cli trash purge 12345
+
+# Preview, then save, a site's move to a new host or to https
+python -m bookmark_organizer_pro.cli urls replace old.example.com new.example.com
+python -m bookmark_organizer_pro.cli urls replace https://example.com/blog/ https://blog.example.com/ --prefix --apply
+python -m bookmark_organizer_pro.cli urls https --apply
+python -m bookmark_organizer_pro.cli dups --final-address
 
 # Extract site-specific structured fields from supported pages
 python -m bookmark_organizer_pro.cli ingest --templates extraction_templates.json 12345
@@ -650,7 +656,8 @@ default extraction untouched.
 - **Snapshot Failure Recovery**: Backend attempt reports with retry and clear actions for failed preservation runs
 - **Content-Aware Offline Copies**: Verified HTML, PDF, and raster-image artifacts with digest-bound manifests, format-preserving export, and safe local opening
 - **Smart Duplicate Detection**: Academic-grade URL normalization (strips 60+ tracking params, normalizes scheme/host/port/path, sorts query params)
-- **Duplicate Review**: URL and smart duplicate scans open selectable cleanup previews with safepoint restore
+- **Duplicate Review**: URL and smart duplicate scans open selectable cleanup previews with safepoint restore. Tools > Find Duplicates by Final Address groups links that redirect to the same page, using the address the last link check recorded
+- **Address Repair**: Tools > Replace Site Address swaps a host name or the start of an address across every matching bookmark, and Tools > Move Links to HTTPS tries the https form of each plain http link. Both show a preview first, take a safepoint and offer Undo in the toast. A bookmark whose new address another bookmark already has is left alone and counted
 - **Tag Cleanup Review**: Tag-lint suggestions can be selected, applied, skipped, and restored from the GUI
 - **Read Later Queue**: Dedicated desktop queue for opening, reordering, completing, and removing saved read-later items
 - **Resilient Reader Highlights**: Source digests plus exact quote and bounded context selectors keep highlights attached across deterministic re-extraction changes; ambiguous or missing passages remain visible as repairable orphans without losing notes, tags, or review history
@@ -929,6 +936,7 @@ That download is the only call an AI feature makes by itself. Usage reporting in
 - **Offline copy** reaches the page being saved and whatever it embeds. Control: the Save offline copy action, Tools, Archive storage, and Settings, Archiving.
 - **Reader text extraction** reaches the page being read. Control: the Reader View action.
 - **Quick Add preview** reaches the URL and custom icon you paste into Quick Add. Control: the Quick Add dialog.
+- **HTTPS check** sends one HEAD request to the https form of each plain http bookmark. Control: it runs only when you pick Tools > Move Links to HTTPS or run `bop urls https`.
 - **URL checks and upgrades** reaches the site being checked, to follow redirects and test HTTPS. Control: the action that triggered it, such as adding or checking a link.
 - **Title and description lookup** reaches the bookmarked page, and the Wayback Machine when you ask for an archived copy. Control: Library tools, Refresh metadata, and the archive action.
 

@@ -31,6 +31,7 @@ _bop() {
         'ask:One-shot RAG question'
         'lint-tags:Detect tag duplicates / casing drift'
         'dups:Layered duplicate detector'
+        'urls:Repair bookmark addresses in bulk, previewed first'
         'scan:Dead-link scan'
         'digest:On-this-day + rediscover + read-later view'
         'flow:Manage research-trail flows'
@@ -321,7 +322,29 @@ _bop() {
                 '-h[show this help message and exit]' \
                 '--help[show this help message and exit]' \
                 '--category[Only compare bookmarks in this collection (avoids the pairwise cap)]:category:' \
-                '--json[Emit the report as JSON]'
+                '--json[Emit the report as JSON]' \
+                '--final-address[Group links by where they redirect, as the last link check recorded]'
+            return
+            ;;
+        urls)
+            if [[ "$words[CURRENT]" != -* ]]; then
+                case $CURRENT in
+                    2)
+                        local -a values=(
+                            replace
+                            https
+                        )
+                        _describe 'argument' values
+                        return
+                        ;;
+                esac
+            fi
+            _arguments -s \
+                '-h[show this help message and exit]' \
+                '--help[show this help message and exit]' \
+                '--prefix[Match the start of the address instead of the host]' \
+                '--apply[Save the changes (a preview is the default)]' \
+                '--json[Machine-readable output]'
             return
             ;;
         scan)

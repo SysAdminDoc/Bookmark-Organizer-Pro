@@ -164,13 +164,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: For a dead link the user can pull readable text from the archived copy on request, stored and labeled as coming from the Wayback Machine. A row action submits a page for archiving and reports the result. Both are user-started and both appear in the README network inventory.
   Complexity: M
 
-- [ ] P2: R-253: Repair addresses in bulk
-  Why: Sites move hosts and drop plain HTTP, and fixing that one bookmark at a time does not scale.
-  Evidence: https://github.com/sissbruecker/linkding/issues/1082 has 12 reactions. `check_https_available` at `bookmark_organizer_pro/url_utils.py:175` has no caller. Duplicate search ignores the `redirect_url` the scanner already stores.
-  Touches: `managers/bookmarks.py`, `url_utils.py`, `services/dup_hybrid.py`, the Tools menu, `cli.py`, `tests/test_maintenance_flows.py`
-  Acceptance: A tool replaces a hostname or prefix across matching bookmarks with a preview and a safepoint. A second action tests the `https` form of `http://` links and offers the working ones as a previewed batch. Duplicate review can group by final address. All three can be undone.
-  Complexity: M
-
 - [ ] P2: R-255: Add a library doctor
   Why: Missing files, orphaned page copies and a stale index are found today only when something else breaks.
   Evidence: No command or screen checks artifact paths against the files on disk. Purge can leave rows whose files are gone (`bookmark_organizer_pro/managers/bookmarks.py:1332-1350`), and JSON import can carry foreign paths (`:785`).

@@ -51,6 +51,7 @@ _bop_completions() {
         ask
         lint-tags
         dups
+        urls
         scan
         digest
         flow
@@ -555,6 +556,7 @@ _bop_completions() {
                 --help
                 --category
                 --json
+                --final-address
             )
             case "$prev" in
                 --category)
@@ -563,6 +565,30 @@ _bop_completions() {
             esac
             if [[ "$cur" == -* ]]; then
                 _bop_complete_array "$cur" "${options[@]}"
+                return 0
+            fi
+            return 0
+            ;;
+        urls)
+            local -a options=(
+                -h
+                --help
+                --prefix
+                --apply
+                --json
+            )
+            case "$prev" in
+            esac
+            if [[ "$cur" == -* ]]; then
+                _bop_complete_array "$cur" "${options[@]}"
+                return 0
+            fi
+            if (( COMP_CWORD == 2 )); then
+                local -a values=(
+                    replace
+                    https
+                )
+                _bop_complete_array "$cur" "${values[@]}"
                 return 0
             fi
             return 0

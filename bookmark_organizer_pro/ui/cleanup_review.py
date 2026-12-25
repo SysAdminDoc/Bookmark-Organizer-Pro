@@ -69,6 +69,51 @@ def build_url_duplicate_review_groups(dupes: Mapping[str, Sequence[Bookmark]]) -
     return groups
 
 
+ADDRESS_ITEMS_SHOWN = 30
+
+
+def build_address_change_review_groups(
+    changes: Sequence[tuple[int, str, str]],
+) -> tuple[List[CleanupReviewGroup], dict[str, list[tuple[int, str, str]]]]:
+    """Group planned address changes by the host they move from.
+
+    Returns the review groups and, for each group key, the changes it applies.
+    """
+    by_host: dict[str, list[tuple[int, str, str]]] = {}
+    for change in changes:
+        old_url = change[1]
+        host = old_url.split("://", 1)[-1].split("/", 1)[0].lower()
+        by_host.setdefault(host, []).append(change)
+    groups: List[CleanupReviewGroup] = []
+    members: dict[str, list[tuple[int, str, str]]] = {}
+    for index, (host, items) in enumerate(sorted(by_host.items()), 1):
+        key = f"address:{index}:{host}"
+        members[key] = items
+        lines = [
+            f"#{bookmark_id}: {truncate_middle(old, 60)} -> {truncate_middle(new, 60)}"
+            for bookmark_id, old, new in items[:ADDRESS_ITEMS_SHOWN]
+        ]
+        if len(items) > ADDRESS_ITEMS_SHOWN:
+            lines.append(format_message(
+                "...and {count} more", count=len(items) - ADDRESS_ITEMS_SHOWN,
+            ))
+        groups.append(CleanupReviewGroup(
+            key=key,
+            title=host,
+            subtitle=format_plural(
+                "{count} bookmark gets a new address.",
+                "{count} bookmarks get a new address.",
+                len(items), count=len(items),
+            ),
+            items=tuple(lines),
+            action_label=format_plural(
+                "Change {count} address", "Change {count} addresses",
+                len(items), count=len(items),
+            ),
+        ))
+    return groups, members
+
+
 def build_hybrid_duplicate_review_groups(report, bookmarks_by_id: Mapping[int, Bookmark]) -> List[CleanupReviewGroup]:
     """Build review groups from HybridDuplicateDetector reports."""
     raw_groups = getattr(report, "groups", report or [])

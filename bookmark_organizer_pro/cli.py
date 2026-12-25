@@ -267,7 +267,19 @@ class BookmarkCLI:
         p.add_argument("--category", default="",
                        help="Only compare bookmarks in this collection (avoids the pairwise cap)")
         p.add_argument("--json", action="store_true", help="Emit the report as JSON")
+        p.add_argument("--final-address", action="store_true", dest="final_address",
+                       help="Group links by where they redirect, as the last link check recorded")
         p.set_defaults(func=self._cmd_dups)
+
+        p = sub.add_parser("urls", help="Repair bookmark addresses in bulk, previewed first")
+        p.add_argument("action", choices=["replace", "https"],
+                       help="replace: swap a host or address start; https: move http:// links that answer over https")
+        p.add_argument("find", nargs="?", default="", help="Host (or, with --prefix, address start) to replace")
+        p.add_argument("replace_with", nargs="?", default="", help="What to put in its place")
+        p.add_argument("--prefix", action="store_true", help="Match the start of the address instead of the host")
+        p.add_argument("--apply", action="store_true", help="Save the changes (a preview is the default)")
+        p.add_argument("--json", action="store_true", dest="as_json", help="Machine-readable output")
+        p.set_defaults(func=self._cmd_urls)
 
         p = sub.add_parser("scan", help="Dead-link scan")
         p.add_argument("--hours", type=int, default=0, help="Only scan unchecked for N hours")
@@ -1804,7 +1816,10 @@ Top Domains:
             bookmarks = self.bookmark_manager.get_bookmarks_by_category(category)
         else:
             bookmarks = self.bookmark_manager.get_all_bookmarks()
-        d = HybridDuplicateDetector(self._embedder() if self._embedder().available else None)
+        d = HybridDuplicateDetector(
+            self._embedder() if self._embedder().available else None,
+            by_final_address=bool(getattr(ns, "final_address", False)),
+        )
         rep = d.detect(bookmarks)
         if getattr(ns, "json", False):
             print(json.dumps({
@@ -1839,6 +1854,52 @@ Top Domains:
         for g in rep.groups[:30]:
             print(f"  [{g.method}] keep={g.canonical_id}  others={g.bookmark_ids[1:]}  "
                   f"conf={g.confidence:.2f}")
+
+    def _cmd_urls(self, ns: argparse.Namespace):
+        """Preview or apply a bulk host/prefix swap or an http-to-https move."""
+        from bookmark_organizer_pro.commands import FieldChangesCommand
+
+        manager = self.bookmark_manager
+        if ns.action == "replace":
+            if not ns.find or not ns.replace_with:
+                return self._usage_error("usage: bop urls replace <old> <new> [--prefix] [--apply]")
+            changes, skipped = manager.plan_address_rewrite(ns.find, ns.replace_with, prefix=ns.prefix)
+        else:
+            changes, skipped = manager.plan_https_upgrades()
+        safepoint = ""
+        if ns.apply and changes:
+            safepoint = manager.create_safepoint(f"urls-{ns.action}") or ""
+            if not safepoint:
+                return self._failure("No changes made because a recovery safepoint could not be created")
+            FieldChangesCommand(
+                manager, {bookmark_id: {"url": new_url} for bookmark_id, _old, new_url in changes},
+            ).execute()
+        if ns.as_json:
+            print(json.dumps({
+                "applied": bool(ns.apply and changes),
+                "safepoint": safepoint,
+                "changes": [{"id": i, "url": old, "new_url": new} for i, old, new in changes],
+                "skipped": [{"id": i, "url": old, "reason": why} for i, old, why in skipped],
+            }, indent=2, ensure_ascii=False))
+            return 0
+        for bookmark_id, old, new in changes:
+            print(f"  #{bookmark_id}: {old} -> {new}")
+        for bookmark_id, old, reason in skipped:
+            print(f"  skipped #{bookmark_id}: {old} ({reason})")
+        if not changes:
+            print("No bookmark addresses need changing.")
+        elif ns.apply:
+            print("✓ " + format_plural(
+                "Changed {count} address", "Changed {count} addresses", len(changes), count=len(changes),
+            ))
+            print(f"  restore safepoint {safepoint}")
+        else:
+            print(format_plural(
+                "{count} address would change. Add --apply to save it.",
+                "{count} addresses would change. Add --apply to save them.",
+                len(changes), count=len(changes),
+            ))
+        return 0
 
     def _cmd_scan(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner

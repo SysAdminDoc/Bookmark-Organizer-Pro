@@ -172,6 +172,39 @@ class URLUtilities:
         return url
 
     @staticmethod
+    def rewrite_host(url: str, old_host: str, new_host: str) -> Optional[str]:
+        """Swap ``old_host`` for ``new_host`` in ``url``, keeping everything else.
+
+        Either host may be given as a full address, in which case only its
+        host is used. Returns None when the URL is on another host.
+        """
+        def _host(value: str) -> str:
+            value = str(value or "").strip()
+            if "://" in value:
+                value = urllib.parse.urlsplit(value).hostname or ""
+            return value.strip().strip("/").lower()
+
+        old, new = _host(old_host), _host(new_host)
+        try:
+            parts = urllib.parse.urlsplit(str(url or ""))
+            port = parts.port
+        except ValueError:
+            return None
+        if not old or not new or (parts.hostname or "").lower() != old:
+            return None
+        userinfo = parts.netloc.rpartition("@")[0]
+        netloc = (f"{userinfo}@" if userinfo else "") + new + (f":{port}" if port else "")
+        return urllib.parse.urlunsplit(parts._replace(netloc=netloc))
+
+    @staticmethod
+    def rewrite_prefix(url: str, old_prefix: str, new_prefix: str) -> Optional[str]:
+        """Replace the start of ``url`` when it begins with ``old_prefix``."""
+        url, old_prefix = str(url or ""), str(old_prefix or "")
+        if not old_prefix or not url.startswith(old_prefix):
+            return None
+        return str(new_prefix or "") + url[len(old_prefix):]
+
+    @staticmethod
     def check_https_available(url: str) -> bool:
         """Check if HTTPS version of URL is available"""
         if url.startswith('https://'):

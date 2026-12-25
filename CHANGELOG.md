@@ -59,6 +59,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- When a site moves, Tools > Replace Site Address swaps its host name, or the
+  start of its addresses, in every bookmark at once. Tools > Move Links to
+  HTTPS tries the https form of each plain http link and offers the ones that
+  answer. Both show a preview, take a safepoint and can be undone from the
+  toast, and `bop urls` does the same from the command line. Duplicate review
+  can also group links by where they redirect (Tools > Find Duplicates by
+  Final Address, or `bop dups --final-address`).
 - Quick Add takes several links at once. Paste a list, or a chat message with
   links in it, and every good link is added with one save. The dialog then
   lists each one as added, already saved or invalid, and leaves the invalid

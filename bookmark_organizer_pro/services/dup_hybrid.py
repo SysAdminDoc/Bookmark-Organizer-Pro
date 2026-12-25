@@ -59,6 +59,15 @@ def _cosine(a: List[float], b: List[float]) -> float:
     return dot / (na * nb)
 
 
+def final_address(bm: Bookmark) -> str:
+    """Where a bookmark ends up: the redirect target the link check stored, else its URL."""
+    custom = getattr(bm, "custom_data", None)
+    redirect = str(custom.get("redirect_url", "") or "").strip() if isinstance(custom, dict) else ""
+    if redirect.lower().startswith(("http://", "https://")):
+        return redirect
+    return bm.url
+
+
 def _read_text(bm: Bookmark) -> str:
     """Best-available text representation for fingerprinting."""
     parts = [bm.title or "", bm.description or ""]
@@ -115,9 +124,13 @@ class HybridDuplicateDetector:
         embedder: Optional[EmbeddingService] = None,
         *,
         max_pairwise: Optional[int] = None,
+        by_final_address: bool = False,
     ):
         self.embedder = embedder
         self.max_pairwise = self.MAX_PAIRWISE if max_pairwise is None else int(max_pairwise)
+        # Group the first pass by where each link redirects, so two old
+        # addresses for one moved page show up together.
+        self.by_final_address = bool(by_final_address)
 
     def detect(self, bookmarks: Sequence[Bookmark]) -> DuplicateReport:
         report = DuplicateReport(
@@ -136,7 +149,7 @@ class HybridDuplicateDetector:
         # --- Pass 1: URL canonical
         url_buckets: Dict[str, List[Bookmark]] = defaultdict(list)
         for bm in bookmarks:
-            url_buckets[normalize_url(bm.url)].append(bm)
+            url_buckets[normalize_url(final_address(bm) if self.by_final_address else bm.url)].append(bm)
         for url, bms in url_buckets.items():
             if len(bms) > 1:
                 ids = [b.id for b in bms]

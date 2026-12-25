@@ -69,7 +69,7 @@ class FakeBookmarkManager:
     def save_bookmarks(self):
         self.save_count += 1
 
-    def find_duplicates(self):
+    def find_duplicates(self, **_options):
         return self.duplicates
 
     def delete_bookmark(self, bookmark_id):
@@ -1089,3 +1089,80 @@ class TestQuickAddManyLinks(unittest.TestCase):
                 {bm.category for bm in manager.get_all_bookmarks() if bm.url != "https://b.example.org/"},
                 {"Reading"},
             )
+
+
+def _address_library(tmp, *urls):
+    from bookmark_organizer_pro.core import CategoryManager
+    from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+
+    root = Path(tmp)
+    manager = BookmarkManager(
+        CategoryManager(filepath=root / "categories.json"),
+        TagManager(filepath=root / "tags.json"),
+        filepath=root / "master_bookmarks.json",
+    )
+    with manager.batch():
+        for index, url in enumerate(urls, 1):
+            manager.add_bookmark(Bookmark(id=index, url=url, title=f"Site {index}"))
+    return manager
+
+
+class TestBulkAddressRepair(unittest.TestCase):
+    def test_host_swap_previews_takes_a_safepoint_and_undoes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = _address_library(
+                tmp,
+                "http://old.example.com/a?x=1",
+                "https://old.example.com/b",
+                "https://other.example.org/c",
+                "https://new.example.com/b",
+            )
+            app = MaintenanceHarness([])
+            app.bookmark_manager = manager
+
+            changes, skipped = manager.plan_address_rewrite("old.example.com", "https://new.example.com/")
+            app._review_address_changes("Replace Site Address", "intro", changes, skipped, "replace-address")
+
+            self.assertEqual(changes, [(1, "http://old.example.com/a?x=1", "http://new.example.com/a?x=1")])
+            self.assertEqual([item[0] for item in skipped], [2])
+            self.assertIn("1 bookmark was left alone", app.review_dialogs[0]["intro"])
+            self.assertEqual(manager.get_bookmark(1).url, "http://old.example.com/a?x=1")
+            dialog = app.review_dialogs[0]
+            result = dialog["on_apply"]([group.key for group in dialog["groups"]])
+
+            self.assertIn("Changed 1 address", result)
+            self.assertTrue(app._last_maintenance_safepoint)
+            self.assertEqual(manager.get_bookmark(1).url, "http://new.example.com/a?x=1")
+            app.undoable.undo()
+            self.assertEqual(manager.get_bookmark(1).url, "http://old.example.com/a?x=1")
+
+    def test_https_moves_only_links_that_answer_and_duplicates_group_by_final_address(self):
+        from bookmark_organizer_pro.services.dup_hybrid import HybridDuplicateDetector
+
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = _address_library(
+                tmp,
+                "http://good.example.com/page",
+                "http://down.example.com/page",
+                "https://moved.example.net/",
+            )
+            asked = []
+
+            def checker(url):
+                asked.append(url)
+                return "good" in url
+
+            changes, skipped = manager.plan_https_upgrades(checker=checker)
+
+            self.assertEqual(sorted(asked), ["http://down.example.com/page", "http://good.example.com/page"])
+            self.assertEqual(changes, [(1, "http://good.example.com/page", "https://good.example.com/page")])
+            self.assertEqual(skipped, [])
+
+            manager.update_bookmark(2, custom_data={"redirect_url": "https://moved.example.net/"})
+            self.assertEqual(manager.find_duplicates(), {})
+            grouped = manager.find_duplicates(by_final_address=True)
+            self.assertEqual([sorted(bm.id for bm in group) for group in grouped.values()], [[2, 3]])
+            report = HybridDuplicateDetector(max_pairwise=0, by_final_address=True).detect(
+                manager.get_all_bookmarks()
+            )
+            self.assertEqual([sorted(group.bookmark_ids) for group in report.groups], [[2, 3]])

@@ -1391,18 +1391,84 @@ class BookmarkManager:
             return self.get_bookmarks_by_category(category)
         return self.get_all_bookmarks()
     
-    def find_duplicates(self) -> Dict[str, List[Bookmark]]:
+    def find_duplicates(self, *, by_final_address: bool = False) -> Dict[str, List[Bookmark]]:
         """Find duplicate bookmarks using normalized URLs.
 
         Uses academic-grade URL canonicalization: strips tracking params,
         normalizes scheme/host/port/path, removes fragments, sorts query params.
+        ``by_final_address`` groups by the redirect target a link check stored.
         """
+        from bookmark_organizer_pro.services.dup_hybrid import final_address
+
         url_map: Dict[str, List[Bookmark]] = {}
         for bm in self._iter_snapshot():
-            canonical = normalize_url(bm.url)
+            canonical = normalize_url(final_address(bm) if by_final_address else bm.url)
             url_map.setdefault(canonical, []).append(bm)
 
         return {url: bms for url, bms in url_map.items() if len(bms) > 1}
+
+    def _plan_address_changes(
+        self, proposals: Iterable[Tuple[Bookmark, Optional[str]]]
+    ) -> Tuple[List[Tuple[int, str, str]], List[Tuple[int, str, str]]]:
+        """Turn (bookmark, new URL) proposals into changes and skips.
+
+        A new address that isn't a web address, or that another bookmark
+        already has, is skipped with the reason so nothing merges by accident.
+        """
+        taken = {normalize_url(bm.url): int(bm.id) for bm in self._iter_snapshot()}
+        changes: List[Tuple[int, str, str]] = []
+        skipped: List[Tuple[int, str, str]] = []
+        for bm, new_url in proposals:
+            if not new_url or new_url == bm.url:
+                continue
+            valid, error = validate_url(new_url)
+            if not valid or not new_url.startswith(("http://", "https://")):
+                skipped.append((int(bm.id), bm.url, error or "not a web address"))
+                continue
+            key = normalize_url(new_url)
+            owner = taken.get(key)
+            if owner is not None and owner != int(bm.id):
+                skipped.append((int(bm.id), bm.url, f"bookmark {owner} already has {new_url}"))
+                continue
+            taken[key] = int(bm.id)
+            changes.append((int(bm.id), bm.url, new_url))
+        return changes, skipped
+
+    def plan_address_rewrite(
+        self, find: str, replace: str, *, prefix: bool = False
+    ) -> Tuple[List[Tuple[int, str, str]], List[Tuple[int, str, str]]]:
+        """Preview swapping a hostname (or, with ``prefix``, an address start) everywhere.
+
+        Returns ``(changes, skipped)``, each a list of ``(id, url, new url or reason)``.
+        Nothing is saved: apply the changes with a FieldChangesCommand.
+        """
+        from bookmark_organizer_pro.url_utils import URLUtilities
+
+        rewrite = URLUtilities.rewrite_prefix if prefix else URLUtilities.rewrite_host
+        return self._plan_address_changes(
+            (bm, rewrite(bm.url, find, replace)) for bm in self._iter_snapshot()
+        )
+
+    def plan_https_upgrades(
+        self, *, checker: Optional[Callable[[str], bool]] = None, max_workers: int = 4,
+    ) -> Tuple[List[Tuple[int, str, str]], List[Tuple[int, str, str]]]:
+        """Try the https form of every http:// link and preview the ones that answer.
+
+        This makes one request per http:// link, so call it off the UI thread
+        and only when the user asks.
+        """
+        from bookmark_organizer_pro.url_utils import URLUtilities
+
+        checker = checker or URLUtilities.check_https_available
+        plain = [bm for bm in self._iter_snapshot() if bm.url.lower().startswith("http://")]
+        if not plain:
+            return [], []
+        with ThreadPoolExecutor(max_workers=max(1, min(int(max_workers), 8))) as pool:
+            working = list(pool.map(lambda bm: bool(checker(bm.url)), plain))
+        return self._plan_address_changes(
+            (bm, "https://" + bm.url[len("http://"):] if ok else None)
+            for bm, ok in zip(plain, working)
+        )
 
     def merge_duplicates(self, dry_run: bool = False) -> Tuple[int, int]:
         """Find and merge duplicate bookmarks, keeping the best data from each.

@@ -34,6 +34,7 @@ from bookmark_organizer_pro.ui.archive_storage import ArchiveStorageDialog
 from bookmark_organizer_pro.ui.cleanup_review import (
                 CleanupApplyResult,
                 CleanupReviewDialog,
+                build_address_change_review_groups,
                 build_hybrid_duplicate_review_groups,
                 build_tag_lint_review_groups,
                 build_url_duplicate_review_groups,
@@ -56,6 +57,7 @@ from bookmark_organizer_pro.ui.treeview import (
                 save_accessible_list_mode,
 )
 from bookmark_organizer_pro.ui.widget_runtime import _open_external_url
+from bookmark_organizer_pro.ui.window_geometry import apply_screen_aware_geometry
 from bookmark_organizer_pro.ui.widgets import (
                 AnalyticsDashboard,
                 ModernButton,
@@ -581,9 +583,15 @@ class ToolsActionsMixin:
         menu.add_command(label=_("Snapshot Failure Report"), command=self._view_snapshot_failures)
         menu.add_command(label=_("Archive storage"), command=self._show_archive_storage)
         menu.add_command(label=_("Find Duplicates"), command=self._find_duplicates)
+        menu.add_command(
+            label=_("Find Duplicates by Final Address"),
+            command=lambda: self._find_duplicates(by_final_address=True),
+        )
         menu.add_command(label=_("Smart Duplicate Scan"), command=self._smart_duplicate_scan)
         menu.add_command(label=_("Lint Tags"), command=self._lint_tags_gui)
         menu.add_command(label=_("Clean Tracking Parameters"), command=self._clean_urls)
+        menu.add_command(label=_("Replace Site Address..."), command=self._replace_address_part)
+        menu.add_command(label=_("Move Links to HTTPS..."), command=self._upgrade_links_to_https)
         menu.add_separator()
         menu.add_command(label=_("Smart Collections"), command=self._show_smart_collections)
         menu.add_command(label=_("Read Later Queue"), command=self._show_read_later_queue)
@@ -1192,10 +1200,14 @@ class ToolsActionsMixin:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _find_duplicates(self):
-        """Find URL duplicates and open an actionable review queue."""
-        dupes = self.bookmark_manager.find_duplicates()
-        
+    def _find_duplicates(self, by_final_address: bool = False):
+        """Find URL duplicates and open an actionable review queue.
+
+        ``by_final_address`` groups links by where they redirect, as the link
+        check recorded it, so a moved page's old and new addresses meet.
+        """
+        dupes = self.bookmark_manager.find_duplicates(by_final_address=by_final_address)
+
         if not dupes:
             self._show_toast("No duplicate bookmarks found", "success")
             return
@@ -1243,7 +1255,10 @@ class ToolsActionsMixin:
 
         self._show_cleanup_review_dialog(
             "Duplicate Review",
-            "Select URL duplicate groups to remove. The first bookmark in each group is kept.",
+            _("Select groups of links that end at the same address to remove. The first "
+              "bookmark in each group is kept.")
+            if by_final_address
+            else "Select URL duplicate groups to remove. The first bookmark in each group is kept.",
             review_groups,
             _apply,
         )
@@ -1625,6 +1640,155 @@ class ToolsActionsMixin:
         self._toast(format_message(
             "Cleaned {count} URLs; safepoint ready", count=count,
         ), "success")
+
+    # ── Address repair ───────────────────────────────────────────────
+
+    def _review_address_changes(self, title: str, intro: str, changes, skipped, label: str):
+        """Show planned address changes for review, then apply the chosen ones."""
+        for bookmark_id, url, reason in skipped:
+            log.info("Address change skipped for bookmark %s (%s): %s", bookmark_id, url, reason)
+        if skipped:
+            intro = intro + " " + format_plural(
+                "{count} bookmark was left alone because its new address is taken or invalid.",
+                "{count} bookmarks were left alone because their new address is taken or invalid.",
+                len(skipped), count=len(skipped),
+            )
+        if not changes:
+            message = _("No bookmark addresses need changing.")
+            self._set_status(message)
+            self._toast(message, "info")
+            return
+        groups, members = build_address_change_review_groups(changes)
+
+        def _apply(selected_keys):
+            chosen = [change for key in selected_keys for change in members.get(key, [])]
+            if not chosen:
+                return _("No address changes selected.")
+            if not self._create_maintenance_safepoint(label):
+                return CleanupApplyResult(
+                    _("No changes made because a recovery safepoint could not be created."),
+                    retryable=True,
+                )
+            message = format_plural(
+                "Changed {count} address", "Changed {count} addresses", len(chosen), count=len(chosen),
+            )
+            command = FieldChangesCommand(
+                self.bookmark_manager,
+                {bookmark_id: {"url": new_url} for bookmark_id, _old, new_url in chosen},
+                label=message,
+            )
+            if not self._run_undoable(command, message):
+                return CleanupApplyResult(
+                    _("The addresses weren't changed. The status bar says why."), retryable=True,
+                )
+            return format_message(
+                "{message}. Undo it from the toast, or restore the safepoint from this dialog or Tools.",
+                message=message,
+            )
+
+        self._show_cleanup_review_dialog(title, intro, groups, _apply)
+
+    def _replace_address_part(self):
+        """Ask for a host or address start to replace, then preview every match."""
+        root = getattr(self, "root", None)
+        theme = get_theme()
+        win = tk.Toplevel(root)
+        win.title(_("Replace Site Address"))
+        win.configure(bg=theme.bg_primary)
+        win.transient(root)
+        apply_window_chrome(win)
+        apply_screen_aware_geometry(win, 560, 300)
+
+        tk.Label(
+            win, text=_("Replace a site's address in every bookmark"), bg=theme.bg_primary,
+            fg=theme.text_primary, font=FONTS.subtitle(bold=True),
+        ).pack(anchor="w", padx=18, pady=(16, 8))
+        mode_var = tk.StringVar(value="host")
+        modes = tk.Frame(win, bg=theme.bg_primary)
+        modes.pack(fill=tk.X, padx=18)
+        for value, text in (("host", _("Host name")), ("prefix", _("Start of the address"))):
+            accessible(tk.Radiobutton(
+                modes, text=text, variable=mode_var, value=value, bg=theme.bg_primary,
+                fg=theme.text_primary, selectcolor=theme.bg_secondary,
+                activebackground=theme.bg_primary, activeforeground=theme.text_primary,
+            ), text).pack(side=tk.LEFT, padx=(0, 14))
+        entries = {}
+        for key, text in (("find", _("Replace")), ("replace", _("With"))):
+            row = tk.Frame(win, bg=theme.bg_primary)
+            row.pack(fill=tk.X, padx=18, pady=(10, 0))
+            tk.Label(row, text=text, width=10, anchor="w", bg=theme.bg_primary,
+                     fg=theme.text_secondary, font=FONTS.small(bold=True)).pack(side=tk.LEFT)
+            entry = accessible(tk.Entry(
+                row, bg=theme.bg_secondary, fg=theme.text_primary,
+                insertbackground=theme.text_primary, bd=0, highlightthickness=1,
+                highlightbackground=theme.border_muted, highlightcolor=theme.border_active,
+            ), text)
+            entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=6)
+            entries[key] = entry
+        error = tk.Label(win, text="", bg=theme.bg_primary, fg=theme.accent_error,
+                         font=FONTS.small(), anchor="w")
+        error.pack(fill=tk.X, padx=18, pady=(8, 0))
+
+        def preview(_event=None):
+            find = entries["find"].get().strip()
+            replace = entries["replace"].get().strip()
+            if not find or not replace:
+                error.configure(text=_("Fill in both addresses first."))
+                return
+            prefix = mode_var.get() == "prefix"
+            changes, skipped = self.bookmark_manager.plan_address_rewrite(find, replace, prefix=prefix)
+            win.destroy()
+            self._review_address_changes(
+                _("Replace Site Address"),
+                format_message("Bookmarks on {find} move to {replace}.", find=find, replace=replace),
+                changes, skipped, "replace-address",
+            )
+
+        footer = tk.Frame(win, bg=theme.bg_primary)
+        footer.pack(fill=tk.X, padx=18, pady=16)
+        ModernButton(footer, text=_("Preview"), command=preview, style="primary",
+                     padx=18, pady=8).pack(side=tk.LEFT)
+        ModernButton(footer, text=_("Close"), command=win.destroy, padx=18, pady=8).pack(side=tk.RIGHT)
+        for entry in entries.values():
+            entry.bind("<Return>", preview)
+        win.bind("<Escape>", lambda _event: win.destroy())
+        entries["find"].focus_set()
+
+    def _upgrade_links_to_https(self):
+        """Try the https form of every http:// link off the UI thread, then preview."""
+        import threading
+
+        plain = [bm for bm in self.bookmark_manager.get_all_bookmarks()
+                 if bm.url.lower().startswith("http://")]
+        if not plain:
+            message = _("Every bookmark already uses https.")
+            self._set_status(message)
+            self._toast(message, "info")
+            return
+        self._set_status(format_plural(
+            "Trying https for {count} link...", "Trying https for {count} links...",
+            len(plain), count=len(plain),
+        ))
+
+        def _run():
+            try:
+                changes, skipped = self.bookmark_manager.plan_https_upgrades()
+            except Exception as exc:
+                log.exception("The https check failed")
+                failure = format_message("The https check failed: {error}", error=exc)
+                self._post_to_ui(lambda: (self._set_status(failure), self._toast(failure, "error")))
+                return
+            self._post_to_ui(lambda: self._review_address_changes(
+                _("Move Links to HTTPS"),
+                format_plural(
+                    "{count} plain http link answers over https. Pick the ones to switch.",
+                    "{count} plain http links answer over https. Pick the ones to switch.",
+                    len(changes), count=len(changes),
+                ),
+                changes, skipped, "upgrade-https",
+            ))
+
+        threading.Thread(target=_run, name="https-upgrade-check", daemon=True).start()
 
     def _show_analytics(self):
         """Show full analytics"""
