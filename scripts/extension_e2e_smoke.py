@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -31,6 +32,14 @@ TOKEN = "extension-e2e-local-token"
 CHANNELS = ("chromium", "chrome", "chrome-beta", "msedge")
 # Permission names Chrome has used for its Local Network Access prompt.
 LOCAL_NETWORK_PERMISSIONS = ("local-network-access", "local-network", "loopback-network")
+# Where the app keeps the user's own library when BOOKMARK_DATA_DIR is unset.
+REAL_DATA_DIR = Path.home() / ".bookmark_organizer"
+
+
+def _inside_real_data_dir(path: Path) -> bool:
+    real = REAL_DATA_DIR.resolve()
+    resolved = Path(path).resolve()
+    return resolved == real or real in resolved.parents
 
 
 class ExtensionSmokeError(RuntimeError):
@@ -75,6 +84,45 @@ def _start_fixture_server() -> tuple[ThreadingHTTPServer, threading.Thread]:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, thread
+
+
+def _isolate_data_dir(data_dir: Path) -> Path:
+    """Point the app at the throwaway data folder before anything imports it.
+
+    ``constants`` reads BOOKMARK_DATA_DIR once, at its first import, and the
+    API's credential store, backups and logs all follow it. Without this a run
+    writes its token and backups into the user's own library.
+    """
+    if _inside_real_data_dir(data_dir):
+        raise ExtensionSmokeError(f"refusing to use the real data folder {data_dir}; pick a temporary --data-dir")
+    if "bookmark_organizer_pro.constants" not in sys.modules:
+        os.environ["BOOKMARK_DATA_DIR"] = str(data_dir)
+    # Keep the API token out of Windows Credential Manager and other OS keyrings.
+    os.environ["PYTHON_KEYRING_BACKEND"] = "keyring.backends.fail.Keyring"
+    from bookmark_organizer_pro.constants import APP_DIR
+
+    if _inside_real_data_dir(APP_DIR):
+        raise ExtensionSmokeError(
+            f"refusing to run: the app's data folder is the real one ({APP_DIR}); "
+            "set BOOKMARK_DATA_DIR to a temporary folder before importing bookmark_organizer_pro"
+        )
+    return Path(APP_DIR)
+
+
+def _close_logs_under(folder: Path) -> None:
+    """Close the app's log files in the temp folder so Windows lets it be deleted."""
+    import logging
+
+    root = folder.resolve()
+    loggers = [logging.getLogger()] + [
+        item for item in logging.Logger.manager.loggerDict.values() if isinstance(item, logging.Logger)
+    ]
+    for logger in loggers:
+        for handler in list(logger.handlers):
+            filename = getattr(handler, "baseFilename", "")
+            if filename and Path(filename).resolve().is_relative_to(root):
+                logger.removeHandler(handler)
+                handler.close()
 
 
 def _make_manager(data_dir: Path):
@@ -324,6 +372,7 @@ def run_smoke(
     """Run the loaded-extension smoke and return a machine-readable report."""
     if channel not in CHANNELS:
         raise ExtensionSmokeError(f"unknown browser channel {channel!r}; pick one of {', '.join(CHANNELS)}")
+    _isolate_data_dir(data_dir)
     watchdog = watchdog or ScriptWatchdog(
         "extension-e2e",
         total_timeout=total_timeout,
@@ -772,6 +821,13 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.data_dir and _inside_real_data_dir(args.data_dir):
+        # Refuse before the failure path below copies the folder into artifacts.
+        print(
+            f"extension e2e smoke refused: {args.data_dir} is the real data folder; pick a temporary --data-dir",
+            file=sys.stderr,
+        )
+        return 2
     profile_temp = None
     data_temp = None
     artifact_dir = args.artifact_dir.resolve()
@@ -810,6 +866,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if profile_temp is not None:
             profile_temp.cleanup()
         if data_temp is not None:
+            _close_logs_under(Path(data_temp.name))
             data_temp.cleanup()
 
 

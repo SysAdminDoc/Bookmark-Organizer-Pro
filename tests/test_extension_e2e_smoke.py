@@ -81,6 +81,22 @@ def test_local_network_access_check_fails_when_chrome_asked_or_the_save_was_bloc
     assert smoke._local_network_access_check(_FakeWorker(blocked), _FakeManager(False)).status == "failed"
 
 
+def test_smoke_refuses_the_real_data_folder(monkeypatch, tmp_path):
+    import bookmark_organizer_pro.constants as constants
+
+    monkeypatch.setenv("PYTHON_KEYRING_BACKEND", "keyring.backends.fail.Keyring")
+    with pytest.raises(smoke.ExtensionSmokeError, match="real data folder"):
+        smoke._isolate_data_dir(smoke.REAL_DATA_DIR)
+    assert smoke.main(["--data-dir", str(smoke.REAL_DATA_DIR / "nested")]) == 2
+
+    monkeypatch.setattr(constants, "APP_DIR", smoke.REAL_DATA_DIR)
+    with pytest.raises(smoke.ExtensionSmokeError, match="refusing to run"):
+        smoke._isolate_data_dir(tmp_path)
+
+    monkeypatch.setattr(constants, "APP_DIR", tmp_path / "isolated")
+    assert smoke._isolate_data_dir(tmp_path) == tmp_path / "isolated"
+
+
 def test_smoke_defaults_to_disposable_profile_and_data_directories():
     source = inspect.getsource(smoke.main)
     assert "bop-extension-profile-" in source
