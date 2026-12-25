@@ -42,6 +42,76 @@ def _sv_ttk_mode_for_colors(colors) -> str:
     return "dark" if _hex_luminance(getattr(colors, "bg_primary", "#000000")) < 0.5 else "light"
 
 
+# sv-ttk binds a <<ThemeChanged>> handler (configure_colors) that calls
+# tk_setPalette. Tk 8.6's palette pass recolours only widgets still on a default
+# colour, but Tk 9's recolours every classic widget and pins the palette into the
+# option database, which paints the sv-ttk grey over the app's own theme colours.
+# This wraps the handler so its palette pass keeps the Tk 8.6 rule on any Tk.
+# Returns 1 once the wrapper is in place, 0 when sv-ttk's handler is missing.
+_SV_TTK_PALETTE_GUARD = """
+namespace eval ::bop_palette {
+    proc recolor_defaults_only {w colors} {
+        upvar $colors c
+        foreach dbOption [array names c] {
+            set option -[string tolower $dbOption]
+            if {[catch {$w configure $option} spec]} {
+                continue
+            }
+            set current [lindex $spec 4]
+            if {$current eq ""} {
+                continue
+            }
+            set current [winfo rgb . $current]
+            set class [string toupper $dbOption 0 0]
+            foreach fallback [list [lindex $spec 3] [option get $w $dbOption $class]] {
+                if {$fallback ne "" && ![catch {winfo rgb . $fallback} rgb] && $rgb eq $current} {
+                    $w configure $option $c($dbOption)
+                    break
+                }
+            }
+        }
+        foreach child [winfo children $w] {
+            recolor_defaults_only $child c
+        }
+        return ""
+    }
+
+    # sv-ttk's original handler stays in the global namespace: its body reads
+    # $ttk::theme::sv_dark::colors(...) by relative name, which Tcl 9 resolves
+    # only from the namespace the proc lives in.
+    proc install {} {
+        if {[info procs ::bop_palette_sv_configure_colors] ne ""} {
+            return 1
+        }
+        if {[info procs ::configure_colors] eq ""} {
+            return 0
+        }
+        # auto_load sources palette.tcl again even when it is already loaded.
+        if {[info procs ::tk::RecolorTree] eq ""} {
+            auto_load ::tk::RecolorTree
+        }
+        if {[info procs ::tk::RecolorTree] eq ""} {
+            return 0
+        }
+        rename ::configure_colors ::bop_palette_sv_configure_colors
+        proc ::configure_colors {} {
+            set stock [info body ::tk::RecolorTree]
+            proc ::tk::RecolorTree {w colors} {
+                tailcall ::bop_palette::recolor_defaults_only $w $colors
+            }
+            try {
+                ::bop_palette_sv_configure_colors
+            } finally {
+                proc ::tk::RecolorTree {w colors} $stock
+            }
+        }
+        return 1
+    }
+}
+::bop_palette::install
+"""
+
+
 # =============================================================================
 # STYLE MANAGER - Centralized ttk styling
 # =============================================================================
@@ -134,6 +204,7 @@ class StyleManager:
         mode = _sv_ttk_mode_for_colors(colors)
         try:
             self._sv_ttk.set_theme(mode)
+            self._guard_sv_ttk_palette()
             self._sv_ttk_enabled = True
             self._base_theme_name = f"sv-ttk:{mode}"
             self._base_theme_error = ""
@@ -142,6 +213,22 @@ class StyleManager:
             self._base_theme_error = str(exc)[:200]
             log.warning(f"sv-ttk theme application failed: {exc}")
             self._apply_fallback_base_theme(clear_error=False)
+
+    def _guard_sv_ttk_palette(self):
+        """Keep sv-ttk's palette pass off widgets the app coloured itself.
+
+        sv-ttk sources its Tcl on the first set_theme call and its handler runs
+        at the next idle, so installing the wrapper right after set_theme is in
+        time. A missing handler (another sv-ttk version) is logged, not fatal.
+        """
+        interp = self.root.tk if self.root is not None else self.style.tk
+        try:
+            installed = str(interp.eval(_SV_TTK_PALETTE_GUARD)) == "1"
+        except tk.TclError as exc:
+            log.warning(f"sv-ttk palette guard failed: {exc}")
+            return
+        if not installed:
+            log.warning("sv-ttk palette guard not installed: configure_colors not found")
 
     @property
     def native_theme_status(self) -> Dict[str, Any]:

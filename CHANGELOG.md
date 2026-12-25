@@ -380,6 +380,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   no longer shows a build date stuck at April 2026. The sidebar footer stopped
   naming a "Library.db" file that doesn't exist. Hover "Saved locally" to see
   the real library file.
+- With Python 3.14 (or any Python that ships Tk 9), the window stayed the same
+  dark grey whatever theme you picked. The native widget theme was repainting
+  every classic panel with its own palette, right over your theme's colors.
+  Now it only touches the parts that don't set a color of their own, which is
+  how it always behaved on Tk 8.6.
 - On a display scaled to 125% or more, the app name in the top left isn't cut
   off at both ends anymore, and the line under it shows in full. The settings
   button at the bottom of the sidebar used to vanish at that size too. It stays
