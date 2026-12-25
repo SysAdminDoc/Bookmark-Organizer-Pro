@@ -27,6 +27,7 @@ from .reader_view import suitability_message
 from .tk_interactions import accessible
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import get_theme
+from .workspace_widgets import wrap_to_width
 
 
 def _bookmark_type(url: str) -> str:
@@ -221,12 +222,11 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             empty, text=_("Select a bookmark"), bg=theme.bg_card,
             fg=theme.text_primary, font=FONTS.body(bold=True),
         ).pack(anchor="w", padx=14, pady=(14, 4))
-        tk.Label(
+        wrap_to_width(tk.Label(
             empty,
             text=message or _("Choose one row to see notes, saved state, and quick actions."),
             bg=theme.bg_card, fg=theme.text_secondary, font=FONTS.small(),
-            justify=tk.LEFT, wraplength=280,
-        ).pack(anchor="w", padx=14, pady=(0, 14))
+        )).pack(fill=tk.X, padx=14, pady=(0, 14))
 
     def show_bookmark(self, bookmark: Bookmark, **_context):
         """Render a selected bookmark without opening another window."""
@@ -244,11 +244,10 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         ).pack(side=tk.LEFT, anchor="n", padx=(0, 12))
         identity = tk.Frame(hero, bg=theme.bg_dark)
         identity.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        tk.Label(
+        wrap_to_width(tk.Label(
             identity, text=display_or_fallback(bookmark.title, _("Untitled bookmark")),
             bg=theme.bg_dark, fg=theme.text_primary, font=FONTS.subtitle(bold=True),
-            wraplength=250, justify=tk.LEFT, anchor="w",
-        ).pack(fill=tk.X)
+        )).pack(fill=tk.X)
         tk.Label(
             identity, text=domain, bg=theme.bg_dark,
             fg=theme.text_muted, font=FONTS.small(), anchor="w",
@@ -292,12 +291,12 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         self._separator()
         self._section_label(_("Notes"))
         notes = str(bookmark.notes or "").strip()
-        tk.Label(
+        wrap_to_width(tk.Label(
             self.content,
             text=notes or _("No notes yet. Edit this bookmark to add context for your future self."),
             bg=theme.bg_dark, fg=theme.text_secondary if notes else theme.text_muted,
-            font=FONTS.small(), justify=tk.LEFT, anchor="w", wraplength=318,
-        ).pack(fill=tk.X, pady=(0, 12))
+            font=FONTS.small(),
+        )).pack(fill=tk.X, pady=(0, 12))
 
         self._separator()
         self._detail(_("Collection"), display_or_fallback(bookmark.category, _("Uncategorized")))
@@ -386,20 +385,16 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             font=FONTS.tiny(), anchor="w",
         ).pack(fill=tk.X, padx=11, pady=(0, 2))
         if event.reader_reason and event.state != "success":
-            tk.Label(
+            wrap_to_width(tk.Label(
                 row, text=suitability_message(ReaderSuitability(event.reader_reason)),
-                bg=theme.bg_card, fg=theme.text_secondary,
-                font=FONTS.tiny(), anchor="w", justify=tk.LEFT,
-                wraplength=285,
-            ).pack(fill=tk.X, padx=11, pady=(0, 3))
+                bg=theme.bg_card, fg=theme.text_secondary, font=FONTS.tiny(),
+            )).pack(fill=tk.X, padx=11, pady=(0, 3))
         elif event.error:
-            tk.Label(
+            wrap_to_width(tk.Label(
                 row,
                 text=_("Error: {error}").format(error=event.error),
-                bg=theme.bg_card, fg=theme.accent_warning,
-                font=FONTS.tiny(), anchor="w", justify=tk.LEFT,
-                wraplength=285,
-            ).pack(fill=tk.X, padx=11, pady=(0, 3))
+                bg=theme.bg_card, fg=theme.accent_warning, font=FONTS.tiny(),
+            )).pack(fill=tk.X, padx=11, pady=(0, 3))
         if event.retryable or event.removable:
             actions = tk.Frame(row, bg=theme.bg_card)
             actions.pack(fill=tk.X, padx=11, pady=(3, 9))
@@ -423,11 +418,11 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         theme = get_theme()
         self._separator()
         self._section_label(_("Remind me"))
-        self.reminder_label = tk.Label(
+        self.reminder_label = wrap_to_width(tk.Label(
             self.content, text=_reminder_text(bookmark), bg=theme.bg_dark,
             fg=theme.accent_warning if bookmark.reminder_due() else theme.text_secondary,
-            font=FONTS.small(), anchor="w", justify=tk.LEFT, wraplength=318,
-        )
+            font=FONTS.small(),
+        ))
         self.reminder_label.pack(fill=tk.X, pady=(0, 6))
         quick = tk.Frame(self.content, bg=theme.bg_dark)
         quick.pack(fill=tk.X, pady=(0, 6))
@@ -479,11 +474,10 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         self._section_label(_("Similar bookmarks"))
         self.similar_frame = tk.Frame(self.content, bg=theme.bg_dark)
         self.similar_frame.pack(fill=tk.X, pady=(0, 12))
-        tk.Label(
+        wrap_to_width(tk.Label(
             self.similar_frame, text=_("Comparing with the search index on this PC…"),
             bg=theme.bg_dark, fg=theme.text_muted, font=FONTS.small(),
-            anchor="w", justify=tk.LEFT, wraplength=318,
-        ).pack(fill=tk.X)
+        )).pack(fill=tk.X)
         generation = self._similar_generation
         self.request_similar(bookmark, lambda report: self._show_similar(generation, report))
 
@@ -501,11 +495,10 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             widget.destroy()
         theme = get_theme()
         if report.get("status") != "ready":
-            tk.Label(
+            wrap_to_width(tk.Label(
                 frame, text=_similar_status_text(report), bg=theme.bg_dark,
                 fg=theme.text_secondary, font=FONTS.small(),
-                anchor="w", justify=tk.LEFT, wraplength=318,
-            ).pack(fill=tk.X)
+            )).pack(fill=tk.X)
             return
         for item in report.get("similar") or []:
             row = tk.Frame(frame, bg=theme.bg_dark)
@@ -576,11 +569,10 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             fg=theme.text_primary, font=FONTS.body(bold=True),
             anchor="w",
         ).pack(fill=tk.X, padx=13, pady=(12, 4))
-        tk.Label(
+        wrap_to_width(tk.Label(
             card, text=detail, bg=theme.bg_card,
             fg=theme.text_secondary, font=FONTS.small(),
-            justify=tk.LEFT, anchor="w", wraplength=270,
-        ).pack(fill=tk.X, padx=13, pady=(0, 10))
+        )).pack(fill=tk.X, padx=13, pady=(0, 10))
         command = self._edit_bookmark if action_kind == "edit" else self._open_bookmark
         ModernButton(
             card, text=action_label, icon="→", style="primary",
@@ -593,11 +585,10 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             self.content, text=label, bg=theme.bg_dark,
             fg=theme.text_muted, font=FONTS.tiny(), anchor="w",
         ).pack(fill=tk.X, pady=(0, 2))
-        tk.Label(
+        wrap_to_width(tk.Label(
             self.content, text=display_or_fallback(value), bg=theme.bg_dark,
-            fg=theme.text_primary, font=FONTS.small(), anchor="w",
-            justify=tk.LEFT, wraplength=318,
-        ).pack(fill=tk.X, pady=(0, 10))
+            fg=theme.text_primary, font=FONTS.small(),
+        )).pack(fill=tk.X, pady=(0, 10))
 
     def _section_label(self, text: str):
         theme = get_theme()
