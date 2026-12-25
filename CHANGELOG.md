@@ -6,6 +6,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- Assistant categorize, tag and summary runs on a handful of bookmarks write
+  the library once instead of twice. The save after the last batch was
+  followed straight away by the final one.
 - The MCP server now runs on FastMCP 4 and version 2 of the MCP Python SDK.
   Clients that speak the newer 2026-07-28 protocol get it, and older clients
   still connect over the handshake. The tool list stays cacheable for five

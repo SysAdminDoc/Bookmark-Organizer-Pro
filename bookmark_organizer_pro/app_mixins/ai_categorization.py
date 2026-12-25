@@ -237,10 +237,10 @@ class AiCategorizationMixin:
                         detail="  ·  ".join(detail_parts),
                     )
 
-                # Save periodically
-                self.bookmark_manager.save_bookmarks()
-
                 if end < len(bookmarks):
+                    # Save between batches so a long run keeps its progress;
+                    # the final save below covers the last one.
+                    self.bookmark_manager.save_bookmarks()
                     operation.wait(rate_delay)
 
             operation.check()

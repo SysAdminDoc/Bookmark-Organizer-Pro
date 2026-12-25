@@ -234,10 +234,10 @@ class AiEnrichmentMixin:
 
                     processed += 1
 
-                # Save periodically
-                self.bookmark_manager.save_bookmarks()
-
                 if end < len(bookmarks):
+                    # Save between batches so a long run keeps its progress;
+                    # the final save below covers the last one.
+                    self.bookmark_manager.save_bookmarks()
                     operation.wait(rate_delay)
 
             operation.check()
@@ -379,8 +379,9 @@ class AiEnrichmentMixin:
                                           detail=f"error: {str(exc)[:40]}")
                         processed += 1
 
-                self.bookmark_manager.save_bookmarks()
                 if end < len(bookmarks):
+                    # Save between batches; the final save covers the last one.
+                    self.bookmark_manager.save_bookmarks()
                     operation.wait(rate_delay)
 
             operation.check()
