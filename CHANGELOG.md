@@ -282,6 +282,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   translation catalog while the query examples stay as typed, every
   description starts in one column (a long one wraps back to it), and the
   search box's ? button opens the same window instead of a message box.
+- On Windows the MCP server over stdio could stop answering for good at the
+  first tool call, when loading the search libraries waited on the same pipe
+  the server was reading its requests from. It now reads requests from its own
+  copy of that pipe.
+- The MCP server told clients its version was FastMCP's. It reports Bookmark
+  Organizer Pro's version now.
 - EPUB exports said every book was English. Each chapter now carries its page's
   language, the book takes the language most pages share, and
   `bop epub-export --language` sets it outright.

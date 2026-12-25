@@ -2424,7 +2424,8 @@ def _build_fastmcp_server():
     if FastMCP is None:
         return None
     try:
-        mcp_app = FastMCP("bookmark-organizer-pro")
+        # Without a version FastMCP reports its own in serverInfo.
+        mcp_app = FastMCP("bookmark-organizer-pro", version=APP_VERSION)
     except Exception:
         return None
     Context = getattr(fastmcp_mod, "Context", None)
@@ -2762,6 +2763,56 @@ def serve_http(host: str = "127.0.0.1", port: int = 8766, path: str = "/mcp") ->
     return 0
 
 
+_STD_INPUT_HANDLE = -10
+
+
+def _divert_standard_input() -> bool:
+    """Serve the stdio transport from a private copy of standard input.
+
+    On Windows a read waiting on a pipe holds up every other call on that
+    pipe, GetFileType included. The stdio transport keeps such a read open
+    between messages, and a native library that checks the standard handles
+    while it loads (numpy's OpenBLAS does, through the vector store) then waits
+    for a message the client won't send until it gets an answer. The first tool
+    that built the services froze the server for good. MCP SDK 2 diverts the
+    handles itself; this does the same on SDK 1: the transport reads a
+    duplicate of the pipe, and fd 0 and the process's standard input handle
+    point at NUL. Returns True when it diverted.
+    """
+    if sys.platform != "win32":
+        return False
+    try:
+        if sys.stdin is None or sys.stdin.fileno() != 0:
+            return False
+    except (AttributeError, OSError, ValueError):
+        return False
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    try:
+        private_fd = os.dup(0)
+    except OSError:
+        return False
+    try:
+        nul_fd = os.open(os.devnull, os.O_RDONLY)
+        try:
+            os.dup2(nul_fd, 0)
+        finally:
+            os.close(nul_fd)
+    except OSError as exc:
+        os.close(private_fd)
+        log.warning(f"Couldn't move standard input aside for the stdio transport: {exc}")
+        return False
+    set_std_handle = ctypes.windll.kernel32.SetStdHandle
+    set_std_handle.argtypes = [wintypes.DWORD, wintypes.HANDLE]
+    set_std_handle.restype = wintypes.BOOL
+    if not set_std_handle(_STD_INPUT_HANDLE & 0xFFFFFFFF, msvcrt.get_osfhandle(0)):
+        log.warning("Couldn't point the standard input handle at NUL; fd 0 still moved")
+    sys.stdin = open(private_fd, "r", encoding="utf-8", errors="replace", closefd=False)
+    return True
+
+
 def main():
     from bootstrap_dependencies import preflight_or_exit
 
@@ -2769,6 +2820,7 @@ def main():
     from bookmark_organizer_pro.constants import ensure_directories
     ensure_directories()
     log.info(f"{APP_NAME} MCP server v{APP_VERSION} starting (stdio)")
+    _divert_standard_input()
 
     fastmcp_app = _build_fastmcp_server()
     # Report the transport that was actually built, not a second probe that

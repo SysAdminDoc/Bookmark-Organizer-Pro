@@ -11,6 +11,7 @@ import json
 import re
 import tempfile
 import shutil
+import subprocess
 import sys
 import tomllib
 import types
@@ -769,6 +770,33 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
         app = self.ms._build_fastmcp_server()
         self.assertIsNotNone(app)
         self.assertEqual(type(app).__name__, "FastMCP")
+        # serverInfo carries the app's version, not FastMCP's.
+        self.assertEqual(self.ms.APP_VERSION, app.version)
+
+    @unittest.skipUnless(sys.platform == "win32", "the pipe stall is Windows-only")
+    def test_the_stdio_transport_reads_its_own_copy_of_standard_input(self):
+        # A native library that checks the standard handles while it loads
+        # waits behind the transport's open read on the pipe. After the
+        # diversion the transport still gets every message, while fd 0, which
+        # those libraries look at, is NUL and reads as empty.
+        child = (
+            "import json, os, sys\n"
+            "from bookmark_organizer_pro import mcp_server\n"
+            "diverted = mcp_server._divert_standard_input()\n"
+            "line = sys.stdin.readline()\n"
+            "print(json.dumps([diverted, line, os.read(0, 16).decode()]))\n"
+        )
+        env = dict(os.environ, PYTHONPATH=str(ROOT), BOOKMARK_DATA_DIR=self._tmp)
+        done = subprocess.run(
+            [sys.executable, "-c", child], input=b'{"jsonrpc": "2.0"}\n', capture_output=True,
+            cwd=str(ROOT), env=env, timeout=180,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        self.assertEqual(0, done.returncode, done.stderr.decode(errors="replace")[-800:])
+        diverted, line, fd0 = json.loads(done.stdout.decode().strip().splitlines()[-1])
+        self.assertTrue(diverted)
+        self.assertEqual('{"jsonrpc": "2.0"}\n', line)
+        self.assertEqual("", fd0)
 
     def test_mcp_dependency_floors_are_declared(self):
         pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
