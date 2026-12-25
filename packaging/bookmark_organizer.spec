@@ -135,6 +135,12 @@ hidden_imports = [
     'bookmark_organizer_pro.cli_commands.migration',
     'bookmark_organizer_pro.cli_commands.reader',
     'bookmark_organizer_pro.mcp_server',
+    'bookmark_organizer_pro.mcp_tools',
+    'bookmark_organizer_pro.mcp_tools.common',
+    'bookmark_organizer_pro.mcp_tools.library',
+    'bookmark_organizer_pro.mcp_tools.maintenance',
+    'bookmark_organizer_pro.mcp_tools.reader',
+    'bookmark_organizer_pro.mcp_tools.research',
     # v6.0.0 — optional third-party (degrade gracefully if absent)
     'trafilatura',
     'fastembed',

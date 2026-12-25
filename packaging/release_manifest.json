@@ -173,6 +173,7 @@
     "core": "storage and categorization domain",
     "io_formats": "portable interchange parsing and serialization",
     "managers": "bookmark, category, and tag state",
+    "mcp_tools": "MCP tool specs and handlers by domain",
     "models": "serialized domain models",
     "services": "headless product capabilities and integrations",
     "ui": "Tk presentation and interaction",

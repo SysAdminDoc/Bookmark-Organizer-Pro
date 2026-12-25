@@ -1582,15 +1582,18 @@ from mixins in `cli_commands/`: `migration.py` for imports and migrations,
 `maintenance.py` for rules, link checks, cleanup, jobs and recovery bundles,
 `reader.py` for the reader, read-later and reminders, and `export.py`.
 
+The MCP server works the same way. `mcp_server.py` keeps the transports, auth
+and server setup, and the tools live in `mcp_tools/` by domain: `library.py`,
+`reader.py`, `research.py` and `maintenance.py`, each holding its handlers
+next to their schemas. `common.py` has what they share, and the server joins
+the four spec lists into `TOOLS`.
+
 The counts on the contract line at the top come from
 `packaging/product_claims.json`, and `scripts/package_contract_audit.py` checks
 them against the code.
 
-Three files are over 2,000 lines, and each has a seam it would split along:
+Two files are over 2,000 lines, and each has a seam it would split along:
 
-- `mcp_server.py` holds the MCP transport next to every tool's schema and
-  handler (`TOOLS` and the `t_*` functions). The tools would move out by domain
-  and the transport would stay.
 - `managers/bookmarks.py` is the library itself: storage choice, lookup
   indexes, search, batch saves and statistics.
 - `services/reader_annotations.py` is the highlight store, with its anchoring

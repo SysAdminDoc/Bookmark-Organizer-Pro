@@ -171,7 +171,9 @@ class TestYouTubeTranscript(MCPToolTestBase):
             capture=lambda bookmark, language, timeout: result,
             apply=apply,
         )
-        with patch.object(self.ms, "YouTubeTranscriptService", return_value=fake_service):
+        from bookmark_organizer_pro.mcp_tools import reader as mcp_reader
+
+        with patch.object(mcp_reader, "YouTubeTranscriptService", return_value=fake_service):
             payload = self.ms.t_youtube_transcript(
                 added["id"], language="es", timeout=17,
             )
@@ -595,9 +597,10 @@ class TestReaderMCPTools(MCPToolTestBase):
             29,
             note="Collection note",
         )
+        from bookmark_organizer_pro.mcp_tools import reader as mcp_reader
 
         with patch.object(
-            self.ms,
+            mcp_reader,
             "read_extracted_text",
             side_effect=AssertionError("global highlight listing read source text"),
         ):
@@ -617,7 +620,7 @@ class TestReaderMCPTools(MCPToolTestBase):
         self.assertIn("error", invalid)
 
         with patch.object(
-            self.ms,
+            mcp_reader,
             "read_extracted_text",
             side_effect=AssertionError("global highlight export read source text"),
         ):
