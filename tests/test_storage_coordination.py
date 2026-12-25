@@ -231,6 +231,102 @@ def test_independent_managers_interleave_writes_without_loss(tmp_path, backend, 
 
 
 @pytest.mark.parametrize("backend,suffix", [("json", ".json"), ("sqlite", ".sqlite")])
+def test_a_server_copy_follows_the_desktop_without_a_file_watcher(
+    tmp_path, monkeypatch, backend, suffix
+):
+    from bookmark_organizer_pro import mcp_server
+
+    path = tmp_path / f"shared{suffix}"
+    desktop = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    server = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    monkeypatch.setattr(mcp_server, "SERVICES", SimpleNamespace(bookmark_manager=server))
+
+    shared = desktop.add_bookmark_result(
+        "https://shared.example/guide", title="Shared guide", category="Inbox",
+    )
+    # The server answers from what the desktop saved, not from its own copy.
+    found = mcp_server.t_search("Shared guide")
+    assert [row["url"] for row in found] == ["https://shared.example/guide"]
+
+    desktop.add_bookmark_result("https://later.example/", title="Later", category="Inbox")
+    assert mcp_server.t_toggle_pin(shared.bookmark.id)["is_pinned"] is True
+
+    desktop.add_bookmark_result("https://twice.example/", title="Twice", category="Inbox")
+    again = server.add_bookmark_result("https://twice.example/", title="Twice", category="Inbox")
+    assert again.created is False
+
+    verifier = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    urls = sorted(bookmark.url for bookmark in verifier.get_all_bookmarks())
+    assert urls == [
+        "https://later.example/", "https://shared.example/guide", "https://twice.example/",
+    ]
+    assert verifier.get_bookmark(shared.bookmark.id).is_pinned is True
+
+
+def _another_program_saves_first(monkeypatch, manager, other, times, name="race"):
+    """Have ``other`` save just before each of ``manager``'s next ``times`` writes."""
+    real_write = manager._write_storage
+    calls = []
+
+    def racing(records, expected_revision):
+        if len(calls) < times:
+            calls.append(other.add_bookmark_result(
+                f"https://{name}{len(calls)}.example/", title=name, category="Inbox",
+            ))
+        return real_write(records, expected_revision)
+
+    monkeypatch.setattr(manager, "_write_storage", racing)
+    return calls
+
+
+@pytest.mark.parametrize("backend,suffix", [("json", ".json"), ("sqlite", ".sqlite")])
+def test_a_lost_race_retries_once_then_names_the_edit_it_could_not_save(
+    tmp_path, monkeypatch, backend, suffix
+):
+    from bookmark_organizer_pro.core import UnsavedEditError
+
+    path = tmp_path / f"race{suffix}"
+    other = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    desktop = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    desktop.add_bookmark(_bookmark(1, "Original"))
+
+    # One lost race: the edit is carried onto the newer library.
+    _another_program_saves_first(monkeypatch, desktop, other, times=1)
+    desktop.update_bookmark(1, title="Renamed")
+    monkeypatch.undo()
+    reread = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    assert reread.get_bookmark(1).title == "Renamed"
+    assert reread.get_bookmark(1).tags == ["preserved"]
+    assert "https://race0.example/" in {bookmark.url for bookmark in reread.get_all_bookmarks()}
+
+    # The same URL saved by both in the same moment still makes one row.
+    real_write = desktop._write_storage
+
+    def same_url_first(records, expected_revision):
+        monkeypatch.setattr(desktop, "_write_storage", real_write)
+        other.add_bookmark_result("https://same.example/", title="Same", category="Inbox")
+        return real_write(records, expected_revision)
+
+    monkeypatch.setattr(desktop, "_write_storage", same_url_first)
+    added = desktop.add_bookmark_result("https://same.example/", title="Same", category="Inbox")
+    assert added.created is False
+    monkeypatch.undo()
+    rows = [b for b in desktop.get_all_bookmarks() if b.url == "https://same.example/"]
+    assert len(rows) == 1
+
+    # Lost twice: nothing is half saved and the error says which edit was lost.
+    _another_program_saves_first(monkeypatch, desktop, other, times=2, name="again")
+    with pytest.raises(UnsavedEditError, match='"Renamed"') as lost:
+        desktop.update_bookmark(1, title="Renamed again")
+    assert lost.value.titles == ("Renamed",)
+    assert desktop.get_bookmark(1).title == "Renamed"
+    assert desktop._storage_revision == desktop.storage.current_revision()
+    assert {"https://again0.example/", "https://again1.example/"} <= {
+        bookmark.url for bookmark in desktop.get_all_bookmarks()
+    }
+
+
+@pytest.mark.parametrize("backend,suffix", [("json", ".json"), ("sqlite", ".sqlite")])
 @pytest.mark.parametrize("operation", ["add", "update", "delete"])
 def test_failed_bookmark_mutations_restore_memory_revision_and_disk(
     tmp_path, monkeypatch, backend, suffix, operation

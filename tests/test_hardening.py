@@ -815,11 +815,11 @@ class TestCrashCapture(unittest.TestCase):
         self.assertIn("install_crash_handlers()", launcher)
         # Once a window exists the handlers are replaced with notifying ones,
         # so a crash after startup reaches the user and not only the disk.
-        self.assertIn("install_crash_handlers(notify=notify_crash)", launcher)
         self.assertIn(
-            "root.report_callback_exception = tk_exception_reporter(notify=notify_crash)",
-            launcher,
+            "install_crash_handlers(notify=notify_crash, explain=explain_conflict)", launcher,
         )
+        self.assertIn("root.report_callback_exception = tk_exception_reporter(", launcher)
+        self.assertIn("notify=notify_crash, explain=explain_conflict,", launcher)
 
     def test_the_launcher_wires_a_working_reporter_onto_the_real_root(self):
         """Driven, not grepped: renaming the local would pass a text search.
@@ -866,7 +866,7 @@ class TestCrashCapture(unittest.TestCase):
         showerror.assert_not_called()
 
         self.assertTrue(callable(root.report_callback_exception))
-        install.assert_called_with(notify=mock.ANY)
+        install.assert_called_with(notify=mock.ANY, explain=mock.ANY)
 
         # The thing that was wired actually records a crash.
         with tempfile.TemporaryDirectory(prefix="bop_wired_") as tmp:
@@ -900,6 +900,34 @@ class TestCrashCapture(unittest.TestCase):
 
         self.assertEqual(1, len(scheduled))
         self.assertEqual(0, scheduled[0][0])
+
+    def test_an_edit_lost_to_another_program_is_named_in_a_toast_not_a_crash(self):
+        from bookmark_organizer_pro import launcher
+        from bookmark_organizer_pro.core import UnsavedEditError
+
+        scheduled = []
+
+        class FakeRoot:
+            def after(self, _delay, callback):
+                scheduled.append(callback)
+
+        explain = launcher.conflict_notifier(FakeRoot())
+        report_callback = self.logging_config.tk_exception_reporter(explain=explain)
+        try:
+            raise UnsavedEditError(["Python docs"], 3)
+        except UnsavedEditError:
+            with self.assertLogs("BookmarkOrganizer", level="WARNING") as logged:
+                report_callback(*sys.exc_info())
+
+        self.assertEqual([], self.logging_config.latest_crash_reports())
+        self.assertIn("Python docs", logged.output[0])
+        with mock.patch("bookmark_organizer_pro.ui.feedback.ToastNotification.show") as show:
+            scheduled[0]()
+        message = show.call_args.args[1]
+        self.assertIn('"Python docs" and 2 more bookmarks', message)
+        self.assertEqual("warning", show.call_args.kwargs["style"])
+        # Anything else is still a crash.
+        self.assertFalse(explain(ValueError("boom")))
 
     def test_a_dead_root_does_not_turn_a_crash_into_a_second_crash(self):
         from bookmark_organizer_pro import launcher

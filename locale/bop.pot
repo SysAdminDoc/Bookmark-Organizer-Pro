@@ -134,7 +134,7 @@ msgstr ""
 msgid "A SQLite file was already there. Its backup: {path}"
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1020
+#: bookmark_organizer_pro/managers/bookmarks.py:1205
 msgid "A category named '{name}' already exists, so nothing was renamed."
 msgstr ""
 
@@ -520,6 +520,14 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:589
 msgid "Another bookmark already uses that address: {title}"
+msgstr ""
+
+#: bookmark_organizer_pro/launcher.py:160
+msgid "Another program changed the library at the same time, so your change to {names} wasn't saved. Try it again."
+msgstr ""
+
+#: bookmark_organizer_pro/launcher.py:146
+msgid "Another program changed the library at the same time, so your last change wasn't saved. Try it again."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:159
@@ -5399,7 +5407,7 @@ msgstr ""
 msgid "Something else changed since. Use Undo in the Edit menu instead."
 msgstr ""
 
-#: bookmark_organizer_pro/launcher.py:126
+#: bookmark_organizer_pro/launcher.py:127
 msgid "Something went wrong. A crash report was saved as {name}. Click to show it."
 msgstr ""
 
@@ -5763,7 +5771,7 @@ msgstr ""
 msgid "The requests package is required to download favicon URLs."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1016
+#: bookmark_organizer_pro/managers/bookmarks.py:1201
 msgid "The review category can't be renamed."
 msgstr ""
 
@@ -5915,7 +5923,7 @@ msgstr ""
 msgid "There is no saved search named {name}."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1014
+#: bookmark_organizer_pro/managers/bookmarks.py:1199
 msgid "There's no category named '{name}'."
 msgstr ""
 
@@ -6087,7 +6095,7 @@ msgstr ""
 msgid "Type a different address first."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1018
+#: bookmark_organizer_pro/managers/bookmarks.py:1203
 msgid "Type a new name with at least one visible character."
 msgstr ""
 
@@ -6984,6 +6992,13 @@ msgstr[1] ""
 #, python-brace-format
 msgid "Added {count} tag; {duplicates} skipped."
 msgid_plural "Added {count} tags; {duplicates} skipped."
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/launcher.py:153
+#, python-brace-format
+msgid "Another program changed the library at the same time, so your change to {names} and {count} more bookmark wasn't saved. Try it again."
+msgid_plural "Another program changed the library at the same time, so your change to {names} and {count} more bookmarks wasn't saved. Try it again."
 msgstr[0] ""
 msgstr[1] ""
 

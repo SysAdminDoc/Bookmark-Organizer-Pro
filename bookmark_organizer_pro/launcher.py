@@ -13,6 +13,7 @@ from typing import Sequence
 
 from bookmark_organizer_pro.cli import BookmarkCLI
 from bookmark_organizer_pro.constants import IS_WINDOWS, LOG_FILE, ensure_directories
+from bookmark_organizer_pro.core import LibraryMovedError, StorageConflictError
 from bookmark_organizer_pro.desktop_bootstrap import (
     import_dependencies,
     set_dark_title_bar,
@@ -24,7 +25,7 @@ from bookmark_organizer_pro.logging_config import (
     tk_exception_reporter,
 )
 from bookmark_organizer_pro.services.egress import egress_summary_line
-from bookmark_organizer_pro.i18n import _, setup_locale
+from bookmark_organizer_pro.i18n import _, format_message, format_plural, setup_locale
 from bookmark_organizer_pro.ui import check_and_install_dependencies
 from bookmark_organizer_pro.ui.style_manager import style_manager
 from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable
@@ -138,6 +139,60 @@ def crash_notifier(root: tk.Tk):
     return notify
 
 
+def unsaved_edit_message(exc: BaseException) -> str:
+    """Say which edit was lost when another program saved the library first."""
+    titles = list(getattr(exc, "titles", ()) or ())
+    if not titles:
+        return _(
+            "Another program changed the library at the same time, so your last "
+            "change wasn't saved. Try it again."
+        )
+    names = ", ".join(f'"{title}"' for title in titles)
+    more = max(0, int(getattr(exc, "count", len(titles))) - len(titles))
+    if more:
+        return format_plural(
+            "Another program changed the library at the same time, so your change "
+            "to {names} and {count} more bookmark wasn't saved. Try it again.",
+            "Another program changed the library at the same time, so your change "
+            "to {names} and {count} more bookmarks wasn't saved. Try it again.",
+            more, names=names, count=more,
+        )
+    return format_message(
+        "Another program changed the library at the same time, so your change "
+        "to {names} wasn't saved. Try it again.",
+        names=names,
+    )
+
+
+def conflict_notifier(root: tk.Tk):
+    """An ``explain`` callback for an edit that lost a race with another program.
+
+    The manager has already retried once on the newer library, so this is the
+    end of the line for that edit. It gets a toast naming what was lost and a
+    log line, not a crash report: nothing is broken, the user just has to make
+    the change again.
+    """
+
+    def explain(exc: BaseException) -> bool:
+        if not isinstance(exc, StorageConflictError) or isinstance(exc, LibraryMovedError):
+            return False
+        message = unsaved_edit_message(exc)
+        log.warning(f"An edit wasn't saved because another program saved first: {exc}")
+
+        def present() -> None:
+            from bookmark_organizer_pro.ui.feedback import ToastNotification
+
+            ToastNotification.show(root, message, style="warning", duration=12000)
+
+        try:
+            root.after(0, present)
+        except Exception as error:
+            log.warning(f"Could not show the unsaved edit notice: {error}")
+        return True
+
+    return explain
+
+
 def main(argv: Sequence[str] | None = None):
     """Run the CLI or desktop GUI with professional error handling."""
     ensure_directories()
@@ -166,10 +221,13 @@ def main(argv: Sequence[str] | None = None):
         # There is a surface to notify on now, so the handlers installed before
         # the window existed are replaced with ones that can offer the report.
         notify_crash = crash_notifier(root)
-        install_crash_handlers(notify=notify_crash)
+        explain_conflict = conflict_notifier(root)
+        install_crash_handlers(notify=notify_crash, explain=explain_conflict)
         # Tk swallows callback errors into stderr and keeps running. Keep the
         # keep-running part, record the rest.
-        root.report_callback_exception = tk_exception_reporter(notify=notify_crash)
+        root.report_callback_exception = tk_exception_reporter(
+            notify=notify_crash, explain=explain_conflict,
+        )
 
         # Configure DPI scaling BEFORE style init so sizes are correct
         _configure_tk_scaling(root)

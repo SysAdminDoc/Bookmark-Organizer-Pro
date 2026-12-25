@@ -901,6 +901,7 @@ That download is the only call an AI feature makes by itself. Usage reporting in
 - Bookmark and annotation CSV exports prefix formula-like cells so opening an
   exported file in a spreadsheet cannot execute bookmark-controlled content.
 - Annotations, flows, feeds, smart collections, saved searches, jobs, and MCP verifier records use checksummed, revisioned atomic documents with recovery backups and cross-process write coordination.
+- The desktop app, the MCP server and the local API can all have the library open at once. The servers check for a newer save before every request, and every edit is made on the newest copy. If another program saves in the same moment, the edit is applied once more on top of its save. If that loses too, the desktop names the bookmark whose change wasn't saved.
 - Site icons are disabled on fresh profiles. Enabling them uses cached icons and
   the bookmarked site’s own `/favicon.ico` or `/favicon.png` first; Google or
   DuckDuckGo fallback requires a separately named consent that discloses domain

@@ -195,6 +195,16 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- The MCP server and the local API now answer from the library as it is on
+  disk. Before, they kept answering from the copy they read at startup until
+  they saved something, so a bookmark added in the desktop app didn't show up
+  in their searches, and pinning or tagging from them failed once the desktop
+  had saved. The same address saved from two places at once makes one
+  bookmark, not two.
+- When another program saves the library at the moment you make a change,
+  your change is applied once more on top of what it saved. If that loses too,
+  a notice names the bookmark whose change wasn't saved, instead of the
+  generic "something went wrong" crash message.
 - A bookmark whose address redirects used to get "301 Moved Permanently" as its
   title. Page titles now come from the page the redirects lead to, and an error
   page gives no title at all. Refreshing metadata from the processing timeline

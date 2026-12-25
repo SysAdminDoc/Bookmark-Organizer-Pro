@@ -436,6 +436,13 @@ class _BoundedThreadingHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
             log.exception("Local API connection failed outside a request handler")
 
 
+def _refresh_library(bookmark_manager) -> None:
+    """Pick up another program's save before answering from the library."""
+    refresh = getattr(bookmark_manager, "refresh_if_changed", None)
+    if callable(refresh):
+        refresh()
+
+
 def _answers_failures(handle):
     """Turn an unexpected failure in a request handler into a JSON reply."""
     @functools.wraps(handle)
@@ -931,6 +938,8 @@ class BookmarkAPI:
 
                 if not self._check_browser_origin():
                     return
+                # Answer from what's on disk now, not from the last write here.
+                _refresh_library(bookmark_manager)
 
                 if path_parts[0] == 'opds':
                     bookmarks = bookmark_manager.get_all_bookmarks()
@@ -1435,6 +1444,7 @@ class BookmarkAPI:
 
                 if not self._check_browser_origin(discard_body=True, mutating=True):
                     return
+                _refresh_library(bookmark_manager)
 
                 if path_parts == ['bookmarks', 'merge']:
                     self._merge_typed_details(bookmark_manager)
@@ -1669,6 +1679,7 @@ class BookmarkAPI:
 
                 if not self._check_browser_origin(mutating=True):
                     return
+                _refresh_library(bookmark_manager)
 
                 if is_pairing:
                     changed = extension_origins.clear()

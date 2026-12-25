@@ -182,6 +182,12 @@ def _services() -> BookmarkServices:
         with _INIT_LOCK:
             if SERVICES is None:
                 SERVICES = BookmarkServices()
+    # Only the desktop watches the library file. Every tool and resource
+    # starts here, so each one sees what another program saved meanwhile.
+    manager = getattr(SERVICES, "bookmark_manager", None)
+    refresh = getattr(manager, "refresh_if_changed", None)
+    if callable(refresh):
+        refresh()
     return SERVICES
 
 
@@ -841,9 +847,21 @@ def t_youtube_transcript(
         else service.capture(bm, language=language, timeout=timeout)
     )
     if result.success:
-        if not remove:
-            service.apply(bm, result)
-        s.bookmark_manager.save_bookmarks()
+        # The fetch can take a while, so the fields are written onto the
+        # current record rather than the copy read before it.
+        fields = {
+            key: value for key, value in bm.to_dict().items()
+            if key.startswith("youtube_transcript_")
+        }
+
+        def change(current: Bookmark) -> None:
+            if remove:
+                for key, value in fields.items():
+                    setattr(current, key, value)
+            else:
+                service.apply(current, result)
+
+        bm = _edit(int(bookmark_id), change) or bm
     payload = result.to_dict()
     payload["bookmark"] = _bm_to_dict(bm)
     return payload
@@ -1580,67 +1598,76 @@ def t_purge_from_trash(bookmark_id: int) -> Dict:
     return result.to_dict()
 
 
+def _edit(bookmark_id: int, change: Callable[[Bookmark], Any]) -> Optional[Bookmark]:
+    """Change the current copy of one bookmark and save it.
+
+    Editing an object read earlier and saving the whole library fails, or
+    loses the edit, once another program has saved in between.
+    """
+    return _services().bookmark_manager.edit_bookmark(int(bookmark_id), change)
+
+
 def t_update_bookmark(bookmark_id: int, title: str = "", category: str = "",
                       notes: str = "", description: str = "") -> Optional[Dict]:
-    s = _services()
-    bm = s.bookmark_manager.get_bookmark(int(bookmark_id))
+    def change(bm: Bookmark) -> None:
+        if title:
+            bm.title = _sanitize_str(title, 500)
+        if category:
+            bm.category = _sanitize_str(category, 200)
+        if notes:
+            bm.notes = _sanitize_str(notes, 5000)
+        if description:
+            bm.description = _sanitize_str(description, 2000)
+
+    bm = _edit(bookmark_id, change)
     if not bm:
         return {"error": "Bookmark not found"}
-    if title:
-        bm.title = _sanitize_str(title, 500)
-    if category:
-        bm.category = _sanitize_str(category, 200)
-    if notes:
-        bm.notes = _sanitize_str(notes, 5000)
-    if description:
-        bm.description = _sanitize_str(description, 2000)
-    s.bookmark_manager.save_bookmarks()
     return _bm_to_dict(bm)
 
 
 def t_toggle_pin(bookmark_id: int) -> Dict:
-    s = _services()
-    bm = s.bookmark_manager.get_bookmark(int(bookmark_id))
+    def change(bm: Bookmark) -> None:
+        bm.is_pinned = not bm.is_pinned
+
+    bm = _edit(bookmark_id, change)
     if not bm:
         return {"error": "Bookmark not found"}
-    bm.is_pinned = not bm.is_pinned
-    s.bookmark_manager.save_bookmarks()
     return {"bookmark_id": bookmark_id, "is_pinned": bm.is_pinned}
 
 
 def t_mark_read_later(bookmark_id: int, read_later: bool = True) -> Dict:
-    s = _services()
-    bm = s.bookmark_manager.get_bookmark(int(bookmark_id))
+    def change(bm: Bookmark) -> None:
+        bm.read_later = read_later
+
+    bm = _edit(bookmark_id, change)
     if not bm:
         return {"error": "Bookmark not found"}
-    bm.read_later = read_later
-    s.bookmark_manager.save_bookmarks()
     return {"bookmark_id": bookmark_id, "read_later": bm.read_later}
 
 
 def t_add_tags(bookmark_id: int, tags: List[str] = None) -> Dict:
-    s = _services()
-    bm = s.bookmark_manager.get_bookmark(int(bookmark_id))
+    def change(bm: Bookmark) -> None:
+        for tag in (tags or [])[:100]:
+            t = _sanitize_str(tag, 200)
+            if t:
+                bm.add_tag(t)
+
+    bm = _edit(bookmark_id, change)
     if not bm:
         return {"error": "Bookmark not found"}
-    for tag in (tags or [])[:100]:
-        t = _sanitize_str(tag, 200)
-        if t:
-            bm.add_tag(t)
-    s.bookmark_manager.save_bookmarks()
     return {"bookmark_id": bookmark_id, "tags": list(bm.tags)}
 
 
 def t_remove_tags(bookmark_id: int, tags: List[str] = None) -> Dict:
-    s = _services()
-    bm = s.bookmark_manager.get_bookmark(int(bookmark_id))
+    def change(bm: Bookmark) -> None:
+        for tag in (tags or [])[:100]:
+            t = _sanitize_str(tag, 200)
+            if t:
+                bm.remove_tag(t)
+
+    bm = _edit(bookmark_id, change)
     if not bm:
         return {"error": "Bookmark not found"}
-    for tag in (tags or [])[:100]:
-        t = _sanitize_str(tag, 200)
-        if t:
-            bm.remove_tag(t)
-    s.bookmark_manager.save_bookmarks()
     return {"bookmark_id": bookmark_id, "tags": list(bm.tags)}
 
 

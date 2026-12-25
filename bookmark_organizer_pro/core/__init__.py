@@ -7,6 +7,7 @@ from .storage_manager import (
     StorageManager,
     StorageRecoveryRequiredError,
     StorageVersionError,
+    UnsavedEditError,
 )
 from .sqlite_storage import (
     SQLiteMigration,
@@ -23,6 +24,7 @@ __all__ = [
     "StorageConflictError",
     "StorageRecoveryRequiredError",
     "StorageVersionError",
+    "UnsavedEditError",
     "SQLiteMigration",
     "SQLiteStorageManager",
     "migrate_json_to_sqlite",

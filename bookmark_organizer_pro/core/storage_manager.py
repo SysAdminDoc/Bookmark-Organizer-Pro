@@ -36,6 +36,26 @@ class LibraryMovedError(StorageConflictError):
     """Raised when a JSON library is saved after it was moved into SQLite."""
 
 
+class UnsavedEditError(StorageConflictError):
+    """Raised when an edit still could not be saved after one retry.
+
+    ``titles`` names the bookmarks the lost edit touched (at most three) and
+    ``count`` is how many it touched in all, so a window can say what was lost.
+    """
+
+    def __init__(self, titles, count: int):
+        self.titles = tuple(str(title) for title in titles)[:3]
+        self.count = max(int(count), len(self.titles))
+        named = ", ".join(f'"{title}"' for title in self.titles) or "a bookmark"
+        more = self.count - len(self.titles)
+        if more > 0:
+            named += f" and {more} more"
+        super().__init__(
+            f"Another program changed the library at the same time, so the edit to "
+            f"{named} wasn't saved. Try it again."
+        )
+
+
 class StorageVersionError(StorageRecoveryRequiredError):
     """Raised when a library was written by a newer, unsupported schema."""
 

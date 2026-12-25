@@ -99,13 +99,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P1
 
-- [ ] P1: R-220: Keep the MCP and REST servers on the current library
-  Why: The servers answer from a stale copy until they write, some of their edits raise a conflict, and the desktop drops a conflicting edit behind a generic crash toast.
-  Evidence: Only the desktop starts the file watcher (`bookmark_organizer_pro/app.py:188`). Six MCP tools change a live object and call `save_bookmarks()` with no sync (`mcp_server.py:812`, `:1570`, `:1588`, `:1598`, `:1608`, `:1621`). `add_bookmark_result` checks duplicates before the sync (`managers/bookmarks.py:1502-1516`), so two processes can store one URL twice. No desktop code catches `StorageConflictError`.
-  Touches: `managers/bookmarks.py`, `mcp_server.py`, `services/api.py`, the desktop save paths in `app_mixins/`, `tests/test_storage_conflicts.py`
-  Acceptance: With two managers on one library file, an add in one appears in a search in the other, a pin toggle from the second succeeds, and adding the same URL in both yields one row. A conflict in the desktop retries once and, if it still fails, tells the user which edit was not saved.
-  Complexity: M
-
 - [ ] P1: R-226: Make purge safe and keep the window responsive
   Why: Emptying Trash freezes every screen that reads the library, can leave rows whose files are already gone, and keeps a full-library archive each time with nothing pruning them.
   Evidence: `bookmark_organizer_pro/managers/bookmarks.py:1197` holds the manager lock while the bundle is built and verified (`:1281`). Files are unlinked at `:1332` before the record save at `:1350`. One artifact path outside the data folder makes `_owned_artifact_paths` (`:1178`) raise and blocks "Purge all". Nothing prunes `backups/trash/trash_purge_*.zip`.

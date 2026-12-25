@@ -27,6 +27,7 @@ from bookmark_organizer_pro.core import (
     StorageConflictError,
     StorageManager,
     StorageRecoveryRequiredError,
+    UnsavedEditError,
     switch_json_to_sqlite,
 )
 from bookmark_organizer_pro.logging_config import log
@@ -176,6 +177,9 @@ class BookmarkManager:
         self._url_rank: Dict[int, int] = {}
         self._url_rank_next = 0
         self._url_index_ready = False
+        # File stamps from the last time this copy was known to match disk.
+        # None means "ask storage for its revision on the next refresh".
+        self._seen_signature: Optional[tuple] = None
         self.search_engine = SearchEngine()
         from bookmark_organizer_pro.services.reader_progress import ReaderProgressStore
 
@@ -318,9 +322,13 @@ class BookmarkManager:
     def _load_bookmarks(self):
         """Load all bookmarks from storage"""
         with self._lock:
+            # Stamp the files before reading them, so a save that lands during
+            # the read changes the stamp and the next refresh looks again.
+            signature = self._library_signature()
             loaded = self.storage.load()
             if self.recovery_required:
                 return
+            self._seen_signature = signature
             self._storage_revision = getattr(self.storage, "revision", 0)
             self.bookmarks.clear()
             categories = self.category_manager.categories
@@ -451,6 +459,9 @@ class BookmarkManager:
         self.bookmarks = mapping
         self._storage_revision = revision
         self._committed_bookmarks = copy.deepcopy(mapping)
+        # Another program may have saved right after this one, so the next
+        # refresh asks storage instead of trusting the stamp taken now.
+        self._seen_signature = None
         if hasattr(self, "_watch_revision"):
             self._watch_revision = revision
         if hasattr(self, "_watch_mtime"):
@@ -496,6 +507,47 @@ class BookmarkManager:
                 "reloading before write"
             )
             self._load_bookmarks()
+
+    def _library_signature(self) -> tuple:
+        """Cheap stamps of the library file and a SQLite write-ahead log."""
+        stamps = []
+        for path in (Path(self.filepath), Path(f"{self.filepath}-wal")):
+            try:
+                info = path.stat()
+            except OSError:
+                stamps.append(None)
+                continue
+            stamps.append((info.st_mtime_ns, info.st_size, info.st_ino))
+        return tuple(stamps)
+
+    def refresh_if_changed(self) -> bool:
+        """Reload when another program saved the library since this copy was read.
+
+        The MCP and REST servers call this before they answer, since only the
+        desktop runs a file watcher. An unchanged library costs a file stat.
+        Returns True when the library was reloaded.
+        """
+        with self._lock:
+            if self._batch_depth:
+                return False
+            signature = self._library_signature()
+            if signature == self._seen_signature:
+                return False
+            try:
+                self._follow_library_move()
+                get_revision = getattr(self.storage, "current_revision", None)
+                persisted = get_revision() if callable(get_revision) else None
+            except Exception as exc:
+                log.warning(f"Could not check the library for changes: {exc}")
+                return False
+            self._seen_signature = signature
+            if persisted is None or persisted == getattr(self, "_storage_revision", 0):
+                return False
+            log.info(
+                f"Library advanced from revision {self._storage_revision} to {persisted}; reloading"
+            )
+            self._load_bookmarks()
+            return True
 
     def reload(self):
         """Reload bookmarks from disk"""
@@ -636,10 +688,101 @@ class BookmarkManager:
                 [bm.to_dict() for bm in mapping.values()],
                 expected_revision=getattr(self, "_storage_revision", 0),
             )
+        except StorageConflictError as exc:
+            if isinstance(exc, LibraryMovedError):
+                self._restore_committed_state()
+                raise
+            self._retry_on_newer_library(self._committed_bookmarks, mapping, exc)
+            return
         except Exception:
             self._restore_committed_state()
             raise
         self._record_committed_state(mapping, revision)
+
+    def _retry_on_newer_library(
+        self,
+        baseline: Dict[int, Bookmark],
+        local: Dict[int, Bookmark],
+        conflict: StorageConflictError,
+    ) -> None:
+        """Apply this edit once more on top of what another program just saved.
+
+        ``baseline`` is the library as this copy last saved or loaded it and
+        ``local`` is the same library with the edit made. Only the fields the
+        edit changed are carried over, so the other program's changes to the
+        rest survive. When the edit can't be carried over, or the second save
+        loses another race, memory holds the newer library and
+        :class:`UnsavedEditError` names what was lost.
+        """
+        base = {key: bookmark.to_dict() for key, bookmark in baseline.items()}
+        mine = {key: bookmark.to_dict() for key, bookmark in local.items()}
+        changed = [key for key in mine if key in base and mine[key] != base[key]]
+        added = [key for key in mine if key not in base]
+        removed = [key for key in base if key not in mine]
+        # Named as the user last saw them, before this edit.
+        touched = [baseline.get(key) or local.get(key) for key in changed + added + removed]
+
+        def lost(cause: BaseException) -> UnsavedEditError:
+            error = UnsavedEditError(
+                [bookmark.title or bookmark.url for bookmark in touched[:3]],
+                len(touched),
+            )
+            error.__cause__ = cause
+            return error
+
+        log.info("Another program saved the library first; applying this edit to its copy")
+        try:
+            self._load_bookmarks()
+        except Exception:
+            self._restore_committed_state()
+            raise
+        if not touched:
+            return
+        newer = OrderedDict(self.bookmarks)
+        for key in removed:
+            newer.pop(key, None)
+        for key in changed:
+            if key not in newer:
+                raise lost(conflict)
+            merged = newer[key].to_dict()
+            for field, value in mine[key].items():
+                if base[key].get(field) != value:
+                    merged[field] = value
+            newer[key] = Bookmark.from_dict(merged)
+        live_urls = {
+            normalize_url(bookmark.url)
+            for bookmark in newer.values()
+            if not bookmark.is_deleted
+        }
+        for key in added:
+            bookmark = local[key]
+            if key in newer or (
+                not bookmark.is_deleted and normalize_url(bookmark.url) in live_urls
+            ):
+                raise lost(conflict)
+            newer[key] = bookmark
+        self.bookmarks = newer
+        self._invalidate_url_index()
+        try:
+            revision = self._write_storage(
+                [bookmark.to_dict() for bookmark in newer.values()],
+                expected_revision=self._storage_revision,
+            )
+        except StorageConflictError as exc:
+            self._restore_committed_state()
+            if isinstance(exc, LibraryMovedError):
+                raise
+            # Show what beat this edit, so trying again starts from it.
+            try:
+                self._load_bookmarks()
+            except Exception as reload_error:
+                log.warning(f"Could not reload the library after a lost save: {reload_error}")
+            raise lost(exc)
+        except Exception:
+            self._restore_committed_state()
+            raise
+        self._record_committed_state(newer, revision)
+        self._rebuild_url_index()
 
     @contextlib.contextmanager
     def batch(self):
@@ -671,6 +814,7 @@ class BookmarkManager:
                 if self._batch_depth == 0:
                     snapshot_before = self._batch_snapshot
                     revision_before = self._batch_revision
+                    conflict = None
                     try:
                         if self._batch_failed:
                             self.bookmarks = snapshot_before
@@ -679,11 +823,17 @@ class BookmarkManager:
                         elif self._batch_dirty:
                             snapshot = list(self.bookmarks.values())
                             mapping = self._mapping_from_snapshot(snapshot)
-                            revision = self._write_storage(
-                                [bm.to_dict() for bm in mapping.values()],
-                                expected_revision=revision_before,
-                            )
-                            self._record_committed_state(mapping, revision)
+                            try:
+                                revision = self._write_storage(
+                                    [bm.to_dict() for bm in mapping.values()],
+                                    expected_revision=revision_before,
+                                )
+                            except StorageConflictError as exc:
+                                if isinstance(exc, LibraryMovedError):
+                                    raise
+                                conflict = exc
+                            else:
+                                self._record_committed_state(mapping, revision)
                     except Exception:
                         self.bookmarks = snapshot_before
                         self._invalidate_url_index()
@@ -694,11 +844,16 @@ class BookmarkManager:
                         self._batch_failed = False
                         del self._batch_snapshot
                         del self._batch_revision
+                    if conflict is not None:
+                        self._retry_on_newer_library(snapshot_before, mapping, conflict)
 
     def add_bookmark(self, bookmark: Bookmark, save: bool = True) -> Bookmark:
         """Add a new bookmark. Set save=False for batch operations."""
         if save and self._batch_depth == 0:
             self._sync_before_write()
+        return self._insert_bookmark(bookmark, save)
+
+    def _insert_bookmark(self, bookmark: Bookmark, save: bool = True) -> Bookmark:
         with self._lock:
             self._assign_unique_id(bookmark)
             self.bookmarks[bookmark.id] = bookmark
@@ -763,6 +918,36 @@ class BookmarkManager:
                 self._save_snapshot(snapshot)
         return bm
     
+    def edit_bookmark(
+        self, bookmark_id, change: Callable[[Bookmark], Any]
+    ) -> Optional[Bookmark]:
+        """Apply ``change`` to the current copy of one live bookmark and save it.
+
+        The library is brought up to date first, so a program that has been
+        idle while another one saved still edits the newest record instead of
+        failing on a stale copy. Returns the saved bookmark, or None when there
+        is no live bookmark with that ID.
+        """
+        bookmark_id = self._coerce_bookmark_id(bookmark_id)
+        if bookmark_id is None:
+            return None
+        if self._batch_depth == 0:
+            self._sync_before_write()
+        with self._lock:
+            bookmark = self.bookmarks.get(bookmark_id)
+            if bookmark is None or bookmark.is_deleted:
+                return None
+            try:
+                change(bookmark)
+            except Exception:
+                if self._batch_depth == 0:
+                    self._restore_committed_state()
+                raise
+            bookmark.modified_at = datetime.now().isoformat()
+            self._index_bookmark(bookmark)
+            self._save_snapshot(list(self.bookmarks.values()))
+            return self.bookmarks.get(bookmark_id)
+
     def delete_bookmark(self, bookmark_id: int) -> bool:
         """Move a live bookmark to persistent trash without touching artifacts."""
         return self.move_to_trash(bookmark_id)
@@ -1668,6 +1853,21 @@ class BookmarkManager:
         if not category:
             category = self.category_manager.categorize_url(clean, title)
 
+        for attempts_left in (1, 0):
+            try:
+                return self._add_new_or_existing(canonical, clean, title, category, tags, kwargs)
+            except UnsavedEditError:
+                # Another program saved this URL, or something else, in the
+                # moment between the check and the save. Look again once.
+                if not attempts_left or self._batch_depth:
+                    raise
+                log.info("The library changed during an add; checking for the URL again")
+
+    def _add_new_or_existing(self, canonical, clean, title, category, tags, kwargs):
+        # Another program may have saved since this copy was read, and the
+        # duplicate check has to see what it saved.
+        if self._batch_depth == 0:
+            self._sync_before_write()
         # Hold the lock across the duplicate scan AND the insert so two threads
         # adding the same URL concurrently can't both pass the scan and create a
         # duplicate (the scan and add_bookmark were previously separate critical
@@ -1686,7 +1886,9 @@ class BookmarkManager:
             if bm.read_later and bm.read_later_position == 0:
                 from bookmark_organizer_pro.services.read_later import ReadLaterQueue
                 ReadLaterQueue.enqueue(bm, all_bookmarks=self._iter_snapshot())
-            return BookmarkAddResult(bookmark=self.add_bookmark(bm), created=True)
+            # Insert without add_bookmark's own sync: a reload here would
+            # undo the duplicate check just made.
+            return BookmarkAddResult(bookmark=self._insert_bookmark(bm), created=True)
 
     def find_broken_links(self) -> List[Bookmark]:
         """Get bookmarks marked as broken"""

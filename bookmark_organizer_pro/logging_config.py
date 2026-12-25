@@ -220,17 +220,33 @@ def write_crash_report(
     return target
 
 
-def install_crash_handlers(notify=None) -> None:
+def _explained(explain, exc_value) -> bool:
+    """Whether ``explain`` told the user about this failure itself."""
+    if explain is None:
+        return False
+    try:
+        return bool(explain(exc_value))
+    except Exception:
+        return False
+
+
+def install_crash_handlers(notify=None, explain=None) -> None:
     """Route every unhandled failure to one crash file.
 
     ``notify`` is called with the crash file path so a desktop surface can offer
     to open it. It must not block; anything it raises is swallowed, because a
     failure while reporting a failure must not replace the original.
+
+    ``explain`` is offered the exception first. When it returns True it has
+    told the user what happened in plain words (an edit another program beat
+    to the save, say), and no crash file is written.
     """
     global _FAULT_HANDLER_STREAM
 
     def _handle(exc_type, exc_value, exc_traceback, *, origin: str, thread_name: str) -> None:
         if issubclass(exc_type, KeyboardInterrupt):
+            return
+        if _explained(explain, exc_value):
             return
         path = write_crash_report(
             exc_type, exc_value, exc_traceback, origin=origin, thread_name=thread_name
@@ -277,16 +293,18 @@ def install_crash_handlers(notify=None) -> None:
             _FAULT_HANDLER_STREAM = None
 
 
-def tk_exception_reporter(notify=None):
+def tk_exception_reporter(notify=None, explain=None):
     """A ``Tk.report_callback_exception`` that records instead of printing.
 
     Tk's default handler writes to stderr and continues, which is invisible in a
     windowed or frozen build. This keeps the continue-running behaviour and adds
-    the record.
+    the record. ``explain`` works as in :func:`install_crash_handlers`.
     """
 
     def report(exc_type, exc_value, exc_traceback):
         if issubclass(exc_type, KeyboardInterrupt):
+            return
+        if _explained(explain, exc_value):
             return
         path = write_crash_report(
             exc_type, exc_value, exc_traceback,
