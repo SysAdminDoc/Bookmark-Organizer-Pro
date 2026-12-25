@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 from ctypes import wintypes
+import gc
 import json
 import os
 import sys
@@ -823,6 +824,10 @@ def destroy_window(window) -> None:
         window.destroy()
     except Exception:
         pass
+    # Automatic collection is off during the desktop smoke (see
+    # run_desktop_smoke), so collect a closed window's leftovers here, on the
+    # main thread.
+    gc.collect()
 
 
 def assert_actionable_controls_inside(window) -> None:
@@ -1593,6 +1598,12 @@ def verify_pseudo_locale(fixtures, output_dir: Path) -> list[CaptureResult]:
 def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
     set_process_dpi_aware()
     os.environ["BOOKMARK_DATA_DIR"] = str(data_dir)
+    # The app's mainloop hands a worker thread's Tk calls to the main thread.
+    # This smoke pumps with update() instead, so a Tk image or variable that
+    # the cyclic collector frees on a worker (the similar-bookmarks lookup
+    # sets one off when it imports numpy) waits about a second and fails,
+    # hundreds of times over. Collect only here, on the main thread.
+    gc.disable()
 
     import tkinter as tk
 
