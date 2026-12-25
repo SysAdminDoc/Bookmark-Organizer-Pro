@@ -543,12 +543,22 @@ def run_smoke(
             checks.append(
                 _worker_check(
                     worker,
-                    """async () => new Promise(resolve => {
-                      chrome.contextMenus.update('save-to-bop', {visible: true}, () => {
-                        const error = chrome.runtime.lastError && chrome.runtime.lastError.message;
-                        resolve({ok: !error, error: error || ''});
+                    # onInstalled creates the menus once the worker has loaded,
+                    # which on a busy machine can come after this check starts.
+                    """async () => {
+                      const started = Date.now();
+                      const update = () => new Promise(resolve => {
+                        chrome.contextMenus.update('save-to-bop', {visible: true}, () => {
+                          resolve((chrome.runtime.lastError && chrome.runtime.lastError.message) || '');
+                        });
                       });
-                    })""",
+                      let error = await update();
+                      while (error && Date.now() - started < 10000) {
+                        await new Promise(resolve => setTimeout(resolve, 250));
+                        error = await update();
+                      }
+                      return {ok: !error, error, waited_ms: Date.now() - started};
+                    }""",
                     "context_menu_registration",
                     watchdog,
                 )
