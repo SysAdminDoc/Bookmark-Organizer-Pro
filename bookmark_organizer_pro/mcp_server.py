@@ -2614,7 +2614,8 @@ def _build_fastmcp_server():
                                               restrict_tag: str = "",
                                               restrict_category: str = "",
                                               chunk_chars: int = 160,
-                                              ctx: _FastMCPContext = None) -> dict:
+                                              # Set in globals() above, where FastMCP resolves the hint.
+                                              ctx: _FastMCPContext = None) -> dict:  # noqa: F821
             return await _call_chat_stream_with_progress(
                 ctx,
                 question,

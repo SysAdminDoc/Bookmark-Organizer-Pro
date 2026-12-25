@@ -92,7 +92,4 @@ extend-exclude = ["build", "dist", "packaging"]
 select = ["F", "E9"]
 
 [tool.ruff.lint.per-file-ignores]
-# A dynamically-injected global in mcp_server.py is not runtime-undefined;
-# ruff can't see that, so exempt the file from F821.
-"bookmark_organizer_pro/mcp_server.py" = ["F821"]
 "tests/*" = ["F841", "B011"]

@@ -447,6 +447,47 @@ print("imported")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("imported", result.stdout)
 
+    def test_every_module_in_the_package_imports(self):
+        """A name that is undefined when a module loads fails here, in any module.
+
+        Most of the desktop layer has no test of its own, so this is the only
+        thing that loads some of it. Tk's default root is turned off first, so a
+        module that would make one at import fails instead of opening a window.
+        """
+        probe = """
+import importlib, json, pkgutil, tkinter
+tkinter.NoDefaultRoot()
+import bookmark_organizer_pro
+names = [info.name for info in pkgutil.walk_packages(
+    bookmark_organizer_pro.__path__, "bookmark_organizer_pro.")]
+failures = []
+for name in names:
+    try:
+        importlib.import_module(name)
+    except BaseException as exc:
+        failures.append(f"{name}: {type(exc).__name__}: {exc}")
+print(json.dumps({"imported": names, "failures": failures}))
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=240,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout.splitlines()[-1])
+        self.assertEqual(report["failures"], [])
+        on_disk = {
+            ".".join(path.relative_to(ROOT).with_suffix("").parts).removesuffix(".__init__")
+            for path in (ROOT / "bookmark_organizer_pro").rglob("*.py")
+        } - {"bookmark_organizer_pro"}
+        self.assertEqual(set(report["imported"]), on_disk)
+
     def test_package_facade_does_not_call_the_dependency_preflight(self):
         tree = ast.parse((ROOT / "bookmark_organizer_pro" / "__init__.py").read_text(encoding="utf-8"))
         called = {
