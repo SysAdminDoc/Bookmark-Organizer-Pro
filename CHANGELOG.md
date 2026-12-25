@@ -6,6 +6,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- Search with **AI on** asks the assistant when you press Enter, not on every
+  keystroke, and the work happens in the background so typing never stalls. Ask
+  the same question again and the earlier answer is reused. If the provider
+  fails, the status bar says why and the list stays empty. It used to show your
+  whole library, which looked like everything matched.
 - The desktop app has no shortcut keys anymore. They fired anywhere in the
   window, so Ctrl+A and then Delete while typing in the search box sent every
   bookmark in view to the Trash. Tab, Enter, Escape and the arrow keys still do

@@ -82,7 +82,14 @@ class NLQueryTranslator:
         cancel_token: AICancellationToken | None = None,
         budget: AIBudget | None = None,
         job_ledger=None,
+        raise_errors: bool = False,
     ) -> StructuredQuery:
+        """Ask the model for a structured query.
+
+        A provider failure falls back to a keyword heuristic unless
+        ``raise_errors`` is set. The desktop sets it, because the heuristic
+        filters next to nothing and a failed search looked like a full match.
+        """
         nl = nl.strip()
         if not nl:
             return StructuredQuery()
@@ -113,6 +120,8 @@ class NLQueryTranslator:
             except Exception as exc:
                 owned_operation.fail(exc)
                 log.warning(f"NL query translate failed: {exc}")
+                if raise_errors:
+                    raise
                 return self._heuristic(nl)
             return self._parse(resp) or self._heuristic(nl)
 

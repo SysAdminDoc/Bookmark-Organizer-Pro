@@ -141,13 +141,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: `pylock.toml` is regenerated and verified for Python 3.14 on win32, the manifest's lock entry says 3.14, and a frozen artifact built from it passes the artifact smoke. The SSRF guard unwraps 6to4 addresses itself, with a test for `2002:7f00:1::`, so its answer no longer depends on the interpreter. Follows R-198 and R-189. This item cuts no release.
   Complexity: L
 
-- [ ] P1: R-232: Run AI search off the UI thread and show its failures
-  Why: With natural-language search on, typing stalls on every keystroke, and a provider error returns the whole library, which looks like everything matched.
-  Evidence: `bookmark_organizer_pro/app_mixins/bookmarks.py:165` calls the model on the Tk thread 200 ms after each keystroke (`app_mixins/filters.py:186`). Any error returns the unfiltered list (`filters.py:139-140`).
-  Touches: `app_mixins/bookmarks.py`, `app_mixins/filters.py`, the search status line, `tests/test_maintenance_flows.py`
-  Acceptance: With a provider that sleeps five seconds the window stays responsive. The query is translated on Enter in a worker and the translation is cached. A provider error shows a message in the search status line, never the full list.
-  Complexity: S
-
 - [ ] P1: R-234: Give every edit an Undo in its toast
   Why: The product acts at once with no confirmation, which only works when the action can be undone, and today only Delete and the dead-link fixes can.
   Evidence: `command_stack.execute` has two callers (`bookmark_organizer_pro/app_mixins/bookmark_crud.py:149`, `ui/dead_links.py:544`), and the bulk command classes in `commands.py` are unused. The README promises "Full command history for all operations". `CommandStack.undo` pops before it runs, so a failed undo loses the step. AI undo (`services/ai_snapshot.py:37-45`) omits `description` and `ai_confidence` and writes old values over later edits, and "Accept suggested tags" (`app_mixins/ai_menu_data.py:88`) takes no snapshot.

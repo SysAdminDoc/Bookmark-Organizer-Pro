@@ -225,7 +225,7 @@ class AppShellMixin:
         self._suppress_search_callback = False
         self.search_entry.bind("<FocusIn>", self._on_search_focus_in)
         self.search_entry.bind("<FocusOut>", self._on_search_focus_out)
-        self.search_entry.bind("<Return>", self._remember_search)
+        self.search_entry.bind("<Return>", self._on_search_submit)
         
         self.clear_search_btn = tk.Label(
             search_frame, text=_("Clear"), bg=theme.bg_secondary,

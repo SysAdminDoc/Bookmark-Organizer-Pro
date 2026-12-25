@@ -165,9 +165,10 @@ class BookmarkViewMixin:
             # Apply search query only if no quick filter
             if query:
                 if getattr(self, '_nl_search_mode', False):
-                    bookmarks = self._nl_search_sync(query, bookmarks)
-                    if hasattr(self, "_set_search_validation"):
-                        self._set_search_validation([])
+                    # Uses the translation Enter fetched on a worker; typing
+                    # never waits on the model.
+                    bookmarks = self._nl_search_results(query, bookmarks)
+                    search_has_error = bool(getattr(self, "_search_diagnostics", []))
                 else:
                     # Search the snapshot already in hand: the manager would
                     # otherwise take a second full copy of the library.

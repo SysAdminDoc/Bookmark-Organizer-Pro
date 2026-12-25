@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import tkinter as tk
+from collections import OrderedDict
 
 from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.logging_config import log
+from bookmark_organizer_pro.services.processing_timeline import sanitize_processing_error
 from bookmark_organizer_pro.ui import build_filter_counts
 from bookmark_organizer_pro.ui.foundation import FONTS, format_compact_count
 from bookmark_organizer_pro.ui.widgets import get_theme
@@ -128,17 +131,101 @@ class FilterActionsMixin:
             self.search_entry.insert(0, self._search_placeholder)
             self.search_entry.configure(fg=theme.text_muted)
             self._suppress_search_callback = False
+        elif self._current_nl_query():
+            # Typed text switches between a keyword match and the Enter prompt.
+            self._refresh_bookmark_list()
 
-    def _nl_search_sync(self, query, bookmarks):
-        """Run NL-to-structured-query translation and filter bookmarks."""
-        try:
+    # The model is asked once per question, on Enter, never on a keystroke.
+    NL_CACHE_SIZE = 64
+
+    def _on_search_submit(self, _event=None):
+        """Enter in a search box: ask the assistant in AI mode, else keep the search."""
+        if getattr(self, "_nl_search_mode", False):
+            self._submit_nl_search()
+        else:
+            self._remember_search()
+
+    def _nl_cache(self) -> OrderedDict:
+        cache = getattr(self, "_nl_translations", None)
+        if cache is None:
+            cache = self._nl_translations = OrderedDict()
+        return cache
+
+    def _current_nl_query(self) -> str:
+        query = str(getattr(self, "search_query", "") or "").strip()
+        return "" if query == getattr(self, "_search_placeholder", "") else query
+
+    def _submit_nl_search(self):
+        """Translate the question on a worker and filter when the answer is back."""
+        query = self._current_nl_query()
+        if not query:
+            return
+        if query in self._nl_cache():
+            self._refresh_bookmark_list()
+            return
+        if getattr(self, "_nl_pending_query", None) == query:
+            return
+        self._nl_pending_query = query
+        self._nl_failure = None
+        self._set_status(_("Asking the assistant to read your search…"))
+        self.task_runner.run_task(
+            "nl-search",
+            lambda: self._translate_nl_query(query),
+            on_complete=lambda structured: self._finish_nl_search(query, structured, None),
+            on_error=lambda exc: self._finish_nl_search(query, None, exc),
+        )
+
+    def _translate_nl_query(self, query):
+        """Worker thread. A provider error is raised so the user hears about it."""
+        from bookmark_organizer_pro.services.nl_query import NLQueryTranslator
+
+        config = getattr(self, "ai_config", None)
+        if config is None:
             from bookmark_organizer_pro.ai import AIConfigManager
-            from bookmark_organizer_pro.services.nl_query import NLQueryTranslator, execute_query
-            translator = NLQueryTranslator(AIConfigManager())
-            structured = translator.translate(query)
+
+            config = AIConfigManager()
+        return NLQueryTranslator(config).translate(query, raise_errors=True)
+
+    def _finish_nl_search(self, query, structured, error):
+        """Tk thread: keep the translation, or remember why there isn't one."""
+        if getattr(self, "_nl_pending_query", None) == query:
+            self._nl_pending_query = None
+        if error is not None:
+            log.warning("Assistant search failed: %s", type(error).__name__)
+            self._nl_failure = (query, sanitize_processing_error(error))
+        else:
+            cache = self._nl_cache()
+            cache[query] = structured
+            cache.move_to_end(query)
+            while len(cache) > self.NL_CACHE_SIZE:
+                cache.popitem(last=False)
+        if getattr(self, "_nl_search_mode", False) and self._current_nl_query() == query:
+            self._refresh_bookmark_list()
+
+    def _nl_search_results(self, query, bookmarks):
+        """Filter by the cached translation. A refresh never calls the model.
+
+        A failed translation shows the reason and no rows. It used to return
+        the whole library, which read as everything matching.
+        """
+        structured = self._nl_cache().get(query)
+        if structured is not None:
+            from bookmark_organizer_pro.services.nl_query import execute_query
+
+            self._set_search_validation([])
             return execute_query(structured, bookmarks)
-        except Exception:
-            return bookmarks
+        failure = getattr(self, "_nl_failure", None)
+        if failure and failure[0] == query:
+            self._set_search_validation([format_message(
+                "The assistant couldn't read this search. {error}", error=failure[1],
+            )])
+            return []
+        self._set_search_validation([])
+        if getattr(self, "_nl_pending_query", None) == query:
+            self._set_status(_("Asking the assistant to read your search…"))
+        else:
+            self._set_status(_("Press Enter to ask the assistant"))
+        return bookmarks
 
     def _dismiss_filter_hints(self, event=None):
         popup = self.__class__._filter_hint_popup

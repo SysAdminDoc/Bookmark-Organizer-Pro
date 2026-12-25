@@ -5,6 +5,7 @@ from __future__ import annotations
 import queue
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -719,6 +720,107 @@ class TestBookmarkTableRefresh(unittest.TestCase):
 
         self.assertEqual(ordered, [bm.title for bm in app.populated])
         self.assertEqual(ordered, source.take(source.total))
+
+
+class StandInRoot:
+    """Collects after() callbacks so a test runs the Tk side by hand."""
+
+    def __init__(self):
+        self.pending = []
+
+    def after(self, _ms, callback, *args):
+        self.pending.append((callback, args))
+        return f"after#{len(self.pending)}"
+
+    def after_cancel(self, _after_id):
+        pass
+
+    def pump(self):
+        ready, self.pending = self.pending, []
+        for callback, args in ready:
+            callback(*args)
+
+
+class NLSearchHarness(FilterActionsMixin, RefreshHarness):
+    """The table refresh plus the search mixin, on a stand-in Tk loop."""
+
+    def __init__(self, bookmarks):
+        from bookmark_organizer_pro.ui.infrastructure import NonBlockingTaskRunner, TkEventDispatcher
+
+        super().__init__(bookmarks)
+        self.root = StandInRoot()
+        self.task_runner = NonBlockingTaskRunner(self.root, dispatcher=TkEventDispatcher(self.root))
+        self.ai_config = SimpleNamespace(get_provider=lambda: "openai")
+        self._nl_search_mode = True
+        self._search_placeholder = "Ask anything about your bookmarks..."
+        self.statuses = []
+
+    def _set_status(self, message):
+        self.statuses.append(message)
+
+    def run_until(self, done):
+        for _ in range(250):
+            self.root.pump()
+            if done():
+                return
+            time.sleep(0.02)
+        raise AssertionError("the worker never reported back")
+
+
+class TestNaturalLanguageSearch(unittest.TestCase):
+    """R-232: the model runs on a worker on Enter, and a failure says so."""
+
+    def _library(self):
+        return [
+            bookmark(1, "https://python.org/a"),
+            bookmark(2, "https://example.com/b"),
+            bookmark(3, "https://docs.python.org/c"),
+        ]
+
+    def test_enter_asks_on_a_worker_once_and_typing_never_waits(self):
+        release, finished = threading.Event(), threading.Event()
+        prompts = []
+
+        class SlowProvider:
+            def complete(self, system, prompt, **_kwargs):
+                prompts.append(prompt)
+                release.wait(5)  # a provider that takes five seconds
+                finished.set()
+                return '{"domains": ["python.org"]}'
+
+        app = NLSearchHarness(self._library())
+        self.addCleanup(app.task_runner.shutdown)
+        app.search_query = "pages on python.org"
+        with patch("bookmark_organizer_pro.services.nl_query.create_ai_client", return_value=SlowProvider()):
+            app._refresh_bookmark_list()  # a keystroke: no model call
+            self.assertEqual([], prompts)
+            app._submit_nl_search()
+            app._refresh_bookmark_list()
+            self.assertFalse(finished.is_set(), "Enter waited on the provider")
+            self.assertIn("Asking the assistant", app.statuses[-1])
+            release.set()
+            app.run_until(lambda: len(app.populated) == 2)
+            self.assertEqual({1, 3}, {bm.id for bm in app.populated})
+            app._submit_nl_search()
+            app._refresh_bookmark_list()
+        self.assertEqual(1, len(prompts), "the translation was not cached")
+        self.assertEqual({1, 3}, {bm.id for bm in app.populated})
+
+    def test_a_provider_error_shows_in_the_status_line_and_no_rows(self):
+        class FailingProvider:
+            def complete(self, system, prompt, **_kwargs):
+                raise RuntimeError("401 invalid key")
+
+        app = NLSearchHarness(self._library())
+        self.addCleanup(app.task_runner.shutdown)
+        app.search_query = "pages on python.org"
+        with patch("bookmark_organizer_pro.services.nl_query.create_ai_client", return_value=FailingProvider()):
+            app._submit_nl_search()
+            app.run_until(lambda: app.populated == [])
+        self.assertTrue(
+            any("couldn't read this search" in status and "401 invalid key" in status for status in app.statuses),
+            app.statuses,
+        )
 
 
 class StandInWidget:
