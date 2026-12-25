@@ -212,6 +212,41 @@ class TestNuitkaBuildHelper(unittest.TestCase):
         self.assertNotIn('updates = ["tufup', pyproject_text)
         self.assertNotIn("mcp,updates,sunvalley", pyproject_text)
 
+    def test_every_cloud_provider_sdk_is_declared_locked_and_bundled(self):
+        """ai.py imports the provider SDKs on demand, where PyInstaller can't see them.
+
+        Nothing declared them, so 6.14 through 6.16 shipped a Windows app
+        where every cloud provider failed with "not installed".
+        """
+        from packaging.requirements import Requirement
+
+        ai_source = (ROOT / "bookmark_organizer_pro" / "ai.py").read_text(encoding="utf-8")
+        imported = {
+            distribution: module or distribution
+            for distribution, module in re.findall(
+                r'ensure_package\("([^"]+)"(?:,\s*"([^"]+)")?\)', ai_source)
+        }
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        extras = project["project"]["optional-dependencies"]
+        declared = {Requirement(item).name for item in extras["providers"]}
+        self.assertEqual(set(imported), declared)
+        self.assertIn("providers", Requirement(extras["all"][0]).extras)
+
+        audit = _load_package_contract_audit()
+        locked = audit.locked_versions()
+        manifest = json.loads(audit.RELEASE_MANIFEST.read_text(encoding="utf-8"))
+        capabilities = {
+            item["distribution"]: item["module"]
+            for item in manifest["runtime_capabilities"] if item.get("distribution")
+        }
+        spec_text = (ROOT / "packaging" / "bookmark_organizer.spec").read_text(encoding="utf-8")
+        hidden_block = spec_text.split("hidden_imports = [", 1)[1].split("\n]", 1)[0]
+        for distribution, module in imported.items():
+            with self.subTest(sdk=distribution):
+                self.assertIn(distribution, locked)
+                self.assertEqual(capabilities.get(distribution), module)
+                self.assertIn(f"'{module}',", hidden_block)
+
     def test_sunvalley_extra_is_declared(self):
         pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('sunvalley = ["sv-ttk>=2.6.1,<3.0"]', pyproject_text)

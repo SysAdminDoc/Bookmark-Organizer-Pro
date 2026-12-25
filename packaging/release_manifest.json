@@ -14,6 +14,7 @@
     "ai",
     "encryption",
     "mcp",
+    "providers",
     "sunvalley",
     "themedetect"
   ],
@@ -23,7 +24,7 @@
       "python": "3.14",
       "platform": "win32",
       "verified": true,
-      "sha256": "95bbf07f30e40dc9e2a461d8f808615eb75dfcbeb19c94d4fc423ceba21ba246"
+      "sha256": "66b9ddc585ae99076e312e4663dec1899f0b09fa5cbaf2b4b3ad9b2c6b3c66a4"
     }
   ],
   "unlocked_supported_environments": {
@@ -134,6 +135,26 @@
       "name": "fastmcp",
       "module": "fastmcp",
       "distribution": "fastmcp-slim"
+    },
+    {
+      "name": "openai_sdk",
+      "module": "openai",
+      "distribution": "openai"
+    },
+    {
+      "name": "anthropic_sdk",
+      "module": "anthropic",
+      "distribution": "anthropic"
+    },
+    {
+      "name": "groq_sdk",
+      "module": "groq",
+      "distribution": "groq"
+    },
+    {
+      "name": "google_genai_sdk",
+      "module": "google.genai",
+      "distribution": "google-genai"
     },
     {
       "name": "sun_valley_theme",

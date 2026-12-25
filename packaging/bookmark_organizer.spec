@@ -16,11 +16,12 @@ Requirements:
 """
 
 from pathlib import Path
+import importlib.util
 import json
 import os
 import sys
 
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, copy_metadata
 
 # =============================================================================
 # CONFIGURATION
@@ -135,12 +136,13 @@ hidden_imports = [
     'cryptography',
     'mcp',
     'fastmcp',
-    # AI provider SDKs (lazy-imported via ensure_package — PyInstaller misses them)
+    # Cloud AI provider SDKs from the providers extra. ai.py imports them through
+    # ensure_package, which PyInstaller can't follow. Their release capabilities
+    # below collect every submodule and the metadata the contract probe reads.
     'openai',
-    'openai.resources',
-    'openai.types',
-    'openai.types.chat',
-    'openai._streaming',
+    'anthropic',
+    'groq',
+    'google.genai',
 ]
 
 # Data files to include. Keep bundled runtime assets under the same
@@ -152,6 +154,20 @@ binaries = []
 def release_submodule_filter(name):
     """Exclude upstream command shells that require undeclared CLI-only extras."""
     return name != "mcp.cli" and not name.startswith("mcp.cli.")
+
+
+def collection_root(module):
+    """Name the package to collect for a capability module.
+
+    A namespace package such as google is shared by unrelated distributions
+    (protobuf, google-auth, google-genai), so collect the capability's own
+    subpackage instead of the whole namespace.
+    """
+    parts = module.split(".")
+    top_spec = importlib.util.find_spec(parts[0])
+    if len(parts) > 1 and top_spec is not None and top_spec.origin is None:
+        return ".".join(parts[:2])
+    return parts[0]
 
 
 for asset_name in (ICON_FILE, PNG_ICON_FILE):
@@ -192,15 +208,18 @@ for capability in RELEASE_MANIFEST["runtime_capabilities"]:
     if module.startswith("bookmark_organizer_pro."):
         hidden_imports.append(module)
         continue
-    package = module.split(".", 1)[0]
     package_datas, package_binaries, package_hidden = collect_all(
-        package,
+        collection_root(module),
         filter_submodules=release_submodule_filter,
     )
     datas.extend(package_datas)
     binaries.extend(package_binaries)
     hidden_imports.extend(package_hidden)
     hidden_imports.append(module)
+    # The frozen --release-contract probe reads each distribution's version,
+    # and collect_all finds no metadata for a namespace subpackage.
+    if capability.get("distribution"):
+        datas.extend(copy_metadata(capability["distribution"]))
 
 hidden_imports = sorted(set(hidden_imports))
 

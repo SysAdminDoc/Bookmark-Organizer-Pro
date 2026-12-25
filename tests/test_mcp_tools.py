@@ -807,7 +807,7 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
         self.assertIsNotNone(declared_fastmcp, "fastmcp must declare a floor and a <5.0 cap")
         fastmcp_floor = tuple(int(part) for part in declared_fastmcp.group(1).split("."))
         self.assertGreaterEqual(fastmcp_floor, (4, 2, 11))
-        self.assertIn(".[ai,encryption,mcp,sunvalley,themedetect]", requirements_text)
+        self.assertIn(".[ai,encryption,mcp,providers,sunvalley,themedetect]", requirements_text)
         # The lock must sit inside the declared range, not on one patch line.
         mcp_version = tuple(int(part) for part in locked["mcp"].split(".")[:3])
         self.assertGreaterEqual(mcp_version, (2, 4, 1))

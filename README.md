@@ -813,6 +813,9 @@ On first run, the application will:
 
 **Optional** (recommended):
 - AI, encryption, MCP, Sun Valley theme, and system theme detection extras
+- `providers`, the SDKs for the cloud AI providers (`openai`, `anthropic`,
+  `groq` and `google-genai`). DeepSeek uses the `openai` package. Ollama needs
+  none of them. The `all` extra includes it, and so does the Windows app
 
 On Python 3.15 a few dependencies are still catching up. `lz4` has no 3.15
 wheel yet, so pip builds it from source, and that needs a C compiler (the
@@ -829,6 +832,9 @@ python -m pip install .
 
 # Required dependencies plus recommended optional features
 python -m pip install ".[all]"
+
+# Only the cloud AI provider SDKs on top of the required dependencies
+python -m pip install ".[providers]"
 ```
 
 Bookmark Organizer Pro never starts pip or another installer at runtime.

@@ -388,6 +388,14 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- The Windows app couldn't use OpenAI, Anthropic, Google Gemini, Groq or
+  DeepSeek since 6.14. Every request stopped with "Required package 'openai'
+  is not installed" (or the same for the provider's own package), and only
+  Ollama worked. The cloud provider packages are bundled again, a new
+  `providers` extra installs them, and `all` includes it. Google Gemini now
+  runs on Google's current `google-genai` package in place of the retired
+  `google-generativeai` one. A release build also checks that all four
+  packages load before it ships.
 - Semantic search kept its fastembed models in the system temp folder, so
   Disk Cleanup could delete them. They downloaded again on the next index,
   and offline search found nothing in the meantime. Models now live in the

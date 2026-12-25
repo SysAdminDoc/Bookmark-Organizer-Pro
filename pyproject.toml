@@ -50,6 +50,15 @@ ai = [
 encryption = ["cryptography>=50.0.0"]
 mcp = ["mcp>=2.4.1,<3.0", "fastmcp>=4.2.11,<5.0"]
 nuitka = ["Nuitka>=4.4,<5.0"]
+# Cloud AI provider SDKs. ai.py imports them on demand, so the release lock and
+# the PyInstaller spec have to name them or the Windows app ships without them.
+# DeepSeek talks through the openai SDK.
+providers = [
+    "openai>=3.76.1,<4.0",
+    "anthropic>=2.25,<3.0",
+    "groq>=1.7,<2.0",
+    "google-genai>=3.12,<4.0",
+]
 sunvalley = ["sv-ttk>=2.6.1,<3.0"]
 themedetect = ["darkdetect>=0.8"]
 dev = [
@@ -62,7 +71,7 @@ dev = [
     "jaraco.text>=4.0",
 ]
 all = [
-    "bookmark-organizer-pro[ai,encryption,mcp,sunvalley,themedetect]",
+    "bookmark-organizer-pro[ai,encryption,mcp,providers,sunvalley,themedetect]",
 ]
 
 [project.scripts]

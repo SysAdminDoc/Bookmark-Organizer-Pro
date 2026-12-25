@@ -1102,6 +1102,10 @@ def _major_release(module: Any) -> int:
         return 0
 
 
+def _milliseconds(seconds: float) -> int:
+    return max(1, int(round(float(seconds) * 1000)))
+
+
 def _message_text(response: Any) -> str:
     """Join the answer's text blocks. Thinking blocks come first and hold no answer."""
     return "".join(
@@ -1243,23 +1247,20 @@ class GoogleClient(AIClient):
         if self._client is None:
             if not self.api_key:
                 raise ValueError("Google API key is required. Get one at aistudio.google.com/app/apikey")
-            self._genai = ensure_package("google-generativeai", "google.generativeai")
-            self._genai.configure(api_key=self.api_key)
-            self._client = self._genai.GenerativeModel(self.model)
+            self._genai = ensure_package("google-genai", "google.genai")
+            self._client = self._genai.Client(
+                api_key=self.api_key, http_options={"timeout": _milliseconds(REQUEST_TIMEOUT)})
         return self._client
 
-    def _generate(self, content, *, operation: Any = None, **gen_kwargs):
-        """Call generate_content with a request timeout when the SDK supports it.
-
-        Older ``google-generativeai`` builds don't accept ``request_options``;
-        fall back gracefully rather than crashing on a TypeError.
-        """
+    @staticmethod
+    def _config(operation: Any = None, **generation) -> Dict[str, Any]:
+        """One request's generation settings plus its timeout, which google-genai takes in milliseconds."""
         timeout = operation.timeout(REQUEST_TIMEOUT) if operation else REQUEST_TIMEOUT
-        try:
-            return self.client.generate_content(
-                content, request_options={"timeout": timeout}, **gen_kwargs)
-        except TypeError:
-            return self.client.generate_content(content, **gen_kwargs)
+        return {**generation, "http_options": {"timeout": _milliseconds(timeout)}}
+
+    def _generate(self, content, *, operation: Any = None, **generation):
+        return self.client.models.generate_content(
+            model=self.model, contents=content, config=self._config(operation, **generation))
 
     def categorize_bookmarks(self, bookmarks: List[Dict], categories: List[str],
                             allow_new: bool = True, suggest_tags: bool = True,
@@ -1272,9 +1273,7 @@ class GoogleClient(AIClient):
             lambda: self._generate(
                 prompt,
                 operation=operation,
-                generation_config={
-                    "max_output_tokens": operation.output_tokens(4096) if operation else 4096,
-                },
+                max_output_tokens=operation.output_tokens(4096) if operation else 4096,
             ),
             label="Google categorize",
             operation=operation,
@@ -1302,24 +1301,12 @@ class GoogleClient(AIClient):
         response = _retry(lambda: self._generate(
             full,
             operation=operation,
-            generation_config={
-                "max_output_tokens": operation.output_tokens(max_tokens) if operation else max_tokens,
-                "temperature": temperature,
-            },
+            max_output_tokens=operation.output_tokens(max_tokens) if operation else max_tokens,
+            temperature=temperature,
         ), label="Google complete", operation=operation)
         content = getattr(response, "text", "") or ""
         self._record_output(operation, content)
         return content
-
-    def _generate_stream(self, content, *, operation: Any = None, **gen_kwargs):
-        """Call generate_content with stream=True and a request timeout."""
-        timeout = operation.timeout(REQUEST_TIMEOUT) if operation else REQUEST_TIMEOUT
-        try:
-            return self.client.generate_content(
-                content, stream=True,
-                request_options={"timeout": timeout}, **gen_kwargs)
-        except TypeError:
-            return self.client.generate_content(content, stream=True, **gen_kwargs)
 
     def stream_complete(self, prompt: str, system: str = "",
                         max_tokens: int = 800,
@@ -1330,13 +1317,14 @@ class GoogleClient(AIClient):
         if operation is not None:
             operation.add_input(full)
             operation.begin_attempt()
-        response = self._generate_stream(
-            full,
-            operation=operation,
-            generation_config={
-                "max_output_tokens": operation.output_tokens(max_tokens) if operation else max_tokens,
-                "temperature": temperature,
-            },
+        response = self.client.models.generate_content_stream(
+            model=self.model,
+            contents=full,
+            config=self._config(
+                operation,
+                max_output_tokens=operation.output_tokens(max_tokens) if operation else max_tokens,
+                temperature=temperature,
+            ),
         )
         try:
             for chunk in response:

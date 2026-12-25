@@ -151,18 +151,16 @@ class TestAIStreamingAdapters(unittest.TestCase):
                 yield SimpleNamespace(text=" response")
                 yield SimpleNamespace(text=None)
 
-        class FakeGenerativeModel:
+        class FakeModels:
             def __init__(self):
                 self.kwargs = None
-            def generate_content(self, content, *, stream=False, **kwargs):
-                self.kwargs = {"content": content, "stream": stream, **kwargs}
-                if stream:
-                    return FakeStreamResponse()
-                return SimpleNamespace(text="non-streamed")
+            def generate_content_stream(self, *, model, contents, config=None):
+                self.kwargs = {"model": model, "contents": contents, "config": config}
+                return FakeStreamResponse()
 
-        model = FakeGenerativeModel()
+        models = FakeModels()
         client = GoogleClient("test-key", "gemini-test")
-        client._client = model
+        client._client = SimpleNamespace(models=models)
 
         chunks = list(client.stream_complete(
             "prompt", system="system", max_tokens=15, temperature=0.3
@@ -170,10 +168,11 @@ class TestAIStreamingAdapters(unittest.TestCase):
 
         self.assertTrue(client.supports_native_streaming)
         self.assertEqual(chunks, ["gemini", " response"])
-        self.assertTrue(model.kwargs["stream"])
-        gen_config = model.kwargs.get("generation_config", {})
-        self.assertEqual(gen_config["max_output_tokens"], 15)
-        self.assertEqual(gen_config["temperature"], 0.3)
+        self.assertEqual(models.kwargs["model"], "gemini-test")
+        self.assertEqual(models.kwargs["contents"], "system\n\nprompt")
+        self.assertEqual(models.kwargs["config"], {
+            "max_output_tokens": 15, "temperature": 0.3, "http_options": {"timeout": 60_000},
+        })
 
 
 if __name__ == "__main__":

@@ -24,6 +24,17 @@ url = "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8
 sha256 = "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
 
 [[packages]]
+name = "anthropic"
+version = "2.25.0"
+
+[[packages.wheels]]
+name = "anthropic-2.25.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/e6/8a/7ac63290666f8aaa5899d4dee6e89cf8d75076160d3c593a8af5c31b89f7/anthropic-2.25.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "59470fb899e8312fccb0b63314d97787f8b5ac2b2298cf4c8c21afd29a010f2e"
+
+[[packages]]
 name = "anyio"
 version = "4.16.0"
 
@@ -228,6 +239,17 @@ url = "https://files.pythonhosted.org/packages/02/c3/253a89ee03fc9b9682f1541728e
 sha256 = "a10811591210e1fb0e768a8c25517cabeabcba6f0bf96564f8ff45189f90b14a"
 
 [[packages]]
+name = "distro"
+version = "1.9.0"
+
+[[packages.wheels]]
+name = "distro-1.9.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/12/b3/231ffd4ab1fc9d679809f356cebee130ac7daa00d6d6f3206dd4fd137e9e/distro-1.9.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2"
+
+[[packages]]
 name = "dnspython"
 version = "2.9.2"
 
@@ -338,6 +360,28 @@ url = "https://files.pythonhosted.org/packages/6c/c0/a98505f18594f1bce828bb159ce
 sha256 = "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f"
 
 [[packages]]
+name = "google-auth"
+version = "2.63.7"
+
+[[packages.wheels]]
+name = "google_auth-2.63.7-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7a/f0/f735cbd6be62225e1ad0672eb96840dee2513dbe3ade2b69d69050abf0de/google_auth-2.63.7-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "f16b9bebc3ce358cbc1196d2ce052c8aad0742a0ab869ec07f85de586abb6058"
+
+[[packages]]
+name = "google-genai"
+version = "3.12.0"
+
+[[packages.wheels]]
+name = "google_genai-3.12.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/02/3a/48e21f0b28e4d7d6583bb2a8ce11a0d140a76f65defd0ddaf5c0cca2c66e/google_genai-3.12.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "5e4568139b26829212b5925462a3d3d17d76f68958289b44575a9c80fb01103c"
+
+[[packages]]
 name = "griffelib"
 version = "2.5.0"
 
@@ -347,6 +391,17 @@ url = "https://files.pythonhosted.org/packages/ca/32/3d23054a0c8d96fec75a3dfb5a9
 
 [packages.wheels.hashes]
 sha256 = "585fde796d3766998962a7cf9b7f8c4764087b54d53d40a1100611456552c1c8"
+
+[[packages]]
+name = "groq"
+version = "1.7.0"
+
+[[packages.wheels]]
+name = "groq-1.7.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/3f/f6/c3d8ea3194d7d7d8292edd4dbb4b6832d29c2eab04887dda4a742e83902c/groq-1.7.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "cb1518f823423d4e52445859eb7d2918a927794cec12f8d5e50d9161e3690fc8"
 
 [[packages]]
 name = "h11"
@@ -382,6 +437,17 @@ url = "https://files.pythonhosted.org/packages/42/f8/6139fc95b889f44e9a4b373778f
 sha256 = "2a5a0d80cce38d3f986a64bb9ab64ba03e5953159b38fd78a841492131ead348"
 
 [[packages]]
+name = "httpcore"
+version = "1.0.9"
+
+[[packages.wheels]]
+name = "httpcore-1.0.9-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55"
+
+[[packages]]
 name = "httpcore2"
 version = "2.18.2"
 
@@ -391,6 +457,17 @@ url = "https://files.pythonhosted.org/packages/83/18/be7c49a7aa79290e42d8458b6d0
 
 [packages.wheels.hashes]
 sha256 = "cd1679a427a9ae15145b8c5489d38f1a2e3eaf800c6172ad5047c4eb0fececf9"
+
+[[packages]]
+name = "httpx"
+version = "0.29.0"
+
+[[packages.wheels]]
+name = "httpx-0.29.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/82/c6/dddba524648da23345e446e6413530474e19e44122dba752d34ae7c4ae57/httpx-0.29.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "6734dcf742ced6e8018e45d3f9f7728975b6b3e1085a24f3e2c056069d858bd1"
 
 [[packages]]
 name = "httpx2"
@@ -468,6 +545,17 @@ url = "https://files.pythonhosted.org/packages/02/36/ecc85bc96c273dc8a11273ed478
 
 [packages.wheels.hashes]
 sha256 = "99e3dc0060c5cbe8fcd1cdb36258e2a65ca40f1566b2033b12abb1bb44dd3c30"
+
+[[packages]]
+name = "jiter"
+version = "0.21.0"
+
+[[packages.wheels]]
+name = "jiter-0.21.0-cp314-cp314-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/6c/96/fd9235ed8e013fb615b40c406127ffbdb5163294bbf4f0707ef9df768a51/jiter-0.21.0-cp314-cp314-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "2a85c2ff19f17dbea8e76f81632347b115e0d66cdf82f9d5061e080c85c16b67"
 
 [[packages]]
 name = "joserfc"
@@ -701,6 +789,17 @@ url = "https://files.pythonhosted.org/packages/da/50/bcc038601b4c044f07925ac11dc
 sha256 = "2b08ee990d00ab2ee129c5e039f7339963335a4d76f5bd22bfb4f896ae1cec0a"
 
 [[packages]]
+name = "openai"
+version = "3.76.1"
+
+[[packages.wheels]]
+name = "openai-3.76.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/f3/61/ece77de9ae7836ad65189d32c01ad19cb646e65fb3255d77ba7e7c919796/openai-3.76.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "7f19d5b371e35f9b95d78b1c2102ce50081dae78ff322d920bdc5b1a9de25eb8"
+
+[[packages]]
 name = "openapi-pydantic"
 version = "0.6.0"
 
@@ -809,6 +908,28 @@ url = "https://files.pythonhosted.org/packages/d2/af/a5bbe9680dfdabf5b2db28fc9f5
 
 [packages.wheels.hashes]
 sha256 = "8979bbd1290c848e11b34d2f76fec27463d90cab1d91ce69990b1240c5832c9f"
+
+[[packages]]
+name = "pyasn1"
+version = "0.6.5"
+
+[[packages.wheels]]
+name = "pyasn1-0.6.5-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/19/1f/3eefd5c84c35cae44549ce1c7f7e58f7945b34f5a6bce07a135438522073/pyasn1-0.6.5-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587"
+
+[[packages]]
+name = "pyasn1-modules"
+version = "0.4.2"
+
+[[packages.wheels]]
+name = "pyasn1_modules-0.4.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/47/8d/d529b5d697919ba8c11ad626e835d4039be708a35b0d22de83a269a6682c/pyasn1_modules-0.4.2-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a"
 
 [[packages]]
 name = "pycparser"
@@ -1031,6 +1152,17 @@ url = "https://files.pythonhosted.org/packages/66/da/257a6bcde23965e7870d1360039
 sha256 = "976bba49d90acb2347972c7fdad835989690fcd40d4cc91e8d0e9dfc3e091203"
 
 [[packages]]
+name = "sniffio"
+version = "1.3.1"
+
+[[packages.wheels]]
+name = "sniffio-1.3.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/e9/44/75a9c9421471a6c4805dbf2356f7c181a29c1879239abab1ea2cc8f38b40/sniffio-1.3.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2"
+
+[[packages]]
 name = "soupsieve"
 version = "4.1.6"
 
@@ -1073,6 +1205,17 @@ url = "https://files.pythonhosted.org/packages/5b/36/32629d8bab9bccd54a36716a960
 
 [packages.wheels.hashes]
 sha256 = "8ca5944f95431a911986b00c54e7f44608f3f811382cd985fd14bb3e65f95d97"
+
+[[packages]]
+name = "tenacity"
+version = "9.1.4"
+
+[[packages.wheels]]
+name = "tenacity-9.1.4-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/d7/c1/eb8f9debc45d3b7918a32ab756658a0904732f75e555402972246b0b8e71/tenacity-9.1.4-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "6095a360c919085f28c6527de529e76a06ad89b23659fa881ae0649b867a9d55"
 
 [[packages]]
 name = "tksheet"

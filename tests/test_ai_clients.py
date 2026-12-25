@@ -235,6 +235,71 @@ class TestOpenAICompatibleClients(unittest.TestCase):
         self.assertEqual(client.complete("hi"), "hello world")
 
 
+class TestGoogleGenAIClient(unittest.TestCase):
+    """GoogleClient talks to google-genai, which replaced google-generativeai."""
+
+    def _fake_genai(self, reply):
+        clients = []
+
+        class Models:
+            def __init__(self):
+                self.calls = []
+
+            def generate_content(self, *, model, contents, config=None):
+                self.calls.append({"model": model, "contents": contents, "config": config})
+                if isinstance(reply, Exception):
+                    raise reply
+                return SimpleNamespace(text=reply)
+
+        class Client:
+            def __init__(self, *, api_key=None, http_options=None):
+                self.api_key = api_key
+                self.http_options = http_options
+                self.models = Models()
+                clients.append(self)
+
+        return SimpleNamespace(Client=Client), clients
+
+    def test_requests_go_through_genai_client_models_with_timeouts(self):
+        from bookmark_organizer_pro.ai import GoogleClient
+
+        reply = '{"results": [{"url": "https://a.com", "category": "News", "confidence": 0.9}]}'
+        genai, clients = self._fake_genai(reply)
+        with patch.dict("sys.modules", {"google.genai": genai}):
+            client = GoogleClient("key", "gemini-test")
+            answer = client.complete("prompt", system="be brief", max_tokens=50, temperature=0.4)
+            results = client.categorize_bookmarks([{"url": "https://a.com", "title": "A"}], ["News"])
+            ok, message = client.test_connection()
+
+        self.assertEqual(answer, reply)
+        self.assertEqual(len(clients), 1)
+        self.assertEqual(clients[0].api_key, "key")
+        self.assertEqual(clients[0].http_options, {"timeout": 60_000})
+        complete_call, categorize_call, test_call = clients[0].models.calls
+        self.assertEqual(complete_call["model"], "gemini-test")
+        self.assertEqual(complete_call["contents"], "be brief\n\nprompt")
+        self.assertEqual(complete_call["config"], {
+            "max_output_tokens": 50, "temperature": 0.4, "http_options": {"timeout": 60_000},
+        })
+        self.assertEqual(categorize_call["config"]["max_output_tokens"], 4096)
+        self.assertEqual(results[0]["category"], "News")
+        self.assertEqual(test_call["contents"], "Say OK")
+        self.assertEqual((ok, message), (True, "Connected to Google Gemini (gemini-test)"))
+
+    def test_missing_key_and_retired_model_explain_what_to_do(self):
+        from bookmark_organizer_pro.ai import GoogleClient
+
+        ok, message = GoogleClient("", "gemini-test").test_connection()
+        self.assertFalse(ok)
+        self.assertIn("aistudio.google.com/app/apikey", message)
+
+        genai, _clients = self._fake_genai(RuntimeError("404 NOT_FOUND. models/gemini-old is not found"))
+        with patch.dict("sys.modules", {"google.genai": genai}):
+            ok, message = GoogleClient("key", "gemini-old").test_connection()
+        self.assertFalse(ok)
+        self.assertIn("could not use model 'gemini-old'", message)
+
+
 class _FakeConfig:
     def __init__(self):
         self.provider = "openai"
