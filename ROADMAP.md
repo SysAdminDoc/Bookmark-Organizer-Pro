@@ -114,13 +114,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: With focus in the search box, Ctrl+A and Delete change only the text. No root-level key binding remains apart from Escape and the navigation keys. Every action those keys reached is still reachable by Tab and Enter through a menu or a button. The manifests carry no suggested key. A source test fails on a new root-level accelerator.
   Complexity: S
 
-- [ ] P1: R-214: Offer a new address only for a permanent redirect
-  Why: A working bookmark that sends signed-out visitors to a login page is listed with the login page as its suggested new address, and one click applies that to a whole selection.
-  Evidence: `bookmark_organizer_pro/link_checker.py:154` follows 301, 302, 303, 307 and 308 alike and keeps only the final URL. `services/dead_link_scanner.py:504` stores any redirect as `replacement_url`, and `ui/dead_links.py:587` applies it.
-  Touches: `link_checker.py`, `services/dead_link_scanner.py`, `ui/dead_links.py`, `tests/test_dead_link_workspace.py`
-  Acceptance: A 302 to `/login` is neither listed nor offered. A chain made only of 301 and 308 hops produces a suggestion. The status of each hop is stored with the record.
-  Complexity: S
-
 - [ ] P1: R-215: Refuse error pages and walls when saving a page copy or reader text
   Why: A 404, a bot check or a sign-in page can replace the last good offline copy and be stored as the article.
   Evidence: `bookmark_organizer_pro/services/snapshot.py:1210-1232` records the HTTP status and never rejects on it, and `_commit_capture` at `:764-860` checks neither status nor content. History keeps ten versions (`services/snapshot_history.py:70`), so repeated walled captures can push out the last good one. `services/ingest.py:242-289` never checks for a 2xx reply, `:263` resolves each redirect against the original URL, and `_store_extracted` at `:301` is not atomic. Karakeep fixed the same class in https://github.com/karakeep-app/karakeep/pull/3494, and https://github.com/linkwarden/linkwarden/issues/907 has 14 reactions.

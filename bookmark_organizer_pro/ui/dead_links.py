@@ -385,6 +385,10 @@ class DeadLinksDialog(tk.Toplevel):
             for entry in reversed(record.history[-SHOWN_CHECKS:])
         )
         lines = [record.url, format_message("Recent checks: {checks}", checks=checks)]
+        if record.redirect_hops:
+            lines.append(format_message("Redirects: {hops}", hops=" → ".join(
+                f"{hop['status']} {hop['url']}" for hop in record.redirect_hops
+            )))
         if record.replacement_url and record.replacement_url != record.url:
             lines.append(format_message("New address: {url}", url=record.replacement_url))
         state = record.state()

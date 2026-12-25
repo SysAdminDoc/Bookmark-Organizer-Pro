@@ -570,7 +570,7 @@ default extraction untouched.
 - **Wayback Machine Integration**: Check archive.org for snapshots, submit pages for archival
 - **URL Normalization**: RFC 3986 canonicalization for precise deduplication
 - **7,791 Categorization Patterns**: 48 categories with curated domain, keyword, and regex rules
-- **Redirect Detection**: The link checker spots a page that moved and offers the new address, for one bookmark or a whole selection you've looked over first
+- **Redirect Detection**: The link checker spots a page that moved for good (every hop a 301 or 308) and offers the new address, for one bookmark or a whole selection you've looked over first. A temporary redirect, such as a sign-in page for signed-out visitors, is never offered, and each hop's status is kept with the link's record
 - **Batch Metadata Refresh**: Multi-threaded re-fetch of all bookmark titles/descriptions
 - **Random Bookmark**: Rediscover forgotten bookmarks
 - **Auto-Clean URLs**: Tracking params come off on add, and the rest of the address is kept as you saved it

@@ -502,7 +502,7 @@ msgstr ""
 msgid "Anchored"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:581
+#: bookmark_organizer_pro/ui/dead_links.py:585
 msgid "Another bookmark already uses that address: {title}"
 msgstr ""
 
@@ -593,7 +593,7 @@ msgstr ""
 msgid "Asked us to slow down"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:530
+#: bookmark_organizer_pro/ui/dead_links.py:534
 msgid "Asking the Wayback Machine for a copy…"
 msgstr ""
 
@@ -940,7 +940,7 @@ msgstr ""
 msgid "Certificate problem"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:618
+#: bookmark_organizer_pro/ui/dead_links.py:622
 msgid "Change the address"
 msgstr ""
 
@@ -957,7 +957,7 @@ msgstr ""
 msgid "Checked"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:499
+#: bookmark_organizer_pro/ui/dead_links.py:503
 msgid "Checked {checked}. {working} working, {failing} still failing."
 msgstr ""
 
@@ -1636,7 +1636,7 @@ msgstr ""
 msgid "Dismissed"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:394
+#: bookmark_organizer_pro/ui/dead_links.py:398
 msgid "Dismissed until {when}"
 msgstr ""
 
@@ -1680,7 +1680,7 @@ msgstr ""
 msgid "Due"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:392
+#: bookmark_organizer_pro/ui/dead_links.py:396
 msgid "Due for another try: {when}"
 msgstr ""
 
@@ -2956,7 +2956,7 @@ msgstr ""
 msgid "Move bookmark to Trash"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:663
+#: bookmark_organizer_pro/ui/dead_links.py:667
 msgid "Move dead links to Trash"
 msgstr ""
 
@@ -2969,7 +2969,7 @@ msgid "Move to Category"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:289
-#: bookmark_organizer_pro/ui/dead_links.py:658
+#: bookmark_organizer_pro/ui/dead_links.py:662
 msgid "Move to Trash"
 msgstr ""
 
@@ -3062,11 +3062,11 @@ msgstr ""
 msgid "New Name:"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:389
+#: bookmark_organizer_pro/ui/dead_links.py:393
 msgid "New address: {url}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:623
+#: bookmark_organizer_pro/ui/dead_links.py:627
 msgid "New addresses"
 msgstr ""
 
@@ -3091,7 +3091,7 @@ msgstr ""
 msgid "New:"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:616
+#: bookmark_organizer_pro/ui/dead_links.py:620
 msgid "New: {url}"
 msgstr ""
 
@@ -3164,7 +3164,7 @@ msgstr ""
 msgid "No answer"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:548
+#: bookmark_organizer_pro/ui/dead_links.py:552
 msgid "No archived copy was found for this address."
 msgstr ""
 
@@ -3212,7 +3212,7 @@ msgstr ""
 msgid "No categories yet. Create one above or import bookmarks to seed the list."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:686
+#: bookmark_organizer_pro/ui/dead_links.py:690
 msgid "No changes made because a recovery safepoint could not be created."
 msgstr ""
 
@@ -3306,7 +3306,7 @@ msgstr ""
 msgid "No saved searches yet. Fill in a name and a search, then choose Save as new."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:492
+#: bookmark_organizer_pro/ui/dead_links.py:496
 msgid "No site answered, so this PC looks offline. Nothing was changed."
 msgstr ""
 
@@ -3421,7 +3421,7 @@ msgstr ""
 msgid "Nothing to show in this view."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:670
+#: bookmark_organizer_pro/ui/dead_links.py:674
 msgid "Nothing was moved. {error}"
 msgstr ""
 
@@ -3429,7 +3429,7 @@ msgstr ""
 msgid "Nothing was restored"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:615
+#: bookmark_organizer_pro/ui/dead_links.py:619
 msgid "Now: {url}"
 msgstr ""
 
@@ -3627,7 +3627,7 @@ msgstr ""
 msgid "Opened selected bookmark."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:550
+#: bookmark_organizer_pro/ui/dead_links.py:554
 msgid "Opened the Wayback Machine copy."
 msgstr ""
 
@@ -3635,11 +3635,11 @@ msgstr ""
 msgid "Opened the offline copy."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:526
+#: bookmark_organizer_pro/ui/dead_links.py:530
 msgid "Opened your saved copy."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:515
+#: bookmark_organizer_pro/ui/dead_links.py:519
 msgid "Opened {url}"
 msgstr ""
 
@@ -3731,11 +3731,11 @@ msgstr ""
 msgid "Pick a color for {field}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:664
+#: bookmark_organizer_pro/ui/dead_links.py:668
 msgid "Pick the bookmarks to move. You can restore them from Trash until it is purged."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:624
+#: bookmark_organizer_pro/ui/dead_links.py:628
 msgid "Pick the bookmarks to point at their new address."
 msgstr ""
 
@@ -4103,6 +4103,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:191
 msgid "Recovery stopped unexpectedly; the source was left in place."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/dead_links.py:389
+msgid "Redirects: {hops}"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:127
@@ -5173,7 +5177,7 @@ msgstr ""
 msgid "Someday, about four weeks"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:707
+#: bookmark_organizer_pro/ui/dead_links.py:711
 msgid "Something else changed since. Use Undo in the Edit menu instead."
 msgstr ""
 
@@ -5386,7 +5390,7 @@ msgid "That collection was deleted somewhere else."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/saved_searches.py:68
-#: bookmark_organizer_pro/ui/dead_links.py:428
+#: bookmark_organizer_pro/ui/dead_links.py:432
 #: bookmark_organizer_pro/ui/saved_searches.py:218
 #: bookmark_organizer_pro/ui/smart_collections.py:387
 msgid "That could not be saved. {error}"
@@ -5402,7 +5406,7 @@ msgstr ""
 msgid "That highlight was deleted somewhere else."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:517
+#: bookmark_organizer_pro/ui/dead_links.py:521
 msgid "That site could not be opened."
 msgstr ""
 
@@ -5414,11 +5418,11 @@ msgstr ""
 msgid "The JSON file is still there as it was before the move. It won't be updated."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:637
+#: bookmark_organizer_pro/ui/dead_links.py:641
 msgid "The address was not changed. {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:552
+#: bookmark_organizer_pro/ui/dead_links.py:556
 msgid "The archived copy could not be opened."
 msgstr ""
 
@@ -5426,7 +5430,7 @@ msgstr ""
 msgid "The bookmark for this highlight is no longer available."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:613
+#: bookmark_organizer_pro/ui/dead_links.py:617
 msgid "The bookmark keeps its title, tags and saved copy."
 msgstr ""
 
@@ -5435,7 +5439,7 @@ msgstr ""
 msgid "The category was not renamed: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:489
+#: bookmark_organizer_pro/ui/dead_links.py:493
 msgid "The check could not finish. {error}"
 msgstr ""
 
@@ -5793,7 +5797,7 @@ msgstr ""
 msgid "Try domain:example.com, is:pinned, is:broken, or #tag in search."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:593
+#: bookmark_organizer_pro/ui/dead_links.py:597
 msgid "Type a different address first."
 msgstr ""
 
@@ -5860,7 +5864,7 @@ msgstr ""
 msgid "Undo delete"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:713
+#: bookmark_organizer_pro/ui/dead_links.py:717
 msgid "Undo failed. {error}"
 msgstr ""
 
@@ -5876,7 +5880,7 @@ msgstr ""
 msgid "Undo/Redo"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:717
+#: bookmark_organizer_pro/ui/dead_links.py:721
 msgid "Undone."
 msgstr ""
 
@@ -6071,7 +6075,7 @@ msgstr ""
 msgid "You can keep up to {limit} saved searches."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:396
+#: bookmark_organizer_pro/ui/dead_links.py:400
 msgid "You marked this link good."
 msgstr ""
 
@@ -6646,7 +6650,7 @@ msgid_plural "Accepted {count} suggested tags"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:265
+#: bookmark_organizer_pro/commands.py:268
 #, python-brace-format
 msgid "Add {count} bookmark"
 msgid_plural "Add {count} bookmarks"
@@ -6695,7 +6699,7 @@ msgid_plural "Categorization cancelled after {count} changes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:306
+#: bookmark_organizer_pro/commands.py:309
 #, python-brace-format
 msgid "Categorize {count} bookmark"
 msgid_plural "Categorize {count} bookmarks"
@@ -6723,14 +6727,14 @@ msgid_plural "Categorizing {count} bookmarks with {provider}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:237
+#: bookmark_organizer_pro/commands.py:240
 #, python-brace-format
 msgid "Change the address of {count} bookmark"
 msgid_plural "Change the address of {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:637
+#: bookmark_organizer_pro/ui/dead_links.py:641
 #, python-brace-format
 msgid "Changed the address of {count} bookmark. The next check will try the new one."
 msgid_plural "Changed the address of {count} bookmarks. The next check will try the new ones."
@@ -6751,7 +6755,7 @@ msgid_plural "Checked {count} bookmarks in the new file against your JSON librar
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:461
+#: bookmark_organizer_pro/ui/dead_links.py:465
 #, python-brace-format
 msgid "Checking {count} link…"
 msgid_plural "Checking {count} links…"
@@ -6821,7 +6825,7 @@ msgid_plural "Deleted {count} highlights. Undo is available."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:441
+#: bookmark_organizer_pro/ui/dead_links.py:445
 #, python-brace-format
 msgid "Dismissed {count} link for {days} days."
 msgid_plural "Dismissed {count} links for {days} days."
@@ -6954,7 +6958,7 @@ msgid_plural "Marked {count} bookmarks as broken"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:434
+#: bookmark_organizer_pro/ui/dead_links.py:438
 #, python-brace-format
 msgid "Marked {count} link good. Find it again under Marked good."
 msgid_plural "Marked {count} links good. Find them again under Marked good."
@@ -7010,7 +7014,7 @@ msgid_plural "Moved {count} bookmarks to '{category}'"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:670
+#: bookmark_organizer_pro/ui/dead_links.py:674
 #, python-brace-format
 msgid "Moved {count} bookmark to Trash."
 msgid_plural "Moved {count} bookmarks to Trash."
@@ -7052,7 +7056,7 @@ msgid_plural "Permanently purged {count} bookmarks from Trash"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/dead_links.py:448
+#: bookmark_organizer_pro/ui/dead_links.py:452
 #, python-brace-format
 msgid "Put {count} link back in the list."
 msgid_plural "Put {count} links back in the list."
@@ -7315,7 +7319,7 @@ msgid_plural "Undo {status}: {count} bookmarks."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:374
+#: bookmark_organizer_pro/commands.py:377
 #, python-brace-format
 msgid "Update tags on {count} bookmark"
 msgid_plural "Update tags on {count} bookmarks"

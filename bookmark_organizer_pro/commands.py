@@ -199,7 +199,10 @@ class ChangeUrlsCommand(Command):
 
     # What a link check wrote about the old address, which says nothing about
     # the new one.
-    _CHECK_KEYS = ("redirect_url", "redirect_count", "redirect_chain", "rate_limited_at")
+    _CHECK_KEYS = (
+        "redirect_url", "redirect_count", "redirect_chain", "redirect_hops", "rate_limited_at",
+        "link_failed_since", "link_check_challenge",
+    )
 
     def __init__(self, manager, urls: Dict[int, str]):
         self.manager = manager

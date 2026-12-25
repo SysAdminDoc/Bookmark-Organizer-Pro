@@ -20,6 +20,7 @@ from bookmark_organizer_pro.constants import DEAD_LINKS_FILE
 from bookmark_organizer_pro.link_checker import (
     CHALLENGE_KEY,
     NO_ANSWER_STATUSES,
+    REDIRECT_HOPS_KEY,
     SIGN_IN_STATUSES,
     SKIPPED_STATUSES,
     STATUS_EXCLUDED,
@@ -97,6 +98,8 @@ class DeadLinkRecord:
     dismissed_until: str = ""
     next_retry_at: str = ""
     replacement_url: str = ""
+    # Each redirect the check followed, as {"status": ..., "url": ...}.
+    redirect_hops: List[dict] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.last_verdict not in VERDICTS:
@@ -144,6 +147,7 @@ class DeadLinkRecord:
             dismissed_until=str(data.get("dismissed_until") or ""),
             next_retry_at=str(data.get("next_retry_at") or ""),
             replacement_url=str(data.get("replacement_url") or ""),
+            redirect_hops=_hops_from(data.get("redirect_hops")),
         )
         history = data.get("history")
         if isinstance(history, list):
@@ -176,7 +180,11 @@ class DeadLinkRecord:
             history=[*self.history, *observed.history][-MAX_HISTORY:],
             manual_good=self.manual_good,
             dismissed_until="" if observed.last_verdict == VERDICT_OK else self.dismissed_until,
-            replacement_url=observed.replacement_url or self.replacement_url,
+            # A check that followed redirects has the last word on whether
+            # there is a new address.
+            replacement_url=observed.replacement_url or (
+                "" if observed.redirect_hops else self.replacement_url
+            ),
         )._with_retry()
 
     def _with_retry(self) -> "DeadLinkRecord":
@@ -208,6 +216,18 @@ class DeadLinkRecord:
         if checked_at != datetime.min:
             self.next_retry_at = (checked_at + timedelta(hours=hours)).isoformat()
         return self
+
+
+def _hops_from(value) -> List[dict]:
+    """Redirect hops as stored, keeping only well-formed ones."""
+    hops = []
+    for hop in value if isinstance(value, list) else []:
+        if isinstance(hop, dict) and isinstance(hop.get("url"), str):
+            try:
+                hops.append({"status": int(hop.get("status") or 0), "url": hop["url"]})
+            except (TypeError, ValueError):
+                continue
+    return hops
 
 
 def _verdict_for(status: int, error: str) -> str:
@@ -592,6 +612,7 @@ class DeadLinkScanner:
                     rate_limited=rate_limited, now=started_at,
                 )
                 redirect = str(bm.custom_data.get("redirect_url", "") or "")
+                hops = _hops_from(bm.custom_data.get(REDIRECT_HOPS_KEY))
                 if recorded:
                     self._verdicts[bm.url] = {
                         "is_valid": bm.is_valid, "status": status_code, "checked_at": now,
@@ -612,6 +633,7 @@ class DeadLinkScanner:
                 error=error, redirect_to=redirect, detected_at=now,
                 last_verdict="" if error else VERDICT_OK,
                 replacement_url=redirect if error == "redirect" else "",
+                redirect_hops=hops,
             )
             observed.append(record)
             # The check is still kept in the link's history, but a link the

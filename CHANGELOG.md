@@ -170,6 +170,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   list of other sites to skip. A link now counts as broken only after it fails
   two checks at least 12 hours apart. Pages that ask you to sign in or put up a
   bot check are listed as needing sign-in and never as broken.
+- The dead-link list only suggests a new address when a page has moved for good.
+  A bookmark that sends signed-out visitors to a login page used to show the login
+  page as its new address, and Use new addresses would point a whole selection
+  there. Now only a chain of 301 and 308 redirects counts, and the list shows the
+  status of each hop.
 - An import report now matches what reached your library. Importing a file a
   second time used to hand back the first report, so a file whose bookmarks you'd
   deleted or rolled back said everything was added while nothing came back. Now

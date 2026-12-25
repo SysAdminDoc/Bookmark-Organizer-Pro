@@ -238,6 +238,56 @@ def test_only_a_second_failure_twelve_hours_on_marks_a_link_broken(tmp_path):
     assert manager.get_bookmark(ids[GONE]).is_valid is True
 
 
+class _Reply:
+    def __init__(self, status, location=""):
+        self.status_code = status
+        self.headers = {"Location": location} if location else {}
+
+    def close(self):
+        pass
+
+
+def test_only_a_chain_of_permanent_redirects_offers_a_new_address(tmp_path, monkeypatch):
+    from bookmark_organizer_pro.services.egress import public_egress
+    from bookmark_organizer_pro.url_utils import URLUtilities
+
+    inbox, old = "https://app.example/inbox", "https://old.example/page"
+    replies = {
+        inbox: _Reply(302, "/login"),
+        "https://app.example/login": _Reply(200),
+        old: _Reply(301, "https://mid.example/page"),
+        "https://mid.example/page": _Reply(308, "/final"),
+        "https://mid.example/final": _Reply(200),
+    }
+    monkeypatch.setattr(URLUtilities, "check_safe_url", lambda _url: (True, "allowed"))
+    monkeypatch.setattr(public_egress, "head", lambda url, **_kwargs: replies[url])
+    bookmarks = [Bookmark(id=1, url=inbox, title="Inbox"), Bookmark(id=2, url=old, title="Old")]
+    # An older scan offered the sign-in page as the inbox's new address.
+    (tmp_path / "dead_links.json").write_text(json.dumps([{
+        "bookmark_id": 1, "url": inbox, "status": 200, "error": "redirect",
+        "redirect_to": "https://app.example/login", "detected_at": "2026-11-01T09:00:00",
+    }]), encoding="utf-8")
+    scanner = DeadLinkScanner(
+        get_bookmarks=lambda: bookmarks, results_file=tmp_path / "dead_links.json",
+        sleep=lambda _seconds: None,
+    )
+    scanner.checker._rate_limit = lambda _url: None
+
+    listed = scanner.scan_now()
+
+    assert [record.url for record in listed] == [old]
+    records = {record.url: record for record in scanner.list_dead_links(include_hidden=True)}
+    assert records[old].replacement_url == "https://mid.example/final"
+    assert records[old].redirect_hops == [
+        {"status": 301, "url": "https://mid.example/page"},
+        {"status": 308, "url": "https://mid.example/final"},
+    ]
+    assert records[inbox].replacement_url == ""
+    assert records[inbox].redirect_hops == [{"status": 302, "url": "https://app.example/login"}]
+    assert records[inbox].state() != STATE_ATTENTION
+    assert "redirect_url" not in bookmarks[0].custom_data
+
+
 def test_private_and_excluded_sites_are_skipped_with_a_reason(tmp_path):
     wiki = Bookmark(id=1, url="http://wiki/start", title="Wiki")
     assert LinkChecker()._check_url(wiki) == (False, STATUS_PRIVATE)

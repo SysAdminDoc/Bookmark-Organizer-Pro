@@ -30,6 +30,9 @@ NO_ANSWER_STATUSES = frozenset({0, 408})
 SIGN_IN_STATUSES = frozenset({401, 403})
 # Set on the bookmark when the last answer was a bot check in front of the page.
 CHALLENGE_KEY = "link_check_challenge"
+# Each redirect the last check followed, as {"status": ..., "url": ...}.
+REDIRECT_HOPS_KEY = "redirect_hops"
+PERMANENT_REDIRECTS = frozenset({301, 308})
 
 # Names that only resolve on a home or work network.
 _INTRANET_SUFFIXES = (
@@ -231,7 +234,7 @@ class LinkChecker:
                     if refused is not None:
                         return False, refused
                     seen_urls.add(next_url)
-                    redirects.append(next_url)
+                    redirects.append({"status": response.status_code, "url": next_url})
                     current_url = next_url
                     continue
                 break
@@ -259,14 +262,17 @@ class LinkChecker:
                 return False, status_code
 
             with self._lock:
+                data = bookmark.custom_data
+                for key in ('redirect_url', 'redirect_count', 'redirect_chain', REDIRECT_HOPS_KEY):
+                    data.pop(key, None)
                 if redirects and current_url != bookmark.url:
-                    bookmark.custom_data['redirect_url'] = current_url
-                    bookmark.custom_data['redirect_count'] = len(redirects)
-                    bookmark.custom_data['redirect_chain'] = ' -> '.join(redirects[:5])
-                elif 'redirect_url' in bookmark.custom_data:
-                    bookmark.custom_data.pop('redirect_url', None)
-                    bookmark.custom_data.pop('redirect_count', None)
-                    bookmark.custom_data.pop('redirect_chain', None)
+                    data[REDIRECT_HOPS_KEY] = redirects
+                    # Only a permanent move is a new address. A temporary one,
+                    # like a sign-in page for signed-out visitors, is not.
+                    if all(hop["status"] in PERMANENT_REDIRECTS for hop in redirects):
+                        data['redirect_url'] = current_url
+                        data['redirect_count'] = len(redirects)
+                        data['redirect_chain'] = ' -> '.join(hop["url"] for hop in redirects[:5])
 
             return status_code < 400, status_code
         except Exception as e:
@@ -292,9 +298,8 @@ class LinkChecker:
         if not new_url:
             return False
         bookmark.url = new_url
-        bookmark.custom_data.pop('redirect_url', None)
-        bookmark.custom_data.pop('redirect_count', None)
-        bookmark.custom_data.pop('redirect_chain', None)
+        for key in ('redirect_url', 'redirect_count', 'redirect_chain', REDIRECT_HOPS_KEY):
+            bookmark.custom_data.pop(key, None)
         bookmark.modified_at = datetime.now().isoformat()
         return True
 
