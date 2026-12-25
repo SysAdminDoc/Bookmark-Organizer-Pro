@@ -39,6 +39,7 @@ from bookmark_organizer_pro.services.reader_suitability import (
     failed_extraction,
 )
 from bookmark_organizer_pro.url_utils import URLUtilities
+from bookmark_organizer_pro.utils.charset import decode_page
 
 
 WORDS_PER_MINUTE = 230  # Adult silent-reading consensus
@@ -286,7 +287,8 @@ def _fetch_html(url: str, timeout: int = 15) -> Optional[str]:
         resp.close()
         return None
     try:
-        ctype = resp.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        content_type = resp.headers.get("content-type", "")
+        ctype = content_type.split(";", 1)[0].strip().lower()
         if ctype and not (ctype.startswith("text/") or ctype == "application/xhtml+xml"):
             return None
         # Cap at 4MB to bound memory
@@ -296,7 +298,7 @@ def _fetch_html(url: str, timeout: int = 15) -> Optional[str]:
                 chunks.extend(chunk)
                 if len(chunks) > 4_000_000:
                     break
-        return chunks.decode(resp.encoding or "utf-8", errors="replace")
+        return decode_page(bytes(chunks), content_type)
     finally:
         try:
             resp.close()

@@ -47,6 +47,7 @@ from bookmark_organizer_pro.services.atomic_document_store import (
     require_list_document,
 )
 from bookmark_organizer_pro.url_utils import URLUtilities
+from bookmark_organizer_pro.utils.charset import decode_page
 
 
 AI_MODES = {"PREDEFINED", "EXISTING", "AUTO_GENERATE", "DISABLED"}
@@ -333,7 +334,8 @@ class FeedIngestor:
         final_url = str(getattr(resp, "url", "") or cfg.url)
         content_location = str(resp.headers.get("Content-Location", "") or "").strip()
         response_base = urljoin(final_url, content_location) if content_location else final_url
-        items = parse_feed(resp.text, base_url=response_base)
+        text = decode_page(resp.content, str(resp.headers.get("content-type", "") or ""))
+        items = parse_feed(text, base_url=response_base)
         seen = set(cfg.last_seen_guids or [])
         added = 0
         new_guids: List[str] = []

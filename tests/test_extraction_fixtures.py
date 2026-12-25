@@ -293,6 +293,96 @@ class TestRefusedCaptures(unittest.TestCase):
         self.assertEqual([item.name for item in path.parent.iterdir()], ["7.txt"])
 
 
+CAFE = "Caf\u00e9 Z\u00fcrich"
+CAFE_PAGE = (f"<!doctype html><html><head><title>{CAFE}</title></head><body><article>"
+             f"<h1>{CAFE}</h1>{PARAGRAPHS}<p>The {CAFE} opens early.</p></article></body></html>")
+CAFE_FEED = (f'<?xml version="1.0"?><rss version="2.0"><channel><title>{CAFE}</title>'
+             f"<item><title>{CAFE}</title><link>https://news.example/cafe</link></item></channel></rss>")
+
+
+class _NoCharsetReply:
+    """What requests hands back for text/* with no charset: ISO-8859-1 as .encoding and .text."""
+
+    status_code = 200
+    encoding = "ISO-8859-1"
+
+    def __init__(self, body, content_type, url=""):
+        self.content = body.encode("utf-8")
+        self.headers = {"content-type": content_type}
+        self.url = url
+
+    @property
+    def text(self):
+        return self.content.decode(self.encoding)
+
+    def iter_content(self, chunk_size=1):
+        yield self.content
+
+    def raise_for_status(self):
+        return None
+
+    def close(self):
+        pass
+
+
+class TestCharsetDecoding(unittest.TestCase):
+    """R-217: pages and feeds are decoded by the character set they really use."""
+
+    def test_utf8_served_without_a_charset_keeps_its_accents_on_every_path(self):
+        from bookmark_organizer_pro.services.egress import public_egress
+        from bookmark_organizer_pro.services.rss_feeds import FeedIngestor, FeedRegistry
+        from bookmark_organizer_pro.services.snapshot import SnapshotArchiver, SnapshotFailureStore
+        from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
+        from bookmark_organizer_pro.url_utils import URLUtilities
+        from bookmark_organizer_pro.utils.metadata import _fetch_page_metadata
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        replies = {
+            "https://news.example/cafe": lambda: _NoCharsetReply(CAFE_PAGE, "text/html"),
+            "https://news.example/feed.xml": lambda: _NoCharsetReply(
+                CAFE_FEED, "text/xml", "https://news.example/feed.xml"),
+        }
+        with patch.object(URLUtilities, "_is_safe_url", lambda _url: True), \
+                patch.object(URLUtilities, "check_safe_url", lambda _url: (True, "allowed")), \
+                patch.object(public_egress, "get", lambda url, **_kwargs: replies[url]()):
+            self.assertEqual(_fetch_page_metadata("https://news.example/cafe")["title"], CAFE)
+            self.assertIn(f"The {CAFE} opens early.", ingest._fetch_html("https://news.example/cafe"))
+
+            snapshots = root / "snapshots"
+            archiver = SnapshotArchiver(
+                snapshots, failure_store=SnapshotFailureStore(root / "failures.json"),
+                job_ledger=JobLedger(root / "jobs.json"), history_store=SnapshotHistoryStore(snapshots),
+            )
+            for name in ("_snapshot_monolith", "_snapshot_singlefile", "_snapshot_playwright"):
+                setattr(archiver, name, lambda *_args: (False, "missing"))
+            ok, path = archiver.snapshot(Bookmark(id=5, url="https://news.example/cafe", title="Cafe"))
+            self.assertTrue(ok, path)
+            self.assertIn(f"The {CAFE} opens early.", Path(path).read_text(encoding="utf-8"))
+
+            registry = FeedRegistry(root / "feeds.json")
+            feed = registry.add("https://news.example/feed.xml", name="Cafe")
+            imported = []
+            FeedIngestor(registry, lambda bookmark: imported.append(bookmark) or bookmark)._fetch_one(feed.id)
+        self.assertEqual([bookmark.title for bookmark in imported], [CAFE])
+
+    def test_the_decoder_reads_bom_then_header_then_declaration_then_utf8(self):
+        import codecs
+
+        from bookmark_organizer_pro.utils.charset import decode_page
+
+        utf8, legacy = CAFE.encode("utf-8"), CAFE.encode("cp1252")
+        self.assertEqual(decode_page(codecs.BOM_UTF8 + utf8, "text/html; charset=iso-8859-1"), CAFE)
+        self.assertEqual(decode_page(legacy, "text/html; charset=windows-1252"), CAFE)
+        self.assertEqual(decode_page(b"<meta charset='latin1'>" + legacy, "text/html"), "<meta charset='latin1'>" + CAFE)
+        declaration = b'<?xml version="1.0" encoding="ISO-8859-1"?>'
+        self.assertEqual(decode_page(declaration + legacy, "text/xml"), declaration.decode() + CAFE)
+        # A capped read that stops inside a character is still UTF-8.
+        self.assertTrue(decode_page(utf8 + "\u00e9".encode("utf-8")[:1]).startswith(CAFE))
+        self.assertEqual(decode_page(legacy), CAFE)
+
+
 class TestExtractionFixtures(unittest.TestCase):
     def _extract(self, html: str, url: str) -> dict:
         return _trafilatura_extract(html, url) or _bs4_fallback(html) or {}

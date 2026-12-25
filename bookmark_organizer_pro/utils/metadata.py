@@ -13,6 +13,7 @@ import urllib.parse
 from typing import Dict, Optional
 
 from bookmark_organizer_pro.url_utils import URLUtilities
+from bookmark_organizer_pro.utils.charset import decode_page
 
 _USER_AGENT = (
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -91,8 +92,7 @@ def _fetch_page_metadata(url: str, timeout: int = 10) -> Dict[str, str]:
     finally:
         resp.close()
 
-    encoding = resp.encoding or 'utf-8'
-    html_text = bytes(chunks[:100_000]).decode(encoding, errors='replace')
+    html_text = decode_page(bytes(chunks[:100_000]), content_type)
 
     # Extract <title>
     m = re.search(r'<title[^>]*>(.*?)</title>', html_text, re.IGNORECASE | re.DOTALL)

@@ -14,6 +14,7 @@ from bookmark_organizer_pro.services.rss_feeds import FeedIngestor, FeedRegistry
 class _Response:
     def __init__(self, text: str, url: str, headers: dict[str, str] | None = None):
         self.text = text
+        self.content = text.encode("utf-8")
         self.url = url
         self.headers = headers or {}
 

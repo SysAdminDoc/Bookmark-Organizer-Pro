@@ -114,13 +114,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: With focus in the search box, Ctrl+A and Delete change only the text. No root-level key binding remains apart from Escape and the navigation keys. Every action those keys reached is still reachable by Tab and Enter through a menu or a button. The manifests carry no suggested key. A source test fails on a new root-level accelerator.
   Complexity: S
 
-- [ ] P1: R-217: Decode fetched pages by their real character set
-  Why: Pages and feeds that declare no charset in the header are stored as mojibake, and that text then feeds search and embeddings.
-  Evidence: `bookmark_organizer_pro/utils/metadata.py:94`, `services/ingest.py:289`, `services/snapshot.py:1254` and `services/rss_feeds.py:336` take the `requests` text default, which is ISO-8859-1 for `text/*` with no charset. A probe turned "Café Zürich" into "CafÃ© ZÃ¼rich".
-  Touches: one shared decoder in `utils/`, the four call sites, `tests/test_extraction_fixtures.py`
-  Acceptance: One decoder (header charset, BOM, meta or XML declaration, UTF-8, then a fallback) serves all four paths. A UTF-8 page and a UTF-8 feed served with no charset header keep their accents through title, extracted text, page copy and feed import.
-  Complexity: S
-
 - [ ] P1: R-218: Follow redirects for page titles and never overwrite a title the user wrote
   Why: A redirect stores "301 Moved Permanently" as the title, and a metadata refresh replaces titles and descriptions the user typed.
   Evidence: `bookmark_organizer_pro/utils/metadata.py:62-63` sets `allow_redirects=False` and then calls `raise_for_status()`, which lets a 3xx through. `app_mixins/app_shell.py:928-938` and `cli.py:2007-2013` assign every fetched field that differs, while the manager's own `fetch_metadata_for_bookmark` (`managers/bookmarks.py:1041`) fills only blanks.

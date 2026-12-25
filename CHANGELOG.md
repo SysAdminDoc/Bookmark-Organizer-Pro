@@ -144,6 +144,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- A page or feed sent without a character set in its headers came out garbled,
+  so "Café Zürich" was saved as "CafÃ© ZÃ¼rich" in titles, reader text, offline
+  copies and feed imports, and search and AI features read the garbled text.
+  Fetched pages and feeds are now decoded the way a browser does it, from a
+  byte order mark, the header, the page's own declaration or the bytes
+  themselves.
 - Offline copies made by the built-in and Playwright backends used to keep
   event handlers, frames and forms, and Playwright copies kept their scripts
   too, so a hostile page could run when you opened its copy. Every page copy

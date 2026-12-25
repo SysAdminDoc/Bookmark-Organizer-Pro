@@ -32,6 +32,7 @@ from bookmark_organizer_pro.services.job_ledger import JobLedger
 from bookmark_organizer_pro.services.reader_suitability import MAX_HTML_CHARS, refused_capture
 from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
 from bookmark_organizer_pro.url_utils import URLUtilities
+from bookmark_organizer_pro.utils.charset import decode_page
 
 SNAPSHOT_FAILURES_FILE = DATA_DIR / "snapshot_failures.json"
 _REFUSAL_LABELS = {
@@ -1407,7 +1408,6 @@ class SnapshotArchiver:
             if raw is None:
                 return False, "snapshot too large"
             declared_mime = resp.headers.get("content-type", "")
-            response_encoding = resp.encoding or "utf-8"
         finally:
             resp.close()
         detected, error = classify_snapshot_payload(raw, declared_mime)
@@ -1427,7 +1427,7 @@ class SnapshotArchiver:
             self._last_provenance["artifact_path"] = str(artifact_path)
             return True, str(artifact_path)
 
-        html = raw.decode(response_encoding, errors="replace")
+        html = decode_page(raw, declared_mime)
 
         soup = bs4.BeautifulSoup(html, "html.parser")
         base = current_url
@@ -1542,7 +1542,7 @@ class SnapshotArchiver:
             data = self._read_bounded(response, self._MAX_TEXT_BYTES)
             if data is None:
                 return None
-            return data.decode(response.encoding or "utf-8", errors="replace")
+            return decode_page(data, response.headers.get("content-type", ""))
         finally:
             response.close()
 

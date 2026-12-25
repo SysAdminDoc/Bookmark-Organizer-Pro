@@ -270,10 +270,9 @@ class URLUtilities:
                     chunks.extend(chunk)
                     if len(chunks) >= 100_000:
                         break
-                html_text = bytes(chunks[:100_000]).decode(
-                    response.encoding or 'utf-8',
-                    errors='replace',
-                )
+                from bookmark_organizer_pro.utils.charset import decode_page
+
+                html_text = decode_page(bytes(chunks[:100_000]), content_type)
                 match = re.search(
                     r'<link[^>]*rel=["\']canonical["\'][^>]*href=["\']([^"\']+)["\']',
                     html_text, re.IGNORECASE
