@@ -89,6 +89,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   out at the top level, with notes and dates missing. Notes, the added date and
   the last change are written now, and the import reads them back, including
   notes in files from other browsers.
+- Automatic filing puts a bookmark in the nested category you made. It used to
+  file it under a combined "Parent / Child" name that no list or filter showed.
 - Exporting two categories where one sits inside the other no longer lists the
   same bookmark twice.
 - Exporting highlights from Reader View to a folder it can't write to, or over a

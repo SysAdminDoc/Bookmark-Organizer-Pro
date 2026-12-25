@@ -226,6 +226,7 @@ class TestCategoryModelAndManager(unittest.TestCase):
             self.assertTrue(manager.add_category("Parent", patterns=["domain:example.com"]))
             self.assertTrue(manager.add_category("Child", parent="Parent", patterns=["domain:child.example"]))
 
+            self.assertEqual(manager.categorize_url("https://child.example/page"), "Child")
             self.assertFalse(manager.merge_categories("Parent", "Child"))
             self.assertIn("Parent", manager.categories)
             self.assertEqual(manager.categories["Child"].parent, "Parent")

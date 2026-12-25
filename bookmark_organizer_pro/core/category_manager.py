@@ -230,7 +230,9 @@ class CategoryManager:
     def _rebuild_patterns(self):
         """Recompile the PatternEngine from current categories."""
         with self._lock:
-            patterns_dict = {cat.full_path: _clean_patterns(cat.patterns) for cat in self.categories.values()}
+            # Bookmarks and every filter store the bare name, so filing under
+            # "Parent / Child" would put them in a category nothing lists.
+            patterns_dict = {cat.name: _clean_patterns(cat.patterns) for cat in self.categories.values()}
         self.pattern_engine = PatternEngine(patterns_dict)
 
     def save_categories(self):
