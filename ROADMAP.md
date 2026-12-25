@@ -44,13 +44,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: Auto, Latin, ICU, Chinese, Japanese, and n-gram profiles map to documented LanceDB analyzers; profile and analyzer version are stored in the index contract; a change builds a new generation and switches only after validation; index and query analyzers match; model-backed profiles report unavailable until their local model exists and never download during indexing or query; accented Latin, CJK, mixed-script URL, and code-identifier fixtures prove recall without regressing English.
   Complexity: L
 
-- [ ] P2: R-168: Expose tag hygiene and organization suggestions through separate read-only MCP tools
-  Why: Deterministic tag linting and category-rule suggestions exist in desktop and CLI services, but MCP agents cannot inspect either result safely.
-  Evidence: `bookmark_organizer_pro/cli.py:783` and `:1501`; missing tools in `bookmark_organizer_pro/mcp_server.py:1499`; https://help.raindrop.io/integrations/mcp
-  Touches: tag-linter and rule-suggestion adapters, MCP registry, read scopes and annotations, pagination, product contracts, tests
-  Acceptance: `audit_tags` returns bounded groups with variant tags, canonical merge target, affected bookmark count, and deterministic reason; `suggest_organization` returns bookmark ID, current category, proposed category, matching rule evidence, and confidence; neither tool mutates data or calls a model; each matches its CLI service on the same fixture; auth metadata marks both read-only.
-  Complexity: M
-
 - [ ] P2: R-169: Give smart collections desktop CRUD, preview, and apply workflows
   Why: The service and CLI support versioned collections, but the desktop only displays a report and tells users to use the CLI.
   Evidence: `bookmark_organizer_pro/app_mixins/tools.py:1206`; `bookmark_organizer_pro/cli.py`; `bookmark_organizer_pro/services/smart_collections.py`

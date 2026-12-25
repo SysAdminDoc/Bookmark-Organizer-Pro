@@ -18,6 +18,14 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   so a recapture between pages gets a clear "start again" answer. The older
   `get_extracted_text` still returns short text whole and points to the paging
   tool once the text passes 20,000 characters.
+- MCP clients can check a library for tag and filing cleanup. `audit_tags` lists
+  tags that look like one tag spelled several ways, says which spelling to keep
+  and why, and counts the bookmarks a merge would change. `suggest_organization`
+  lists bookmarks filed differently from most others on the same site, with the
+  counts behind each suggestion. Both only read, and neither calls an AI model.
+- `lint-tags` now says why each group of tags belongs together. It also shows
+  how many bookmarks a merge would change, and Tag Cleanup Review shows that
+  number too. It used to count bookmarks that already had the right tag.
 - Deletion now has one persistent Trash contract in the desktop app, command
   line, REST API, and MCP server. A deleted bookmark gets its own timestamp and
   disappears from normal views, while its archive state, saved pages, extracted

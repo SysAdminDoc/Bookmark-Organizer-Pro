@@ -365,16 +365,10 @@ class OrganizationRulesDialog(tk.Toplevel):
     def _suggest_rules(self) -> None:
         """Propose rules for hosts this library already files consistently."""
         from tkinter import messagebox
-        from bookmark_organizer_pro.services.rule_suggestions import (
-            existing_rule_domains,
-            shipped_pattern_domains,
-            suggest_domain_category_rules,
-        )
+        from bookmark_organizer_pro.services.rule_suggestions import suggest_library_rules
 
-        suggestions = suggest_domain_category_rules(
-            self.bookmark_manager.get_all_bookmarks(),
-            known_domains=shipped_pattern_domains(),
-            existing_rule_domains=existing_rule_domains(self.service.list_rules()),
+        suggestions = suggest_library_rules(
+            self.bookmark_manager.get_all_bookmarks(), self.service.list_rules(),
         )
         if not suggestions:
             messagebox.showinfo(

@@ -47,7 +47,7 @@ READ_ONLY_TOOLS = {
     "semantic_search", "hybrid_search", "list_tags", "list_categories",
     "get_extracted_text", "get_extracted_text_page", "daily_digest", "list_dead_links",
     "list_flows", "get_flow", "list_snapshots",
-    "list_trash",
+    "list_trash", "audit_tags", "suggest_organization",
     "list_reader_highlights", "list_due_reader_reviews", "export_reader_highlights",
 }
 

@@ -409,8 +409,10 @@ class OrganizationRulesService:
     RULES_FILE = DATA_DIR / "organization_rules.json"
     LEGACY_RULES_FILE = DATA_DIR / "smart_tag_rules.json"
 
-    def __init__(self, bookmark_manager):
+    def __init__(self, bookmark_manager, *, save_migrated: bool = True):
         self.bookmark_manager = bookmark_manager
+        # A read-only caller sees migrated legacy rules without writing them.
+        self._save_migrated = save_migrated
         self.rules: List[OrganizationRule] = []
         self.last_run: Optional[OrganizationRunReport] = None
         self.load_errors: List[str] = []
@@ -440,7 +442,7 @@ class OrganizationRulesService:
 
         migrated = self._migrate_legacy_rules()
         self.rules = migrated
-        if migrated:
+        if migrated and self._save_migrated:
             try:
                 self._save()
             except OSError as exc:

@@ -29,6 +29,8 @@ Tools exposed:
     youtube_transcript(bookmark_id, language, remove, timeout) -> dict
     daily_digest() -> list
     list_dead_links() -> list
+    audit_tags(limit, offset) -> dict                       (tag merges to review)
+    suggest_organization(limit, offset, min_support) -> dict
     list_flows() -> list
     get_flow(flow_id) -> dict
 """
@@ -258,7 +260,7 @@ MCP_READ_ONLY_TOOLS = {
     "semantic_search", "hybrid_search", "list_tags", "list_categories",
     "get_extracted_text", "get_extracted_text_page", "daily_digest", "list_dead_links",
     "list_flows", "get_flow", "list_snapshots",
-    "list_trash",
+    "list_trash", "audit_tags", "suggest_organization",
     "list_reader_highlights", "list_due_reader_reviews", "export_reader_highlights",
     "chat_with_collection", "chat_with_collection_stream", "summarize_bookmark",
 }
@@ -1475,6 +1477,69 @@ def t_delete_bookmark(bookmark_id: int) -> Dict:
     }
 
 
+_MAX_AUDIT_VARIANTS = 50
+
+
+def _page_of(rows: List[Any], limit: int, offset: int, default: int) -> tuple[List[Any], Dict[str, Any]]:
+    """Slice one page and describe where it sits in the full result."""
+    limit = _clamp_limit(limit, default)
+    offset = _clamp_offset(offset)
+    end = offset + limit
+    return rows[offset:end], {
+        "total": len(rows),
+        "offset": offset,
+        "limit": limit,
+        "next_offset": end if end < len(rows) else None,
+    }
+
+
+def t_audit_tags(limit: int = 20, offset: int = 0) -> Dict[str, Any]:
+    from bookmark_organizer_pro.services.tag_linter import TagLinter
+
+    report = TagLinter().lint(_services().bookmark_manager.get_all_bookmarks())
+    groups, page = _page_of(report.suggestions, limit, offset, 20)
+    return {
+        "total_tags": report.total_tags,
+        "total_bookmarks": report.total_bookmarks,
+        **page,
+        "groups": [
+            {
+                "canonical": group.canonical,
+                "variants": [
+                    {"tag": tag, "reason": group.variant_reasons[tag]}
+                    for tag in group.variants[:_MAX_AUDIT_VARIANTS]
+                ],
+                "variant_count": len(group.variants),
+                "reason": group.reason,
+                "bookmark_count": group.bookmark_count,
+                "affected_bookmark_count": group.affected_count,
+            }
+            for group in groups
+        ],
+    }
+
+
+def t_suggest_organization(limit: int = 50, offset: int = 0, min_support: int = 3) -> Dict[str, Any]:
+    from bookmark_organizer_pro.services.organization_rules import OrganizationRulesService
+    from bookmark_organizer_pro.services.rule_suggestions import (
+        bookmarks_to_refile,
+        suggest_library_rules,
+    )
+
+    manager = _services().bookmark_manager
+    bookmarks = manager.get_all_bookmarks()
+    saved_rules = OrganizationRulesService(manager, save_migrated=False).list_rules()
+    rules = suggest_library_rules(
+        bookmarks, saved_rules, min_support=_clamp_limit(min_support, 3),
+    )
+    rows, page = _page_of(bookmarks_to_refile(bookmarks, rules), limit, offset, 50)
+    return {
+        "rule_count": len(rules),
+        **page,
+        "suggestions": [row.to_dict() for row in rows],
+    }
+
+
 def t_list_trash(limit: int = 100) -> Dict:
     s = _services()
     try:
@@ -1871,6 +1936,33 @@ TOOLS = [
              "bookmark_id": {"type": "integer", "description": "The bookmark ID to delete"},
          },
          "required": ["bookmark_id"],
+     }),
+    ("audit_tags", t_audit_tags,
+     "Find tags that look like the same tag spelled differently. Each group has the canonical tag "
+     "to keep, the variants with a reason (casing, separators, spacing, alias or plural), and how "
+     "many bookmarks a merge would change. Changes nothing.",
+     {
+         "type": "object",
+         "properties": {
+             "limit": {"type": "integer", "description": "Maximum groups to return", "default": 20},
+             "offset": {"type": "integer", "description": "next_offset from the previous page", "default": 0},
+         },
+     }),
+    ("suggest_organization", t_suggest_organization,
+     "List bookmarks filed differently from most others on the same site. Each row has the current "
+     "and proposed category, the site rule behind it with its counts, and a confidence from 0 to 1 "
+     "(the share of that site's filed bookmarks that agree). Changes nothing.",
+     {
+         "type": "object",
+         "properties": {
+             "limit": {"type": "integer", "description": "Maximum bookmarks to return", "default": 50},
+             "offset": {"type": "integer", "description": "next_offset from the previous page", "default": 0},
+             "min_support": {
+                 "type": "integer",
+                 "description": "Bookmarks that must already agree before a site is considered",
+                 "default": 3,
+             },
+         },
      }),
     ("list_trash", t_list_trash,
      "List bookmarks in persistent Trash, newest deletion first.",
@@ -2310,6 +2402,15 @@ def _build_fastmcp_server():
     @tool("delete_bookmark", "Move a bookmark to persistent Trash by ID.")
     def delete_bookmark(bookmark_id: int) -> dict:
         return t_delete_bookmark(bookmark_id)
+
+    @tool("audit_tags", "Find near-duplicate tags with a merge target and reason. Changes nothing.")
+    def audit_tags(limit: int = 20, offset: int = 0) -> dict:
+        return t_audit_tags(limit, offset)
+
+    @tool("suggest_organization",
+          "List bookmarks filed differently from most others on the same site. Changes nothing.")
+    def suggest_organization(limit: int = 50, offset: int = 0, min_support: int = 3) -> dict:
+        return t_suggest_organization(limit, offset, min_support)
 
     @tool("list_trash", "List bookmarks in persistent Trash.")
     def list_trash(limit: int = 100) -> dict:

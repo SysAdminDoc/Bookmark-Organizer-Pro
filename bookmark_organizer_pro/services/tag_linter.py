@@ -38,6 +38,15 @@ class TagSuggestion:
     canonical: str
     variants: List[str]
     bookmark_count: int
+    # Bookmarks a merge would rewrite. bookmark_count also covers the ones that
+    # already use the canonical spelling or carry a variant only as an AI tag.
+    affected_count: int = 0
+    variant_reasons: Dict[str, str] = field(default_factory=dict)
+
+    @property
+    def reason(self) -> str:
+        """Why these tags belong together, as a stable comma-separated list."""
+        return ", ".join(dict.fromkeys(self.variant_reasons.get(v, "") for v in self.variants))
 
     def describe(self) -> str:
         v = ", ".join(self.variants)
@@ -60,6 +69,20 @@ def _slug(s: str) -> str:
     return CANONICAL_ALIASES.get(s, s)
 
 
+def _variant_reason(variant: str, canonical: str) -> str:
+    """Name the first normalization step that makes two grouped tags equal."""
+    left, right = variant.strip(), canonical.strip()
+    if left == right:
+        return "spacing"
+    if left.lower() == right.lower():
+        return "casing"
+    if SEPARATORS.sub("-", left.lower()) == SEPARATORS.sub("-", right.lower()):
+        return "separators"
+    if _slug(left) == _slug(right):
+        return "alias"
+    return "plural"
+
+
 def _depluralize(s: str) -> str:
     for suf in PLURAL_SUFFIXES:
         if len(s) > len(suf) + 2 and s.endswith(suf):
@@ -77,6 +100,8 @@ class TagLinter:
         report = LintReport()
         # tag -> set of bookmark IDs
         tag_buckets: Dict[str, Set[int]] = defaultdict(set)
+        # The subset apply() can rewrite: AI tags are counted but never edited.
+        own_tag_buckets: Dict[str, Set[int]] = defaultdict(set)
         # canonical_key -> {raw_tag: count}
         groups: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
         bookmark_count = 0
@@ -90,6 +115,8 @@ class TagLinter:
                 key = _depluralize(slug)
                 groups[key][raw] = groups[key].get(raw, 0) + 1
                 tag_buckets[raw].add(bm.id)
+            for raw in bm.tags:
+                own_tag_buckets[raw].add(bm.id)
 
         report.total_tags = sum(len(v) for v in groups.values())
         report.total_bookmarks = bookmark_count
@@ -116,6 +143,8 @@ class TagLinter:
                 canonical=canonical,
                 variants=others,
                 bookmark_count=len(unique_bookmarks),
+                affected_count=len(set().union(*(own_tag_buckets.get(v, set()) for v in others))),
+                variant_reasons={v: _variant_reason(v, canonical) for v in others},
             ))
             # Drift counters
             if len({v.lower() for v in variants}) < len(variants):
@@ -127,7 +156,7 @@ class TagLinter:
             if any(_slug(v) in CANONICAL_ALIASES for v in variants):
                 report.alias_collisions += 1
 
-        report.suggestions.sort(key=lambda s: s.bookmark_count, reverse=True)
+        report.suggestions.sort(key=lambda s: (-s.bookmark_count, s.canonical))
         return report
 
     def apply(self, bookmarks: Iterable[Bookmark],

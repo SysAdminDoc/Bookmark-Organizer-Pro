@@ -803,17 +803,12 @@ Examples:
         service = OrganizationRulesService(self.bookmark_manager)
         action = ns.action
         if action == "suggest":
-            from bookmark_organizer_pro.services.rule_suggestions import (
-                existing_rule_domains,
-                shipped_pattern_domains,
-                suggest_domain_category_rules,
-            )
+            from bookmark_organizer_pro.services.rule_suggestions import suggest_library_rules
 
-            suggestions = suggest_domain_category_rules(
+            suggestions = suggest_library_rules(
                 self.bookmark_manager.get_all_bookmarks(),
+                service.list_rules(),
                 min_support=max(1, int(getattr(ns, "min_support", 3) or 3)),
-                known_domains=shipped_pattern_domains(),
-                existing_rule_domains=existing_rule_domains(service.list_rules()),
             )
             if ns.as_json:
                 print(json.dumps([s.to_dict() for s in suggestions], indent=2, ensure_ascii=False))
@@ -1591,7 +1586,8 @@ Top Domains:
         report = TagLinter().lint(bms)
         print(f"Tags: {report.total_tags}, Bookmarks: {report.total_bookmarks}")
         for s in report.suggestions[:20]:
-            print(f"  {s.canonical}  <- {', '.join(s.variants)}  ({s.bookmark_count} bms)")
+            print(f"  {s.canonical}  <- {', '.join(s.variants)}  "
+                  f"({s.bookmark_count} bms, {s.affected_count} to change: {s.reason})")
         if apply and report.suggestions:
             n = TagLinter().apply(bms, report.suggestions)
             self.bookmark_manager.save_bookmarks()

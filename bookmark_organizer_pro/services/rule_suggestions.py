@@ -82,6 +82,25 @@ class RuleSuggestion:
         }
 
 
+@dataclass(frozen=True)
+class FilingSuggestion:
+    """One bookmark a proposed rule would refile, with that rule as evidence."""
+
+    bookmark: Bookmark
+    rule: RuleSuggestion
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "bookmark_id": self.bookmark.id,
+            "title": self.bookmark.title,
+            "url": self.bookmark.url,
+            "current_category": self.bookmark.category,
+            "proposed_category": self.rule.category,
+            "confidence": round(self.rule.agreement, 3),
+            "evidence": {"rule": self.rule.name, **self.rule.to_dict()},
+        }
+
+
 def _is_placeholder(category: str) -> bool:
     return str(category or "").strip().lower() in PLACEHOLDER_CATEGORIES
 
@@ -180,6 +199,37 @@ def shipped_pattern_domains() -> List[str]:
                 if value:
                     domains.append(value.removeprefix("www."))
     return domains
+
+
+def suggest_library_rules(
+    bookmarks: Iterable[Bookmark],
+    saved_rules: Iterable[Any],
+    *,
+    min_support: int = DEFAULT_MIN_SUPPORT,
+) -> List[RuleSuggestion]:
+    """Propose rules for hosts that neither the app nor a saved rule covers yet."""
+    return suggest_domain_category_rules(
+        bookmarks,
+        min_support=min_support,
+        known_domains=shipped_pattern_domains(),
+        existing_rule_domains=existing_rule_domains(saved_rules),
+    )
+
+
+def bookmarks_to_refile(
+    bookmarks: Iterable[Bookmark],
+    suggestions: Sequence[RuleSuggestion],
+) -> List[FilingSuggestion]:
+    """List the bookmarks each proposed rule would move, strongest rule first."""
+    order = {rule.domain: index for index, rule in enumerate(suggestions)}
+    found: List[Tuple[int, int, FilingSuggestion]] = []
+    for bookmark in bookmarks:
+        index = order.get(_domain_of(bookmark))
+        if index is None or bookmark.category == suggestions[index].category:
+            continue
+        found.append((index, int(bookmark.id), FilingSuggestion(bookmark, suggestions[index])))
+    found.sort(key=lambda item: item[:2])
+    return [item[2] for item in found]
 
 
 def existing_rule_domains(rules: Iterable[Any]) -> List[str]:

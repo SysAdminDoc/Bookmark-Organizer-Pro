@@ -615,6 +615,107 @@ class TestReaderMCPTools(MCPToolTestBase):
         self.assertIn("error", self.ms.t_record_reader_review("missing", 6))
 
 
+class TestOrganizationAdvice(MCPToolTestBase):
+    """audit_tags and suggest_organization report what the CLI services find."""
+
+    def setUp(self):
+        super().setUp()
+        from bookmark_organizer_pro.models import Bookmark
+
+        rows = [
+            # (id, url, category, tags, ai_tags)
+            (1, "https://intranet.example/a", "Work", ["Python"], []),
+            (2, "https://intranet.example/b", "Work", ["python"], []),
+            (3, "https://intranet.example/c", "Work", ["python"], ["py3"]),
+            (4, "https://www.intranet.example/d", "Imported", ["Machine Learning"], []),
+            (5, "https://intranet.example/e", "Travel", ["machine-learning"], []),
+            (6, "https://intranet.example/f", "Work", ["guides", "guide"], []),
+            (7, "https://elsewhere.example/", "Travel", ["guide"], []),
+        ]
+        self.bookmarks = [
+            Bookmark(id=i, url=url, title=f"Row {i}", category=category, tags=tags, ai_tags=ai_tags)
+            for i, url, category, tags, ai_tags in rows
+        ]
+        # Only the library is present, so reaching for a model or an index fails.
+        self.manager = types.SimpleNamespace(
+            bookmarks={bm.id: bm for bm in self.bookmarks},
+            get_all_bookmarks=lambda: list(self.bookmarks),
+        )
+        self.ms.SERVICES = types.SimpleNamespace(bookmark_manager=self.manager)
+
+    def test_audit_tags_matches_the_tag_linter(self):
+        from bookmark_organizer_pro.services.tag_linter import TagLinter
+
+        before = [bm.to_dict() for bm in self.bookmarks]
+        result = self.ms.t_audit_tags()
+        self.assertEqual([bm.to_dict() for bm in self.bookmarks], before)
+
+        groups = {group["canonical"]: group for group in result["groups"]}
+        self.assertEqual(groups["python"], {
+            "canonical": "python",
+            "variants": [{"tag": "Python", "reason": "casing"}, {"tag": "py3", "reason": "alias"}],
+            "variant_count": 2,
+            "reason": "casing, alias",
+            "bookmark_count": 3,
+            "affected_bookmark_count": 1,
+        })
+        self.assertEqual(groups["machine-learning"]["reason"], "separators")
+        self.assertEqual(groups["guide"]["reason"], "plural")
+
+        report = TagLinter().lint(self.bookmarks)
+        self.assertEqual(
+            [(g["canonical"], [v["tag"] for v in g["variants"]], g["bookmark_count"]) for g in result["groups"]],
+            [(s.canonical, s.variants, s.bookmark_count) for s in report.suggestions],
+        )
+
+        paged, offset = [], 0
+        while offset is not None:
+            page = self.ms.t_audit_tags(limit=1, offset=offset)
+            self.assertEqual((len(page["groups"]), page["total"]), (1, 3))
+            paged += page["groups"]
+            offset = page["next_offset"]
+        self.assertEqual(paged, result["groups"])
+
+    def test_suggest_organization_matches_the_saved_rule_preview(self):
+        from bookmark_organizer_pro.services import mcp_auth
+        from bookmark_organizer_pro.services.organization_rules import OrganizationRulesService
+        from bookmark_organizer_pro.services.rule_suggestions import suggest_library_rules
+
+        rules_dir = Path(tempfile.mkdtemp(prefix="rules_", dir=self._tmp))
+        rules_file = rules_dir / "rules.json"
+        legacy_file = rules_dir / "legacy.json"
+        legacy_file.write_text(json.dumps([
+            {"name": "old", "tag": "old", "conditions": [{"field": "title", "operator": "contains", "value": "x"}]},
+        ]), encoding="utf-8")
+        with patch.multiple(OrganizationRulesService, RULES_FILE=rules_file, LEGACY_RULES_FILE=legacy_file):
+            before = [bm.to_dict() for bm in self.bookmarks]
+            result = self.ms.t_suggest_organization()
+            self.assertEqual([bm.to_dict() for bm in self.bookmarks], before)
+            self.assertFalse(rules_file.exists(), "a read-only tool must not save migrated rules")
+
+            service = OrganizationRulesService(self.manager)
+            rules = suggest_library_rules(self.bookmarks, service.list_rules())
+            for rule in rules:
+                service.add_rule(rule.to_rule_document())
+            preview = service.preview()
+
+        self.assertEqual(
+            [(r["bookmark_id"], r["current_category"], r["proposed_category"]) for r in result["suggestions"]],
+            [(4, "Imported", "Work"), (5, "Travel", "Work")],
+        )
+        self.assertEqual({r["bookmark_id"] for r in result["suggestions"]}, set(preview.before_snapshots))
+        evidence = result["suggestions"][0]["evidence"]
+        self.assertEqual(evidence, {"rule": rules[0].name, **rules[0].to_dict()})
+        self.assertEqual((evidence["domain"], evidence["support"], evidence["total"]), ("intranet.example", 4, 5))
+        self.assertEqual(result["suggestions"][0]["confidence"], 0.8)
+        self.assertEqual(self.ms.t_suggest_organization(min_support=5)["suggestions"], [])
+
+        for name in ("audit_tags", "suggest_organization"):
+            self.assertIn(name, mcp_auth.READ_ONLY_TOOLS)
+            self.assertTrue(self.ms._tool_annotations(name)["readOnlyHint"])
+            self.assertFalse(self.ms._tool_annotations(name)["openWorldHint"])
+
+
 class TestExportZip(MCPToolTestBase):
     def test_not_found(self):
         result = self.ms.t_export_zip(bookmark_id=999999999)

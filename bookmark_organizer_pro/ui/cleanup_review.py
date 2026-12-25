@@ -103,7 +103,7 @@ def build_tag_lint_review_groups(report) -> List[CleanupReviewGroup]:
         else:
             canonical = str(getattr(suggestion, "canonical", "") or "")
             variants = list(getattr(suggestion, "variants", []) or [])
-            bookmark_count = int(getattr(suggestion, "bookmark_count", 0) or 0)
+            bookmark_count = int(getattr(suggestion, "affected_count", 0) or 0)
         variants = [str(tag) for tag in variants if str(tag).strip()]
         if not canonical or not variants:
             continue

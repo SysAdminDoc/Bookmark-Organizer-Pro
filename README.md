@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 69 CLI subcommands, 38 MCP tools, 6 AI providers, 3 extension surfaces, 59 service modules, 45 UI modules, and 53 test files.
+Executable product contract: 69 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 59 service modules, 45 UI modules, and 53 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -39,6 +39,11 @@ Long articles and transcripts come back a page at a time through
 `get_extracted_text_page`. Pages end on paragraph breaks, and a cursor stops
 working if the page was recaptured in the meantime, so a client never resumes
 into text it hasn't seen.
+Two more read-only tools help an assistant tidy up without touching anything.
+`audit_tags` lists tags that are really one tag spelled several ways, and
+`suggest_organization` lists bookmarks filed differently from the rest of their
+site. They report what `lint-tags` and `rules suggest` work from, and they never
+call an AI model.
 Read-only MCP tokens can list and export reader data; review recording, note
 edits, and relinking require read-write scope. Streamable HTTP MCP also validates
 the request Host and requires same-host
