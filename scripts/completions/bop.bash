@@ -52,6 +52,7 @@ _bop_completions() {
         lint-tags
         dups
         urls
+        doctor
         scan
         digest
         flow
@@ -589,6 +590,21 @@ _bop_completions() {
                     https
                 )
                 _bop_complete_array "$cur" "${values[@]}"
+                return 0
+            fi
+            return 0
+            ;;
+        doctor)
+            local -a options=(
+                -h
+                --help
+                --fix
+                --json
+            )
+            case "$prev" in
+            esac
+            if [[ "$cur" == -* ]]; then
+                _bop_complete_array "$cur" "${options[@]}"
                 return 0
             fi
             return 0

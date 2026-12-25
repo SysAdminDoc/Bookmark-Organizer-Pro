@@ -184,5 +184,141 @@ class TestDiagnosticsSupportBundle(unittest.TestCase):
         )
 
 
+def _doctor_library(tmp):
+    """A real library with one missing page copy, two stray files and a stale dead-link record."""
+    from bookmark_organizer_pro.core import CategoryManager
+    from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+    from bookmark_organizer_pro.models.bookmark import Bookmark
+
+    root = Path(tmp)
+    manager = BookmarkManager(
+        CategoryManager(filepath=root / "categories.json"),
+        TagManager(filepath=root / "tags.json"),
+        filepath=root / "master_bookmarks.json",
+    )
+    for folder in ("snapshots", "extracted", "screenshots"):
+        (root / folder).mkdir()
+    kept = root / "extracted" / "2.txt"
+    kept.write_text("kept", encoding="utf-8")
+    (root / "extracted" / "2-en.txt").write_text("owned by bookmark 2", encoding="utf-8")
+    (root / "snapshots" / "77.html").write_text("<p>stray</p>", encoding="utf-8")
+    (root / "screenshots" / "stray.png").write_bytes(b"png")
+    with manager.batch():
+        manager.add_bookmark(Bookmark(
+            id=1, url="https://gone-copy.example/", title="Gone copy",
+            snapshot_path=str(root / "snapshots" / "1.html"),
+        ))
+        manager.add_bookmark(Bookmark(
+            id=2, url="https://kept.example/", title="Kept", extracted_text_path=str(kept),
+        ))
+    (root / "dead_links.json").write_text(json.dumps([
+        {"bookmark_id": 99, "url": "https://deleted.example/", "status": 404},
+        {"bookmark_id": 2, "url": "https://kept.example/", "status": 404},
+    ]), encoding="utf-8")
+    return root, manager
+
+
+class _InlineThread:
+    def __init__(self, target, name=None, daemon=None):
+        self._target = target
+
+    def start(self):
+        self._target()
+
+
+class TestLibraryDoctor(unittest.TestCase):
+
+    def test_cli_reports_fixes_through_a_safepoint_and_exits_on_problems(self):
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import StringIO
+
+        from bookmark_organizer_pro.cli import BookmarkCLI
+        from bookmark_organizer_pro.services import library_doctor as doctor
+        from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root, manager = _doctor_library(tmp)
+            report = doctor.examine_library(manager)
+            self.assertEqual([f.bookmark_id for f in report.by_kind(doctor.MISSING_FILE)], [1])
+            self.assertEqual(
+                sorted(Path(f.path).name for f in report.by_kind(doctor.ORPHAN_FILE)),
+                ["77.html", "stray.png"],
+            )
+            self.assertEqual([f.bookmark_id for f in report.by_kind(doctor.STALE_DEAD_LINK)], [99])
+
+            cli = BookmarkCLI.__new__(BookmarkCLI)
+            cli.bookmark_manager = manager
+            text, fixed_json = StringIO(), StringIO()
+            with redirect_stdout(text), redirect_stderr(StringIO()):
+                self.assertEqual(cli.run(["doctor"]), 1)
+            self.assertIn("Run bop doctor --fix", text.getvalue())
+            with redirect_stdout(fixed_json), redirect_stderr(StringIO()):
+                self.assertEqual(cli.run(["doctor", "--fix", "--json"]), 0)
+
+            payload = json.loads(fixed_json.getvalue())
+            fixed = payload["fixed"]
+            self.assertEqual(payload["problem_count"], 0)
+            self.assertEqual(
+                (fixed["cleared_paths"], fixed["moved_files"], fixed["dropped_dead_links"]), (1, 2, 1),
+            )
+            self.assertTrue(fixed["safepoint"])
+            self.assertEqual(manager.get_bookmark(1).snapshot_path, "")
+            holding = Path(fixed["holding_folder"])
+            self.assertEqual(holding.parent, root / "backups" / "doctor")
+            self.assertTrue((holding / "snapshots" / "77.html").is_file())
+            self.assertTrue((holding / "screenshots" / "stray.png").is_file())
+            copy = DeadLinkScanner(get_bookmarks=list, results_file=holding / "dead_links.json")
+            self.assertEqual(sorted(record.bookmark_id for record in copy.stale_records()), [2, 99])
+            self.assertTrue((root / "extracted" / "2-en.txt").is_file())
+            self.assertTrue(manager.restore_backup(fixed["safepoint"]))
+            self.assertTrue(manager.get_bookmark(1).snapshot_path.endswith("1.html"))
+
+    def test_desktop_fix_clears_paths_as_one_undoable_step_after_a_safepoint(self):
+        from bookmark_organizer_pro.app_mixins.tools import ToolsActionsMixin
+        from bookmark_organizer_pro.services import library_doctor as doctor
+
+        class DoctorHarness(ToolsActionsMixin):
+            def __init__(self, manager):
+                self.bookmark_manager = manager
+                self.statuses, self.toasts, self.reports, self.undoable = [], [], [], []
+
+            def _set_status(self, message):
+                self.statuses.append(message)
+
+            def _show_toast(self, message, style="info"):
+                self.toasts.append((style, message))
+
+            def _post_to_ui(self, callback):
+                callback()
+                return True
+
+            def _run_undoable(self, command, message, refresh=None):
+                command.execute()
+                self.undoable.append(command)
+                return True
+
+            def _show_nonblocking_report(self, title, lines, status, toast=None, actions=None):
+                self.reports.append((title, lines, status, actions or []))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root, manager = _doctor_library(tmp)
+            app = DoctorHarness(manager)
+            with patch("threading.Thread", _InlineThread):
+                app._open_library_doctor()
+                title, lines, status, actions = app.reports[-1]
+                self.assertEqual((title, status), ("Library Doctor", "Library check found 4 problems"))
+                self.assertIn("Saved files no bookmark owns (2). Fix: move it into backups/doctor, where it can be put back", lines)
+                self.assertEqual([label for label, _callback, _style in actions], ["Fix these"])
+                actions[0][1]()
+
+            self.assertTrue(app._last_maintenance_safepoint)
+            self.assertEqual(len(app.undoable), 1)
+            self.assertEqual(manager.get_bookmark(1).snapshot_path, "")
+            self.assertEqual(app.toasts[-1][0], "success")
+            app.undoable[0].undo()
+            self.assertTrue(manager.get_bookmark(1).snapshot_path.endswith("1.html"))
+            self.assertEqual(doctor.examine_library(manager).problem_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

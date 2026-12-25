@@ -594,6 +594,7 @@ class ToolsActionsMixin:
         menu.add_command(label=_("Clean Tracking Parameters"), command=self._clean_urls)
         menu.add_command(label=_("Replace Site Address..."), command=self._replace_address_part)
         menu.add_command(label=_("Move Links to HTTPS..."), command=self._upgrade_links_to_https)
+        menu.add_command(label=_("Library Doctor"), command=self._open_library_doctor)
         menu.add_separator()
         menu.add_command(label=_("Smart Collections"), command=self._show_smart_collections)
         menu.add_command(label=_("Read Later Queue"), command=self._show_read_later_queue)
@@ -1824,6 +1825,94 @@ class ToolsActionsMixin:
             ))
 
         threading.Thread(target=_run, name="https-upgrade-check", daemon=True).start()
+
+    # ── Library doctor ───────────────────────────────────────────────
+
+    def _open_library_doctor(self):
+        """Check the library's files and records off the UI thread, then show the report."""
+        import threading
+
+        from bookmark_organizer_pro.services.library_doctor import examine_library
+
+        self._set_status(_("Checking saved files, dead-link records and backups..."))
+
+        def _run():
+            try:
+                report = examine_library(self.bookmark_manager)
+            except Exception as exc:
+                log.exception("Library doctor failed")
+                failure = format_message("The library check failed: {error}", error=exc)
+                self._post_to_ui(lambda: (self._set_status(failure), self._toast(failure, "error")))
+                return
+            self._post_to_ui(lambda: self._show_library_doctor(report))
+
+        threading.Thread(target=_run, name="library-doctor", daemon=True).start()
+
+    def _show_library_doctor(self, report):
+        status = format_plural(
+            "Library check found {count} problem", "Library check found {count} problems",
+            report.problem_count, count=report.problem_count,
+        )
+        actions = []
+        if report.problem_count:
+            actions.append((_("Fix these"), lambda: self._fix_library_doctor(report), "primary"))
+        self._show_nonblocking_report(_("Library Doctor"), report.lines(), status, actions=actions)
+
+    def _fix_library_doctor(self, report):
+        """Clear missing paths as one undoable step after a safepoint, then move files aside."""
+        import threading
+
+        from bookmark_organizer_pro.services.library_doctor import (
+            fix_files_and_records,
+            missing_file_changes,
+        )
+
+        changes = missing_file_changes(report)
+        if changes:
+            self._begin_maintenance_workflow()
+            if not self._create_maintenance_safepoint("library-doctor"):
+                return
+            cleared = sum(len(fields) for fields in changes.values())
+            message = format_plural(
+                "Cleared {count} missing file path", "Cleared {count} missing file paths",
+                cleared, count=cleared,
+            )
+            if not self._run_undoable(FieldChangesCommand(self.bookmark_manager, changes, label=message), message):
+                return
+
+        def _run():
+            try:
+                result = fix_files_and_records(self.bookmark_manager, report)
+            except Exception as exc:
+                log.exception("Library doctor fix failed")
+                failure = format_message("The library fix failed: {error}", error=exc)
+                self._post_to_ui(lambda: (self._set_status(failure), self._toast(failure, "error")))
+                return
+            for error in result.errors:
+                log.warning("Library doctor fix: %s", error)
+            parts = []
+            if result.moved_files:
+                parts.append(format_plural(
+                    "Moved {count} file into {folder}.", "Moved {count} files into {folder}.",
+                    result.moved_files, count=result.moved_files, folder=result.holding_folder,
+                ))
+            if result.dropped_dead_links:
+                parts.append(format_plural(
+                    "Dropped {count} old dead-link record after copying the file into {folder}.",
+                    "Dropped {count} old dead-link records after copying the file into {folder}.",
+                    result.dropped_dead_links, count=result.dropped_dead_links, folder=result.holding_folder,
+                ))
+            if result.errors:
+                parts.append(format_plural(
+                    "Couldn't fix {count} item. The log has the details.",
+                    "Couldn't fix {count} items. The log has the details.",
+                    len(result.errors), count=len(result.errors),
+                ))
+            summary = " ".join(parts) or _("Library Doctor fix finished.")
+            style = "error" if result.errors else "success"
+            self._post_to_ui(lambda: (self._set_status(summary), self._toast(summary, style)))
+
+        threading.Thread(target=_run, name="library-doctor-fix", daemon=True).start()
 
     def _show_analytics(self):
         """Show full analytics"""

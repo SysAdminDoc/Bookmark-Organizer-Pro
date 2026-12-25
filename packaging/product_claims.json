@@ -1,9 +1,9 @@
 {
-  "cli_subcommands": 71,
+  "cli_subcommands": 72,
   "mcp_tools": 40,
   "ai_providers": 6,
   "extension_surfaces": 3,
-  "service_modules": 59,
+  "service_modules": 60,
   "ui_modules": 51,
   "test_files": 58
 }

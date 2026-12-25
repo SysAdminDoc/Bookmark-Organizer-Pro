@@ -32,6 +32,7 @@ _bop() {
         'lint-tags:Detect tag duplicates / casing drift'
         'dups:Layered duplicate detector'
         'urls:Repair bookmark addresses in bulk, previewed first'
+        'doctor:Check saved files, dead-link records, the search index and backups'
         'scan:Dead-link scan'
         'digest:On-this-day + rediscover + read-later view'
         'flow:Manage research-trail flows'
@@ -344,6 +345,14 @@ _bop() {
                 '--help[show this help message and exit]' \
                 '--prefix[Match the start of the address instead of the host]' \
                 '--apply[Save the changes (a preview is the default)]' \
+                '--json[Machine-readable output]'
+            return
+            ;;
+        doctor)
+            _arguments -s \
+                '-h[show this help message and exit]' \
+                '--help[show this help message and exit]' \
+                '--fix[Fix what it finds: a safepoint first, and moved files go to backups/doctor]' \
                 '--json[Machine-readable output]'
             return
             ;;

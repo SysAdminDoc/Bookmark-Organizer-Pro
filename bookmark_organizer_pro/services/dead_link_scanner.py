@@ -973,6 +973,28 @@ class DeadLinkScanner:
                 change_bookmark(record, bookmark)
         return len(changed)
 
+    def stale_records(self) -> List[DeadLinkRecord]:
+        """Saved records whose bookmark is gone or now points at another address."""
+        live = {bookmark.id: bookmark.url for bookmark in self.get_bookmarks()}
+        return [record for record in self._load_records() if live.get(record.bookmark_id) != record.url]
+
+    def drop_stale(self) -> int:
+        """Forget the records :meth:`stale_records` lists and return how many went."""
+        if not self.results_file.exists():
+            return 0
+        live = {bookmark.id: bookmark.url for bookmark in self.get_bookmarks()}
+        dropped = 0
+
+        def prune(document):
+            nonlocal dropped
+            records = _records_from(document)
+            kept = [record for record in records if live.get(record.bookmark_id) == record.url]
+            dropped = len(records) - len(kept)
+            return [record.to_dict() for record in kept]
+
+        self._store.update(prune)
+        return dropped
+
     def clear(self):
         try:
             if self.results_file.exists():

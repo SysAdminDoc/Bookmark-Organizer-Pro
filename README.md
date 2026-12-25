@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 71 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 59 service modules, 51 UI modules, and 58 test files.
+Executable product contract: 72 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 51 UI modules, and 58 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -271,6 +271,10 @@ python -m bookmark_organizer_pro.cli urls replace old.example.com new.example.co
 python -m bookmark_organizer_pro.cli urls replace https://example.com/blog/ https://blog.example.com/ --prefix --apply
 python -m bookmark_organizer_pro.cli urls https --apply
 python -m bookmark_organizer_pro.cli dups --final-address
+
+# Check saved files, dead-link records, the search index and backups (exits 1 on a problem)
+python -m bookmark_organizer_pro.cli doctor
+python -m bookmark_organizer_pro.cli doctor --fix
 
 # Extract site-specific structured fields from supported pages
 python -m bookmark_organizer_pro.cli ingest --templates extraction_templates.json 12345
@@ -1118,6 +1122,14 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
 
 ### Diagnostics and Support Bundle
 
+- **Tools > Library Doctor** (or `bop doctor`) looks for bookmarks pointing at
+  page copies, screenshots, extracted text or transcripts that are gone, saved
+  files no bookmark owns, and dead-link records for bookmarks that were deleted
+  or moved. It also shows the search index's state and how much room each
+  backup folder takes. Fix these clears missing paths after a safepoint (Undo
+  works too), moves stray files into `backups/doctor`, and copies the dead-link
+  file there before dropping old records. `bop doctor` exits 1 while a problem
+  remains, so a script can check it.
 - **Help > About > Open Logs** opens the log directory.
 - **Copy Diagnostics** copies allowlisted app/version/platform/dependency status and
   content-free log event fingerprints.

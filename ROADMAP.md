@@ -113,13 +113,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: A bookmark can carry a remind-on date set from the detail panel, the CLI and MCP. Due items appear on the dashboard, in the digest and in a `remind:due` search. Nothing depends on a background service or a network call. The field survives JSON, SQLite and native export round trips.
   Complexity: M
 
-- [ ] P2: R-255: Add a library doctor
-  Why: Missing files, orphaned page copies and a stale index are found today only when something else breaks.
-  Evidence: No command or screen checks artifact paths against the files on disk. Purge can leave rows whose files are gone (`bookmark_organizer_pro/managers/bookmarks.py:1332-1350`), and JSON import can carry foreign paths (`:785`).
-  Touches: a new service beside `services/job_ledger.py`, `cli.py`, Diagnostics, `tests/test_diagnostics.py`
-  Acceptance: `bop doctor` and a desktop screen report missing and orphaned page copies, extracted text and transcripts, stale dead-link records, vector index state and backup sizes. Each finding has a fix that goes through Trash or a safepoint. The command exits non-zero when it finds a problem. Pairs with R-166.
-  Complexity: M
-
 - [ ] P2: R-256: Take trafilatura 2.4 with the fixtures re-read
   Why: The newest extractor changes what counts as boilerplate, and the range is capped below it until the product's own handling catches up.
   Evidence: On 2026-12-25 a Python 3.14 environment installed without the lock resolved trafilatura 2.4.0 and `tests/test_extraction_fixtures.py` failed its news case because a "Sponsored" line was kept. The lock pins 2.2.0. Version 2.4.0 needs urllib3 2.8 or newer.

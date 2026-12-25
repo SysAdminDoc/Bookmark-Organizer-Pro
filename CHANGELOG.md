@@ -74,6 +74,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Tools > Library Doctor and `bop doctor` check the library against its files.
+  They list bookmarks whose saved page, screenshot, text or transcript is gone,
+  saved files no bookmark owns and dead-link records for bookmarks that were
+  deleted or moved, along with the search index's state and backup sizes. The
+  fix clears missing paths after a safepoint, and it moves stray files and a
+  copy of the dead-link file into `backups/doctor` instead of deleting them.
+  `bop doctor` exits 1 while anything is left to fix.
 - When a site moves, Tools > Replace Site Address swaps its host name, or the
   start of its addresses, in every bookmark at once. Tools > Move Links to
   HTTPS tries the https form of each plain http link and offers the ones that

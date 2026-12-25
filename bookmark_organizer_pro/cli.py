@@ -281,6 +281,12 @@ class BookmarkCLI:
         p.add_argument("--json", action="store_true", dest="as_json", help="Machine-readable output")
         p.set_defaults(func=self._cmd_urls)
 
+        p = sub.add_parser("doctor", help="Check saved files, dead-link records, the search index and backups")
+        p.add_argument("--fix", action="store_true",
+                       help="Fix what it finds: a safepoint first, and moved files go to backups/doctor")
+        p.add_argument("--json", action="store_true", dest="as_json", help="Machine-readable output")
+        p.set_defaults(func=self._cmd_doctor)
+
         p = sub.add_parser("scan", help="Dead-link scan")
         p.add_argument("--hours", type=int, default=0, help="Only scan unchecked for N hours")
         p.add_argument("--list", action="store_true", help="List saved results without checking anything")
@@ -699,6 +705,7 @@ v6.0.0 commands:
   ask <question>                One-shot RAG question against your collection
   lint-tags [--apply]           Detect tag duplicates / casing drift; --apply merges
   dups                          Layered duplicate detector (URL + SimHash + embedding)
+  doctor [--fix] [--json]       Check saved files, dead-link records, index and backups
   scan [--hours N]              Dead-link scan (default: full library)
   scan --list [--all]           Show saved dead-link results and their review state
   digest                        On-this-day + rediscover + read-later view
@@ -1900,6 +1907,38 @@ Top Domains:
                 len(changes), count=len(changes),
             ))
         return 0
+
+    def _cmd_doctor(self, ns: argparse.Namespace):
+        """Report library problems, fix them on request, and exit 1 while any remain."""
+        from bookmark_organizer_pro.services.library_doctor import examine_library, fix_library
+
+        report = examine_library(self.bookmark_manager)
+        fixed = None
+        if ns.fix and report.problem_count:
+            fixed = fix_library(self.bookmark_manager, report)
+            report = examine_library(self.bookmark_manager)
+        if ns.as_json:
+            payload = report.to_dict()
+            if fixed is not None:
+                payload["fixed"] = fixed.to_dict()
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+            return 1 if report.problem_count else 0
+        if fixed is not None:
+            print(
+                f"Fixed. Missing paths cleared: {fixed.cleared_paths}, files moved: {fixed.moved_files}, "
+                f"dead-link records dropped: {fixed.dropped_dead_links}."
+            )
+            if fixed.safepoint:
+                print(f"  restore safepoint {fixed.safepoint}")
+            if fixed.holding_folder:
+                print(f"  moved and copied files are in {fixed.holding_folder}")
+            for error in fixed.errors:
+                self._error(f"Doctor fix failed: {error}")
+        for line in report.lines():
+            print(line)
+        if report.problem_count and not ns.fix:
+            print("Run bop doctor --fix to fix these.")
+        return 1 if report.problem_count else 0
 
     def _cmd_scan(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
