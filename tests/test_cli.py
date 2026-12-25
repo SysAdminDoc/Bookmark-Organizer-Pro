@@ -6,7 +6,7 @@ import sys
 import tempfile
 import shutil
 import unittest
-from io import StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 from pathlib import Path
 from unittest.mock import patch
 
@@ -182,6 +182,18 @@ class TestCLIAdd(CLITestBase):
         out = self._run(["add", "https://test-cli-add.example.com", "CLI Test"])
         self.assertTrue(out, "Expected output when adding a bookmark")
         self.assertIn("Added", out)
+
+
+    def test_redirected_output_is_utf8(self):
+        from bookmark_organizer_pro import cli
+
+        raw = BytesIO()
+        piped = TextIOWrapper(raw, encoding="cp1252")
+        with patch.dict(os.environ), patch.object(sys, "stdout", piped):
+            os.environ.pop("PYTHONIOENCODING", None)
+            self.assertEqual(cli.main(["add", "https://piped.example/", "Caf\u00e9"]), 0)
+            piped.flush()
+        self.assertIn("\u2713", raw.getvalue().decode("utf-8"))
 
 
 class TestCLICategories(CLITestBase):

@@ -56,6 +56,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Sending command line output to a file or another program no longer ends in a
+  "charmap codec" error on Windows. `add` saved the bookmark and then failed on
+  the check mark it prints. Redirected output is UTF-8 now.
 - Tag cleanup now pairs plurals like `libraries` and `library`, or `boxes` and
   `box`. It only ever dropped the final "s", so it missed them.
 - A bookmark titled `CON`, `NUL`, `LPT1` or any other Windows device name no

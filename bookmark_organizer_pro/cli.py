@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import os
 import sys
 from typing import List
 
@@ -3083,6 +3084,20 @@ Top Domains:
         return 0
 
 
+def _use_utf8_when_redirected() -> None:
+    """Write UTF-8 to pipes and files, where Windows would pick a legacy code page.
+
+    Without this, ``bop add ... > log.txt`` saved the bookmark and then failed on
+    the check mark. PYTHONIOENCODING still wins for anyone who sets it.
+    """
+    if os.environ.get("PYTHONIOENCODING"):
+        return
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None and not stream.isatty():
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv=None) -> int:
     """Console-script and module entry point. Returns the command's exit code.
 
@@ -3092,6 +3107,7 @@ def main(argv=None) -> int:
     """
     from bootstrap_dependencies import preflight_or_exit
 
+    _use_utf8_when_redirected()
     preflight_or_exit()
     args = sys.argv[1:] if argv is None else list(argv)
     return BookmarkCLI().run(args) or 0
