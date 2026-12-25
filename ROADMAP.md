@@ -191,13 +191,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: A Settings switch, "Accept saves from the browser", runs the API inside the desktop process on the shared manager. With it on, an extension save appears in the open window with no terminal. A status line shows running, stopped or port in use. The switch is off by default and its state persists.
   Complexity: M
 
-- [ ] P1: R-223: Bind the API port exclusively on Windows
-  Why: Another local process can bind the same loopback port and receive the extension's bearer token.
-  Evidence: `_BoundedThreadingHTTPServer` at `bookmark_organizer_pro/services/api.py:302` inherits `allow_reuse_address` from the standard library. A probe on Python 3.12 and 3.13 bound a second socket to the live port.
-  Touches: `services/api.py`, `tests/test_hardening.py`
-  Acceptance: A second bind to the live port fails. A busy port at startup is reported in plain words with the port number.
-  Complexity: S
-
 - [ ] P1: R-224: Report every extension save outcome
   Why: A right-click save can fail with no sign at all, a queued save silently loses its page copy, and a duplicate discards the notes and tags the user just typed under a success message.
   Evidence: `browser-extension/background.js:108`, `:111` and `:132` return `not_configured`, `unsupported_url` or `failed`, and the click handler only refreshes the queue badge (`:158-163`). "Save link" stores the tab's title for the linked URL (`:149-150`). `normalizePendingSave` (`shared.js:694`) omits `browser_snapshot`. A failed page capture is reported as an API failure (`popup.js:156`, `sidepanel.js:417`). On 409 the typed notes, tags and read-later flag are dropped (`popup.js:186`, `sidepanel.js:448`).

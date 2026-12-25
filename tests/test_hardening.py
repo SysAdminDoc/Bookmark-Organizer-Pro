@@ -637,6 +637,49 @@ class TestPrivateCredentialPersistence(unittest.TestCase):
             self.assertEqual(list(path.parent.glob(f".{path.name}.*.tmp")), [])
 
 
+class TestLocalApiPort(unittest.TestCase):
+    def test_live_port_cannot_be_shared_and_is_free_again_after_a_stop(self):
+        import socket
+        import urllib.request
+
+        from bookmark_organizer_pro.services.api import APIPortBusyError, BookmarkAPI
+        from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager
+
+        with tempfile.TemporaryDirectory(prefix="bop_api_port_") as tmp:
+            def make_api(port):
+                return BookmarkAPI(
+                    mock.Mock(), port=port,
+                    extension_origins_file=Path(tmp) / "origins.json",
+                    credential_manager=MCPTokenManager(Path(tmp) / "credentials.json"),
+                    bootstrap_legacy_token=False,
+                )
+
+            first = make_api(0)
+            first.start()
+            port = first.port
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as reply:
+                    self.assertEqual(reply.status, 200)
+
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as intruder:
+                    if os.name == "nt":
+                        intruder.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                    with self.assertRaises(OSError):
+                        intruder.bind(("127.0.0.1", port))
+
+                second = make_api(port)
+                with self.assertRaisesRegex(APIPortBusyError, f"Port {port} is busy"):
+                    second.start()
+                second.stop()
+            finally:
+                first.stop()
+
+            again = make_api(port)
+            again.start()
+            again.stop()
+            self.assertEqual(again.port, port)
+
+
 class TestCliExitCodes(unittest.TestCase):
     def test_version_and_unknown_command_codes(self):
         from bookmark_organizer_pro.cli import main

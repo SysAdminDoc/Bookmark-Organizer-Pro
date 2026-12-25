@@ -2707,7 +2707,7 @@ Top Domains:
             return self._usage_error(
                 "usage: mcp-http-server [--host HOST] [--port N] [--path /mcp]"
             )
-        serve_http(host=host, port=port, path=path)
+        return serve_http(host=host, port=port, path=path)
 
     def _cmd_sqlite_migrate(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.core import migrate_json_to_sqlite
@@ -2930,7 +2930,7 @@ Top Domains:
         return 0
 
     def _cmd_api_server(self, ns: argparse.Namespace):
-        from bookmark_organizer_pro.services.api import BookmarkAPI
+        from bookmark_organizer_pro.services.api import APIPortBusyError, BookmarkAPI
         port = ns.port
         if port < 1 or port > 65535:
             return self._usage_error("usage: api-server [--port N]")
@@ -2943,6 +2943,8 @@ Top Domains:
             while True:
                 import time
                 time.sleep(3600)
+        except APIPortBusyError as exc:
+            return self._failure(f"{exc} Choose another one with --port.")
         except KeyboardInterrupt:
             print("\nStopping local API.")
             return 130

@@ -216,6 +216,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   without a word. If another program changed the library first, the reply says to
   try again and how long to wait. The API also stops sending a header that
   named sandboxed web frames as allowed readers.
+- On Windows, no other program can listen on the local API's port while it's
+  running. One could before, and it would've received the token your browser
+  extension sends. If the port is already taken when you start `bop api-server`,
+  you get a plain message with the port number. `bop mcp-http-server` now exits
+  with an error code when it can't start.
 - Someone guessing at the local API's credential is now slowed down, then refused
   with a wait time. Each client is counted on its own, so a broken script can't
   lock the browser extension out.

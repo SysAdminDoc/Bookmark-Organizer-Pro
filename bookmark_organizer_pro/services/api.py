@@ -8,9 +8,11 @@ Token is auto-generated on first start and stored in the data directory.
 from __future__ import annotations
 
 import contextlib
+import errno
 import functools
 import json
 import math
+import os
 import re
 import secrets
 import socket
@@ -305,12 +307,20 @@ def revoke_local_credential(manager: MCPTokenManager, identifier: str) -> bool:
     return changed
 
 
+class APIPortBusyError(OSError):
+    """The local API's port cannot be opened because something else holds it."""
+
+
 class _BoundedThreadingHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
     """Thread-per-request HTTP server with a hard admission ceiling."""
 
     daemon_threads = True
     block_on_close = False
     request_queue_size = 32
+    # On Windows, address reuse lets a second program bind a port that is
+    # already serving and receive the tokens meant for it. Elsewhere it only
+    # skips the wait after a restart.
+    allow_reuse_address = os.name != "nt"
 
     def __init__(self, server_address, handler_class, *, max_workers: int):
         self.max_workers = max(1, int(max_workers))
@@ -318,6 +328,12 @@ class _BoundedThreadingHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
         self._worker_lock = threading.Lock()
         self._active_workers: set[int] = set()
         super().__init__(server_address, handler_class)
+
+    def server_bind(self) -> None:
+        if os.name == "nt":
+            # Without this a program that asks for reuse can still share the port.
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     def process_request(self, request, client_address):
         if not self._worker_slots.acquire(blocking=False):
@@ -1545,11 +1561,19 @@ class BookmarkAPI:
             def log_message(self, format, *args):
                 pass  # Suppress logging
         
-        self._server = _BoundedThreadingHTTPServer(
-            ('127.0.0.1', self.port),
-            APIHandler,
-            max_workers=self.max_workers,
-        )
+        try:
+            self._server = _BoundedThreadingHTTPServer(
+                ('127.0.0.1', self.port),
+                APIHandler,
+                max_workers=self.max_workers,
+            )
+        except OSError as exc:
+            if exc.errno not in (errno.EADDRINUSE, errno.EACCES):
+                raise
+            raise APIPortBusyError(
+                f"Port {self.port} is busy: another program is using it, "
+                "or the system has reserved it."
+            ) from exc
         self.port = self._server.server_address[1]
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()

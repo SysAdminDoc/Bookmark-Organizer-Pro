@@ -355,6 +355,9 @@ bop api-server --port 8765
 Get-Content "$env:USERPROFILE\.bookmark_organizer\api_token.txt"
 ```
 
+If another program already has that port, the command tells you and stops. Pick a
+different one with `--port` and enter the same number in the extension's Options.
+
 Load `build/browser-extension/chromium` in Chrome/Edge or temporarily load the
 `build/browser-extension/firefox` manifest in Firefox 140 or newer (Firefox for
 Android needs 142, which is where the Gecko data collection disclosure the
