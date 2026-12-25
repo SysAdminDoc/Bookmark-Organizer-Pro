@@ -228,13 +228,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: For a dead link the user can pull readable text from the archived copy on request, stored and labeled as coming from the Wayback Machine. A row action submits a page for archiving and reports the result. Both are user-started and both appear in the README network inventory.
   Complexity: M
 
-- [ ] P2: R-251: Stop imports from dropping or damaging links
-  Why: Long URLs are refused, text imports keep trailing brackets on the address, and one hostile row should never spoil the rest.
-  Evidence: `bookmark_organizer_pro/utils/validators.py:21` refuses any URL over 2,048 characters on every path, the limit https://github.com/linkwarden/linkwarden/issues/1942 reports as a bug. `importers.py:933` strips only `.,;:!?` from text imports. Chrome profile dates and HTML import dates are read in different zones (`importers.py:510-513` against `:141`, Likely). https://github.com/jarun/buku/issues/930 shows one rejected row leaking its tags onto every other bookmark.
-  Touches: `utils/validators.py`, `importers.py`, `services/import_sessions.py`, `tests/test_import_sessions.py`
-  Acceptance: A 3,000-character URL imports whole. Trailing unbalanced punctuation is trimmed while balanced parentheses inside a URL stay. Dates from every importer are stored in one zone. One hostile fixture (empty HREF, missing date, far-future date, apostrophe, long URL, hash route) asserts an outcome per row.
-  Complexity: S
-
 - [ ] P2: R-252: Let the user choose what an import does
   Why: Every source can only skip duplicates, so tags, notes and folders in the incoming file are thrown away for anything already saved.
   Evidence: The duplicate branch at `bookmark_organizer_pro/services/import_sessions.py:202` only skips. Raindrop's 7.0 beta adds import choices (https://blog.raindrop.io/v7/), and Zotero's merge keeps "all of the collections and tags of the merged items" (https://www.zotero.org/support/duplicate_detection).

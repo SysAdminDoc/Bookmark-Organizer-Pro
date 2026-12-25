@@ -331,6 +331,14 @@ class ImportSessionManager:
         bookmarks = self._parse(importer, paths)
         if not bookmarks:
             raise ValueError("Import source contains 0 valid bookmarks; no changes were made")
+        from bookmark_organizer_pro.importers import normalize_import_dates
+
+        # Each format writes dates its own way (UTC text, epoch numbers, local
+        # time). The library holds one zone, so they are settled here, once,
+        # for every source.
+        imported_at = datetime.now()
+        for bookmark in bookmarks:
+            normalize_import_dates(bookmark, now=imported_at)
         stats = getattr(importer, "stats", None)
         losses = max(0, int(getattr(stats, "skipped", 0) or 0))
         raw_causes = getattr(stats, "causes", {}) or {}

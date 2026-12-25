@@ -205,6 +205,16 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   your change is applied once more on top of what it saved. If that loses too,
   a notice names the bookmark whose change wasn't saved, instead of the
   generic "something went wrong" crash message.
+- Addresses longer than 2,048 characters are accepted now, from imports, the
+  extension, the local API and the Add dialog alike. Map routes and signed share
+  links run that long, and they used to be refused. A plain text import no longer
+  keeps a closing bracket or quote from the sentence around a link, while a
+  Wikipedia address like `Python_(language)` keeps its own brackets. Dates are
+  stored in your local time whatever the source wrote. Chrome dates used to land
+  in UTC, hours off from the same bookmark imported as HTML, and a date years in
+  the future is replaced with the import time. A link in an HTML export with an
+  empty or non-web address is counted in the import report with its reason
+  instead of vanishing.
 - A bookmark whose address redirects used to get "301 Moved Permanently" as its
   title. Page titles now come from the page the redirects lead to, and an error
   page gives no title at all. Refreshing metadata from the processing timeline

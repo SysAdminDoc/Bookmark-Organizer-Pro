@@ -8,6 +8,12 @@ from urllib.parse import urlparse
 
 from ..constants import IS_WINDOWS
 
+#: Longest address accepted anywhere. 2,048 was an old Internet Explorer limit
+#: and refused real links (map routes, search results, signed share links);
+#: current browsers open addresses far longer than this. The cap only stops a
+#: pasted document from being stored as a URL.
+MAX_URL_LENGTH = 65_536
+
 
 def validate_url(url: str) -> Tuple[bool, str]:
     """Validate a URL and return (is_valid, error_message)."""
@@ -18,8 +24,8 @@ def validate_url(url: str) -> Tuple[bool, str]:
     if not url:
         return False, "URL cannot be empty"
 
-    if len(url) > 2048:
-        return False, "URL exceeds maximum length (2048 characters)"
+    if len(url) > MAX_URL_LENGTH:
+        return False, f"URL exceeds maximum length ({MAX_URL_LENGTH:,} characters)"
 
     if any(ch.isspace() or ord(ch) < 32 for ch in url):
         return False, "URL cannot contain whitespace or control characters"

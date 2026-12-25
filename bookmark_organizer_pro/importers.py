@@ -174,6 +174,101 @@ def netscape_timestamp(value) -> str:
     ))
 
 
+#: Seconds from Chrome's epoch (1601-01-01 UTC) to the Unix epoch.
+_CHROME_EPOCH_OFFSET_SECONDS = 11_644_473_600
+
+#: How far past the clock a source date may sit before it is read as damage (a
+#: millisecond count stored as seconds, a placeholder year) rather than a date.
+_FUTURE_DATE_SLACK = timedelta(days=1)
+
+
+def local_import_date(value, *, now: datetime = None) -> str:
+    """A source date in the one form the library stores: naive local ISO time.
+
+    The app stamps its own rows with local time, so a date read as UTC (a
+    trailing Z, an offset, Chrome's 1601 epoch) sorts hours away from a row
+    saved at the same moment. Epoch numbers in seconds, milliseconds or
+    microseconds, ISO text with or without an offset and RFC 2822 text all
+    arrive here. Anything that is not a date, or lies in the future, gives "".
+    """
+    if value is None or isinstance(value, bool):
+        return ""
+    text = str(value).strip()
+    if not text:
+        return ""
+    moment = None
+    if re.fullmatch(r"-?\d{1,19}(?:\.\d+)?", text):
+        number = float(text)
+        if abs(number) >= 1e14:
+            number /= 1_000_000
+        elif abs(number) >= 1e11:
+            number /= 1_000
+        try:
+            moment = datetime.fromisoformat(_netscape_created_at(int(number)))
+        except (OverflowError, ValueError):
+            return ""
+    else:
+        try:
+            moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            from email.utils import parsedate_to_datetime
+
+            try:
+                moment = parsedate_to_datetime(text)
+            except (TypeError, ValueError, IndexError):
+                return ""
+        if moment.tzinfo is not None:
+            epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+            try:
+                moment = datetime.fromisoformat(
+                    _netscape_created_at(int((moment - epoch).total_seconds()))
+                )
+            except (OverflowError, ValueError):
+                return ""
+    if moment > (now or datetime.now()) + _FUTURE_DATE_SLACK:
+        return ""
+    return moment.isoformat()
+
+
+def normalize_import_dates(bookmark, *, now: datetime = None) -> None:
+    """Put every date an importer set on ``bookmark`` into local time.
+
+    A missing, unreadable or future creation date becomes the import time, so a
+    damaged stamp can't pin a row to the top of a date sort forever.
+    """
+    now = now or datetime.now()
+    bookmark.created_at = local_import_date(bookmark.created_at, now=now) or now.isoformat()
+    bookmark.modified_at = local_import_date(bookmark.modified_at, now=now) or bookmark.created_at
+    if str(getattr(bookmark, "add_date", "") or "").strip():
+        bookmark.add_date = local_import_date(bookmark.add_date, now=now)
+
+
+#: Sentence punctuation that ends a URL written in prose but is never the last
+#: character of the address itself.
+_URL_TAIL_PUNCTUATION = ".,;:!?'\"*"
+_URL_CLOSERS = {")": "(", "]": "[", "}": "{", ">": "<"}
+
+
+def trim_url_tail(url: str) -> str:
+    """Drop what a sentence put after a URL: punctuation and unpaired brackets.
+
+    "(see https://example.com/a_(b))." keeps the "(b)" that belongs to the
+    address and loses the closing bracket and full stop that belong to the
+    sentence.
+    """
+    value = str(url or "").strip()
+    while value:
+        last = value[-1]
+        opener = _URL_CLOSERS.get(last)
+        if last in _URL_TAIL_PUNCTUATION or (
+            opener and value.count(last) > value.count(opener)
+        ):
+            value = value[:-1]
+            continue
+        break
+    return value
+
+
 #: Opens the comment this app writes near the top of its own HTML exports.
 NATIVE_EXPORT_MARKER = "<!-- Exported by Bookmark Organizer Pro"
 
@@ -568,13 +663,15 @@ class BrowserProfileImporter:
                         title=node.get("name", ""),
                         category=path or "Imported"
                     )
-                    date_added = node.get("date_added", "0")
                     try:
-                        # Chrome stores timestamps as microseconds since 1601-01-01.
-                        # Use timedelta to avoid negative Unix timestamps (OSError on Windows).
-                        chrome_epoch = datetime(1601, 1, 1)
-                        bm.created_at = (chrome_epoch + timedelta(microseconds=int(date_added))).isoformat()
-                    except Exception:
+                        # Chrome counts UTC microseconds from 1601-01-01. The
+                        # library keeps local time, like every other importer.
+                        microseconds = int(node.get("date_added") or 0)
+                        if microseconds > 0:
+                            bm.created_at = _netscape_created_at(
+                                microseconds // 1_000_000 - _CHROME_EPOCH_OFFSET_SECONDS
+                            )
+                    except (TypeError, ValueError, OverflowError):
                         pass
                     bookmarks.append(bm)
                 elif node.get("type") == "folder":
@@ -1000,7 +1097,7 @@ class TextURLImporter:
             urls = TextURLImporter.URL_PATTERN.findall(content)
 
             for url in urls:
-                url = url.strip().rstrip('.,;:!?')
+                url = trim_url_tail(url)
                 if _is_supported_web_url(url):
                     bm = Bookmark(
                         id=None,
@@ -1312,6 +1409,10 @@ class NetscapeBookmarkImporter:
 
                     bookmarks.append(bm)
                     previous, previous_end = bm, token.end()
+                elif stats is not None:
+                    # A link the library can't hold is still a record the file
+                    # had, so it is counted and named rather than vanishing.
+                    stats.record("link has no address" if not url.strip() else "link address was not http(s)")
 
             if folders and stats is not None:
                 stats.library_extras.append({"categories": folders})

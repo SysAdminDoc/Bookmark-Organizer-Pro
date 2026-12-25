@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 import contextlib
 import json
 import threading
@@ -439,7 +440,8 @@ def _write_chromium_profile(profile_dir, url):
                         "type": "url",
                         "name": "Saved page",
                         "url": url,
-                        # Microseconds since 1601-01-01, which is 2024-01-17T21:20:00.
+                        # Microseconds since 1601-01-01, which is 2024-01-17T21:20:00 UTC
+                        # (Unix 1705526400).
                         "date_added": "13350000000000000",
                     }],
                 }],
@@ -496,7 +498,7 @@ def test_vivaldi_opera_and_zen_profiles_import_like_their_engines(tmp_path):
         assert [(b.url, b.category) for b in second] == [
             ("https://vivaldi.example/two", "Bookmarks bar/Reading")
         ]
-        assert second[0].created_at.startswith("2024-01-17T21:20:00")
+        assert second[0].created_at == datetime.fromtimestamp(1705526400).isoformat()
         assert [b.url for b in importer.import_from_chrome(opera)] == ["https://opera.example/legacy"]
 
         zen_marks = BrowserProfileSessionImporter("zen").from_path(str(zen_profile / "places.sqlite"))
@@ -721,3 +723,95 @@ def test_a_whole_export_reports_no_damage(tmp_path):
     assert report.malformed_source == ""
     assert report.status == "completed"
     assert report.found == 2 and report.added == 2 and report.balances
+
+
+def test_every_row_of_a_hostile_export_gets_an_outcome(tmp_path):
+    from bookmark_organizer_pro.utils import validate_url
+
+    long_url = "https://long.example/search?q=" + "a" * 3000
+    source = tmp_path / "hostile.html"
+    source.write_text(
+        "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n<DT><H3>Hostile</H3>\n<DL><p>\n"
+        '<DT><A HREF="" TAGS="rejected-row">Empty address</A>\n'
+        '<DT><A HREF="https://nodate.example/page">No date</A>\n'
+        '<DT><A HREF="https://future.example/page" ADD_DATE="99999999999">Far future</A>\n'
+        "<DT><A HREF=\"https://quote.example/it's-here\" ADD_DATE=\"1700000000\">Bob's page</A>\n"
+        f'<DT><A HREF="{long_url}" ADD_DATE="1700000000">Long</A>\n'
+        '<DT><A HREF="https://app.example/#/inbox/42" ADD_DATE="1700000000">Inbox route</A>\n'
+        "</DL><p>\n</DL><p>\n",
+        encoding="utf-8",
+    )
+    manager = _real_manager(tmp_path)
+    sessions = ImportSessionManager(tmp_path / "sessions.json")
+    started = datetime.now()
+
+    report = sessions.run(manager, GenericFileSessionImporter(), source, source="generic-files")
+
+    assert (report.found, report.added, report.losses, report.failed) == (6, 5, 1, 0)
+    assert report.balances and report.causes.get("link has no address") == 1
+    rows = {bookmark.title: bookmark for bookmark in manager.get_all_bookmarks()}
+    dated = datetime.fromtimestamp(1700000000).isoformat()
+    assert rows["Long"].url == long_url and validate_url(long_url)[0]
+    assert rows["Inbox route"].url == "https://app.example/#/inbox/42"
+    assert rows["Bob's page"].url == "https://quote.example/it's-here"
+    assert rows["Bob's page"].created_at == rows["Long"].created_at == dated
+    # The rejected row's tags stay with it rather than spreading to the others.
+    assert not any("rejected-row" in bookmark.tags for bookmark in rows.values())
+    for title in ("No date", "Far future"):
+        assert started <= datetime.fromisoformat(rows[title].created_at) <= datetime.now()
+
+
+def test_dates_from_every_importer_are_stored_in_local_time(tmp_path):
+    from bookmark_organizer_pro.importers import BrowserProfileSessionImporter
+
+    moment = 1700000000  # 2023-11-14T22:13:20 UTC
+    html = tmp_path / "export.html"
+    html.write_text(
+        f'<DL><p><DT><A HREF="https://html.example" ADD_DATE="{moment}">H</A></DL><p>',
+        encoding="utf-8",
+    )
+    csv_file = tmp_path / "raindrop.csv"
+    csv_file.write_text(
+        "url,title,created\nhttps://csv.example,C,2023-11-14T22:13:20.000Z\n", encoding="utf-8"
+    )
+    profile = tmp_path / "Chrome" / "Default"
+    profile.mkdir(parents=True)
+    chrome_stamp = str((moment + 11_644_473_600) * 1_000_000)
+    (profile / "Bookmarks").write_text(json.dumps({"roots": {"bookmark_bar": {
+        "type": "folder", "name": "Bar", "children": [
+            {"type": "url", "name": "G", "url": "https://chrome.example", "date_added": chrome_stamp},
+        ],
+    }}}), encoding="utf-8")
+    sessions = ImportSessionManager(tmp_path / "sessions.json")
+
+    stored = [
+        bookmark.created_at
+        for importer, path in (
+            (GenericFileSessionImporter(), html),
+            (GenericFileSessionImporter(), csv_file),
+            (BrowserProfileSessionImporter("chrome"), profile / "Bookmarks"),
+        )
+        for bookmark in sessions.preflight(importer, path, source="fixture").bookmarks
+    ]
+
+    assert stored == [datetime.fromtimestamp(moment).isoformat()] * 3
+
+
+def test_text_import_trims_sentence_punctuation_but_keeps_balanced_brackets(tmp_path):
+    from bookmark_organizer_pro.importers import TextURLImporter
+
+    source = tmp_path / "notes.txt"
+    source.write_text(
+        "See https://example.com/page. Also (https://en.wikipedia.org/wiki/Python_(language))\n"
+        "and <https://example.org/a>, then \"https://example.net/q?x=1\"!\n",
+        encoding="utf-8",
+    )
+
+    urls = [bookmark.url for bookmark in TextURLImporter.import_from_text(str(source))]
+
+    assert urls == [
+        "https://example.com/page",
+        "https://en.wikipedia.org/wiki/Python_(language)",
+        "https://example.org/a",
+        "https://example.net/q?x=1",
+    ]
