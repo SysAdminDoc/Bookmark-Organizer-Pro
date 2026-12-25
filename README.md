@@ -75,7 +75,9 @@ note saying so, plus buttons to extract the text again, open the original page
 or open the offline copy if you saved one. Extracting again can change the
 verdict. The check looks at length, sentences and links, and it runs on your own
 computer. The processing history, `bop ingest <id>` and the support diagnostics
-report show the same result.
+report show the same result. An error reply, a sign-in page, a bot check or a
+cookie wall is never saved as the text. Whatever an earlier visit saved stays,
+and offline copies follow the same rule.
 
 YouTube transcripts are always opt-in. Select an eligible bookmark and use
 **Library tools > Fetch YouTube Transcript…** or the row context menu to choose a
@@ -333,7 +335,10 @@ network environment to opt in.
 The final response MIME and byte signature decide storage only after download.
 HTML is sanitized and bundled as HTML; verified PDF, PNG, JPEG, GIF, and WebP
 responses retain their original bytes and safe extension. Unsupported or
-MIME-conflicting responses leave no new artifact. Each capture has a versioned
+MIME-conflicting responses leave no new artifact, and so does a reply outside
+2xx or a page that turns out to be a sign-in page, bot check, cookie wall or
+error page. The copy you had stays current, and the Snapshot Failure Report
+shows why with a retry button. Each capture has a versioned
 manifest containing source/final URL, MIME, SHA-256, backend, size, and UTC
 timestamp; the Focus inspector and row context menu can verify and open the
 offline copy, while portable ZIP exports preserve its actual format.

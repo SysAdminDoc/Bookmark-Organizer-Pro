@@ -13,7 +13,9 @@ Optional dependencies (lazy):
 from __future__ import annotations
 
 import importlib
+import os
 import re
+import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -31,6 +33,7 @@ from bookmark_organizer_pro.services.extraction_templates import (
 from bookmark_organizer_pro.services.reader_suitability import (
     FAILED,
     READER_SUITABILITY_KEY,
+    REFUSED_REASONS,
     ReaderSuitability,
     assess_extraction,
     failed_extraction,
@@ -251,7 +254,9 @@ def _fetch_html(url: str, timeout: int = 15) -> Optional[str]:
             allow_redirects=False,
             stream=True,
         )
-        # Follow redirects manually with SSRF check on each hop
+        # Follow redirects manually with SSRF check on each hop. Each Location
+        # is relative to the page that sent it, not to the address asked for.
+        current = url
         for _ in range(5):
             if resp.status_code not in (301, 302, 303, 307, 308):
                 break
@@ -260,12 +265,12 @@ def _fetch_html(url: str, timeout: int = 15) -> Optional[str]:
             if not location:
                 return None
             from urllib.parse import urljoin
-            location = urljoin(url, location)
-            if not URLUtilities._is_safe_url(location):
-                log.debug(f"redirect to unsafe URL blocked: {location}")
+            current = urljoin(current, location)
+            if not URLUtilities._is_safe_url(current):
+                log.debug(f"redirect to unsafe URL blocked: {current}")
                 return None
             resp = requests.get(
-                location,
+                current,
                 headers={"User-Agent": "Mozilla/5.0 (BookmarkOrganizerPro/6.0)"},
                 timeout=timeout,
                 allow_redirects=False,
@@ -275,6 +280,11 @@ def _fetch_html(url: str, timeout: int = 15) -> Optional[str]:
         log.debug(f"fetch failed for {url}: {exc}")
         return None
 
+    if not 200 <= resp.status_code < 300:
+        # An error page or a redirect that never ended is not the article.
+        log.debug(f"fetch for {url} ended with HTTP {resp.status_code}")
+        resp.close()
+        return None
     try:
         ctype = resp.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if ctype and not (ctype.startswith("text/") or ctype == "application/xhtml+xml"):
@@ -295,13 +305,21 @@ def _fetch_html(url: str, timeout: int = 15) -> Optional[str]:
 
 
 def _store_extracted(bookmark_id: int, text: str) -> str:
-    EXTRACTED_DIR.mkdir(parents=True, exist_ok=True)
+    """Write the text beside a temporary name and swap it in, so a crash or a
+    full disk never leaves half a file where the last good text was."""
     path = EXTRACTED_DIR / f"{bookmark_id}.txt"
+    temporary = path.with_name(f".{path.name}.{secrets.token_hex(6)}.tmp")
     try:
-        path.write_text(text, encoding="utf-8")
+        EXTRACTED_DIR.mkdir(parents=True, exist_ok=True)
+        temporary.write_bytes(text.encode("utf-8"))
+        os.replace(temporary, path)
         return str(path)
-    except Exception as exc:
+    except OSError as exc:
         log.warning(f"Could not write extracted text: {exc}")
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
         return ""
 
 
@@ -389,6 +407,7 @@ class ContentIngestor:
             text,
             "" if result.repair_rule else html,
             media_page=_detect_content_type_from_url(url) in MEDIA_CONTENT_TYPES,
+            title=result.title,
         )
         if not text and not result.structured_metadata:
             result.error = "The page has no readable text"
@@ -401,6 +420,15 @@ class ContentIngestor:
             return result
         result.success = True
 
+        if result.suitability.reason in REFUSED_REASONS:
+            # A sign-in page, bot check or error page is never kept as the
+            # article, its title or its metadata, so whatever an earlier visit
+            # saved stays current. Only the verdict saying why comes back.
+            result.text = result.title = result.description = result.language = ""
+            result.word_count = result.reading_time = 0
+            result.content_type = _detect_content_type_from_url(url)
+            result.structured_metadata = {}
+            text = ""
         if store_text and bookmark_id is not None and text:
             result.extracted_path = _store_extracted(bookmark_id, text)
         job.succeed(

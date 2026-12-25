@@ -6,8 +6,13 @@ article either. This module turns local signals into one of four states with a
 short reason code, so the app can say what it actually has.
 
 The signals are structural (length, sentences, how much of the text is links,
-a password field, a player). Page wording is never matched, because phrases like
+a password field, a player). Page wording is matched only where it cannot be an
+article: a title that is nothing but an error, sign-in, bot-check or cookie
+phrase, or a whole page short enough to hold nothing else. Phrases like
 "cookies" or "error" appear in ordinary articles.
+
+The same wall patterns decide whether a fetched page may replace a saved page
+copy or reader text, so both paths refuse the same error pages and walls.
 """
 
 from __future__ import annotations
@@ -39,12 +44,53 @@ REASON_STATES = {
     "too_short": UNSUITABLE,
     "mostly_links": UNSUITABLE,
     "sign_in": UNSUITABLE,
+    "bot_check": UNSUITABLE,
+    "cookie_wall": UNSUITABLE,
     "media": UNSUITABLE,
     "no_text": FAILED,
     "fetch_failed": FAILED,
+    "error_page": FAILED,
     "no_extractor": FAILED,
     "missing_text": FAILED,
 }
+# A page with one of these verdicts is a wall or an error, never content, so it
+# must not replace text or a page copy saved earlier.
+REFUSED_REASONS = frozenset({"error_page", "sign_in", "bot_check", "cookie_wall"})
+
+# Pages that are a wall rather than content, as (pattern, label). The labels
+# are also the reasons AI tagging gives for skipping a page.
+#
+# An interstitial's title is essentially nothing but the wall itself, while an
+# article ABOUT one of these topics carries real words around the phrase.
+# Matching a bare substring cannot tell "403 Forbidden" from "The Forbidden
+# City travel guide", so a title match counts only when almost nothing is left
+# of it once the matched phrase and site name are removed.
+WALL_PATTERNS = (
+    (re.compile(r"^\s*(?:error\s+)?(?:40[13489]|429|50[023])\b"), "http-error-page"),
+    (re.compile(r"\b(?:http\s+)?error\s+(?:40[13489]|429|50[023])\b"), "http-error-page"),
+    (re.compile(r"\b(?:page\s+not\s+found|404\s+not\s+found)\b"), "http-error-page"),
+    (re.compile(r"\b(?:40[13]\s+forbidden|access\s+denied|access\s+forbidden)\b"), "http-error-page"),
+    (re.compile(r"\b(?:sign\s*in|log\s*in|login)\s+(?:to\s+continue|required)\b"), "login-wall"),
+    (re.compile(r"\b(?:please\s+(?:sign|log)\s*in|authentication\s+required)\b"), "login-wall"),
+    (re.compile(r"\b(?:just\s+a\s+moment|checking\s+your\s+browser|attention\s+required)\b"), "captcha"),
+    (re.compile(r"\b(?:are\s+you\s+(?:a\s+)?(?:human|robot)\??|verify\s+you\s+are\s+(?:a\s+)?human)\b"), "captcha"),
+    (re.compile(r"\b(?:enable\s+javascript\s+and\s+cookies|please\s+verify\s+you\s+are\s+human)\b"), "captcha"),
+    (re.compile(r"\b(?:accept\s+(?:all\s+)?cookies|(?:we\s+use|this\s+site\s+uses)\s+cookies"
+                r"(?:\s+to\s+[a-z\s]{0,40})?)"), "cookie-wall"),
+)
+_WALL_REASONS = {
+    "http-error-page": "error_page",
+    "login-wall": "sign_in",
+    "captcha": "bot_check",
+    "cookie-wall": "cookie_wall",
+}
+# A title still counts as an interstitial if this little survives the match.
+WALL_RESIDUE_LIMIT = 12
+# Page text longer than this belongs to a real page. Cookie banners and login
+# footers appear on plenty of perfectly good articles.
+INTERSTITIAL_TEXT_LIMIT = 800
+# Site-name tails such as " - Example News" carry no meaning of their own.
+_SITE_SUFFIX = re.compile(r"\s*[|–—-]\s*[^|–—-]{1,40}$")
 
 # Measured in words, or the nearest equivalent for scripts without spaces.
 SHORT_TEXT_WORDS = 150
@@ -117,7 +163,48 @@ def failed_extraction(reason: str) -> ReaderSuitability:
     return ReaderSuitability(reason, 0, _now())
 
 
-def assess_extraction(text: str, html: str = "", *, media_page: bool = False) -> ReaderSuitability:
+def wall_label(text: str, *, require_short_residue: bool = True) -> Optional[str]:
+    """The WALL_PATTERNS label this text matches, or None.
+
+    ``require_short_residue`` is for titles, which have to be almost nothing but
+    the wall phrase, because articles discuss these topics. A page body short
+    enough to be an interstitial needs no such test: there is no article there
+    to protect.
+    """
+    candidate = str(text or "").strip().lower()
+    if not candidate:
+        return None
+    stripped = _SITE_SUFFIX.sub("", candidate) or candidate
+    for pattern, label in WALL_PATTERNS:
+        match = pattern.search(stripped)
+        if not match:
+            continue
+        if not require_short_residue:
+            return label
+        residue = (stripped[: match.start()] + " " + stripped[match.end():])
+        residue = re.sub(r"[^a-z0-9]+", " ", residue).strip()
+        if len(residue) <= WALL_RESIDUE_LIMIT:
+            return label
+    return None
+
+
+def page_wall_label(title: Optional[str] = "", text: Optional[str] = None) -> Optional[str]:
+    """Why a page is a wall rather than content, as a WALL_PATTERNS label, or None.
+
+    The title is judged on its own, and the page text only counts when there is
+    barely any of it.
+    """
+    label = wall_label(title or "")
+    if label:
+        return label
+    body = str(text or "").strip()
+    if body and len(body) <= INTERSTITIAL_TEXT_LIMIT:
+        return wall_label(body, require_short_residue=False)
+    return None
+
+
+def assess_extraction(text: str, html: str = "", *, media_page: bool = False,
+                      title: str = "") -> ReaderSuitability:
     """Judge extracted text, using the page it came from when that is at hand.
 
     ``media_page`` says the address already belongs to a video, audio, or image
@@ -127,7 +214,50 @@ def assess_extraction(text: str, html: str = "", *, media_page: bool = False) ->
     text = str(text or "")[:MAX_TEXT_CHARS]
     page = _page_signals(html)
     words = count_words(text)
+    label = page_wall_label(title, text)
+    if label:
+        return ReaderSuitability(_WALL_REASONS[label], words, _now())
     return ReaderSuitability(_reason(text, words, page, media_page), words, _now())
+
+
+def refused_capture(status_code: Optional[int], html: str = "") -> str:
+    """Why a fetched page must not replace a saved copy, as a reason, or "".
+
+    A reply outside 2xx is an error page whatever it says. Otherwise the page
+    is judged the way Reader View judges extracted text: a wall phrase in its
+    title or filling a tiny page, or a password form with little else.
+    """
+    if status_code is not None and not 200 <= int(status_code) < 300:
+        return "error_page"
+    if not html:
+        return ""
+    title, text = _title_and_text(html)
+    label = page_wall_label(title, text)
+    if label:
+        return _WALL_REASONS[label]
+    page = _page_signals(html)
+    if (
+        page.asks_for_password
+        and count_words(text) < SHORT_TEXT_WORDS
+        and _prose_words(text) < SIGN_IN_PROSE_WORDS
+    ):
+        return "sign_in"
+    return ""
+
+
+def _title_and_text(html: str) -> Tuple[str, str]:
+    """The tab title and visible text of a page, for judging it."""
+    try:
+        bs4 = importlib.import_module("bs4")
+        soup = bs4.BeautifulSoup(html[:MAX_HTML_CHARS], "html.parser")
+        title_tag = soup.find("title")
+        title = title_tag.get_text(" ", strip=True) if title_tag else ""
+        for tag in soup(["script", "style", "noscript", "title", "template"]):
+            tag.decompose()
+        return title, " ".join(soup.get_text(" ", strip=True).split())[:MAX_TEXT_CHARS]
+    except Exception as exc:  # optional parser, untrusted page
+        log.debug(f"Could not read a page to judge it: {exc}")
+        return "", ""
 
 
 def _reason(text: str, words: int, page: _PageSignals, media_page: bool) -> str:
@@ -237,11 +367,16 @@ __all__ = [
     "MARGINAL",
     "READER_SUITABILITY_KEY",
     "REASON_STATES",
+    "REFUSED_REASONS",
     "SUITABLE",
     "UNSUITABLE",
+    "WALL_PATTERNS",
     "ReaderSuitability",
     "assess_extraction",
     "bookmark_suitability",
     "count_words",
     "failed_extraction",
+    "page_wall_label",
+    "refused_capture",
+    "wall_label",
 ]

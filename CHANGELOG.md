@@ -182,6 +182,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   page as its new address, and Use new addresses would point a whole selection
   there. Now only a chain of 301 and 308 redirects counts, and the list shows the
   status of each hop.
+- Saving a page again can't replace a good offline copy with a 404, a server
+  error, a sign-in page or a bot check anymore. The copy you had stays current,
+  and the Snapshot Failure Report says why and offers a retry. Reader text gets
+  the same check, so a wall is never stored as the article. Reader extraction
+  also follows a redirect that points somewhere relative from a second site
+  correctly, and writes its text file in one step so a crash can't leave half of it.
 - An import report now matches what reached your library. Importing a file a
   second time used to hand back the first report, so a file whose bookmarks you'd
   deleted or rolled back said everything was added while nothing came back. Now

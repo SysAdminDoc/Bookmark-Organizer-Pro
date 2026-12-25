@@ -10,6 +10,11 @@ from typing import Dict, Iterable, List, Optional
 from bookmark_organizer_pro.ai import AIConfigManager, create_ai_client
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.services.reader_suitability import (
+    INTERSTITIAL_TEXT_LIMIT,
+    WALL_PATTERNS,
+    page_wall_label,
+)
 from bookmark_organizer_pro.utils.safe import sanitize_for_prompt
 from bookmark_organizer_pro.services.tag_linter import _slug as normalize_tag
 from bookmark_organizer_pro.services.ai_operation import (
@@ -29,65 +34,14 @@ class AITagSuggester:
     _MAX_CACHE = 2048
 
     # Pages that never carry useful topical tags. Tagging them is how a library
-    # fills up with "403", "cloudflare", and "accept-cookies" tags.
-    #
-    # An interstitial's title is essentially nothing but the wall itself, while
-    # an article ABOUT one of these topics carries real words around the phrase.
-    # Matching a bare substring cannot tell "403 Forbidden" from "The Forbidden
-    # City travel guide", so a match only suppresses when almost nothing is left
-    # of the title once the matched phrase and site name are removed.
-    _UNTAGGABLE_PATTERNS = (
-        (re.compile(r"^\s*(?:error\s+)?(?:40[13489]|429|50[023])\b"), "http-error-page"),
-        (re.compile(r"\b(?:http\s+)?error\s+(?:40[13489]|429|50[023])\b"), "http-error-page"),
-        (re.compile(r"\b(?:page\s+not\s+found|404\s+not\s+found)\b"), "http-error-page"),
-        (re.compile(r"\b(?:40[13]\s+forbidden|access\s+denied|access\s+forbidden)\b"), "http-error-page"),
-        (re.compile(r"\b(?:sign\s*in|log\s*in|login)\s+(?:to\s+continue|required)\b"), "login-wall"),
-        (re.compile(r"\b(?:please\s+(?:sign|log)\s*in|authentication\s+required)\b"), "login-wall"),
-        (re.compile(r"\b(?:just\s+a\s+moment|checking\s+your\s+browser|attention\s+required)\b"), "captcha"),
-        (re.compile(r"\b(?:are\s+you\s+(?:a\s+)?(?:human|robot)\??|verify\s+you\s+are\s+(?:a\s+)?human)\b"), "captcha"),
-        (re.compile(r"\b(?:enable\s+javascript\s+and\s+cookies|please\s+verify\s+you\s+are\s+human)\b"), "captcha"),
-        (re.compile(r"\b(?:accept\s+(?:all\s+)?cookies|(?:we\s+use|this\s+site\s+uses)\s+cookies"
-                    r"(?:\s+to\s+[a-z\s]{0,40})?)"), "cookie-wall"),
-    )
-
-    # A title still counts as an interstitial if this little survives the match.
-    _RESIDUE_LIMIT = 12
-
-    # Extracted text longer than this belongs to a real page; cookie banners and
-    # login footers appear on plenty of perfectly taggable articles.
-    _INTERSTITIAL_TEXT_LIMIT = 800
-
-    # Site-name tails such as " - Example News" carry no topical meaning.
-    _SITE_SUFFIX = re.compile(r"\s*[|–—-]\s*[^|–—-]{1,40}$")
+    # fills up with "403", "cloudflare", and "accept-cookies" tags. The patterns
+    # are shared with page copies and Reader View, which refuse the same walls.
+    _UNTAGGABLE_PATTERNS = WALL_PATTERNS
+    _INTERSTITIAL_TEXT_LIMIT = INTERSTITIAL_TEXT_LIMIT
 
     def __init__(self, ai_config: AIConfigManager):
         self.ai_config = ai_config
         self._cache: Dict[str, List[str]] = {}
-
-    @classmethod
-    def _wall_reason(cls, text: str, *, require_short_residue: bool = True) -> Optional[str]:
-        """Reason this text is a wall rather than content, or None.
-
-        ``require_short_residue`` distinguishes the two callers. A title has to
-        be almost nothing but the wall phrase, because articles discuss these
-        topics. A page body short enough to be an interstitial needs no such
-        test: there is no article there to protect.
-        """
-        candidate = str(text or "").strip().lower()
-        if not candidate:
-            return None
-        stripped = cls._SITE_SUFFIX.sub("", candidate) or candidate
-        for pattern, reason in cls._UNTAGGABLE_PATTERNS:
-            match = pattern.search(stripped)
-            if not match:
-                continue
-            if not require_short_residue:
-                return reason
-            residue = (stripped[: match.start()] + " " + stripped[match.end():])
-            residue = re.sub(r"[^a-z0-9]+", " ", residue).strip()
-            if len(residue) <= cls._RESIDUE_LIMIT:
-                return reason
-        return None
 
     @classmethod
     def untaggable_reason(cls, title: Optional[str] = "", page_text: Optional[str] = None) -> Optional[str]:
@@ -97,13 +51,7 @@ class AITagSuggester:
         there is barely any of it: a long article is still taggable even though
         its footer says "we use cookies" or "sign in to continue".
         """
-        reason = cls._wall_reason(title)
-        if reason:
-            return reason
-        text = str(page_text or "").strip()
-        if text and len(text) <= cls._INTERSTITIAL_TEXT_LIMIT:
-            return cls._wall_reason(text, require_short_residue=False)
-        return None
+        return page_wall_label(title, page_text)
 
     def _vocabulary(self, existing_tags: Optional[List[str]]) -> List[str]:
         seen: Dict[str, None] = {}

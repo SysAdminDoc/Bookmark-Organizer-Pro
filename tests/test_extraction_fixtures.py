@@ -160,11 +160,12 @@ class TestReaderSuitability(unittest.TestCase):
     def test_recapture_changes_the_verdict_and_the_timeline_does_not_claim_success(self):
         timeline = ProcessingTimelineService(data_dir=self.root, job_ledger=self.ledger)
 
+        # A sign-in page is never stored as the article. The ingest event says why.
         self._capture(LOGIN)
         events = {event.operation: event for event in timeline.list_events(self.bookmark)}
         self.assertEqual((events["ingest"].state, events["ingest"].reader_reason), ("unsuitable", "sign_in"))
-        self.assertEqual(events["extraction"].state, "unsuitable")
-        self.assertTrue(events["extraction"].retryable)
+        self.assertNotIn("extraction", events)
+        self.assertEqual(self.bookmark.extracted_text_path, "")
 
         self._capture(LONG_ARTICLE)
         self.assertEqual(self.bookmark.custom_data[READER_SUITABILITY_KEY]["state"], "suitable")
@@ -178,6 +179,118 @@ class TestReaderSuitability(unittest.TestCase):
         # A failed recapture leaves the text saved earlier, and its verdict, alone.
         self.assertFalse(self._capture(None).success)
         self.assertEqual(self.bookmark.custom_data[READER_SUITABILITY_KEY]["state"], "suitable")
+
+
+BOT_CHECK = """<!doctype html><html><head><title>Just a moment...</title></head><body>
+<p>Checking your browser before accessing the site.</p></body></html>"""
+
+
+class _Reply:
+    def __init__(self, status, body="", location=""):
+        self.status_code = status
+        self.headers = {"content-type": "text/html; charset=utf-8"}
+        if location:
+            self.headers["Location"] = location
+        self.encoding = "utf-8"
+        self._body = body.encode("utf-8")
+
+    def iter_content(self, chunk_size=1):
+        yield self._body
+
+    def close(self):
+        pass
+
+
+class TestRefusedCaptures(unittest.TestCase):
+    """An error page or a wall never replaces a page copy or reader text."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.bookmark = Bookmark(id=7, url="https://news.example/story", title="Story")
+
+    def test_a_recapture_that_hits_an_error_or_a_wall_keeps_the_saved_copy(self):
+        from bookmark_organizer_pro.services.snapshot import SnapshotArchiver, SnapshotFailureStore
+        from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
+
+        snapshots = self.root / "snapshots"
+        archiver = SnapshotArchiver(
+            snapshots, failure_store=SnapshotFailureStore(self.root / "failures.json"),
+            job_ledger=JobLedger(self.root / "jobs.json"),
+            history_store=SnapshotHistoryStore(snapshots),
+        )
+        served = {}
+
+        def browser(_url, out_path):
+            out_path.write_text(served["html"], encoding="utf-8")
+            archiver._last_provenance = {
+                "resolved_url": self.bookmark.url, "status_code": served["status"],
+                "mime_type": "text/html", "artifact_path": str(out_path),
+            }
+            return True, str(out_path)
+
+        for name in ("_snapshot_monolith", "_snapshot_singlefile", "_snapshot_python"):
+            setattr(archiver, name, lambda *_args: (False, "missing"))
+        archiver._snapshot_playwright = browser
+        # The stand-in host never resolves, and no test looks it up.
+        allow = patch.object(type(archiver.egress_policy), "check_url",
+                             staticmethod(lambda _url: (True, "")))
+        allow.start()
+        self.addCleanup(allow.stop)
+
+        served.update(html=LONG_ARTICLE, status=200)
+        self.assertTrue(archiver.snapshot(self.bookmark)[0])
+        saved = Path(self.bookmark.snapshot_path).read_text(encoding="utf-8")
+
+        for html, status, reason in ((LONG_ARTICLE, 404, "HTTP 404"), (LONG_ARTICLE, 503, "HTTP 503"),
+                                     (BOT_CHECK, 200, "bot check"), (LOGIN, 200, "sign in")):
+            with self.subTest(reason):
+                served.update(html=html, status=status)
+                ok, error = archiver.snapshot(self.bookmark)
+                self.assertFalse(ok)
+                self.assertIn(reason, error)
+                self.assertEqual(Path(self.bookmark.snapshot_path).read_text(encoding="utf-8"), saved)
+                failure = archiver.failure_store.get_for_bookmark(self.bookmark)
+                self.assertIn(reason, failure.error)
+                self.assertTrue(failure.retry_eligible)
+        self.assertEqual(len(archiver.history_store.list_versions(self.bookmark.id)), 1)
+
+        # Reader extraction turns the same wall away and keeps the text it had.
+        ingestor = ContentIngestor(templates=[], job_ledger=JobLedger(self.root / "jobs.json"))
+        with patch.object(ingest, "EXTRACTED_DIR", self.root / "extracted"):
+            with patch.object(ingest, "_fetch_html", return_value=LONG_ARTICLE):
+                ingestor.ingest_bookmark(self.bookmark).apply_to(self.bookmark)
+            with patch.object(ingest, "_fetch_html", return_value=BOT_CHECK):
+                walled = ingestor.ingest_bookmark(self.bookmark)
+        walled.apply_to(self.bookmark)
+        self.assertEqual((walled.suitability.reason, walled.extracted_path), ("bot_check", ""))
+        self.assertIn("Structure over wording", Path(self.bookmark.extracted_text_path).read_text(encoding="utf-8"))
+        self.assertEqual(self.bookmark.custom_data[READER_SUITABILITY_KEY]["state"], "suitable")
+
+    def test_reader_fetch_follows_relative_hops_and_refuses_error_replies(self):
+        from bookmark_organizer_pro.services.egress import public_egress
+        from bookmark_organizer_pro.url_utils import URLUtilities
+
+        replies = {
+            "https://a.example/start": _Reply(302, location="/step"),
+            "https://a.example/step": _Reply(301, location="https://b.example/one/"),
+            "https://b.example/one/": _Reply(302, location="two"),
+            "https://b.example/one/two": _Reply(200, LONG_ARTICLE),
+            "https://a.example/gone": _Reply(404, ARTICLE),
+        }
+        with patch.object(URLUtilities, "_is_safe_url", lambda _url: True), \
+                patch.object(public_egress, "get", lambda url, **_kwargs: replies[url]):
+            self.assertIn("Structure over wording", ingest._fetch_html("https://a.example/start"))
+            self.assertIsNone(ingest._fetch_html("https://a.example/gone"))
+
+        # A failed write leaves the text saved earlier whole, with nothing beside it.
+        with patch.object(ingest, "EXTRACTED_DIR", self.root / "extracted"):
+            path = Path(ingest._store_extracted(7, "first text"))
+            with patch.object(ingest.os, "replace", side_effect=OSError("disk full")):
+                self.assertEqual(ingest._store_extracted(7, "second text"), "")
+        self.assertEqual(path.read_text(encoding="utf-8"), "first text")
+        self.assertEqual([item.name for item in path.parent.iterdir()], ["7.txt"])
 
 
 class TestExtractionFixtures(unittest.TestCase):

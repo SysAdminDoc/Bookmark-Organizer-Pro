@@ -30,10 +30,17 @@ from bookmark_organizer_pro.constants import DATA_DIR, SNAPSHOTS_DIR
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.job_ledger import JobLedger
+from bookmark_organizer_pro.services.reader_suitability import MAX_HTML_CHARS, refused_capture
 from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
 from bookmark_organizer_pro.url_utils import URLUtilities
 
 SNAPSHOT_FAILURES_FILE = DATA_DIR / "snapshot_failures.json"
+_REFUSAL_LABELS = {
+    "error_page": "the page is an error page",
+    "sign_in": "the page asks you to sign in",
+    "bot_check": "the page is a bot check",
+    "cookie_wall": "the page is a cookie wall",
+}
 _SAFE_CAPTURE_DATA_URI = re.compile(
     r"^data:(?:"
     r"image/(?:png|jpeg|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)|"
@@ -682,6 +689,13 @@ class SnapshotArchiver:
                 artifact_path = self._backend_artifact_path(staging_path)
                 if artifact_path is None:
                     raise ValueError("backend reported success without an artifact")
+                refusal = self._capture_refusal(artifact_path)
+                if refusal:
+                    # The copy saved before stays current. The reason goes in
+                    # the failure report, which offers a retry.
+                    attempts.append(SnapshotBackendAttempt(backend_name, False, refusal))
+                    self._cleanup_staging(staging_path)
+                    continue
                 out_path, manifest = self._commit_capture(
                     bookmark,
                     artifact_path,
@@ -760,6 +774,27 @@ class SnapshotArchiver:
             ),
             None,
         )
+
+    def _capture_refusal(self, artifact_path: Path) -> str:
+        """Why a fresh capture must not replace the saved copy, or "".
+
+        Uses the same verdict as Reader View: a reply outside 2xx, or a page
+        that is a sign-in page, bot check, cookie wall or error page.
+        """
+        status = self._last_provenance.get("status_code")
+        try:
+            status_code = int(status) if status is not None else None
+        except (TypeError, ValueError):
+            status_code = None
+        html = ""
+        if artifact_path.suffix.lower() == ".html":
+            html = artifact_path.read_bytes()[:MAX_HTML_CHARS].decode("utf-8", errors="replace")
+        reason = refused_capture(status_code, html)
+        if not reason:
+            return ""
+        if reason == "error_page" and status_code is not None and not 200 <= status_code < 300:
+            return f"refused: the site answered HTTP {status_code}"
+        return f"refused: {_REFUSAL_LABELS[reason]}"
 
     def _commit_capture(
         self,

@@ -114,13 +114,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: With focus in the search box, Ctrl+A and Delete change only the text. No root-level key binding remains apart from Escape and the navigation keys. Every action those keys reached is still reachable by Tab and Enter through a menu or a button. The manifests carry no suggested key. A source test fails on a new root-level accelerator.
   Complexity: S
 
-- [ ] P1: R-215: Refuse error pages and walls when saving a page copy or reader text
-  Why: A 404, a bot check or a sign-in page can replace the last good offline copy and be stored as the article.
-  Evidence: `bookmark_organizer_pro/services/snapshot.py:1210-1232` records the HTTP status and never rejects on it, and `_commit_capture` at `:764-860` checks neither status nor content. History keeps ten versions (`services/snapshot_history.py:70`), so repeated walled captures can push out the last good one. `services/ingest.py:242-289` never checks for a 2xx reply, `:263` resolves each redirect against the original URL, and `_store_extracted` at `:301` is not atomic. Karakeep fixed the same class in https://github.com/karakeep-app/karakeep/pull/3494, and https://github.com/linkwarden/linkwarden/issues/907 has 14 reactions.
-  Touches: `services/snapshot.py`, `services/snapshot_history.py`, `services/ingest.py`, the wall patterns now private to `services/ai_tools.py`, the reader suitability service, `tests/test_extraction_fixtures.py`
-  Acceptance: Re-capturing a URL that now returns 404, 5xx or a known bot or sign-in wall keeps the previous copy current, records the reason and offers retry. Reader extraction stores nothing for a non-2xx reply, follows a two-hop relative redirect to the right host and writes atomically. The wall patterns and the suitability verdict are shared by both paths.
-  Complexity: M
-
 - [ ] P1: R-216: Sanitize every saved page before it opens
   Why: Copies made by the Python and Playwright backends open from `file://` with event handlers, iframes, forms and, for Playwright, scripts intact, while the README says saved HTML is sanitized.
   Evidence: `open_snapshot_file` at `bookmark_organizer_pro/services/snapshot.py:343` opens the file in the browser. The Python backend strips only `<script>` tags (`:1302`), the Playwright backend stores raw `page.content()` (`:1222`), and only extension captures get the sanitizer and a CSP (`:870`). `README.md:328` holds the claim. Linkwarden's stored XSS from an uploaded archive is the same class (GHSA-fjvg-mch3-j3vg).
