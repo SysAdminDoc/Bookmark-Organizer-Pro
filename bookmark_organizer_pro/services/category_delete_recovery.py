@@ -62,6 +62,13 @@ class CategoryDeleteRecovery:
             "name": name,
             "category": category.to_dict(),
             "bookmark_ids": [bookmark.id for bookmark in bookmarks],
+            # A bookmark in a subcategory is moved too. Restoring it into the
+            # deleted parent would flatten the tree, so each one's own place
+            # is kept for the restore.
+            "bookmark_categories": {
+                str(bookmark.id): [bookmark.category, bookmark.parent_category]
+                for bookmark in bookmarks
+            },
             "safepoint": safepoint,
             "created_at": datetime.now().isoformat(timespec="seconds"),
         }
@@ -71,6 +78,7 @@ class CategoryDeleteRecovery:
             with self._bookmark_batch():
                 for bookmark in bookmarks:
                     bookmark.category = "Uncategorized / Needs Review"
+                    bookmark.parent_category = ""
                     self.bookmark_manager.update_bookmark(bookmark)
             self.category_manager.categories.pop(name)
             self.category_manager.save_categories()
@@ -109,7 +117,9 @@ class CategoryDeleteRecovery:
                     bookmark = self.bookmark_manager.get_bookmark(bookmark_id)
                     if bookmark is None:
                         continue
-                    bookmark.category = name
+                    bookmark.category, bookmark.parent_category = self._original_place(
+                        record, bookmark_id, bookmark
+                    )
                     self.bookmark_manager.update_bookmark(bookmark)
                     restored += 1
             self._verify_restored(record)
@@ -150,13 +160,27 @@ class CategoryDeleteRecovery:
             if bookmark is not None and bookmark.category == name:
                 raise RuntimeError("bookmark reassignment was not persisted")
 
+    @staticmethod
+    def _original_place(record: dict[str, Any], bookmark_id, bookmark) -> tuple[str, str]:
+        """Category and parent a bookmark had before the delete.
+
+        Records written before the places were kept restore into the deleted
+        category, which is what they did then.
+        """
+        place = (record.get("bookmark_categories") or {}).get(str(bookmark_id))
+        if isinstance(place, list) and len(place) == 2:
+            return str(place[0] or ""), str(place[1] or "")
+        return record["name"], bookmark.parent_category
+
     def _verify_restored(self, record: dict[str, Any]) -> None:
         name = record["name"]
         if name not in self.category_manager.categories or name not in self._persisted_categories():
             raise RuntimeError("restored category was not persisted")
         for bookmark_id in record["bookmark_ids"]:
             bookmark = self.bookmark_manager.get_bookmark(bookmark_id)
-            if bookmark is not None and bookmark.category != name:
+            if bookmark is None:
+                continue
+            if bookmark.category != self._original_place(record, bookmark_id, bookmark)[0]:
                 raise RuntimeError("bookmark category restore was not persisted")
 
     def _rollback_delete(self, record: dict[str, Any]) -> bool:

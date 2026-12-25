@@ -93,11 +93,11 @@ msgstr ""
 msgid "0%"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:648
+#: bookmark_organizer_pro/ui/management_dialogs.py:593
 msgid "1 day"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:651
+#: bookmark_organizer_pro/ui/management_dialogs.py:596
 msgid "1 year"
 msgstr ""
 
@@ -113,11 +113,11 @@ msgstr ""
 msgid "2. Choose categories"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:649
+#: bookmark_organizer_pro/ui/management_dialogs.py:594
 msgid "30 days"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:650
+#: bookmark_organizer_pro/ui/management_dialogs.py:595
 msgid "90 days"
 msgstr ""
 
@@ -125,13 +125,17 @@ msgstr ""
 msgid ":"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:513
+#: bookmark_organizer_pro/ui/management_dialogs.py:458
 #: bookmark_organizer_pro/ui/widget_controls.py:438
 msgid "?"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:1609
 msgid "A SQLite file was already there. Its backup: {path}"
+msgstr ""
+
+#: bookmark_organizer_pro/managers/bookmarks.py:1011
+msgid "A category named '{name}' already exists, so nothing was renamed."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:83
@@ -252,12 +256,12 @@ msgid "Accepts"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:86
-#: bookmark_organizer_pro/ui/management_dialogs.py:687
-#: bookmark_organizer_pro/ui/management_dialogs.py:705
+#: bookmark_organizer_pro/ui/management_dialogs.py:632
+#: bookmark_organizer_pro/ui/management_dialogs.py:650
 msgid "Access Credentials"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1182
+#: bookmark_organizer_pro/ui/management_dialogs.py:1127
 msgid "Access token"
 msgstr ""
 
@@ -289,7 +293,7 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:215
+#: bookmark_organizer_pro/app_mixins/categories.py:218
 #: bookmark_organizer_pro/ui/management_dialogs.py:102
 msgid "Add"
 msgstr ""
@@ -300,12 +304,12 @@ msgstr ""
 msgid "Add Bookmark"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:162
+#: bookmark_organizer_pro/app_mixins/categories.py:165
 msgid "Add Category"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:140
-#: bookmark_organizer_pro/app_mixins/categories.py:153
+#: bookmark_organizer_pro/app_mixins/categories.py:141
+#: bookmark_organizer_pro/app_mixins/categories.py:155
 msgid "Add New Category"
 msgstr ""
 
@@ -355,7 +359,7 @@ msgstr ""
 msgid "Add bookmarks with tags, categories, or shared domains to build relationships."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:175
+#: bookmark_organizer_pro/app_mixins/categories.py:178
 msgid "Add category"
 msgstr ""
 
@@ -407,7 +411,7 @@ msgstr ""
 msgid "Added bookmark: {title}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:201
+#: bookmark_organizer_pro/app_mixins/categories.py:204
 msgid "Added category: {name}"
 msgstr ""
 
@@ -514,7 +518,7 @@ msgstr ""
 msgid "Any"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:544
+#: bookmark_organizer_pro/ui/management_dialogs.py:489
 #: bookmark_organizer_pro/ui/workflow_bulk_tags.py:136
 msgid "Apply"
 msgstr ""
@@ -646,8 +650,8 @@ msgstr ""
 msgid "Attach the selected orphan to a new passage"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:753
-#: bookmark_organizer_pro/ui/management_dialogs.py:841
+#: bookmark_organizer_pro/ui/management_dialogs.py:698
+#: bookmark_organizer_pro/ui/management_dialogs.py:786
 msgid "Audience"
 msgstr ""
 
@@ -789,7 +793,7 @@ msgstr ""
 msgid "Browse"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:641
+#: bookmark_organizer_pro/ui/management_dialogs.py:586
 msgid "Browser extension"
 msgstr ""
 
@@ -832,7 +836,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:739
 #: bookmark_organizer_pro/app_mixins/ai_titles.py:286
-#: bookmark_organizer_pro/app_mixins/categories.py:216
+#: bookmark_organizer_pro/app_mixins/categories.py:219
 #: bookmark_organizer_pro/app_mixins/import_export.py:215
 #: bookmark_organizer_pro/app_mixins/import_export.py:537
 #: bookmark_organizer_pro/app_mixins/tools.py:331
@@ -840,8 +844,8 @@ msgstr ""
 #: bookmark_organizer_pro/app_mixins/tools.py:933
 #: bookmark_organizer_pro/ui/about.py:581
 #: bookmark_organizer_pro/ui/dependencies.py:82
-#: bookmark_organizer_pro/ui/management_dialogs.py:549
-#: bookmark_organizer_pro/ui/management_dialogs.py:1107
+#: bookmark_organizer_pro/ui/management_dialogs.py:494
+#: bookmark_organizer_pro/ui/management_dialogs.py:1052
 #: bookmark_organizer_pro/ui/organization_rules.py:132
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:72
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:192
@@ -880,7 +884,7 @@ msgstr ""
 msgid "Categories Import Failed"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:43
+#: bookmark_organizer_pro/app_mixins/categories.py:44
 msgid "Categories appear after you import or add bookmarks."
 msgstr ""
 
@@ -915,7 +919,7 @@ msgstr ""
 msgid "Category Distribution"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:204
+#: bookmark_organizer_pro/app_mixins/categories.py:207
 msgid "Category Not Added"
 msgstr ""
 
@@ -989,7 +993,7 @@ msgstr ""
 msgid "Choose Emoji"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:577
+#: bookmark_organizer_pro/ui/management_dialogs.py:522
 msgid "Choose a PNG, ICO, GIF, JPEG, WebP or BMP image."
 msgstr ""
 
@@ -1053,7 +1057,7 @@ msgstr ""
 msgid "Choose the exact profile to import"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1035
+#: bookmark_organizer_pro/ui/management_dialogs.py:980
 msgid "Choose the narrowest purpose that can perform the required work."
 msgstr ""
 
@@ -1157,7 +1161,7 @@ msgstr ""
 #: bookmark_organizer_pro/ui/dependencies.py:82
 #: bookmark_organizer_pro/ui/highlight_review.py:118
 #: bookmark_organizer_pro/ui/management_dialogs.py:145
-#: bookmark_organizer_pro/ui/management_dialogs.py:893
+#: bookmark_organizer_pro/ui/management_dialogs.py:838
 #: bookmark_organizer_pro/ui/read_later_queue.py:150
 #: bookmark_organizer_pro/ui/saved_searches.py:134
 #: bookmark_organizer_pro/ui/smart_collections.py:206
@@ -1206,7 +1210,7 @@ msgstr ""
 msgid "Collection health, cleanup signals, and insights"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:191
+#: bookmark_organizer_pro/app_mixins/categories.py:194
 msgid "Collection name"
 msgstr ""
 
@@ -1325,15 +1329,15 @@ msgstr ""
 msgid "Copied a link that opens the page at this passage."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1206
+#: bookmark_organizer_pro/ui/management_dialogs.py:1151
 msgid "Copied. Store it in your client or password manager now."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1210
+#: bookmark_organizer_pro/ui/management_dialogs.py:1155
 msgid "Copy"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1126
+#: bookmark_organizer_pro/ui/management_dialogs.py:1071
 msgid "Copy Credential"
 msgstr ""
 
@@ -1357,7 +1361,7 @@ msgstr ""
 msgid "Copy link"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1144
+#: bookmark_organizer_pro/ui/management_dialogs.py:1089
 msgid "Copy this credential now"
 msgstr ""
 
@@ -1369,7 +1373,7 @@ msgstr ""
 msgid "Could not create a recovery safepoint; no changes were made"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:607
+#: bookmark_organizer_pro/ui/management_dialogs.py:552
 msgid "Could not create the favicon wrapper page."
 msgstr ""
 
@@ -1426,11 +1430,11 @@ msgstr ""
 msgid "Create a collection"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:180
+#: bookmark_organizer_pro/app_mixins/categories.py:183
 msgid "Create a reusable destination for future bookmark organization."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1114
+#: bookmark_organizer_pro/ui/management_dialogs.py:1059
 msgid "Create credential"
 msgstr ""
 
@@ -1438,11 +1442,11 @@ msgstr ""
 msgid "Create custom theme"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:712
+#: bookmark_organizer_pro/ui/management_dialogs.py:657
 msgid "Create one-purpose bearer credentials, inspect use, and revoke access without exposing saved secrets."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:756
+#: bookmark_organizer_pro/ui/management_dialogs.py:701
 msgid "Created"
 msgstr ""
 
@@ -1454,28 +1458,28 @@ msgstr ""
 msgid "Creating and verifying a full recovery bundle before anything is unlinked..."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:840
+#: bookmark_organizer_pro/ui/management_dialogs.py:785
 msgid "Credential"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:988
+#: bookmark_organizer_pro/ui/management_dialogs.py:933
 msgid "Credential changes are locked until the local credential store is recovered."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:731
-#: bookmark_organizer_pro/ui/management_dialogs.py:750
+#: bookmark_organizer_pro/ui/management_dialogs.py:676
+#: bookmark_organizer_pro/ui/management_dialogs.py:695
 msgid "Credential inventory"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1263
+#: bookmark_organizer_pro/ui/management_dialogs.py:1208
 msgid "Credential not revoked"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1235
+#: bookmark_organizer_pro/ui/management_dialogs.py:1180
 msgid "Credential not rotated"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:932
+#: bookmark_organizer_pro/ui/management_dialogs.py:877
 msgid "Credential store recovery required"
 msgstr ""
 
@@ -1488,7 +1492,7 @@ msgstr ""
 msgid "Ctrl+K"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:492
+#: bookmark_organizer_pro/ui/management_dialogs.py:437
 msgid "Current:"
 msgstr ""
 
@@ -1496,7 +1500,7 @@ msgstr ""
 msgid "Current: {value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:468
+#: bookmark_organizer_pro/ui/management_dialogs.py:413
 msgid "Custom Favicon"
 msgstr ""
 
@@ -1505,7 +1509,7 @@ msgstr ""
 msgid "Custom favicon (optional)"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:600
+#: bookmark_organizer_pro/ui/management_dialogs.py:545
 msgid "Custom favicon applied."
 msgstr ""
 
@@ -1548,7 +1552,7 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:143
+#: bookmark_organizer_pro/app_mixins/categories.py:144
 msgid "Delete Category"
 msgstr ""
 
@@ -1577,11 +1581,7 @@ msgstr ""
 msgid "Deleted"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:386
-msgid "Deleted '{name}'. Restore Last Delete is available."
-msgstr ""
-
-#: bookmark_organizer_pro/ui/management_dialogs.py:354
+#: bookmark_organizer_pro/ui/management_dialogs.py:356
 msgid "Deleted '{name}'. Restore Last Delete remains available after restart."
 msgstr ""
 
@@ -1589,11 +1589,11 @@ msgstr ""
 msgid "Deleted bookmarks stay recoverable here. Purge first creates and verifies a full recovery bundle, including saved page artifacts."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:294
+#: bookmark_organizer_pro/app_mixins/categories.py:308
 msgid "Deleted category '{category}'"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:296
+#: bookmark_organizer_pro/app_mixins/categories.py:315
 msgid "Deleted category: {category}"
 msgstr ""
 
@@ -1648,7 +1648,7 @@ msgid "Domains"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/live_workflow.py:196
-#: bookmark_organizer_pro/ui/management_dialogs.py:1218
+#: bookmark_organizer_pro/ui/management_dialogs.py:1163
 msgid "Done"
 msgstr ""
 
@@ -1816,7 +1816,7 @@ msgstr ""
 msgid "Expand Smart Filters"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:758
+#: bookmark_organizer_pro/ui/management_dialogs.py:703
 msgid "Expires"
 msgstr ""
 
@@ -2001,11 +2001,11 @@ msgstr ""
 msgid "Favicon cache cleared; icons will refresh as needed"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:584
+#: bookmark_organizer_pro/ui/management_dialogs.py:529
 msgid "Favicon image selected."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:606
+#: bookmark_organizer_pro/ui/management_dialogs.py:551
 msgid "Favicon not applied"
 msgstr ""
 
@@ -2080,11 +2080,11 @@ msgstr ""
 msgid "Find Duplicates"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:759
+#: bookmark_organizer_pro/ui/management_dialogs.py:704
 msgid "Fingerprint"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1187
+#: bookmark_organizer_pro/ui/management_dialogs.py:1132
 msgid "Fingerprint: sha256:{value_0}"
 msgstr ""
 
@@ -2138,7 +2138,7 @@ msgstr ""
 msgid "Folder of exports"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:483
+#: bookmark_organizer_pro/ui/management_dialogs.py:428
 msgid "For: {value_0}"
 msgstr ""
 
@@ -2498,7 +2498,7 @@ msgstr ""
 msgid "In progress"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1239
+#: bookmark_organizer_pro/ui/management_dialogs.py:1184
 msgid "In the browser extension, open Options, paste this as the API token, and choose Save Settings. The pairing itself is unchanged."
 msgstr ""
 
@@ -2640,7 +2640,7 @@ msgstr ""
 msgid "Last run: {status}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:757
+#: bookmark_organizer_pro/ui/management_dialogs.py:702
 msgid "Last used"
 msgstr ""
 
@@ -2691,7 +2691,7 @@ msgstr ""
 msgid "Library.db"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1069
+#: bookmark_organizer_pro/ui/management_dialogs.py:1014
 msgid "Lifetime"
 msgstr ""
 
@@ -2767,11 +2767,11 @@ msgstr ""
 msgid "Local processing"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:629
+#: bookmark_organizer_pro/ui/management_dialogs.py:574
 msgid "MCP, read and write"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:625
+#: bookmark_organizer_pro/ui/management_dialogs.py:570
 msgid "MCP, read only"
 msgstr ""
 
@@ -2982,7 +2982,7 @@ msgstr ""
 msgid "NOTES"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:752
+#: bookmark_organizer_pro/ui/management_dialogs.py:697
 #: bookmark_organizer_pro/ui/organization_rules.py:86
 #: bookmark_organizer_pro/ui/organization_rules.py:90
 #: bookmark_organizer_pro/ui/organization_rules.py:326
@@ -2993,7 +2993,7 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1028
+#: bookmark_organizer_pro/ui/management_dialogs.py:973
 msgid "Name and purpose"
 msgstr ""
 
@@ -3014,12 +3014,12 @@ msgstr ""
 msgid "Nested hierarchy with auto-categorization"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:938
-#: bookmark_organizer_pro/ui/management_dialogs.py:939
+#: bookmark_organizer_pro/ui/management_dialogs.py:883
+#: bookmark_organizer_pro/ui/management_dialogs.py:884
 msgid "Never"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:647
+#: bookmark_organizer_pro/ui/management_dialogs.py:592
 msgid "Never expires"
 msgstr ""
 
@@ -3029,7 +3029,7 @@ msgstr ""
 msgid "New"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1010
+#: bookmark_organizer_pro/ui/management_dialogs.py:955
 msgid "New Access Credential"
 msgstr ""
 
@@ -3037,8 +3037,8 @@ msgstr ""
 msgid "New Bookmark"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:231
-#: bookmark_organizer_pro/app_mixins/categories.py:238
+#: bookmark_organizer_pro/app_mixins/categories.py:234
+#: bookmark_organizer_pro/app_mixins/categories.py:241
 msgid "New Name:"
 msgstr ""
 
@@ -3058,7 +3058,7 @@ msgstr ""
 msgid "New category name"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:793
+#: bookmark_organizer_pro/ui/management_dialogs.py:738
 msgid "New credential"
 msgstr ""
 
@@ -3067,7 +3067,7 @@ msgstr ""
 msgid "New name:"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:508
+#: bookmark_organizer_pro/ui/management_dialogs.py:453
 msgid "New:"
 msgstr ""
 
@@ -3132,7 +3132,7 @@ msgstr ""
 msgid "No actionable tag issues found"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:53
+#: bookmark_organizer_pro/app_mixins/categories.py:54
 msgid "No active categories yet."
 msgstr ""
 
@@ -3202,10 +3202,6 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:341
 msgid "No dead links on file. Run Check All Links from the Tools menu first."
-msgstr ""
-
-#: bookmark_organizer_pro/ui/management_dialogs.py:412
-msgid "No deleted category is available to restore."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:913
@@ -3355,7 +3351,7 @@ msgstr ""
 msgid "Note"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:526
+#: bookmark_organizer_pro/ui/management_dialogs.py:471
 msgid "Note: This creates a wrapper page with your custom icon.\nThe wrapper redirects instantly to the original site."
 msgstr ""
 
@@ -3627,7 +3623,7 @@ msgstr ""
 msgid "Opens your saved copy, or asks the Wayback Machine for one"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:842
+#: bookmark_organizer_pro/ui/management_dialogs.py:787
 msgid "Operation"
 msgstr ""
 
@@ -3880,7 +3876,7 @@ msgstr ""
 msgid "Purple"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1061
+#: bookmark_organizer_pro/ui/management_dialogs.py:1006
 msgid "Purpose"
 msgstr ""
 
@@ -3904,11 +3900,11 @@ msgstr ""
 msgid "READ LATER"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:637
+#: bookmark_organizer_pro/ui/management_dialogs.py:582
 msgid "REST API, read and write"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:633
+#: bookmark_organizer_pro/ui/management_dialogs.py:578
 msgid "REST API, read only"
 msgstr ""
 
@@ -4024,7 +4020,7 @@ msgstr ""
 msgid "Reanchored"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:844
+#: bookmark_organizer_pro/ui/management_dialogs.py:789
 msgid "Reason"
 msgstr ""
 
@@ -4040,8 +4036,8 @@ msgstr ""
 msgid "Recent checks: {checks}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:820
-#: bookmark_organizer_pro/ui/management_dialogs.py:837
+#: bookmark_organizer_pro/ui/management_dialogs.py:765
+#: bookmark_organizer_pro/ui/management_dialogs.py:782
 msgid "Recent credential activity"
 msgstr ""
 
@@ -4188,13 +4184,13 @@ msgstr ""
 msgid "Removing {operation}…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:265
+#: bookmark_organizer_pro/app_mixins/categories.py:274
 #: bookmark_organizer_pro/ui/management_dialogs.py:239
 msgid "Rename"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:141
-#: bookmark_organizer_pro/app_mixins/categories.py:224
+#: bookmark_organizer_pro/app_mixins/categories.py:142
+#: bookmark_organizer_pro/app_mixins/categories.py:227
 msgid "Rename Category"
 msgstr ""
 
@@ -4202,7 +4198,7 @@ msgstr ""
 msgid "Rename {category}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:256
+#: bookmark_organizer_pro/app_mixins/categories.py:267
 msgid "Renamed category to: {name}"
 msgstr ""
 
@@ -4244,6 +4240,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/organization_rules.py:306
 msgid "Restore"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/categories.py:346
+msgid "Restore Deleted Category '{name}'"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:141
@@ -4309,7 +4309,7 @@ msgstr ""
 msgid "Restoring Library"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:843
+#: bookmark_organizer_pro/ui/management_dialogs.py:788
 msgid "Result"
 msgstr ""
 
@@ -4435,11 +4435,11 @@ msgstr ""
 msgid "Revisit the source"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:810
+#: bookmark_organizer_pro/ui/management_dialogs.py:755
 msgid "Revoke selected"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1267
+#: bookmark_organizer_pro/ui/management_dialogs.py:1212
 msgid "Revoked '{name}'. Its value no longer works. Create a new credential to give that client access again."
 msgstr ""
 
@@ -4451,11 +4451,11 @@ msgstr ""
 msgid "Roll Back Selected"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:802
+#: bookmark_organizer_pro/ui/management_dialogs.py:747
 msgid "Rotate selected"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1249
+#: bookmark_organizer_pro/ui/management_dialogs.py:1194
 msgid "Rotated '{name}'. The old value no longer works."
 msgstr ""
 
@@ -4495,7 +4495,7 @@ msgstr ""
 msgid "Salvaging Library"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:322
+#: bookmark_organizer_pro/ui/management_dialogs.py:326
 msgid "Save"
 msgstr ""
 
@@ -4660,7 +4660,7 @@ msgstr ""
 msgid "Scheduled snapshots {state} ({hours}h interval)"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:754
+#: bookmark_organizer_pro/ui/management_dialogs.py:699
 msgid "Scope"
 msgstr ""
 
@@ -4767,8 +4767,8 @@ msgstr ""
 msgid "Select Categories JSON File"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:520
-#: bookmark_organizer_pro/ui/management_dialogs.py:559
+#: bookmark_organizer_pro/ui/management_dialogs.py:465
+#: bookmark_organizer_pro/ui/management_dialogs.py:504
 #: bookmark_organizer_pro/ui/workflow_quick_add.py:284
 msgid "Select Favicon Image"
 msgstr ""
@@ -4803,7 +4803,7 @@ msgstr ""
 msgid "Select an eligible YouTube bookmark first."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:593
+#: bookmark_organizer_pro/ui/management_dialogs.py:538
 msgid "Select an image before applying a custom favicon."
 msgstr ""
 
@@ -4932,7 +4932,7 @@ msgid "Session {session} · {status} · {duration} ms · causes: {causes}."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:426
-#: bookmark_organizer_pro/ui/management_dialogs.py:478
+#: bookmark_organizer_pro/ui/management_dialogs.py:423
 msgid "Set Custom Favicon"
 msgstr ""
 
@@ -4983,7 +4983,7 @@ msgstr ""
 msgid "Show bookmarks without any tags"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:120
+#: bookmark_organizer_pro/app_mixins/categories.py:121
 msgid "Show category: {category}"
 msgstr ""
 
@@ -5032,7 +5032,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:584
 #: bookmark_organizer_pro/app_mixins/selection.py:155
-#: bookmark_organizer_pro/ui/management_dialogs.py:497
+#: bookmark_organizer_pro/ui/management_dialogs.py:442
 msgid "Site"
 msgstr ""
 
@@ -5186,7 +5186,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:596
 #: bookmark_organizer_pro/app_mixins/selection.py:159
-#: bookmark_organizer_pro/ui/management_dialogs.py:755
+#: bookmark_organizer_pro/ui/management_dialogs.py:700
 msgid "Status"
 msgstr ""
 
@@ -5389,11 +5389,17 @@ msgstr ""
 msgid "The bookmark keeps its title, tags and saved copy."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/categories.py:256
+#: bookmark_organizer_pro/ui/management_dialogs.py:313
+msgid "The category was not renamed: {error}"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/dead_links.py:479
 msgid "The check could not finish. {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:331
+#: bookmark_organizer_pro/app_mixins/categories.py:288
+#: bookmark_organizer_pro/ui/management_dialogs.py:335
 msgid "The default review category cannot be deleted."
 msgstr ""
 
@@ -5429,7 +5435,7 @@ msgstr ""
 msgid "The move to SQLite is still running"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1237
+#: bookmark_organizer_pro/ui/management_dialogs.py:1182
 msgid "The old value stopped working the moment this one was created."
 msgstr ""
 
@@ -5453,11 +5459,15 @@ msgstr ""
 msgid "The requests package is required to download favicon URLs."
 msgstr ""
 
+#: bookmark_organizer_pro/managers/bookmarks.py:1007
+msgid "The review category can't be renamed."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/organization_rules.py:401
 msgid "The rule store already holds its maximum of {count} rules."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1244
+#: bookmark_organizer_pro/ui/management_dialogs.py:1189
 msgid "The saved copy of this token could not be updated, so keep this value."
 msgstr ""
 
@@ -5469,7 +5479,7 @@ msgstr ""
 msgid "The saved text file is missing."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1151
+#: bookmark_organizer_pro/ui/management_dialogs.py:1096
 msgid "The secret is shown once. Bookmark Organizer Pro stores only a salted verifier and cannot reveal it later."
 msgstr ""
 
@@ -5477,7 +5487,7 @@ msgstr ""
 msgid "The selected categories do not contain any bookmarks."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1273
+#: bookmark_organizer_pro/ui/management_dialogs.py:1218
 msgid "The selected credential was already revoked or no longer exists."
 msgstr ""
 
@@ -5569,6 +5579,10 @@ msgstr ""
 msgid "There is no saved search named {name}."
 msgstr ""
 
+#: bookmark_organizer_pro/managers/bookmarks.py:1005
+msgid "There's no category named '{name}'."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/reader_view.py:80
 msgid "There's no text to read from this page."
 msgstr ""
@@ -5623,7 +5637,7 @@ msgstr ""
 msgid "Threshold:"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:839
+#: bookmark_organizer_pro/ui/management_dialogs.py:784
 msgid "Time"
 msgstr ""
 
@@ -5683,7 +5697,7 @@ msgstr ""
 msgid "Toggle Pin on Selected"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:1052
+#: bookmark_organizer_pro/ui/management_dialogs.py:997
 msgid "Token name"
 msgstr ""
 
@@ -5729,6 +5743,10 @@ msgstr ""
 msgid "Type a different address first."
 msgstr ""
 
+#: bookmark_organizer_pro/managers/bookmarks.py:1009
+msgid "Type a new name with at least one visible character."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/shell_widgets.py:78
 msgid "Type to filter actions. Use ↑/↓ and Enter."
 msgstr ""
@@ -5762,7 +5780,7 @@ msgstr ""
 msgid "URL"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:943
+#: bookmark_organizer_pro/ui/management_dialogs.py:888
 msgid "Unavailable"
 msgstr ""
 
@@ -5816,7 +5834,7 @@ msgstr ""
 msgid "Unknown"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:959
+#: bookmark_organizer_pro/ui/management_dialogs.py:904
 msgid "Unknown credential"
 msgstr ""
 
@@ -5866,7 +5884,7 @@ msgstr ""
 msgid "Use a second provider only when the first result has low confidence."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:205
+#: bookmark_organizer_pro/app_mixins/categories.py:208
 msgid "Use a unique category name with at least one visible character."
 msgstr ""
 
@@ -6218,6 +6236,10 @@ msgstr ""
 msgid "{count} saved · {orphans} orphaned; select one to relink or delete"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/categories.py:310
+msgid "{deleted}. Right-click the category list to restore it."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/trash.py:377
 msgid "{details} Recovery bundle: {path}"
 msgstr ""
@@ -6294,7 +6316,7 @@ msgstr ""
 msgid "{provider} stops serving {model} on {date}. Switch to {replacement} before then."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:965
+#: bookmark_organizer_pro/ui/management_dialogs.py:910
 msgid "{result} ({count} times)"
 msgstr ""
 
@@ -6388,7 +6410,7 @@ msgstr ""
 msgid "{value_0} could not start because the configured AI client could not be created.\n\nOpen Assistant Settings to confirm the provider, model, and credential."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:980
+#: bookmark_organizer_pro/ui/management_dialogs.py:925
 msgid "{value_0} credentials · {value_1} recent events"
 msgstr ""
 
@@ -6446,7 +6468,7 @@ msgstr ""
 msgid "×"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:503
+#: bookmark_organizer_pro/ui/management_dialogs.py:448
 msgid "→"
 msgstr ""
 
@@ -6514,7 +6536,7 @@ msgstr ""
 msgid "⚙"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:583
+#: bookmark_organizer_pro/ui/management_dialogs.py:528
 msgid "✓"
 msgstr ""
 
@@ -6724,21 +6746,14 @@ msgid_plural "Copied {count} URLs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:380
-#, python-brace-format
-msgid "Deleted '{name}'; moved {count} bookmark. Restore Last Delete is available."
-msgid_plural "Deleted '{name}'; moved {count} bookmarks. Restore Last Delete is available."
-msgstr[0] ""
-msgstr[1] ""
-
-#: bookmark_organizer_pro/ui/management_dialogs.py:348
+#: bookmark_organizer_pro/ui/management_dialogs.py:350
 #, python-brace-format
 msgid "Deleted '{name}'; moved {count} bookmark. Restore Last Delete remains available after restart."
 msgid_plural "Deleted '{name}'; moved {count} bookmarks. Restore Last Delete remains available after restart."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:288
+#: bookmark_organizer_pro/app_mixins/categories.py:302
 #, python-brace-format
 msgid "Deleted category '{category}' ({count} bookmark → Uncategorized)"
 msgid_plural "Deleted category '{category}' ({count} bookmarks → Uncategorized)"
@@ -7049,8 +7064,8 @@ msgid_plural "Removed {count} smart duplicate bookmarks; safepoint ready"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/management_dialogs.py:403
-#: bookmark_organizer_pro/ui/management_dialogs.py:435
+#: bookmark_organizer_pro/app_mixins/categories.py:328
+#: bookmark_organizer_pro/ui/management_dialogs.py:380
 #, python-brace-format
 msgid "Restored '{name}' and {count} bookmark."
 msgid_plural "Restored '{name}' and {count} bookmarks."
@@ -7155,7 +7170,7 @@ msgid_plural "Selected {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/categories.py:125
+#: bookmark_organizer_pro/app_mixins/categories.py:126
 #, python-brace-format
 msgid "Show {category} ({count} bookmark)"
 msgid_plural "Show {category} ({count} bookmarks)"

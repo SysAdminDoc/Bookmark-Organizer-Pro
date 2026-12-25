@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from bookmark_organizer_pro.i18n import _, collation_key, format_message, format_plural
+from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.ui.foundation import FONTS, format_compact_count, truncate_middle
 from bookmark_organizer_pro.ui.tk_interactions import (
     accessible,
@@ -141,7 +142,8 @@ class CategoryActionsMixin:
         menu.add_command(label=_("Rename Category"), command=lambda: self._rename_category_dialog(category))
         menu.add_separator()
         menu.add_command(label=_("Delete Category"), command=lambda: self._delete_category_confirm(category))
-        
+        self._add_restore_deleted_category_item(menu)
+
         menu.tk_popup(event.x_root, event.y_root)
     
     def _show_add_category_menu(self, event):
@@ -151,6 +153,7 @@ class CategoryActionsMixin:
         menu = tk.Menu(self.root, tearoff=0, bg=theme.bg_secondary, fg=theme.text_primary,
                       activebackground=theme.bg_hover, activeforeground=theme.text_primary)
         menu.add_command(label=_("Add New Category"), command=self._add_new_category_dialog)
+        self._add_restore_deleted_category_item(menu)
 
         menu.tk_popup(event.x_root, event.y_root)
 
@@ -243,19 +246,25 @@ class CategoryActionsMixin:
         
         def rename():
             new_name = entry.get().strip()
-            if new_name and new_name != old_name:
-                # Update bookmarks
-                for bm in self.bookmark_manager.get_bookmarks_by_category(old_name):
-                    bm.category = new_name
-                    self.bookmark_manager.update_bookmark(bm)
-                
-                self.category_manager.rename_category(old_name, new_name)
+            if not new_name or new_name == old_name:
                 dialog.destroy()
-                self._refresh_category_list()
-                self._refresh_bookmark_list()
-                self._set_status(_("Renamed category to: {name}").format(name=new_name))
-            else:
-                dialog.destroy()
+                return
+            try:
+                renamed, reason = self.bookmark_manager.rename_category(old_name, new_name)
+            except Exception as exc:
+                log.error(f"Category rename failed: {exc}")
+                renamed, reason = False, format_message(
+                    "The category was not renamed: {error}", error=exc,
+                )
+            if not renamed:
+                # The dialog stays open so another name can be tried.
+                self._show_toast(reason, "error")
+                self._set_status(reason)
+                return
+            dialog.destroy()
+            self._refresh_category_list()
+            self._refresh_bookmark_list()
+            self._set_status(_("Renamed category to: {name}").format(name=new_name))
         
         entry.bind("<Return>", lambda e: rename())
         dialog.bind("<Escape>", lambda e: dialog.destroy())
@@ -266,31 +275,74 @@ class CategoryActionsMixin:
             font=FONTS.body(), command=rename, padx=20
         ).pack(pady=10)
     
+    def _category_delete_recovery(self):
+        from bookmark_organizer_pro.services.category_delete_recovery import CategoryDeleteRecovery
+
+        return CategoryDeleteRecovery(self.category_manager, self.bookmark_manager)
+
     def _delete_category_confirm(self, category: str):
         """Delete a category immediately (no prompt); its bookmarks move to
-        Uncategorized. A session safepoint protects against accidents."""
-        count = len(self.bookmark_manager.get_bookmarks_by_category(category))
-
-        # Move bookmarks to Uncategorized
-        for bm in self.bookmark_manager.get_bookmarks_by_category(category):
-            bm.category = "Uncategorized / Needs Review"
-            self.bookmark_manager.update_bookmark(bm)
-
-        # Delete the category
-        if category in self.category_manager.categories:
-            del self.category_manager.categories[category]
-            self.category_manager.save_categories()
+        Uncategorized. The recovery record lets the category menu restore it,
+        after a restart too."""
+        if category == "Uncategorized / Needs Review":
+            self._set_status(_("The default review category cannot be deleted."))
+            return
+        try:
+            record = self._category_delete_recovery().delete(category)
+        except Exception as exc:
+            log.error(f"Category delete failed: {exc}")
+            self._show_toast(str(exc), "error")
+            self._set_status(str(exc))
+            return
+        count = len(record["bookmark_ids"])
 
         self._refresh_category_list()
         self._refresh_bookmark_list()
-        if hasattr(self, "_show_toast"):
-            if count:
-                message = format_plural(
-                    "Deleted category '{category}' ({count} bookmark → Uncategorized)",
-                    "Deleted category '{category}' ({count} bookmarks → Uncategorized)",
-                    count, category=category, count=count,
-                )
-            else:
-                message = format_message("Deleted category '{category}'", category=category)
-            self._show_toast(message, "info")
-            self._set_status(_("Deleted category: {category}").format(category=category))
+        if count:
+            message = format_plural(
+                "Deleted category '{category}' ({count} bookmark → Uncategorized)",
+                "Deleted category '{category}' ({count} bookmarks → Uncategorized)",
+                count, category=category, count=count,
+            )
+        else:
+            message = format_message("Deleted category '{category}'", category=category)
+        self._show_toast(
+            format_message(
+                "{deleted}. Right-click the category list to restore it.", deleted=message,
+            ),
+            "info",
+        )
+        self._set_status(_("Deleted category: {category}").format(category=category))
+
+    def _restore_deleted_category(self):
+        """Undo the last category delete from either delete path."""
+        try:
+            name, restored = self._category_delete_recovery().restore()
+        except Exception as exc:
+            log.error(f"Category restore failed: {exc}")
+            self._show_toast(str(exc), "error")
+            self._set_status(str(exc))
+            return False
+        self._refresh_category_list()
+        self._refresh_bookmark_list()
+        message = format_plural(
+            "Restored '{name}' and {count} bookmark.",
+            "Restored '{name}' and {count} bookmarks.",
+            restored, name=name, count=restored,
+        )
+        self._show_toast(message, "success")
+        self._set_status(message)
+        return True
+
+    def _add_restore_deleted_category_item(self, menu):
+        try:
+            pending = self._category_delete_recovery().pending()
+        except Exception as exc:
+            log.warning(f"Could not read the category delete record: {exc}")
+            return
+        if pending:
+            menu.add_separator()
+            menu.add_command(
+                label=format_message("Restore Deleted Category '{name}'", name=pending["name"]),
+                command=self._restore_deleted_category,
+            )

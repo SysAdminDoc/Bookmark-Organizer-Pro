@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from bookmark_organizer_pro.constants import APP_VERSION, MASTER_BOOKMARKS_FILE
+from bookmark_organizer_pro.i18n import _, format_message
 from bookmark_organizer_pro.core import (
     CategoryManager,
     LibraryMovedError,
@@ -989,6 +990,47 @@ class BookmarkManager:
             elif include_children and bm.parent_category == category:
                 results.append(bm)
         return results
+
+    def rename_category(self, old_name: str, new_name: str) -> Tuple[bool, str]:
+        """Rename a category on its bookmarks and in the category list, in one save.
+
+        A bookmark filed under the old name moves to the new one. A bookmark in
+        a subcategory keeps its own category and only its parent follows, so a
+        rename never flattens the tree. Returns ``(renamed, reason)``, where the
+        reason says why nothing changed.
+        """
+        new_name = str(new_name or "").strip()
+        categories = self.category_manager.categories
+        if old_name not in categories:
+            return False, format_message("There's no category named '{name}'.", name=old_name)
+        if "Uncategorized" in old_name:
+            return False, _("The review category can't be renamed.")
+        if not new_name or new_name == old_name:
+            return False, _("Type a new name with at least one visible character.")
+        if new_name in categories:
+            return False, format_message(
+                "A category named '{name}' already exists, so nothing was renamed.", name=new_name,
+            )
+        try:
+            with self.batch():
+                stamp = datetime.now().isoformat()
+                for bookmark in self.bookmarks.values():
+                    moved = bookmark.category == old_name or bookmark.parent_category == old_name
+                    if bookmark.category == old_name:
+                        bookmark.category = new_name
+                    if bookmark.parent_category == old_name:
+                        bookmark.parent_category = new_name
+                    if moved:
+                        bookmark.modified_at = stamp
+                        self._batch_dirty = True
+                if not self.category_manager.rename_category(old_name, new_name):
+                    raise RuntimeError(f"category {old_name!r} could not be renamed")
+        except Exception:
+            # The batch put the bookmarks back; the category list follows them.
+            if new_name in self.category_manager.categories and old_name not in self.category_manager.categories:
+                self.category_manager.rename_category(new_name, old_name)
+            raise
+        return True, ""
 
     def get_bookmarks_by_tag(self, tag: str) -> List[Bookmark]:
         """Get bookmarks with a specific tag"""

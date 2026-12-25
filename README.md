@@ -1010,7 +1010,7 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
   reviewed selection once, and retains the first pre-change safepoint until it is
   restored or a new maintenance workflow opens.
 - **Tools > Restore Last Maintenance Safepoint** reverses the latest bulk cleanup action
-- Category deletion can be restored immediately from **Manage Categories > Restore Last Delete**
+- Category deletion can be restored immediately from **Manage Categories > Restore Last Delete**, or by right-clicking the category list in the sidebar, whichever place you deleted it from
 - Restore and salvage operations run in the background with visible progress,
   validated terminal results, and rollback to a verified destructive safepoint.
 - Category-delete safepoints survive restarts until restored or replaced.

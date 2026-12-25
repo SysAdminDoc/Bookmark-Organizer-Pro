@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import queue
+import tempfile
 import threading
 import unittest
 from pathlib import Path
@@ -109,6 +110,28 @@ class MaintenanceHarness(ToolsActionsMixin):
             "groups": list(groups),
             "on_apply": on_apply,
         })
+
+
+def _nested_library(tmp):
+    """Real category and bookmark stores: Work, with Python under it."""
+    from bookmark_organizer_pro.core import CategoryManager
+    from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+
+    categories = CategoryManager(filepath=Path(tmp) / "categories.json")
+    categories.add_category("Work")
+    categories.add_category("Python", parent="Work")
+    manager = BookmarkManager(
+        categories,
+        TagManager(filepath=Path(tmp) / "tags.json"),
+        filepath=Path(tmp) / "bookmarks.json",
+        storage_backend="json",
+    )
+    with manager.batch():
+        parent = manager.add_bookmark(Bookmark(id=None, url="https://work.example/", title="W", category="Work"))
+        child = manager.add_bookmark(Bookmark(
+            id=None, url="https://py.example/", title="P", category="Python", parent_category="Work",
+        ))
+    return categories, manager, parent.id, child.id
 
 
 def bookmark(bookmark_id, url, category="Dev", tags=None, ai_tags=None):
@@ -380,35 +403,106 @@ class TestMaintenanceFlows(unittest.TestCase):
         self.assertEqual(1, app.refresh_count)
 
     def test_category_delete_has_inline_restore_without_confirmation(self):
-        manager = FakeBookmarkManager([
-            bookmark(1, "https://example.com", category="Dev"),
-            bookmark(2, "https://other.example", category="Dev"),
-        ])
-        categories = FakeCategoryManager()
-        dialog = CategoryManagementDialog.__new__(CategoryManagementDialog)
-        dialog.bookmark_manager = manager
-        dialog.category_manager = categories
-        dialog.on_change = lambda: None
-        dialog._last_deleted_category = None
-        statuses = []
-        dialog._set_status = statuses.append
-        dialog._populate_categories = lambda: None
+        with tempfile.TemporaryDirectory() as tmp:
+            categories, manager, parent, child = _nested_library(tmp)
+            dialog = CategoryManagementDialog.__new__(CategoryManagementDialog)
+            dialog.bookmark_manager = manager
+            dialog.category_manager = categories
+            dialog.on_change = lambda: None
+            dialog._last_deleted_category = None
+            dialog._set_restore_button_state = lambda _state: None
+            statuses = []
+            dialog._set_status = statuses.append
+            dialog._populate_categories = lambda: None
 
-        with patch("bookmark_organizer_pro.ui.management_dialogs.messagebox.askyesno") as ask:
-            dialog._delete_category("Dev")
+            with patch("bookmark_organizer_pro.ui.management_dialogs.messagebox.askyesno") as ask:
+                dialog._delete_category("Work")
 
-        ask.assert_not_called()
-        self.assertNotIn("Dev", categories.categories)
-        self.assertEqual(
-            ["Uncategorized / Needs Review", "Uncategorized / Needs Review"],
-            [bm.category for bm in manager.bookmarks],
-        )
-        self.assertIn("Restore Last Delete", statuses[-1])
+            ask.assert_not_called()
+            self.assertNotIn("Work", categories.categories)
+            self.assertEqual(
+                {"Uncategorized / Needs Review"},
+                {bm.category for bm in manager.get_all_bookmarks()},
+            )
+            self.assertIn("Restore Last Delete", statuses[-1])
 
-        self.assertTrue(dialog._restore_last_deleted_category())
-        self.assertIn("Dev", categories.categories)
-        self.assertEqual(["Dev", "Dev"], [bm.category for bm in manager.bookmarks])
-        self.assertIn("Restored", statuses[-1])
+            self.assertTrue(dialog._restore_last_deleted_category())
+            self.assertIn("Work", categories.categories)
+            # Each bookmark goes back where it was, the subcategory one included.
+            self.assertEqual(
+                ("Work", ("Python", "Work")),
+                (manager.get_bookmark(parent).category,
+                 (manager.get_bookmark(child).category, manager.get_bookmark(child).parent_category)),
+            )
+            self.assertIn("Restored", statuses[-1])
+
+    def test_renaming_a_parent_keeps_its_subcategories_in_one_save(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            categories, manager, parent, child = _nested_library(tmp)
+
+            with patch.object(manager.storage, "save", wraps=manager.storage.save) as saves:
+                self.assertEqual((True, ""), manager.rename_category("Work", "Job"))
+
+            self.assertEqual(1, saves.call_count)
+            self.assertEqual("Job", manager.get_bookmark(parent).category)
+            moved = manager.get_bookmark(child)
+            self.assertEqual(("Python", "Job"), (moved.category, moved.parent_category))
+            self.assertEqual("Job", categories.categories["Python"].parent)
+            self.assertNotIn("Work", categories.categories)
+
+            renamed, reason = manager.rename_category("Job", "Python")
+            self.assertFalse(renamed)
+            self.assertIn("already exists", reason)
+            self.assertEqual("Job", manager.get_bookmark(parent).category)
+            self.assertEqual(("Python", "Job"), (manager.get_bookmark(child).category,
+                                                 manager.get_bookmark(child).parent_category))
+            self.assertIn("Job", categories.categories)
+
+    def test_the_sidebar_delete_goes_through_recovery_and_can_be_undone(self):
+        from bookmark_organizer_pro.app_mixins.categories import CategoryActionsMixin
+
+        class Sidebar(CategoryActionsMixin):
+            def __init__(self, category_manager, bookmark_manager):
+                self.category_manager = category_manager
+                self.bookmark_manager = bookmark_manager
+                self.toasts, self.statuses = [], []
+
+            def _refresh_category_list(self):
+                pass
+
+            _refresh_bookmark_list = _refresh_category_list
+
+            def _show_toast(self, message, style="info"):
+                self.toasts.append((style, message))
+
+            def _set_status(self, message):
+                self.statuses.append(message)
+
+        class Menu:
+            def __init__(self):
+                self.labels = []
+
+            def add_separator(self):
+                pass
+
+            def add_command(self, label, command):
+                self.labels.append(label)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            categories, manager, parent, child = _nested_library(tmp)
+            sidebar = Sidebar(categories, manager)
+
+            sidebar._delete_category_confirm("Work")
+            self.assertNotIn("Work", categories.categories)
+            self.assertIn("restore", sidebar.toasts[-1][1])
+            menu = Menu()
+            sidebar._add_restore_deleted_category_item(menu)
+            self.assertEqual(["Restore Deleted Category 'Work'"], menu.labels)
+
+            self.assertTrue(sidebar._restore_deleted_category())
+            self.assertIn("Work", categories.categories)
+            self.assertEqual("Work", manager.get_bookmark(parent).category)
+            self.assertEqual("Python", manager.get_bookmark(child).category)
 
 
 if __name__ == "__main__":

@@ -144,6 +144,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Renaming a category no longer flattens it. Renaming "Work" used to pull every
+  bookmark from its subcategories into the renamed parent. Now subcategories keep
+  their names and simply move with it, in one save. Renaming onto a name that's
+  already taken changes nothing and tells you why, where it used to merge the
+  two. Deleting a category from the sidebar can now be undone like a delete in
+  Manage Categories, and a restore puts bookmarks from a subcategory back in that
+  subcategory.
 - A bookmark keeps the address you saved. Quick Add, `bop add`, the MCP server
   and the browser extension all used to store a cleaned-up copy that dropped
   everything after `#`, so a Gmail message link turned into the inbox and a chat

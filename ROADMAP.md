@@ -98,13 +98,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P0
 
-- [ ] P0: R-209: Keep a category rename from flattening its subcategories
-  Why: Renaming "Work" moves every bookmark in "Work / Python" into the renamed parent, and a rename onto an existing name merges two categories without a word.
-  Evidence: `bookmark_organizer_pro/app_mixins/categories.py:244` and `ui/management_dialogs.py:308` loop over `get_bookmarks_by_category(old_name)`, which includes rows whose `parent_category` is the old name (`managers/bookmarks.py:857-866`), and set `category = new_name` on each. Both ignore the return value of `rename_category()`. The sidebar delete at `app_mixins/categories.py:265-293` moves nested bookmarks with no recovery, while the Categories dialog uses `services/category_delete_recovery.py`.
-  Touches: one rename method in `managers/bookmarks.py`, `app_mixins/categories.py`, `ui/management_dialogs.py`, `services/category_delete_recovery.py`, `tests/test_maintenance_flows.py`
-  Acceptance: After renaming a parent, every child category keeps its own name and its `parent_category` follows the rename, in one save. Renaming onto an existing name changes nothing and says why. Both delete paths go through the recovery class and can be undone.
-  Complexity: S
-
 - [ ] P0: R-210: Raise the dependency floors that have published fixes
   Why: Seven locked packages sit inside advisory ranges, and the audit the project runs cannot see several of them.
   Evidence: `pylock.toml` pins Pillow 12.3.0 (GHSA-78g4-xqwv-q3g8 and GHSA-9v9v-9qvf-h2hj, fixed in 13.0.0), urllib3 2.7.0 (GHSA-vxq7-64xx-v4gw fixed in 2.8.0, GHSA-3964-798m-7ccq fixed in 2.8.1), certifi 2026.7.22 (GHSA-6q48-6c7w-9gw2, critical, fixed in 2026.10.18), soupsieve 2.9.2 (GHSA-mmhr-3c5m-f64f, fixed in 4.0), mcp 1.29.1 (GHSA-qx49-fqc8-xw99, fixed in 1.30.0), lxml 6.1.3 (GHSA-59qx-3jjv-x996, fixed in 6.2.0) and fastmcp 3.4.7 (GHSA-8wrm-97hg-3347, fixed in 3.4.14). `scripts/dependency_vulnerability_audit.py:62-71` runs `pip_audit --locked` on PyPI's feed, which carries none of the lxml advisories. Pillow 13.0.0 needs Python 3.11 and soupsieve 4.0 needs 3.11.5, so this follows the 3.10 removal in R-189.

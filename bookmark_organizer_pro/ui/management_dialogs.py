@@ -304,19 +304,23 @@ class CategoryManagementDialog(tk.Toplevel):
         
         def save():
             new_name = entry.get().strip()
-            if new_name and new_name != old_name:
-                # Update bookmarks with this category
-                for bm in self.bookmark_manager.get_bookmarks_by_category(old_name):
-                    bm.category = new_name
-                    self.bookmark_manager.update_bookmark(bm)
-                
-                self.category_manager.rename_category(old_name, new_name)
+            if not new_name or new_name == old_name:
                 dialog.destroy()
-                self._populate_categories()
-                if self.on_change:
-                    self.on_change()
-            else:
-                dialog.destroy()
+                return
+            try:
+                renamed, reason = self.bookmark_manager.rename_category(old_name, new_name)
+            except Exception as exc:
+                renamed, reason = False, format_message(
+                    "The category was not renamed: {error}", error=exc,
+                )
+            if not renamed:
+                # The dialog stays open so another name can be tried.
+                self._set_status(reason)
+                return
+            dialog.destroy()
+            self._populate_categories()
+            if self.on_change:
+                self.on_change()
         
         ModernButton(
             dialog, text=_("Save"), command=save,
@@ -331,102 +335,43 @@ class CategoryManagementDialog(tk.Toplevel):
             self._set_status("The default review category cannot be deleted.")
             return
 
-        recovery = getattr(self, "_category_delete_recovery", None)
-        if recovery is not None:
-            try:
-                record = recovery.delete(name)
-            except Exception as exc:
-                self._set_status(str(exc))
-                return
-            self._last_deleted_category = record
-            self._set_restore_button_state("normal")
-            count = len(record["bookmark_ids"])
-            self._populate_categories()
-            if self.on_change:
-                self.on_change()
-            if count:
-                self._set_status(format_plural(
-                    "Deleted '{name}'; moved {count} bookmark. Restore Last Delete remains available after restart.",
-                    "Deleted '{name}'; moved {count} bookmarks. Restore Last Delete remains available after restart.",
-                    count, name=name, count=count,
-                ))
-            else:
-                self._set_status(format_message(
-                    "Deleted '{name}'. Restore Last Delete remains available after restart.", name=name,
-                ))
+        try:
+            record = self._recovery().delete(name)
+        except Exception as exc:
+            self._set_status(str(exc))
             return
-
-        bookmarks = list(self.bookmark_manager.get_bookmarks_by_category(name))
-        count = len(bookmarks)
-        self._last_deleted_category = {
-            "name": name,
-            "category": self.category_manager.categories.get(name),
-            "bookmark_ids": [bm.id for bm in bookmarks],
-        }
+        self._last_deleted_category = record
         self._set_restore_button_state("normal")
-
-        for bm in bookmarks:
-            bm.category = "Uncategorized / Needs Review"
-            self.bookmark_manager.update_bookmark(bm)
-
-        if name in self.category_manager.categories:
-            del self.category_manager.categories[name]
-            self.category_manager.save_categories()
-
+        count = len(record["bookmark_ids"])
         self._populate_categories()
         if self.on_change:
             self.on_change()
         if count:
             self._set_status(format_plural(
-                "Deleted '{name}'; moved {count} bookmark. Restore Last Delete is available.",
-                "Deleted '{name}'; moved {count} bookmarks. Restore Last Delete is available.",
+                "Deleted '{name}'; moved {count} bookmark. Restore Last Delete remains available after restart.",
+                "Deleted '{name}'; moved {count} bookmarks. Restore Last Delete remains available after restart.",
                 count, name=name, count=count,
             ))
         else:
             self._set_status(format_message(
-                "Deleted '{name}'. Restore Last Delete is available.", name=name,
+                "Deleted '{name}'. Restore Last Delete remains available after restart.", name=name,
             ))
+
+    def _recovery(self) -> CategoryDeleteRecovery:
+        """The one delete path, shared with the sidebar, so every delete can be undone."""
+        recovery = getattr(self, "_category_delete_recovery", None)
+        if recovery is None:
+            recovery = self._category_delete_recovery = CategoryDeleteRecovery(
+                self.category_manager, self.bookmark_manager
+            )
+        return recovery
 
     def _restore_last_deleted_category(self):
-        recovery = getattr(self, "_category_delete_recovery", None)
-        if recovery is not None:
-            try:
-                name, restored = recovery.restore()
-            except Exception as exc:
-                self._set_status(str(exc))
-                return False
-            self._last_deleted_category = None
-            self._set_restore_button_state("disabled")
-            self._populate_categories()
-            if self.on_change:
-                self.on_change()
-            self._set_status(format_plural(
-                "Restored '{name}' and {count} bookmark.",
-                "Restored '{name}' and {count} bookmarks.",
-                restored, name=name, count=restored,
-            ))
-            return True
-
-        record = self._last_deleted_category
-        if not record:
-            self._set_status("No deleted category is available to restore.")
+        try:
+            name, restored = self._recovery().restore()
+        except Exception as exc:
+            self._set_status(str(exc))
             return False
-
-        name = record["name"]
-        category = record["category"]
-        if category is not None:
-            self.category_manager.categories[name] = category
-            self.category_manager.save_categories()
-
-        restored = 0
-        for bookmark_id in record["bookmark_ids"]:
-            bm = self.bookmark_manager.get_bookmark(bookmark_id)
-            if not bm:
-                continue
-            bm.category = name
-            self.bookmark_manager.update_bookmark(bm)
-            restored += 1
-
         self._last_deleted_category = None
         self._set_restore_button_state("disabled")
         self._populate_categories()
