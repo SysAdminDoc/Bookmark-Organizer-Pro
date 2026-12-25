@@ -134,7 +134,25 @@ class TestNuitkaBuildHelper(unittest.TestCase):
 
     def test_nuitka_extra_is_declared(self):
         pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn('nuitka = ["Nuitka>=4.1,<5.0"]', pyproject_text)
+        self.assertIn('nuitka = ["Nuitka>=4.4,<5.0"]', pyproject_text)
+
+    def test_release_toolchain_can_freeze_a_tk9_interpreter(self):
+        """PyInstaller 6.22.0 is the first release that collects Tk 9's renamed DLLs.
+
+        Python 3.14.7 and later ship Tk 9 on Windows, so an older pin builds an
+        artifact that cannot open a window.
+        """
+        manifest = json.loads((ROOT / "packaging" / "release_manifest.json").read_text(encoding="utf-8"))
+        pinned = tuple(int(part) for part in manifest["build_tools"]["pyinstaller"].split("."))
+        self.assertGreaterEqual(pinned, (6, 22, 0))
+
+        recorded = tuple(int(part) for part in manifest["optional_build_tools"]["nuitka"].split("."))
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        (requirement,) = project["project"]["optional-dependencies"]["nuitka"]
+        floor = tuple(int(part) for part in requirement.split(">=")[1].split(",")[0].split("."))
+        ceiling = tuple(int(part) for part in requirement.split("<")[1].split("."))
+        self.assertGreaterEqual(recorded, floor)
+        self.assertLess(recorded, ceiling)
 
     def test_vulnerable_updater_is_not_in_release_extras(self):
         pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")

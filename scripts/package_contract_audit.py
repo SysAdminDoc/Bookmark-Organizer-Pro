@@ -139,6 +139,13 @@ def validate_dependency_contract() -> dict[str, int]:
         raise ContractError("Release manifest must pin pip, setuptools, wheel, and PyInstaller")
     if not all(re.fullmatch(r"\d+(?:\.\d+)+", str(version)) for version in build_tools.values()):
         raise ContractError("Release build tools must use exact versions")
+    # Nuitka is the second, opt-in build path. Its version is recorded so a
+    # rebuild uses the release that was tried, but build_release.py never installs it.
+    optional_tools = release_manifest.get("optional_build_tools", {})
+    if set(optional_tools) != {"nuitka"}:
+        raise ContractError("Release manifest must record the Nuitka version under optional_build_tools")
+    if not all(re.fullmatch(r"\d+(?:\.\d+)+", str(version)) for version in optional_tools.values()):
+        raise ContractError("Optional build tools must use exact versions")
     if tuple(release_manifest.get("user_extras", [])) != RELEASE_EXTRAS:
         raise ContractError("Release manifest user extras do not match the package contract")
     missing_extras = [name for name in RELEASE_EXTRAS if name not in extras]

@@ -5,7 +5,10 @@
     "pip": "26.1.2",
     "setuptools": "80.10.2",
     "wheel": "0.47.0",
-    "pyinstaller": "6.21.0"
+    "pyinstaller": "6.22.3"
+  },
+  "optional_build_tools": {
+    "nuitka": "4.4.4"
   },
   "user_extras": [
     "ai",
