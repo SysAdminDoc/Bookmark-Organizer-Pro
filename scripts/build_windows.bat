@@ -15,7 +15,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM Build in an isolated Python 3.11 environment from the verified lock.
+REM Build in an isolated Python 3.14 environment from the verified lock.
 echo.
 echo Building executable...
 python scripts\build_release.py

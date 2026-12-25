@@ -32,7 +32,9 @@ INSTALL_LINE = ".[" + ",".join(RELEASE_EXTRAS) + "]"
 BOOTSTRAP_MANIFEST_SCHEMA = "bookmark-organizer-pro/bootstrap-dependencies"
 BOOTSTRAP_IMPORT_NAMES = {
     "beautifulsoup4": "bs4",
+    "soupsieve": "soupsieve",
     "requests": "requests",
+    "certifi": "certifi",
     "idna": "idna",
     "pillow": "PIL",
     "defusedxml": "defusedxml",

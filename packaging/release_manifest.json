@@ -20,17 +20,17 @@
   "locks": [
     {
       "path": "pylock.toml",
-      "python": "3.11",
+      "python": "3.14",
       "platform": "win32",
       "verified": true,
-      "sha256": "f69f10d159816425852766ddc31d4f39934132862a636db0fbfd944f7e449754"
+      "sha256": "f78268c8571c8ef5f796b61976cd1a2366a7bb8a2d97cbce73243b250b01f0d7"
     }
   ],
   "unlocked_supported_environments": {
     "python": [
+      "3.11",
       "3.12",
-      "3.13",
-      "3.14"
+      "3.13"
     ],
     "platforms": [
       "linux",

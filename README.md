@@ -203,7 +203,7 @@ CycloneDX SBOM, was built from dirty source, or leaves a process running.
 `python scripts/package_contract_audit.py` verifies the generated install input,
 standard lock, aggregate `all` extra, module ownership, and live product counts.
 `packaging/release_manifest.json` records that `pylock.toml` is verified for
-Windows/Python 3.11; other supported Python/platform combinations resolve the
+Windows/Python 3.14; other supported Python/platform combinations resolve the
 bounded manifest and are explicitly not claimed compatible with that lock.
 Regenerate the platform lock with `python scripts/package_contract_audit.py --update-lock`.
 `python scripts/build_release.py` creates an isolated environment, installs the
@@ -1317,7 +1317,7 @@ GitHub-hosted build or release workflows.
 ### Prerequisites
 
 ```bash
-# Use Python 3.11 on Windows for the checked-in verified lock.
+# Use Python 3.14 on Windows for the checked-in verified lock.
 python --version
 ```
 

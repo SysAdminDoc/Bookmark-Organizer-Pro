@@ -15,7 +15,7 @@ if ! command -v python3 &> /dev/null; then
     exit 1
 fi
 
-# The checked-in lock targets Windows/Python 3.11. Unix builds resolve the same
+# The checked-in lock targets Windows/Python 3.14. Unix builds resolve the same
 # bounded `all` profile and record lock_verified=false in their identity.
 echo ""
 echo "Building executable..."

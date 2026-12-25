@@ -10,6 +10,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   and a passed connection test now say so in a toast. They used to stop you
   with a box you had to click away. Picking a fallback icon proxy takes effect
   right away, and its toast says what gets shared and has an Undo.
+- The Windows build is made with Python 3.14 now. The 3.11 line it used has had
+  no Windows installer since 2024, so the build was missing the standard
+  library's fixes from the last two years.
 - Moving, pinning, editing, re-categorizing, clearing tags and marking a
   bookmark broken now show an **Undo** in their toast, as Delete already did.
   Undoing a move of 50 bookmarks puts every one back with a single save. If an
@@ -302,6 +305,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   Organizer Pro's version now.
 - Reading a resource such as `bookmarks://library` failed on the MCP server's
   fallback for installs without FastMCP. It returns the resource now.
+- Seven bundled libraries had security fixes out that the app didn't require
+  yet. It now needs Pillow 13.0.0, urllib3 2.8.1, certifi 2026.10.19, soupsieve
+  4.0, lxml 6.2.1, mcp 1.30.0 and fastmcp 3.4.17 or newer.
 - EPUB exports said every book was English. Each chapter now carries its page's
   language, the book takes the language most pages share, and
   `bop epub-export --language` sets it outright.

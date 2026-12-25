@@ -9,9 +9,19 @@
       "requirement": "beautifulsoup4>=4.12"
     },
     {
+      "distribution": "soupsieve",
+      "import_name": "soupsieve",
+      "requirement": "soupsieve>=4.0"
+    },
+    {
       "distribution": "requests",
       "import_name": "requests",
       "requirement": "requests>=2.34.2"
+    },
+    {
+      "distribution": "certifi",
+      "import_name": "certifi",
+      "requirement": "certifi>=2026.10.19"
     },
     {
       "distribution": "idna",
@@ -21,7 +31,7 @@
     {
       "distribution": "pillow",
       "import_name": "PIL",
-      "requirement": "Pillow>=12.3.0"
+      "requirement": "Pillow>=13.0.0"
     },
     {
       "distribution": "defusedxml",
@@ -36,12 +46,12 @@
     {
       "distribution": "urllib3",
       "import_name": "urllib3",
-      "requirement": "urllib3>=2.7.0"
+      "requirement": "urllib3>=2.8.1"
     },
     {
       "distribution": "lxml",
       "import_name": "lxml",
-      "requirement": "lxml>=6.1.3"
+      "requirement": "lxml>=6.2.1"
     },
     {
       "distribution": "lz4",

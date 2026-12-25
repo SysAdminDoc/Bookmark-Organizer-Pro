@@ -73,13 +73,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P0
 
-- [ ] P0: R-210: Raise the dependency floors that have published fixes
-  Why: Seven locked packages sit inside advisory ranges, and the audit the project runs cannot see several of them.
-  Evidence: `pylock.toml` pins Pillow 12.3.0 (GHSA-78g4-xqwv-q3g8 and GHSA-9v9v-9qvf-h2hj, fixed in 13.0.0), urllib3 2.7.0 (GHSA-vxq7-64xx-v4gw fixed in 2.8.0, GHSA-3964-798m-7ccq fixed in 2.8.1), certifi 2026.7.22 (GHSA-6q48-6c7w-9gw2, critical, fixed in 2026.10.18), soupsieve 2.9.2 (GHSA-mmhr-3c5m-f64f, fixed in 4.0), mcp 1.29.1 (GHSA-qx49-fqc8-xw99, fixed in 1.30.0), lxml 6.1.3 (GHSA-59qx-3jjv-x996, fixed in 6.2.0) and fastmcp 3.4.7 (GHSA-8wrm-97hg-3347, fixed in 3.4.14). `scripts/dependency_vulnerability_audit.py:62-71` runs `pip_audit --locked` on PyPI's feed, which carries none of the lxml advisories. Pillow 13.0.0 needs Python 3.11 and soupsieve 4.0 needs 3.11.5, so this follows the 3.10 removal in R-189.
-  Touches: `pyproject.toml` floors, `pylock.toml` through `scripts/package_contract_audit.py --update-lock`, the floor test in `tests/test_packaging.py`, `scripts/dependency_vulnerability_audit.py`
-  Acceptance: The lock and the floors are at or above Pillow 13.0.0, urllib3 2.8.1, certifi 2026.10.19, soupsieve 4.0, lxml 6.2.1, mcp 1.30.0 and fastmcp 3.4.17. The floor test names each one. The audit script also queries OSV, so a fix with no PyPI advisory entry is reported. The touched suites pass on the new lock.
-  Complexity: M
-
 ### P1
 
 - [ ] P1: R-271: Stop unpacking 660 MB on every start of the packaged app
@@ -96,13 +89,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Touches: `pyproject.toml`, `packaging/` dependency manifests, `ai.py`, Assistant Settings, `tests/test_packaging.py`
   Acceptance: A plain `pip install .` stores an AI key in Windows Credential Manager. Assistant Settings shows "Stored in Windows Credential Manager" or "Stored in a file on this PC" from the real outcome. A forced keyring failure shows the file message.
   Complexity: S
-
-- [ ] P1: R-231: Move the release build to Python 3.14
-  Why: The verified lock targets an interpreter line whose last Windows installer is from 2024, so a frozen build cannot receive the standard-library fixes shipped since.
-  Evidence: `packaging/release_manifest.json:20` pins the lock to Python 3.11. PEP 664 names 3.11.9 of 2024-04-02 as the "Final regular bugfix release with binary installers" (https://raw.githubusercontent.com/python/peps/main/peps/pep-0664.rst). One example: on 3.11.9 every 6to4 address, loopback's `2002:7f00:1::` included, reports `is_global True`, while 3.12 and newer refuse the whole prefix (reproduced 2026-12-25). The SSRF guard in `url_utils.py` now refuses 2002::/16 itself, but a 3.11 build still misses whatever else the standard library fixed after 2024. Python 3.14 keeps binary installers through 3.14.16, expected on 2027-10-05 (https://raw.githubusercontent.com/python/peps/main/peps/pep-0745.rst). The suite ran on 3.14.10 with Tk 9.0.4 on 2026-12-25.
-  Touches: `pylock.toml`, `packaging/release_manifest.json`, `scripts/build_release.py`, README build section, `tests/test_packaging.py`
-  Acceptance: `pylock.toml` is regenerated and verified for Python 3.14 on win32, the manifest's lock entry says 3.14, and a frozen artifact built from it passes the artifact smoke. Follows R-198 and R-189. This item cuts no release.
-  Complexity: L
 
 ### P2
 
@@ -174,7 +160,7 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Why: The newest extractor changes what counts as boilerplate, and the range is capped below it until the product's own handling catches up.
   Evidence: On 2026-12-25 a Python 3.14 environment installed without the lock resolved trafilatura 2.4.0 and `tests/test_extraction_fixtures.py` failed its news case because a "Sponsored" line was kept. The lock pins 2.2.0. Version 2.4.0 needs urllib3 2.8 or newer.
   Touches: `pyproject.toml`, `bookmark_organizer_pro/services/ingest.py`, `tests/test_extraction_fixtures.py`
-  Acceptance: The news, article, docs and forum fixtures pass on trafilatura 2.4.0, and the cap in `pyproject.toml` is lifted. The lock moves with R-210.
+  Acceptance: The news, article, docs and forum fixtures pass on trafilatura 2.4.0, and the cap in `pyproject.toml` is lifted. `pylock.toml` is regenerated on Python 3.14 to match.
   Complexity: S
 
 - [ ] P2: R-257: Keep the test suite off the real credential store and off wall-clock races

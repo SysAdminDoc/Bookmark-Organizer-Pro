@@ -274,12 +274,12 @@ class TestNuitkaBuildHelper(unittest.TestCase):
         project_data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
         self.assertEqual(checked_in, module.bootstrap_manifest_document())
-        self.assertEqual(module.validate_bootstrap_manifest(), 11)
+        self.assertEqual(module.validate_bootstrap_manifest(), 13)
         self.assertEqual(
             {entry["import_name"] for entry in checked_in["dependencies"]},
             {
-                "bs4", "requests", "idna", "PIL", "defusedxml", "tksheet",
-                "urllib3", "lxml", "lz4", "regex", "ijson",
+                "bs4", "soupsieve", "requests", "certifi", "idna", "PIL", "defusedxml",
+                "tksheet", "urllib3", "lxml", "lz4", "regex", "ijson",
             },
         )
         self.assertEqual(project_data["tool"]["setuptools"]["py-modules"], ["bootstrap_dependencies"])
@@ -310,7 +310,18 @@ class TestNuitkaBuildHelper(unittest.TestCase):
                 continue
             floors[name.strip().lower()] = rest.split(",")[0].strip()
 
-        required = {"lxml": (6, 1, 3), "regex": (2026, 8, 31), "mcp": (1, 29, 1)}
+        # R-210: the releases that fixed published advisories. PyPI's feed
+        # carries none of the lxml ones, so pip-audit alone missed them.
+        required = {
+            "lxml": (6, 2, 1),
+            "regex": (2026, 8, 31),
+            "mcp": (1, 30, 0),
+            "fastmcp": (3, 4, 17),
+            "pillow": (13, 0, 0),
+            "urllib3": (2, 8, 1),
+            "certifi": (2026, 10, 19),
+            "soupsieve": (4, 0),
+        }
         for name, minimum in required.items():
             with self.subTest(dependency=name):
                 self.assertIn(name, floors, f"{name} lost its lower bound")
