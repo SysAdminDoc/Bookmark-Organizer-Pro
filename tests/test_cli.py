@@ -731,5 +731,76 @@ class TestCLIReminders(CLITestBase):
         self.assertIn("No reminders set.", run("remind", "list")[1])
 
 
+class TestCLISimilar(CLITestBase):
+    class Embedder:
+        available = True
+        backend = "fake"
+        dim = 2
+        identity = {
+            "schema_version": 1, "id": "fake:pair", "backend": "fake",
+            "model": "pair", "revision": "1", "dimension": 2,
+        }
+
+        @staticmethod
+        def embed(texts):
+            return [[text.lower().count("python") + 0.01, text.lower().count("bread") + 0.01] for text in texts]
+
+    def test_similar_prints_the_same_list_the_mcp_tool_returns(self):
+        import json
+        from types import SimpleNamespace
+
+        from bookmark_organizer_pro import mcp_server
+        from bookmark_organizer_pro.cli import BookmarkCLI
+        from bookmark_organizer_pro.services.embeddings import EmbeddingService
+        from bookmark_organizer_pro.services.vector_store import VectorStore
+
+        cli = BookmarkCLI()
+        manager = cli.bookmark_manager
+        ids = {}
+        for title, category in (
+            ("Python python notes", "Programming"), ("Python tricks", "Programming"),
+            ("Bread bread", "Cooking"), ("Python again", "Inbox"),
+        ):
+            ids[title] = manager.add_bookmark_clean(
+                f"https://similar-{len(ids)}.example/", title=title, category=category,
+            ).id
+
+        def digest(bookmark_id):
+            bookmark = manager.get_bookmark(bookmark_id)
+            return EmbeddingService.bookmark_source_digest(bookmark) if bookmark else None
+
+        with patch("bookmark_organizer_pro.services.vector_store._try_import", return_value=None):
+            store = VectorStore(self.Embedder(), store_dir=Path(self._tmp) / "similar_vectors",
+                                source_digest_resolver=digest)
+        target = ids["Python again"]
+        out, err = StringIO(), StringIO()
+        cli._vstore = store
+        with patch.object(sys, "stdout", out), patch.object(sys, "stderr", err):
+            self.assertEqual(cli.run(["similar", str(target)]), 0)
+        self.assertIn("bop embed", out.getvalue())
+
+        for bookmark_id in ids.values():
+            text = EmbeddingService.bookmark_source_text(manager.get_bookmark(bookmark_id))
+            store.upsert_bookmark(bookmark_id, EmbeddingService.chunk_text(text))
+        out = StringIO()
+        with patch.object(sys, "stdout", out):
+            self.assertEqual(cli.run(["similar", str(target), "--json"]), 0)
+        printed = json.loads(out.getvalue())
+
+        previous = mcp_server.SERVICES
+        mcp_server.SERVICES = SimpleNamespace(bookmark_manager=manager, vector_store=store)
+        try:
+            returned = mcp_server.t_similar_bookmarks(target)
+        finally:
+            mcp_server.SERVICES = previous
+        self.assertEqual(printed, returned)
+        self.assertEqual(printed["status"], "ready")
+        self.assertEqual(
+            {item["bookmark_id"] for item in printed["similar"][:2]},
+            {ids["Python python notes"], ids["Python tricks"]},
+        )
+        self.assertEqual(printed["categories"][0]["category"], "Programming")
+
+
 if __name__ == "__main__":
     unittest.main()

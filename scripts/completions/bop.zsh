@@ -25,6 +25,7 @@ _bop() {
         'snapshot:Capture a verified offline snapshot'
         'embed:Build/update vector embeddings'
         'semantic:Vector-only semantic search'
+        'similar:Saved bookmarks most like one, and where to file it (local index only)'
         'hybrid:Hybrid keyword + semantic (RRF) search'
         'summarize:AI summary with inline citations'
         'chat:Conversational REPL over your collection (RAG)'
@@ -284,6 +285,14 @@ _bop() {
             _arguments -s \
                 '-h[show this help message and exit]' \
                 '--help[show this help message and exit]'
+            return
+            ;;
+        similar)
+            _arguments -s \
+                '-h[show this help message and exit]' \
+                '--help[show this help message and exit]' \
+                '--limit[How many similar bookmarks (default: 10)]:limit:' \
+                '--json[Print the result as JSON]'
             return
             ;;
         hybrid)

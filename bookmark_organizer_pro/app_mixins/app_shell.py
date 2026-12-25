@@ -709,6 +709,9 @@ class AppShellMixin:
             on_retry_processing=self._retry_processing_event,
             on_remove_processing=self._remove_processing_event,
             on_set_reminder=self._set_reminder,
+            request_similar=self._request_similar,
+            on_select_similar=self._select_bookmark_by_id,
+            on_file_into=self._file_into_category,
         )
         self.bookmark_inspector.pack(fill=tk.BOTH, expand=True)
         self._set_right_rail_mode("focus")

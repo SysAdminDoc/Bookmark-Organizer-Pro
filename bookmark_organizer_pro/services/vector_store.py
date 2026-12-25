@@ -120,6 +120,7 @@ class VectorStore:
         if self._chunk_overlap < 0 or self._chunk_overlap >= self._chunk_chars:
             raise ValueError("chunk_overlap must satisfy 0 <= overlap < chunk_chars")
         self.job_ledger = job_ledger or JobLedger()
+        self._loaded_signature = self._disk_signature()
         self._init_backend()
 
     # ------------------------------------------------------------------
@@ -180,6 +181,21 @@ class VectorStore:
             # Vector generations are independent of answer-provider settings.
             "ai_config_digest": "not-applicable",
         }
+
+    def _disk_signature(self) -> Tuple[Any, ...]:
+        signature: List[Any] = []
+        for path in (self._manifest_path, self._memory_path):
+            try:
+                info = path.stat()
+            except OSError:
+                signature.append(None)
+            else:
+                signature.append((info.st_mtime_ns, info.st_size))
+        return tuple(signature)
+
+    def changed_on_disk(self) -> bool:
+        """Whether the index files were rewritten since this store read them."""
+        return self._disk_signature() != self._loaded_signature
 
     def _load_manifest_file(self) -> Optional[Dict[str, Any]]:
         if not self._manifest_path.exists():
@@ -358,6 +374,7 @@ class VectorStore:
     def _persist_manifest(self) -> None:
         if self._manifest is not None:
             atomic_json_write(self._manifest_path, self._manifest)
+            self._loaded_signature = self._disk_signature()
 
     def _persist_memory(self) -> None:
         try:
@@ -370,6 +387,7 @@ class VectorStore:
                     "rows": self._memory,
                 },
             )
+            self._loaded_signature = self._disk_signature()
         except OSError as exc:
             log.warning(f"Could not persist vector store: {exc}")
 
@@ -460,6 +478,7 @@ class VectorStore:
                     )
                     # Publish only after the complete replacement table exists.
                     atomic_json_write(self._manifest_path, next_manifest)
+                    self._loaded_signature = self._disk_signature()
                     self._manifest = next_manifest
                     self._lance_table = table
                 else:
@@ -678,6 +697,81 @@ class VectorStore:
             return results[:k]
 
     # ------------------------------------------------------------------
+    def similar_bookmarks(self, bookmark_id: int, k: int = 10) -> Tuple[str, List[Tuple[int, float]]]:
+        """The saved bookmarks nearest to one already in the index.
+
+        Only vectors already on disk are compared: the embedding model is never
+        loaded and nothing is fetched, so this works offline and answers fast.
+        Returns a status ("ready", "missing", "stale" or "not_indexed") and up
+        to ``k`` (bookmark_id, cosine score) pairs, best first.
+        """
+        target = int(bookmark_id)
+        with self._lock:
+            manifest = self._manifest
+            if manifest is None:
+                return ("stale" if self._legacy_detected else "missing"), []
+            if (
+                manifest.get("schema") != VECTOR_INDEX_DOCUMENT_SCHEMA
+                or manifest.get("schema_version") != VECTOR_INDEX_SCHEMA_VERSION
+                or not manifest.get("generation_id")
+                or not isinstance(manifest.get("contract"), dict)
+            ):
+                return "stale", []
+            source_cache: Dict[int, Optional[str]] = {}
+
+            def usable(rows) -> List[Dict[str, Any]]:
+                return [row for row in rows if not self._row_validation_code(row, source_cache)]
+
+            own = usable(self._bookmark_rows(target))
+            if not own:
+                return "not_indexed", []
+            dimension = len(own[0]["vector"])
+            centroid = [
+                sum(float(row["vector"][axis]) for row in own) / len(own)
+                for axis in range(dimension)
+            ]
+            best: Dict[int, float] = {}
+            for row in usable(self._nearest_rows(centroid, max(k * 8, 50))):
+                other = int(row.get("bookmark_id", 0))
+                if other == target:
+                    continue
+                score = _cosine(centroid, list(row.get("vector") or []))
+                if score > best.get(other, float("-inf")):
+                    best[other] = score
+            ranked = sorted(best.items(), key=lambda item: (-item[1], item[0]))
+            return "ready", ranked[: max(0, int(k))]
+
+    def _bookmark_rows(self, bookmark_id: int) -> List[Dict[str, Any]]:
+        """Every stored chunk of one bookmark."""
+        if self._backend != "lancedb":
+            prefix = f"{int(bookmark_id)}:"
+            return [row for key, row in self._memory.items() if key.startswith(prefix)]
+        table = self._table()
+        if table is None:
+            return []
+        try:
+            return table.search().where(f"bookmark_id = {int(bookmark_id)}").limit(10_000).to_list()
+        except Exception as exc:
+            log.debug(f"LanceDB row lookup failed, scanning instead: {exc}")
+            return [
+                row for row in table.to_arrow().to_pylist()
+                if int(row.get("bookmark_id", 0)) == int(bookmark_id)
+            ]
+
+    def _nearest_rows(self, vector: List[float], limit: int) -> List[Dict[str, Any]]:
+        """Candidate chunks near a vector: every row in memory, an ANN query in LanceDB."""
+        if self._backend != "lancedb":
+            return list(self._memory.values())
+        table = self._table()
+        if table is None:
+            return []
+        try:
+            return table.search(vector).limit(limit).to_list()
+        except Exception as exc:
+            log.debug(f"LanceDB similarity query failed: {exc}")
+            return []
+
+    # ------------------------------------------------------------------
     def _create_fts_index(self, table) -> None:
         """Build the FTS index, applying stop-word and tokenizer settings.
 
@@ -814,6 +908,68 @@ class VectorStore:
         except Exception:
             return None
         return self._lance_table
+
+
+#: What to do when there is no similar list, keyed by status. CLI and MCP
+#: print these; the desktop shows its own translated copy for each status.
+SIMILAR_MESSAGES = {
+    "missing": "There's no search index yet. Run bop embed to build it on this PC.",
+    "stale": "The search index is from an older version. Run bop embed to rebuild it.",
+    "not_indexed": "This bookmark isn't in the search index, or it changed since. "
+                   "Run bop embed {bookmark_id} to add it.",
+    "not_found": "Bookmark not found.",
+    "empty": "Nothing else in the search index is close to this bookmark yet.",
+}
+
+
+def similar_report(
+    store: "VectorStore",
+    bookmark_id: int,
+    get_bookmark: Callable[[int], Any],
+    k: int = 10,
+    category_limit: int = 3,
+) -> Dict[str, Any]:
+    """The nearest saved bookmarks and the categories they suggest, for every surface.
+
+    A category's score is its share of the similarity among the neighbors, so
+    the scores of every listed category add up to 1 or less.
+    """
+    report: Dict[str, Any] = {
+        "bookmark_id": int(bookmark_id), "status": "not_found",
+        "message": SIMILAR_MESSAGES["not_found"], "similar": [], "categories": [],
+    }
+    bookmark = get_bookmark(int(bookmark_id))
+    if bookmark is None:
+        return report
+    status, ranked = store.similar_bookmarks(int(bookmark.id), k=max(1, int(k)) * 2)
+    similar: List[Dict[str, Any]] = []
+    for other_id, score in ranked:
+        other = get_bookmark(other_id)
+        if other is None or getattr(other, "is_deleted", False):
+            continue
+        similar.append({
+            "bookmark_id": int(other.id), "title": other.title, "url": other.url,
+            "category": other.category, "score": round(float(score), 3),
+        })
+        if len(similar) >= k:
+            break
+    weights: Dict[str, float] = {}
+    for item in similar:
+        weights[item["category"]] = weights.get(item["category"], 0.0) + max(0.0, item["score"])
+    total = sum(weights.values())
+    categories = [
+        {"category": name, "score": round(weight / total, 3), "current": name == bookmark.category}
+        for name, weight in sorted(weights.items(), key=lambda item: (-item[1], item[0]))
+    ][: max(0, int(category_limit))] if total > 0 else []
+    if status == "ready" and not similar:
+        status = "empty"
+    report.update(
+        status=status,
+        message="" if status == "ready" else SIMILAR_MESSAGES[status].format(bookmark_id=bookmark.id),
+        similar=similar,
+        categories=categories,
+    )
+    return report
 
 
 def reciprocal_rank_fusion(rankings: List[List[int]], k: int = 60) -> List[Tuple[int, float]]:

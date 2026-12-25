@@ -76,13 +76,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Settings offers "Back up everything" and "Restore" on a worker thread, with the dry-run report shown first. A bundle made and restored from the desktop matches the CLI result. The export dialog lists every format the CLI can write.
   Complexity: M
 
-- [ ] P2: R-247: Find similar bookmarks and suggest where to file
-  Why: Raindrop charges for Find similar, DEVONthink is known for it, and this product already has local embeddings to do it with.
-  Evidence: Raindrop's 7.0 beta of 2026-12-03 adds Find similar (https://blog.raindrop.io/v7/). DEVONthink lists suggested groups with a relevance score beside similar documents (https://download.devontechnologies.com/download/devonthink/3.8.2/DEVONthink.help/Contents/Resources/pgs/inspectors-seealso.html). Nothing in the app lists the nearest saved items for a bookmark. The hybrid matcher in `bookmark_organizer_pro/services/dup_hybrid.py` only pairs duplicates.
-  Touches: `services/vector_store.py`, `ui/workflow_detail_panel.py`, `cli.py`, `mcp_server.py`, `tests/test_vector_store.py`
-  Acceptance: The detail panel lists the nearest saved items and the top three category suggestions with scores, from local embeddings. `bop similar <id>` and one read-only MCP tool return the same list. With no vector index it says how to build one. Nothing leaves the PC.
-  Complexity: M
-
 - [ ] P2: R-258: Check extension saves under Chrome's Local Network Access prompts
   Why: Chrome now asks before a page reaches the local network, and nothing confirms an extension fetch to the local API is exempt.
   Evidence: https://developer.chrome.com/blog/local-network-access describes the prompts. The extension posts to `127.0.0.1` under a host permission (`browser-extension/manifest.json`). Needs live validation.

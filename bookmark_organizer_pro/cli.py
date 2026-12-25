@@ -242,7 +242,16 @@ class BookmarkCLI:
         p.add_argument("query", nargs="+", help="Search query")
         p.set_defaults(func=self._cmd_semantic)
 
-        p = sub.add_parser("hybrid", help="Hybrid keyword + semantic (RRF) search")
+        p = sub.add_parser(
+            "similar",
+            help="Saved bookmarks most like one, and where to file it (local index only)",
+        )
+        p.add_argument("bookmark_id", type=int, help="Bookmark ID")
+        p.add_argument("--limit", type=int, default=10, help="How many similar bookmarks (default: 10)")
+        p.add_argument("--json", dest="as_json", action="store_true", help="Print the result as JSON")
+        p.set_defaults(func=self._cmd_similar)
+
+        p = sub.add_parser("hybrid",help="Hybrid keyword + semantic (RRF) search")
         p.add_argument("query", nargs="+", help="Search query")
         p.add_argument("--limit", type=int, default=15, help="Results per page (default: 15)")
         p.add_argument("--offset", type=int, default=0, help="Skip this many results")
@@ -707,7 +716,8 @@ v6.0.0 commands:
   snapshot <id>                 Capture a verified offline snapshot of a bookmark
   embed [id...]                 Build/update vector embeddings (uses ingested text)
   semantic <query>              Vector-only semantic search
-  hybrid <query>                Hybrid keyword + semantic (RRF) search
+  similar <id> [--json]         Nearest saved bookmarks and category suggestions
+  hybrid <query>               Hybrid keyword + semantic (RRF) search
   summarize <id>                AI summary with inline [#cN] citations
   chat                          Conversational REPL over your collection (RAG)
   ask <question>                One-shot RAG question against your collection
@@ -1773,6 +1783,33 @@ Top Domains:
                 continue
             print(f"[{bm.id}] {bm.title[:60]}  ({h['score']:.3f})")
             print(f"      {h['text'][:160]}")
+
+    def _cmd_similar(self, ns: argparse.Namespace):
+        """List the nearest saved bookmarks from stored vectors, never the network."""
+        from bookmark_organizer_pro.services.vector_store import similar_report
+
+        report = similar_report(
+            self._vector_store(),
+            ns.bookmark_id,
+            self.bookmark_manager.get_bookmark,
+            k=max(1, int(ns.limit)),
+        )
+        if ns.as_json:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+            return 1 if report["status"] == "not_found" else 0
+        if report["status"] == "not_found":
+            return self._failure(report["message"])
+        if report["status"] != "ready":
+            print(report["message"])
+            return 0
+        print("Similar bookmarks:")
+        for item in report["similar"]:
+            print(f"[{item['bookmark_id']}] {item['title'][:60]}  ({item['score']:.3f})  {item['category']}")
+        print("Suggested categories:")
+        for item in report["categories"]:
+            current = "  (current)" if item["current"] else ""
+            print(f"  {item['category']}  {item['score']:.0%}{current}")
+        return 0
 
     def _cmd_hybrid(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.hybrid_search import HybridSearch

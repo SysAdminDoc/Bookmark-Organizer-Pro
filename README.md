@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 73 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 51 UI modules, and 58 test files.
+Executable product contract: 74 CLI subcommands, 41 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 51 UI modules, and 58 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -72,7 +72,8 @@ Two more read-only tools help an assistant tidy up without touching anything.
 `audit_tags` lists tags that are really one tag spelled several ways, and
 `suggest_organization` lists bookmarks filed differently from the rest of their
 site. They report what `lint-tags` and `rules suggest` work from, and they never
-call an AI model.
+call an AI model. `similar_bookmarks` lists the saved bookmarks closest to one
+and the categories they point to, the same list `bop similar` prints.
 Read-only MCP tokens can list and export reader data; review recording, note
 edits, and relinking require read-write scope. Streamable HTTP MCP also validates
 the request Host and requires same-host
@@ -256,6 +257,9 @@ dates and an accent-insensitive order when the system has none to offer.
 python -m bookmark_organizer_pro.cli ingest
 python -m bookmark_organizer_pro.cli embed
 python -m bookmark_organizer_pro.cli hybrid "python async tutorials"
+
+# Bookmarks most like one, and the categories they suggest for it
+python -m bookmark_organizer_pro.cli similar 12345
 
 # Capture a bookmark as a verified offline artifact
 python -m bookmark_organizer_pro.cli snapshot 12345
@@ -661,6 +665,11 @@ default extraction untouched.
 - **Versioned Local Retrieval**: Semantic indexes and answer caches are bound
   to their embedder, chunker, source, and AI configuration; stale generations
   are bypassed with a clear `bop embed` rebuild instruction
+- **Similar Bookmarks**: The detail panel lists the saved bookmarks closest to
+  the one you picked and the three categories they suggest, each with a score.
+  Click one to jump to it, or File here to move the bookmark. It compares the
+  vectors already on your PC, so no model loads and nothing goes online. With no
+  index yet it tells you to run `bop embed`
 - **Multiple Providers**: OpenAI, Anthropic, Google Gemini, Groq, DeepSeek, Ollama (local)
 
 ### UI/UX

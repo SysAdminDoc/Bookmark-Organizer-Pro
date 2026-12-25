@@ -282,7 +282,7 @@ CHAT_STREAM_EVENT_TYPES = ("chunk", "complete")
 
 MCP_READ_ONLY_TOOLS = {
     "list_bookmarks", "get_bookmark", "search_bookmarks",
-    "semantic_search", "hybrid_search", "list_tags", "list_categories",
+    "semantic_search", "hybrid_search", "similar_bookmarks", "list_tags", "list_categories",
     "get_extracted_text", "get_extracted_text_page", "daily_digest", "list_dead_links",
     "list_flows", "get_flow", "list_snapshots",
     "list_trash", "audit_tags", "suggest_organization",
@@ -319,6 +319,7 @@ MCP_TOOL_TITLES = {
     "search_bookmarks": "Search bookmarks",
     "semantic_search": "Search by meaning",
     "hybrid_search": "Search by words and meaning",
+    "similar_bookmarks": "Find similar bookmarks",
     "add_bookmark": "Add a bookmark",
     "list_tags": "List tags",
     "list_categories": "List categories",
@@ -871,6 +872,15 @@ def t_semantic_search(query: str, k: int = 10) -> List[Dict]:
         d["score"] = hit["score"]
         out.append(d)
     return out
+
+
+def t_similar_bookmarks(bookmark_id: int, limit: int = 10) -> Dict[str, Any]:
+    """Nearest saved bookmarks and category suggestions from stored vectors only."""
+    from bookmark_organizer_pro.services.vector_store import similar_report
+
+    limit = min(_clamp_limit(limit, 10), 50)
+    s = _services()
+    return similar_report(s.vector_store, int(bookmark_id), s.bookmark_manager.get_bookmark, k=limit)
 
 
 def t_hybrid_search(query: str, limit: int = 25, offset: int = 0) -> List[Dict]:
@@ -1904,6 +1914,18 @@ TOOLS = [
          },
          "required": ["query"],
      }),
+    ("similar_bookmarks", t_similar_bookmarks,
+     "List the saved bookmarks most like one bookmark and the top three categories they suggest for it, each with a score. "
+     "Compares vectors already stored on this computer, so it never loads a model or goes online. "
+     "Returns status 'ready', or 'missing', 'stale', 'not_indexed', 'empty' or 'not_found' with a message saying how to build the index.",
+     {
+         "type": "object",
+         "properties": {
+             "bookmark_id": {"type": "integer", "description": "The bookmark to compare"},
+             "limit": {"type": "integer", "description": "How many similar bookmarks (default 10, max 50)", "default": 10},
+         },
+         "required": ["bookmark_id"],
+     }),
     ("hybrid_search", t_hybrid_search,
      "Best-of-both-worlds search: fuses keyword and semantic results via Reciprocal Rank Fusion. Falls back to keyword-only if no embeddings exist.",
      {
@@ -2519,7 +2541,11 @@ def _build_fastmcp_server():
     def semantic_search(query: str, k: int = 10) -> list[dict]:
         return t_semantic_search(query, k)
 
-    @tool("hybrid_search", "Hybrid keyword+semantic search via Reciprocal Rank Fusion.")
+    @tool("similar_bookmarks", "Nearest saved bookmarks and category suggestions from the local vector index.")
+    def similar_bookmarks(bookmark_id: int, limit: int = 10) -> dict:
+        return t_similar_bookmarks(bookmark_id, limit)
+
+    @tool("hybrid_search","Hybrid keyword+semantic search via Reciprocal Rank Fusion.")
     def hybrid_search(query: str, limit: int = 25) -> list[dict]:
         return t_hybrid_search(query, limit)
 

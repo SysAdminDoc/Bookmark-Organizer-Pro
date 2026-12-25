@@ -37,7 +37,7 @@ Top opportunities in priority order:
 - **Verified.** Organize with nested categories, tags, versioned rules with preview and undo, a tag linter, duplicate review, smart collections and saved searches.
 - **Verified.** Preserve and read through page copies, extracted text, reader highlights with quote and position selectors, and W3C annotation import and export.
 - **Verified.** Recover through safepoints, rolling backups, recovery bundles, a persistent Trash and a dead-link workspace with retry, mark good, new address and archived copy.
-- **Verified.** Automate through about 70 CLI subcommands, 40 MCP tools and the loopback API (`packaging/product_claims.json`).
+- **Verified.** Automate through about 70 CLI subcommands, 41 MCP tools and the loopback API (`packaging/product_claims.json`).
 
 ### User personas
 

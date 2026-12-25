@@ -64,7 +64,7 @@ ALL_SCOPES = frozenset().union(*AUDIENCE_SCOPES.values())
 
 READ_ONLY_TOOLS = {
     "list_bookmarks", "get_bookmark", "search_bookmarks",
-    "semantic_search", "hybrid_search", "list_tags", "list_categories",
+    "semantic_search", "hybrid_search", "similar_bookmarks", "list_tags", "list_categories",
     "get_extracted_text", "get_extracted_text_page", "daily_digest", "list_dead_links",
     "list_flows", "get_flow", "list_snapshots",
     "list_trash", "audit_tags", "suggest_organization",

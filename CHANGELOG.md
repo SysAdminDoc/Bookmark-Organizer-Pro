@@ -113,6 +113,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   file itself kept as the bookmark's offline copy, cleaned like any other copy.
   The import report names each file that had no address to recover. The
   originals are never changed.
+- Similar bookmarks. The detail panel lists the saved bookmarks closest to the
+  one you picked, each with a score, and the three categories they suggest for
+  it. Click a neighbor to jump to it, or File here to move the bookmark, with
+  Undo in the toast. `bop similar <id>` and the read-only MCP tool
+  `similar_bookmarks` return the same list. It compares the vectors already
+  saved on your PC, so no model loads and nothing goes online, and with no
+  index yet it tells you to run `bop embed`.
 - Tools > Library Doctor and `bop doctor` check the library against its files.
   They list bookmarks whose saved page, screenshot, text or transcript is gone,
   saved files no bookmark owns and dead-link records for bookmarks that were

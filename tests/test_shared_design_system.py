@@ -614,3 +614,99 @@ def test_favorite_column_has_keyboard_parity():
 
     assert shell._toggle_pin_from_keyboard() == "break"
     assert toggled == ["42"]
+
+
+def test_detail_panel_lists_similar_bookmarks_and_files_into_a_suggestion(tmp_path, monkeypatch):
+    from unittest.mock import patch
+
+    from bookmark_organizer_pro.app_mixins import selection
+    from bookmark_organizer_pro.commands import CommandStack
+    from bookmark_organizer_pro.core import CategoryManager
+    from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+    from bookmark_organizer_pro.services.embeddings import EmbeddingService
+    from bookmark_organizer_pro.services.vector_store import VectorStore
+    from tests.fake_tk import FakeRoot, shown_text
+
+    class Embedder:
+        available = True
+        backend = "fake"
+        dim = 2
+        identity = {
+            "schema_version": 1, "id": "fake:pair", "backend": "fake",
+            "model": "pair", "revision": "1", "dimension": 2,
+        }
+
+        @staticmethod
+        def embed(texts):
+            return [[text.lower().count("python") + 0.01, text.lower().count("bread") + 0.01] for text in texts]
+
+    class Inline:
+        def __init__(self, target, **_kwargs):
+            self._target = target
+
+        def start(self):
+            self._target()
+
+    manager = BookmarkManager(
+        CategoryManager(filepath=tmp_path / "categories.json"),
+        TagManager(filepath=tmp_path / "tags.json"),
+        filepath=tmp_path / "bookmarks.json",
+    )
+    ids = [
+        manager.add_bookmark_clean(f"https://panel-{index}.example/", title=title, category=category).id
+        for index, (title, category) in enumerate((
+            ("Python python notes", "Programming"), ("Bread bread", "Cooking"),
+            ("Python again", "Inbox"), ("Not indexed", "Inbox"),
+        ))
+    ]
+    with patch("bookmark_organizer_pro.services.vector_store._try_import", return_value=None):
+        store = VectorStore(
+            Embedder(), store_dir=tmp_path / "vectors",
+            source_digest_resolver=lambda bookmark_id: EmbeddingService.bookmark_source_digest(
+                manager.get_bookmark(bookmark_id)),
+        )
+    for bookmark_id in ids[:3]:
+        text = EmbeddingService.bookmark_source_text(manager.get_bookmark(bookmark_id))
+        store.upsert_bookmark(bookmark_id, EmbeddingService.chunk_text(text))
+    monkeypatch.setattr(selection.threading, "Thread", Inline)
+
+    class App(selection.SelectionActionsMixin):
+        bookmark_manager = manager
+        command_stack = CommandStack()
+        _similar_vector_store = store
+
+        def _post_to_ui(self, callback):
+            callback()
+
+        def _run_undoable(self, command, message):
+            self.command_stack.execute(command)
+
+    app = App()
+    selected = []
+    timeline = SimpleNamespace(list_events=lambda _bookmark: [])
+    panel = BookmarkDetailPanel(
+        FakeRoot(), timeline_service=timeline, request_similar=app._request_similar,
+        on_select_similar=selected.append, on_file_into=app._file_into_category,
+    )
+
+    panel.show_bookmark(manager.get_bookmark(ids[2]))
+    assert "Similar bookmarks" in shown_text(panel)
+    rows = [row for row in panel.similar_frame.children.values() if row.children]
+    lines = [shown_text(row) for row in rows]
+    assert lines, shown_text(panel.similar_frame)
+    # Two neighbors, best first with its score, then a heading and where to file it.
+    assert [line[1] for line in lines[:2]] == ["Python python notes", "Bread bread"]
+    assert float(lines[0][0]) > float(lines[1][0])
+    assert "Where to file it" in shown_text(panel.similar_frame)
+    assert lines[2][-1] == "Programming" and lines[2][0].endswith("%")
+    assert "Comparing with the search index on this PC…" not in shown_text(panel.similar_frame)
+
+    neighbor = [child for child in rows[0].children.values() if hasattr(child, "command")][0]
+    neighbor.command()
+    assert selected == [ids[0]]
+    file_here = [child for child in rows[2].children.values() if getattr(child, "text", "") == "File here"][0]
+    file_here.command()
+    assert manager.get_bookmark(ids[2]).category == "Programming"
+
+    panel.show_bookmark(manager.get_bookmark(ids[3]))
+    assert any(f"bop embed {ids[3]}" in line for line in shown_text(panel.similar_frame))

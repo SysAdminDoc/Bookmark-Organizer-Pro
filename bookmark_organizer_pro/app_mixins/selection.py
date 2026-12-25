@@ -381,6 +381,63 @@ class SelectionActionsMixin:
             ),
         )
 
+    def _file_into_category(self, bookmark: Bookmark, category: str) -> None:
+        """File one bookmark where the detail panel suggested, with Undo in the toast."""
+        if not category or category == bookmark.category:
+            return
+        self._run_undoable(
+            MoveBookmarksCommand(self.bookmark_manager, [bookmark.id], category),
+            format_message(
+                "Filed {title} in '{category}'",
+                title=(bookmark.title or bookmark.url)[:60], category=category,
+            ),
+        )
+
+    _similar_lock = threading.Lock()
+
+    def _similar_store(self):
+        """The vector store behind Similar bookmarks, reread when the index changes."""
+        from bookmark_organizer_pro.services.embeddings import EmbeddingService
+        from bookmark_organizer_pro.services.vector_store import VectorStore
+
+        store = getattr(self, "_similar_vector_store", None)
+        if store is None or store.changed_on_disk():
+            def source_digest(bookmark_id: int):
+                current = self.bookmark_manager.get_bookmark(bookmark_id)
+                return EmbeddingService.bookmark_source_digest(current) if current else None
+
+            # The embedder is never loaded here: only stored vectors are compared.
+            store = VectorStore(EmbeddingService(), source_digest_resolver=source_digest)
+            self._similar_vector_store = store
+        return store
+
+    def _request_similar(self, bookmark: Bookmark, deliver) -> None:
+        """Find the nearest saved bookmarks off the UI thread, then hand them to the panel."""
+        from bookmark_organizer_pro.services.vector_store import similar_report
+
+        bookmark_id = int(bookmark.id)
+        request = getattr(self, "_similar_request", 0) + 1
+        self._similar_request = request
+
+        def worker() -> None:
+            with SelectionActionsMixin._similar_lock:
+                # Arrowing down the list asks many times. Only the last one is worked out.
+                if request != self._similar_request:
+                    return
+                try:
+                    report = similar_report(
+                        self._similar_store(), bookmark_id, self.bookmark_manager.get_bookmark,
+                    )
+                except Exception:
+                    log.warning("Similar bookmarks lookup failed", exc_info=True)
+                    report = {
+                        "bookmark_id": bookmark_id, "status": "error", "message": "",
+                        "similar": [], "categories": [],
+                    }
+            self._post_to_ui(lambda: deliver(report))
+
+        threading.Thread(target=worker, name="similar-bookmarks", daemon=True).start()
+
     def _set_reminder(self, bookmark: Bookmark, remind_on: str) -> None:
         """Set or clear one bookmark's remind-on date, with Undo in the toast."""
         if remind_on == bookmark.remind_on:

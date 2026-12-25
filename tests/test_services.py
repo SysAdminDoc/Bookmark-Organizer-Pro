@@ -1194,6 +1194,114 @@ class TestVersionedVectorStore(_IsolatedTestBase):
         self.assertEqual(store.diagnostics, ("source_content_changed",))
 
 
+class TestSimilarBookmarks(_IsolatedTestBase):
+    """Nearest saved bookmarks come from stored vectors, never the model."""
+
+    class KeywordEmbedder:
+        """Counts three topic words, so the expected neighbors are plain to see."""
+
+        available = True
+        backend = "fake"
+        dim = 3
+        locked = False
+
+        @property
+        def identity(self):
+            if self.locked:
+                raise AssertionError("the model was asked for while finding similar bookmarks")
+            return {
+                "schema_version": 1, "id": "fake:keywords", "backend": "fake",
+                "model": "keywords", "revision": "1", "dimension": 3,
+            }
+
+        def embed(self, texts):
+            if self.locked:
+                raise AssertionError("text was embedded while finding similar bookmarks")
+            return [
+                [text.lower().count(word) + 0.01 for word in ("python", "garden", "bread")]
+                for text in texts
+            ]
+
+        def embed_one(self, text):
+            return self.embed([text])[0]
+
+    def test_neighbors_and_category_suggestions_on_both_backends(self):
+        import importlib.util
+
+        from bookmark_organizer_pro.models import Bookmark
+        from bookmark_organizer_pro.services.embeddings import EmbeddingService
+        from bookmark_organizer_pro.services.vector_store import VectorStore, similar_report
+
+        library = {
+            bookmark.id: bookmark for bookmark in (
+                Bookmark(id=1, url="https://a.example", title="Python asyncio python guide", category="Programming"),
+                Bookmark(id=2, url="https://b.example", title="Python typing python", category="Programming"),
+                Bookmark(id=3, url="https://c.example", title="Python for the garden", category="Reference"),
+                Bookmark(id=4, url="https://d.example", title="Garden tomatoes garden", category="Garden"),
+                Bookmark(id=5, url="https://e.example", title="Sourdough bread bread", category="Cooking"),
+                Bookmark(id=6, url="https://f.example", title="Python web python", category="Inbox"),
+                Bookmark(id=7, url="https://g.example", title="Never indexed", category="Inbox"),
+            )
+        }
+
+        def digest(bookmark_id):
+            bookmark = library.get(bookmark_id)
+            return EmbeddingService.bookmark_source_digest(bookmark) if bookmark else None
+
+        backends = [("memory", None)]
+        if importlib.util.find_spec("lancedb") is not None:
+            backends.append(("lancedb", importlib.import_module("lancedb")))
+        for name, module in backends:
+            with self.subTest(backend=name):
+                embedder = self.KeywordEmbedder()
+                with patch(
+                    "bookmark_organizer_pro.services.vector_store._try_import",
+                    return_value=module,
+                ):
+                    store = VectorStore(
+                        embedder, store_dir=Path(self._tmp) / f"similar_{name}",
+                        source_digest_resolver=digest,
+                    )
+                self.assertEqual(store.backend, name)
+                empty = similar_report(store, 6, library.get)
+                self.assertEqual(empty["status"], "missing")
+                self.assertIn("bop embed", empty["message"])
+
+                for bookmark_id in range(1, 7):
+                    text = EmbeddingService.bookmark_source_text(library[bookmark_id])
+                    self.assertEqual(store.upsert_bookmark(bookmark_id, EmbeddingService.chunk_text(text)), 1)
+                embedder.locked = True
+
+                report = similar_report(store, 6, library.get, k=4)
+                self.assertEqual(report["status"], "ready")
+                ids = [item["bookmark_id"] for item in report["similar"]]
+                self.assertEqual(ids[:2], [1, 2], "the two Python pages come first")
+                self.assertNotIn(6, ids, "a bookmark is never similar to itself")
+                scores = [item["score"] for item in report["similar"]]
+                self.assertEqual(scores, sorted(scores, reverse=True))
+                self.assertEqual(report["categories"][0]["category"], "Programming")
+                self.assertLessEqual(len(report["categories"]), 3)
+                self.assertFalse(report["categories"][0]["current"])
+                self.assertLessEqual(sum(item["score"] for item in report["categories"]), 1.0)
+
+                not_indexed = similar_report(store, 7, library.get)
+                self.assertEqual(not_indexed["status"], "not_indexed")
+                self.assertIn("bop embed 7", not_indexed["message"])
+                self.assertEqual(similar_report(store, 99, library.get)["status"], "not_found")
+
+                # A page moved to Trash, or one whose text changed since, drops out.
+                library[1].deleted_at = "2026-12-25T00:00:00"
+                library[2].title = "Rewritten since it was indexed"
+                try:
+                    ids = [item["bookmark_id"] for item in similar_report(store, 6, library.get)["similar"]]
+                finally:
+                    library[1].deleted_at = ""
+                    library[2].title = "Python typing python"
+                self.assertNotIn(1, ids)
+                self.assertNotIn(2, ids)
+                self.assertEqual(ids[0], 3)
+
+
 # ── 2. EncryptedStore ─────────────────────────────────────────────────
 
 class TestEncryptedStore(_IsolatedTestBase):

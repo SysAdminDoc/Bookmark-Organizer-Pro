@@ -62,6 +62,27 @@ def _reminder_text(bookmark: Bookmark) -> str:
     return format_message("Reminds you on {date}.", date=when)
 
 
+def _similar_status_text(report: dict) -> str:
+    """What to do when there's no similar list, in the reader's language."""
+    status = str(report.get("status") or "")
+    if status == "missing":
+        return _(
+            "There's no search index on this PC yet. Run bop embed to build it, "
+            "then pick this bookmark again."
+        )
+    if status == "stale":
+        return _("The search index is from an older version. Run bop embed to rebuild it.")
+    if status == "not_indexed":
+        return format_message(
+            "This bookmark isn't in the search index, or it changed since. "
+            "Run bop embed {bookmark_id} to add it.",
+            bookmark_id=report.get("bookmark_id", ""),
+        )
+    if status == "empty":
+        return _("Nothing else in the search index is close to this bookmark yet.")
+    return _("Similar bookmarks couldn't be loaded. The log has the details.")
+
+
 def _next_action(bookmark: Bookmark) -> tuple[str, str, str, str]:
     """Return focused next-step copy plus the action kind to invoke."""
     if not bookmark.is_valid:
@@ -158,6 +179,9 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         on_remove_processing: Callable[[Bookmark, ProcessingTimelineEvent], None] | None = None,
         timeline_service: ProcessingTimelineService | None = None,
         on_set_reminder: Callable[[Bookmark, str], None] | None = None,
+        request_similar: Callable[[Bookmark, Callable[[dict], None]], None] | None = None,
+        on_select_similar: Callable[[int], None] | None = None,
+        on_file_into: Callable[[Bookmark, str], None] | None = None,
     ):
         theme = get_theme()
         super().__init__(parent, bg=theme.bg_dark, width=DesignTokens.RIGHT_SIDEBAR_WIDTH)
@@ -169,6 +193,11 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         self.on_retry_processing = on_retry_processing
         self.on_remove_processing = on_remove_processing
         self.on_set_reminder = on_set_reminder
+        self.request_similar = request_similar
+        self.on_select_similar = on_select_similar
+        self.on_file_into = on_file_into
+        self._similar_generation = 0
+        self.similar_frame: tk.Frame | None = None
         self.timeline_service = timeline_service or ProcessingTimelineService()
         self.current_bookmark: Optional[Bookmark] = None
         self.content = tk.Frame(self, bg=theme.bg_dark)
@@ -178,6 +207,8 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
     def clear(self, message: str | None = None):
         """Reset the rail to a useful, non-blank selection prompt."""
         self.current_bookmark = None
+        self._similar_generation += 1
+        self.similar_frame = None
         for widget in self.content.winfo_children():
             widget.destroy()
         theme = get_theme()
@@ -287,6 +318,7 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         )
         self._detail(_("Offline copy"), self._offline_state(bookmark))
         self._render_reminder(bookmark)
+        self._render_similar(bookmark)
 
         structured_fields = structured_metadata_fields(bookmark)
         if structured_fields:
@@ -435,6 +467,98 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             )
             return
         self.on_set_reminder(self.current_bookmark, remind_on)
+
+    def _render_similar(self, bookmark: Bookmark):
+        """Ask for the nearest saved bookmarks; the answer arrives in _show_similar."""
+        self._similar_generation += 1
+        self.similar_frame = None
+        if not self.request_similar:
+            return
+        theme = get_theme()
+        self._separator()
+        self._section_label(_("Similar bookmarks"))
+        self.similar_frame = tk.Frame(self.content, bg=theme.bg_dark)
+        self.similar_frame.pack(fill=tk.X, pady=(0, 12))
+        tk.Label(
+            self.similar_frame, text=_("Comparing with the search index on this PC…"),
+            bg=theme.bg_dark, fg=theme.text_muted, font=FONTS.small(),
+            anchor="w", justify=tk.LEFT, wraplength=318,
+        ).pack(fill=tk.X)
+        generation = self._similar_generation
+        self.request_similar(bookmark, lambda report: self._show_similar(generation, report))
+
+    def _show_similar(self, generation: int, report: dict) -> None:
+        """Fill the section, unless another bookmark was picked meanwhile."""
+        frame = self.similar_frame
+        if generation != self._similar_generation or frame is None or self.current_bookmark is None:
+            return
+        try:
+            if not frame.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        for widget in list(frame.children.values()):
+            widget.destroy()
+        theme = get_theme()
+        if report.get("status") != "ready":
+            tk.Label(
+                frame, text=_similar_status_text(report), bg=theme.bg_dark,
+                fg=theme.text_secondary, font=FONTS.small(),
+                anchor="w", justify=tk.LEFT, wraplength=318,
+            ).pack(fill=tk.X)
+            return
+        for item in report.get("similar") or []:
+            row = tk.Frame(frame, bg=theme.bg_dark)
+            row.pack(fill=tk.X, pady=(0, 3))
+            tk.Label(
+                row, text=f"{float(item.get('score') or 0):.2f}", bg=theme.bg_dark,
+                fg=theme.text_muted, font=FONTS.tiny(), width=5, anchor="e",
+            ).pack(side=tk.RIGHT)
+            ModernButton(
+                row, text=display_or_fallback(item.get("title"), _("Untitled bookmark"))[:44],
+                padx=6, pady=3, font=FONTS.tiny(),
+                command=lambda bookmark_id=int(item["bookmark_id"]): self._select_similar(bookmark_id),
+                tooltip=format_message(
+                    "{category} · {url}", category=item.get("category") or "", url=item.get("url") or "",
+                ),
+            ).pack(side=tk.LEFT, fill=tk.X, expand=True)
+        categories = report.get("categories") or []
+        if not categories:
+            return
+        tk.Label(
+            frame, text=_("Where to file it"), bg=theme.bg_dark,
+            fg=theme.text_muted, font=FONTS.tiny(), anchor="w",
+        ).pack(fill=tk.X, pady=(8, 3))
+        for item in categories:
+            row = tk.Frame(frame, bg=theme.bg_dark)
+            row.pack(fill=tk.X, pady=(0, 3))
+            tk.Label(
+                row, text=f"{float(item.get('score') or 0):.0%}", bg=theme.bg_dark,
+                fg=theme.text_muted, font=FONTS.tiny(), width=5, anchor="e",
+            ).pack(side=tk.RIGHT)
+            if item.get("current"):
+                tk.Label(
+                    row, text=_("Current"), bg=theme.bg_dark,
+                    fg=theme.text_muted, font=FONTS.tiny(),
+                ).pack(side=tk.RIGHT, padx=(0, 6))
+            elif self.on_file_into:
+                ModernButton(
+                    row, text=_("File here"), padx=6, pady=2, font=FONTS.tiny(),
+                    command=lambda category=str(item["category"]): self._file_into(category),
+                    tooltip=format_message("Move this bookmark to {category}", category=item["category"]),
+                ).pack(side=tk.RIGHT, padx=(0, 6))
+            tk.Label(
+                row, text=display_or_fallback(item.get("category"), _("Uncategorized")),
+                bg=theme.bg_dark, fg=theme.text_primary, font=FONTS.small(), anchor="w",
+            ).pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+    def _select_similar(self, bookmark_id: int) -> None:
+        if self.on_select_similar:
+            self.on_select_similar(bookmark_id)
+
+    def _file_into(self, category: str) -> None:
+        if self.current_bookmark is not None and self.on_file_into:
+            self.on_file_into(self.current_bookmark, category)
 
     def _render_next_action(self, bookmark: Bookmark):
         """Render one calm, state-aware recommendation instead of analytics."""

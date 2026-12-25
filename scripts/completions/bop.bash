@@ -45,6 +45,7 @@ _bop_completions() {
         snapshot
         embed
         semantic
+        similar
         hybrid
         summarize
         chat
@@ -471,6 +472,24 @@ _bop_completions() {
                 --help
             )
             case "$prev" in
+            esac
+            if [[ "$cur" == -* ]]; then
+                _bop_complete_array "$cur" "${options[@]}"
+                return 0
+            fi
+            return 0
+            ;;
+        similar)
+            local -a options=(
+                -h
+                --help
+                --limit
+                --json
+            )
+            case "$prev" in
+                --limit)
+                    return 0
+                    ;;
             esac
             if [[ "$cur" == -* ]]; then
                 _bop_complete_array "$cur" "${options[@]}"
