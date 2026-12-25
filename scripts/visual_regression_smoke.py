@@ -1566,6 +1566,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
     from bookmark_organizer_pro.ui.saved_searches import SavedSearchesDialog
     from bookmark_organizer_pro.ui.smart_collections import SmartCollectionsDialog
     from bookmark_organizer_pro.ui.archive_storage import ArchiveStorageDialog
+    from bookmark_organizer_pro.ui.window_geometry import apply_screen_aware_geometry
     from bookmark_organizer_pro.ui.trash import TrashDialog
     from bookmark_organizer_pro.ui.highlight_review import HighlightReviewDialog
     from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
