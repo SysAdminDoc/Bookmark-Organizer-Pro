@@ -113,6 +113,9 @@ class ImportPreflight:
     bookmarks: tuple[Any, ...] = field(repr=False, compare=False)
     #: Damage to the file itself, as opposed to a bad record inside it.
     malformed_source: str = ""
+    #: Categories, tags, highlights and reading positions from the app's own
+    #: exports, applied once the rows are in.
+    library_extras: tuple[dict, ...] = field(default=(), repr=False, compare=False)
 
 
 class ImportSessionManager:
@@ -261,6 +264,7 @@ class ImportSessionManager:
             field_coverage=coverage,
             bookmarks=tuple(bookmarks),
             malformed_source=str(getattr(stats, "malformed_source", "") or "")[:300],
+            library_extras=tuple(getattr(stats, "library_extras", None) or ()),
         )
 
     def run(
@@ -323,6 +327,8 @@ class ImportSessionManager:
                 self._update_session(session_id, lambda item: item.update(status="cancelled") or item)
                 job.cancel("import cancelled with remaining rows checkpointed")
                 return self._finalize(session_id, started, manager, on_progress)
+            for extras in prepared.library_extras:
+                manager.import_library_extras(extras)
             report = self._finalize(session_id, started, manager, on_progress)
             if report.failed:
                 job.fail(f"{pluralize(report.failed, 'import row')} failed", retryable=True,

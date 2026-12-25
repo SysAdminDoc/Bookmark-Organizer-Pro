@@ -27,6 +27,7 @@ from bookmark_organizer_pro.importers import (
     OPMLImporter,
     SessionImportStats,
     TextURLImporter,
+    native_library_extras,
 )
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
@@ -393,6 +394,10 @@ class BatchDirectoryImporter:
                     parsed = parser(str(path), categorize=self.categorize)
                 else:
                     parsed = parser(str(path))
+                if label == "json-export":
+                    extras = native_library_extras(_load_json(str(path)))
+                    if extras:
+                        stats.library_extras.append(extras)
             except Exception as exc:  # a bad file must not abort the batch
                 log.warning(f"Batch import could not parse {path}: {exc}")
                 files.append(BatchSourceFile(

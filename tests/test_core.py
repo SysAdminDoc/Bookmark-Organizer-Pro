@@ -2111,6 +2111,137 @@ class TestMainAppManagers(_LocalAPIServerMixin, unittest.TestCase):
             self.assertIn('TAGS="a&quot;b"', output)
             self.assertIn("&lt;Title&gt;", output)
 
+    def _library_worth_backing_up(self, tmp):
+        """Three nested folders, an empty one, and every field a user can set."""
+        from bookmark_organizer_pro.models import Category
+        from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
+
+        manager = self._make_manager(tmp)
+        categories = manager.category_manager
+        for name, parent, color in (
+            ("Field Notes", "", "#112233"),
+            ("Papers", "Field Notes", ""),
+            ("Größe 2024", "Papers", "#445566"),
+            ("Empty Shelf", "Field Notes", "#778899"),
+        ):
+            categories.categories[name] = Category(
+                name=name, parent=parent, color=color, icon="🧪",
+                description=f"About {name}", patterns=[f"{name.lower()}.example"], sort_order=3,
+            )
+        categories.save_categories()
+        tag = manager.tag_manager.add_tag("python", color="#abcdef")
+        tag.icon = "🐍"
+        manager.tag_manager.save_tags()
+
+        text = "The quick brown fox jumps over the lazy dog."
+        rows = [
+            Bookmark(
+                id=11, url="https://deep.example/a?x=1&y=2", title='日本語 <b> & "quotes"',
+                category="Größe 2024", tags=["python", "ünïcode"],
+                notes="First line\nSecond <b>line</b> & <DT> more",
+                created_at="1965-03-04T05:06:07", modified_at="2024-02-03T04:05:06",
+                icon="https://deep.example/i.png?a=1&b=2", is_pinned=True, read_later=True,
+                visit_count=4, source_file="seed",
+            ),
+            Bookmark(
+                id=12, url="https://mid.example/", title="Middle", category="Field Notes",
+                created_at="2001-02-03T04:05:06", modified_at="2002-02-03T04:05:06",
+                is_archived=True, source_file="seed",
+            ),
+            Bookmark(
+                id=13, url="https://loose.example/", title="Loose", category="No Such Category",
+                created_at="2011-02-03T04:05:06", modified_at="2012-02-03T04:05:06",
+                source_file="seed",
+            ),
+        ]
+        for row in rows:
+            manager.add_bookmark(row, save=False)
+        manager.reader_progress_store.save(11, text, 16, state="in_progress")
+        manager.reader_progress_store.apply_to_bookmarks(rows)
+        manager.save_bookmarks()
+        ReaderAnnotationStore(Path(tmp) / "reader_annotations.json").add_from_text(
+            11, text, 4, 19, color="green", note="Remember the fox"
+        )
+        return manager
+
+    @staticmethod
+    def _highlights_beside(manager):
+        from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
+
+        store = ReaderAnnotationStore(manager.filepath.parent / "reader_annotations.json")
+        return [item.to_dict() for item in store.list_all()]
+
+    def test_json_export_restores_an_empty_library_field_for_field(self):
+        from bookmark_organizer_pro.importers import GenericFileSessionImporter
+        from bookmark_organizer_pro.services.import_sessions import ImportSessionManager
+
+        def from_the_command_line(manager, path):
+            return manager.import_json_file(str(path))[0]
+
+        def from_the_import_center(manager, path):
+            sessions = ImportSessionManager(manager.filepath.parent / "sessions.json")
+            report = sessions.run(manager, GenericFileSessionImporter(), path, source="generic")
+            return report.added
+
+        with tempfile.TemporaryDirectory() as source_dir:
+            source = self._library_worth_backing_up(source_dir)
+            export = Path(source_dir) / "library.json"
+            source.export_json(str(export))
+
+            for restore in (from_the_command_line, from_the_import_center):
+                with self.subTest(restore=restore.__name__), tempfile.TemporaryDirectory() as tmp:
+                    target = self._make_manager(tmp)
+                    self.assertEqual(restore(target, export), 3)
+
+                    def library(manager):
+                        categories = manager.category_manager.categories
+                        return {
+                            "bookmarks": {bm.id: bm.to_dict() for bm in manager.get_all_bookmarks()},
+                            "categories": {name: item.to_dict() for name, item in categories.items()},
+                            "tags": [item.to_dict() for item in manager.tag_manager.get_all_tags()],
+                            "highlights": self._highlights_beside(manager),
+                            "progress": [i.to_dict() for i in manager.reader_progress_store.list_all()],
+                        }
+
+                    wanted = library(source)
+                    self.assertEqual(len(wanted["highlights"]), 1)
+                    self.assertEqual(len(wanted["progress"]), 1)
+                    self.maxDiff = None
+                    self.assertEqual(library(target), wanted)
+
+                    # A second pass finds everything already there.
+                    self.assertEqual(target.import_json_file(str(export)), (0, 3))
+                    self.assertEqual(library(target), wanted)
+
+    def test_html_export_comes_back_with_folders_notes_and_dates(self):
+        with tempfile.TemporaryDirectory() as source_dir, tempfile.TemporaryDirectory() as tmp:
+            source = self._library_worth_backing_up(source_dir)
+            export = Path(source_dir) / "library.html"
+            source.export_html(str(export))
+            target = self._make_manager(tmp)
+
+            self.assertEqual(target.import_html_file(str(export)), (3, 0))
+
+            def rows(manager):
+                return {
+                    bm.url: (
+                        bm.title, bm.category, bm.tags, bm.notes, bm.icon,
+                        bm.created_at, bm.modified_at,
+                    )
+                    for bm in manager.get_all_bookmarks()
+                }
+
+            self.assertEqual(rows(target), rows(source))
+            nested = target.category_manager.categories
+            self.assertEqual(
+                {name: nested[name].parent for name in ("Field Notes", "Papers", "Größe 2024")},
+                {"Field Notes": "", "Papers": "Field Notes", "Größe 2024": "Papers"},
+            )
+            # Folders really nest in the file, so another browser sees the tree.
+            markup = export.read_text(encoding="utf-8")
+            before_deep = markup[:markup.index("https://deep.example")]
+            self.assertEqual(before_deep.count("<DL>") - before_deep.count("</DL>"), 4)
+
     def test_plain_exports_create_parent_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
             manager = self._make_manager(tmp)

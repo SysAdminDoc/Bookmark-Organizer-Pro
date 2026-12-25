@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 from dataclasses import dataclass
 try:
     from defusedxml import ElementTree as _safe_ET
@@ -20,7 +21,7 @@ except ImportError:  # pragma: no cover - defusedxml is a declared dependency
     # has a regex fallback that does no entity expansion.
     _safe_ET = None
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Tuple
 from urllib.parse import urlparse
@@ -143,6 +144,63 @@ def _netscape_created_at(timestamp: int) -> str:
         return (datetime(1970, 1, 1) + timedelta(seconds=timestamp)).isoformat()
 
 
+def netscape_timestamp(value) -> str:
+    """Epoch seconds for a stored date, or "" when it isn't a date.
+
+    The inverse of ``_netscape_created_at``: a date written with this reads back
+    as the same local time. Windows refuses to convert dates around 1970, so
+    each way of counting is checked against the reader before it is used.
+    """
+    text = str(value or "").strip()
+    if re.fullmatch(r"-?\d{1,12}", text):
+        return text
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00")).replace(microsecond=0)
+    except ValueError:
+        return ""
+    if moment.tzinfo is not None:
+        epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        return str(int((moment - epoch).total_seconds()))
+    offset = int((moment - datetime(1970, 1, 1)).total_seconds())
+    candidates = [offset + time.timezone, offset]
+    try:
+        candidates.insert(0, int(moment.timestamp()))
+    except (OSError, OverflowError, ValueError):
+        pass
+    wanted = moment.isoformat()
+    return str(next(
+        (stamp for stamp in candidates if _netscape_created_at(stamp) == wanted),
+        candidates[0],
+    ))
+
+
+#: Opens the comment this app writes near the top of its own HTML exports.
+NATIVE_EXPORT_MARKER = "<!-- Exported by Bookmark Organizer Pro"
+
+_NATIVE_EXTRA_KEYS = ("categories", "tags", "highlights", "reading_progress")
+
+
+def native_library_extras(data) -> Dict:
+    """What one of this app's own JSON exports carries besides bookmark rows.
+
+    Other tools use keys such as "tags" and "categories" for shapes of their
+    own, so only a file this app wrote qualifies. Highlights and reading
+    positions name bookmarks by exported ID; ``urls`` says which address each ID
+    stood for, since the ID can differ in the library that reads the file.
+    """
+    if not isinstance(data, dict) or "app_version" not in data:
+        return {}
+    extras = {key: data[key] for key in _NATIVE_EXTRA_KEYS if data.get(key)}
+    rows = data.get("bookmarks")
+    if extras and isinstance(rows, list):
+        extras["urls"] = {
+            str(row.get("id")): str(row.get("url") or "")
+            for row in rows
+            if isinstance(row, dict)
+        }
+    return extras
+
+
 def _bookmark_url_key(url: str) -> str:
     return str(url or "").strip().lower().rstrip("/")
 
@@ -172,10 +230,15 @@ class SessionImportStats:
     #: truncated export parses into fewer records with no error at all, which
     #: is how a partial import gets reported as a complete one.
     malformed_source: str = ""
+    #: What the app's own exports carry besides bookmark rows, one entry per
+    #: file, for ``BookmarkManager.import_library_extras``.
+    library_extras: List[Dict] = None
 
     def __post_init__(self):
         if self.causes is None:
             self.causes = {}
+        if self.library_extras is None:
+            self.library_extras = []
 
     def record(self, cause: str, count: int = 1) -> None:
         count = max(1, int(count))
@@ -675,6 +738,9 @@ class GenericFileSessionImporter:
             items = data if isinstance(data, list) else data.get("bookmarks", [])
             if not isinstance(items, list):
                 raise ValueError("JSON bookmarks must be an array")
+            extras = native_library_extras(data)
+            if extras and stats is not None:
+                stats.library_extras.append(extras)
             output = []
             for item in items:
                 try:
@@ -1124,7 +1190,9 @@ class NetscapeBookmarkImporter:
         ``stats`` is an optional ``SessionImportStats`` that receives damage to
         the file itself. A truncated export parses into fewer bookmarks with no
         error raised anywhere, so without this a half-written file imports as a
-        smaller library and reports success.
+        smaller library and reports success. It also receives the folder tree of
+        a file this app exported, because a bookmark only keeps the name of the
+        folder it sits in.
         """
         bookmarks = []
         current_folder = NetscapeBookmarkImporter.DEFAULT_FOLDER
@@ -1140,6 +1208,9 @@ class NetscapeBookmarkImporter:
                 if defect:
                     stats.record_malformed(defect)
 
+            native = NATIVE_EXPORT_MARKER in content[:500]
+            folders: Dict[str, Dict] = {}
+
             # Netscape files are not valid HTML and browsers emit them one
             # element per line, but plain HTML pages, single-line exports and
             # exports that close a folder on the same line as its last anchor
@@ -1148,11 +1219,14 @@ class NetscapeBookmarkImporter:
             token_pattern = re.compile(
                 r"""<H3[^>]*>(?P<folder>[^<]*)</H3>
                   | (?P<close></DL\s*>)
+                  | <DD[^>]*>(?P<note>.*?)(?=</?(?:DT|DL|DD|HR|H3|A)\b|\Z)
                   | <A(?P<attrs>[^>]*)>(?P<title>.*?)</A>""",
                 re.IGNORECASE | re.VERBOSE | re.DOTALL,
             )
             href_pattern = re.compile(r"""HREF\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", re.IGNORECASE)
-            add_date_pattern = re.compile(r"""ADD_DATE\s*=\s*(?:"(\d+)"|'(\d+)'|(\d+))""", re.IGNORECASE)
+            stamp = r"""\s*=\s*(?:"(-?\d+)"|'(-?\d+)'|(-?\d+))"""
+            add_date_pattern = re.compile("ADD_DATE" + stamp, re.IGNORECASE)
+            modified_pattern = re.compile("LAST_MODIFIED" + stamp, re.IGNORECASE)
             icon_pattern = re.compile(r"""ICON\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
             tags_pattern = re.compile(r"""TAGS\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
 
@@ -1162,9 +1236,34 @@ class NetscapeBookmarkImporter:
                     return ""
                 return next((group for group in match.groups() if group is not None), "")
 
+            def _date(pattern, text):
+                value = _attr(pattern, text)
+                try:
+                    return _netscape_created_at(int(value)) if value else ""
+                except (ValueError, OverflowError):
+                    return ""
+
+            previous = None
+            previous_end = 0
+
             for token in token_pattern.finditer(content):
+                if token.group("note") is not None:
+                    # A description belongs to the link right before it. After a
+                    # folder heading it describes the folder instead.
+                    if previous is not None and not content[previous_end:token.start()].strip():
+                        note = re.sub(r"<[^>]*>", "", token.group("note"))
+                        previous.notes = _decode(note).strip()
+                    previous = None
+                    continue
+                previous = None
+
                 if token.group("folder") is not None:
                     folder_name = _decode(token.group("folder")).strip()
+                    if native and folder_name:
+                        folders.setdefault(folder_name, {
+                            "name": folder_name,
+                            "parent": current_folder if folder_depth else "",
+                        })
                     folder_stack.append(current_folder)
                     current_folder = folder_name or current_folder
                     folder_depth += 1
@@ -1196,15 +1295,10 @@ class NetscapeBookmarkImporter:
                     # batch merge compares add_date as a parsed stamp and this
                     # attribute is raw epoch seconds, so writing both makes the
                     # newer-wins comparison pick the string.
-                    raw_add_date = _attr(add_date_pattern, attrs)
-                    if raw_add_date:
-                        try:
-                            timestamp = int(raw_add_date)
-                            bm.created_at = _netscape_created_at(timestamp)
-                        except (ValueError, OverflowError):
-                            pass
+                    bm.created_at = _date(add_date_pattern, attrs) or bm.created_at
+                    bm.modified_at = _date(modified_pattern, attrs) or bm.modified_at
 
-                    icon = _attr(icon_pattern, attrs)
+                    icon = _decode(_attr(icon_pattern, attrs))
                     if icon:
                         bm.icon = icon
 
@@ -1213,6 +1307,10 @@ class NetscapeBookmarkImporter:
                         bm.tags = [t.strip() for t in raw_tags.split(',') if t.strip()]
 
                     bookmarks.append(bm)
+                    previous, previous_end = bm, token.end()
+
+            if folders and stats is not None:
+                stats.library_extras.append({"categories": folders})
 
         except Exception as e:
             log.error(f"Error importing Netscape bookmarks: {e}")

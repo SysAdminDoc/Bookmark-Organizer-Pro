@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import html as html_module
 import tkinter as tk
 from datetime import datetime
 from pathlib import Path
@@ -242,10 +241,12 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         selected_cats = {cat for cat, var in self.cat_vars.items() if var.get()}
         if not selected_cats:
             return []
-        bookmarks = []
+        # A bookmark can match both its own category and that category's parent.
+        bookmarks: Dict[int, Bookmark] = {}
         for cat in selected_cats:
-            bookmarks.extend(self.bookmark_manager.get_bookmarks_by_category(cat))
-        return bookmarks
+            for bm in self.bookmark_manager.get_bookmarks_by_category(cat):
+                bookmarks[bm.id] = bm
+        return list(bookmarks.values())
 
     def _update_export_summary(self):
         """Keep export scope visible before the user writes a file."""
@@ -296,46 +297,28 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         return grouped
 
     def _export_selected_html(self, bookmarks: List[Bookmark], filepath: str):
-        grouped = self._group_bookmarks(bookmarks)
-        filepath = Path(filepath)
-        filepath.parent.mkdir(parents=True, exist_ok=True)
-        with open(filepath, "w", encoding="utf-8") as f:
-            f.write('<!DOCTYPE NETSCAPE-Bookmark-file-1>\n')
-            f.write('<!-- Exported by Bookmark Organizer Pro -->\n')
-            f.write('<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n')
-            f.write('<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n')
-            for category in sorted(grouped):
-                f.write(f'    <DT><H3>{html_module.escape(str(category), quote=True)}</H3>\n    <DL><p>\n')
-                for bm in grouped[category]:
-                    attrs = f'HREF="{html_module.escape(str(bm.url or ""), quote=True)}"'
-                    if self.include_metadata_var.get() and getattr(bm, "add_date", ""):
-                        attrs += f' ADD_DATE="{html_module.escape(str(bm.add_date), quote=True)}"'
-                    if self.include_tags_var.get() and bm.tags:
-                        attrs += f' TAGS="{html_module.escape(",".join(map(str, bm.tags)), quote=True)}"'
-                    f.write(f'        <DT><A {attrs}>{html_module.escape(str(bm.title or ""), quote=True)}</A>\n')
-                    if self.include_notes_var.get() and bm.notes:
-                        f.write(f'        <DD>{html_module.escape(str(bm.notes), quote=True)}\n')
-                f.write('    </DL><p>\n')
-            f.write('</DL><p>\n')
+        self.bookmark_manager.export_html(
+            filepath,
+            bookmarks=bookmarks,
+            include_tags=self.include_tags_var.get(),
+            include_notes=self.include_notes_var.get(),
+            include_metadata=self.include_metadata_var.get(),
+        )
 
     def _export_selected_json(self, bookmarks: List[Bookmark], filepath: str):
-        selected_categories = {bm.category for bm in bookmarks}
         data = {
             "version": 4,
             "exported_at": datetime.now().isoformat(),
             "app_version": APP_VERSION,
-            "categories": {
-                name: cat.to_dict()
-                for name, cat in self.bookmark_manager.category_manager.categories.items()
-                if name in selected_categories
-            },
+            **self.bookmark_manager.library_extras(bookmarks),
             "bookmarks": [self._bookmark_export_dict(bm) for bm in bookmarks],
         }
-        if self.include_tags_var.get():
-            data["tags"] = [
-                tag.to_dict()
-                for tag in self.bookmark_manager.tag_manager.tags.values()
-            ]
+        if not self.include_tags_var.get():
+            data.pop("tags")
+        if not self.include_notes_var.get():
+            data.pop("highlights")
+        if not self.include_metadata_var.get():
+            data.pop("reading_progress")
         target = Path(filepath)
         target.parent.mkdir(parents=True, exist_ok=True)
         atomic_json_write(target, data)

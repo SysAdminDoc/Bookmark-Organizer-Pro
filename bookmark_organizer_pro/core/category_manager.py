@@ -282,6 +282,57 @@ class CategoryManager:
                 return True
         return False
 
+    def adopt_categories(self, records) -> int:
+        """Bring in categories from one of this app's own exports.
+
+        A category this library lacks is added whole. One that still looks the
+        way the app ships it takes the imported settings too, since there is
+        nothing of the user's to lose. Anything already customized keeps its own
+        settings and only gains a color or description it never had. Returns
+        how many categories changed.
+        """
+        changed = 0
+        added_links = []
+        with self._lock:
+            for raw_name, record in (records.items() if isinstance(records, dict) else ()):
+                name = str(raw_name).strip()
+                if not name or not isinstance(record, dict):
+                    continue
+                incoming = Category.from_dict({**record, "name": name})
+                incoming.patterns = _clean_patterns(incoming.patterns)
+                if not record.get("icon"):
+                    incoming.icon = get_category_icon(name)
+                current = self.categories.get(name)
+                if current is None:
+                    self.categories[name] = incoming
+                    added_links.append(name)
+                    changed += 1
+                    continue
+                before = current.to_dict()
+                shipped = Category(
+                    name=name,
+                    patterns=_clean_patterns(self.DEFAULT_CATEGORIES.get(name, [])),
+                    icon=get_category_icon(name),
+                    is_collapsed=current.is_collapsed,
+                )
+                if before == shipped.to_dict():
+                    fields = [key for key in before if key != "name" and key in record]
+                    added_links.append(name)
+                else:
+                    fields = [key for key in ("color", "description") if not before[key]]
+                for key in fields:
+                    setattr(current, key, getattr(incoming, key))
+                changed += current.to_dict() != before
+            if changed:
+                for name in added_links:
+                    # The import gives way when its tree and ours disagree.
+                    if self._is_descendant(self.categories[name].parent, name):
+                        self.categories[name].parent = ""
+                self._repair_parent_links()
+                self.save_categories()
+                self._rebuild_patterns()
+        return changed
+
     def remove_category(self, name: str) -> bool:
         """Remove a category and its descendants."""
         if name in self.categories and "Uncategorized" not in name:

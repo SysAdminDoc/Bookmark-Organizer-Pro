@@ -690,11 +690,17 @@ class BookmarkManager:
         Routed through the same parser the desktop uses so both surfaces read
         the enclosing folder as the category and the TAGS attribute as tags.
         """
-        from bookmark_organizer_pro.importers import NetscapeBookmarkImporter
-
-        parsed = NetscapeBookmarkImporter.import_from_netscape(
-            filepath, categorize=self.category_manager.categorize_url
+        from bookmark_organizer_pro.importers import (
+            NetscapeBookmarkImporter,
+            SessionImportStats,
         )
+
+        stats = SessionImportStats()
+        parsed = NetscapeBookmarkImporter.import_from_netscape(
+            filepath, categorize=self.category_manager.categorize_url, stats=stats
+        )
+        if stats.malformed_source:
+            log.warning(f"Import source {Path(filepath).name}: {stats.malformed_source}")
         added = duplicates = 0
         existing_urls = {normalize_url(bm.url) for bm in self._iter_snapshot()}
         source = source_name or Path(filepath).name
@@ -719,6 +725,8 @@ class BookmarkManager:
                     url=href,
                     category=parsed_bookmark.category,
                     tags=list(parsed_bookmark.tags),
+                    notes=parsed_bookmark.notes,
+                    modified_at=parsed_bookmark.modified_at,
                     source_file=source
                 )
             except ValueError as exc:
@@ -734,11 +742,15 @@ class BookmarkManager:
 
         if added > 0:
             self.save_bookmarks()
+        for extras in stats.library_extras:
+            self.import_library_extras(extras)
 
         return added, duplicates
     
     def import_json_file(self, filepath: str) -> Tuple[int, int]:
         """Import bookmarks from JSON file"""
+        from bookmark_organizer_pro.importers import native_library_extras
+
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
                 data = json.load(f)
@@ -779,8 +791,68 @@ class BookmarkManager:
 
         if added > 0:
             self.save_bookmarks()
+        extras = native_library_extras(data)
+        if extras:
+            self.import_library_extras(extras)
 
         return added, duplicates
+
+    def import_library_extras(self, extras: Dict[str, Any]) -> Dict[str, int]:
+        """Restore what a native export carries besides its bookmark rows.
+
+        Call it once the rows are in. Highlights and reading positions name a
+        bookmark by the ID it had in the exported library, so they are matched
+        here by address. Nothing already in this library is replaced, which is
+        what makes importing the same file twice harmless.
+        """
+        from bookmark_organizer_pro.services.reader_annotations import (
+            ReaderAnnotationStore,
+            ReaderHighlight,
+        )
+
+        urls = extras.get("urls") if isinstance(extras.get("urls"), dict) else {}
+
+        def rows_here(key: str) -> List[Dict[str, Any]]:
+            rows = extras.get(key)
+            matched = []
+            for row in rows if isinstance(rows, list) else ():
+                url = urls.get(str(row.get("bookmark_id"))) if isinstance(row, dict) else ""
+                bookmark = self.find_by_url(url) if url else None
+                if bookmark is not None:
+                    matched.append({**row, "bookmark_id": bookmark.id})
+            return matched
+
+        counts = {
+            "categories": self.category_manager.adopt_categories(extras.get("categories")),
+            "tags": self.tag_manager.adopt_tags(extras.get("tags")),
+            "highlights": 0,
+            "reading_progress": self.reader_progress_store.merge(rows_here("reading_progress")),
+        }
+        if counts["reading_progress"]:
+            self.reader_progress_store.apply_to_bookmarks(self.bookmarks.values())
+            self.save_bookmarks()
+
+        highlight_rows = rows_here("highlights")
+        if highlight_rows:
+            store = ReaderAnnotationStore(self.filepath.parent / "reader_annotations.json")
+
+            def passage(item: ReaderHighlight) -> tuple:
+                return item.bookmark_id, item.char_start, item.char_end, item.quote_exact
+
+            known = {passage(item) for item in store.list_all()}
+            additions = []
+            for row in highlight_rows:
+                try:
+                    highlight = ReaderHighlight.from_dict(row)
+                except (TypeError, ValueError) as exc:
+                    log.warning(f"Skipping an unusable highlight in the import: {exc}")
+                    continue
+                if passage(highlight) not in known:
+                    known.add(passage(highlight))
+                    additions.append(highlight)
+            counts["highlights"] = store.add_many(additions)
+        log.info(f"Restored from the export: {counts}")
+        return counts
     
     def get_bookmarks_by_category(self, category: str, 
                                    include_children: bool = True) -> List[Bookmark]:
@@ -1525,64 +1597,160 @@ class BookmarkManager:
                 self._save_snapshot(snapshot)
         return count
     
-    def export_html(self, filepath: str, category: str = None):
-        """Export bookmarks to HTML format"""
-        if category:
-            by_category = {category: self.get_bookmarks_by_category(category)}
-        else:
-            by_category: Dict[str, List[Bookmark]] = {}
-            for bm in self._iter_snapshot():
-                by_category.setdefault(bm.category, []).append(bm)
-        
-        # Sort categories
-        uncategorized = [c for c in by_category if "Uncategorized" in c]
-        regular = sorted([c for c in by_category if "Uncategorized" not in c])
-        categories = regular + uncategorized
+    def _category_folders(self) -> Dict[str, Tuple[str, ...]]:
+        """Each category's place in the tree, outermost folder first.
 
-        filepath = Path(filepath)
-        filepath.parent.mkdir(parents=True, exist_ok=True)
-        with open(filepath, "w", encoding="utf-8") as f:
-            f.write('<!DOCTYPE NETSCAPE-Bookmark-file-1>\n')
-            f.write(f'<!-- Exported by Bookmark Organizer Pro v{APP_VERSION} -->\n')
-            f.write('<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n')
-            f.write('<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n')
-            
-            for cat in categories:
-                bookmarks = by_category.get(cat, [])
-                if not bookmarks:
-                    continue
-                
-                f.write(f'    <DT><H3>{self._escape_html(cat)}</H3>\n    <DL><p>\n')
-                for bm in bookmarks:
-                    attrs = f'HREF="{self._escape_html(bm.url)}"'
-                    if bm.add_date:
-                        attrs += f' ADD_DATE="{self._escape_html(bm.add_date)}"'
-                    if bm.icon:
-                        attrs += f' ICON="{self._escape_html(bm.icon)}"'
-                    if bm.tags:
-                        attrs += f' TAGS="{self._escape_html(",".join(bm.tags))}"'
-                    f.write(f'        <DT><A {attrs}>{self._escape_html(bm.title)}</A>\n')
-                f.write('    </DL><p>\n')
-            
-            f.write('</DL><p>\n')
-    
+        Keyed by name, and by "Parent / Name" as well, which is how automatic
+        filing used to store a nested category.
+        """
+        categories = dict(self.category_manager.categories)
+        folders: Dict[str, Tuple[str, ...]] = {}
+        for name, category in categories.items():
+            path = [name]
+            parent = category.parent
+            while parent in categories and parent not in path:
+                path.insert(0, parent)
+                parent = categories[parent].parent
+            folders[name] = tuple(path)
+        for name, category in categories.items():
+            folders.setdefault(category.full_path, folders[name])
+        return folders
+
+    @staticmethod
+    def _folder_path(bookmark: Bookmark, folders: Dict[str, Tuple[str, ...]]) -> Tuple[str, ...]:
+        """The folders one bookmark is exported under."""
+        name = str(bookmark.category or "").strip() or "Uncategorized / Needs Review"
+        if name in folders:
+            return folders[name]
+        parent = str(bookmark.parent_category or "").strip()
+        if parent and parent != name:
+            return (*folders.get(parent, (parent,)), name)
+        return (name,)
+
+    def export_html(
+        self,
+        filepath: str,
+        category: str = None,
+        *,
+        bookmarks: Optional[Iterable[Bookmark]] = None,
+        include_tags: bool = True,
+        include_notes: bool = True,
+        include_metadata: bool = True,
+    ):
+        """Export bookmarks as a Netscape file with the category tree as folders."""
+        from bookmark_organizer_pro.importers import NATIVE_EXPORT_MARKER, netscape_timestamp
+
+        if bookmarks is None:
+            bookmarks = (
+                self.get_bookmarks_by_category(category) if category else self._iter_snapshot()
+            )
+        folders = self._category_folders()
+        tree: Dict[str, Any] = {"folders": {}, "bookmarks": []}
+        for bm in bookmarks:
+            node = tree
+            for name in self._folder_path(bm, folders):
+                node = node["folders"].setdefault(name, {"folders": {}, "bookmarks": []})
+            node["bookmarks"].append(bm)
+
+        escape = self._escape_html
+        lines = [
+            '<!DOCTYPE NETSCAPE-Bookmark-file-1>',
+            f'{NATIVE_EXPORT_MARKER} v{APP_VERSION} -->',
+            '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">',
+            '<TITLE>Bookmarks</TITLE>',
+            '<H1>Bookmarks</H1>',
+            '<DL><p>',
+        ]
+
+        def folder_order(name: str) -> tuple:
+            known = self.category_manager.get_category(name)
+            return ("Uncategorized" in name, known.sort_order if known else 0, name.lower())
+
+        def write_contents(node: Dict[str, Any], depth: int) -> None:
+            pad = "    " * depth
+            for name in sorted(node["folders"], key=folder_order):
+                lines.append(f'{pad}<DT><H3>{escape(name)}</H3>')
+                lines.append(f'{pad}<DL><p>')
+                write_contents(node["folders"][name], depth + 1)
+                lines.append(f'{pad}</DL><p>')
+            for bm in node["bookmarks"]:
+                attrs = {"HREF": bm.url}
+                if include_metadata:
+                    attrs["ADD_DATE"] = (
+                        netscape_timestamp(bm.add_date)
+                        or bm.add_date
+                        or netscape_timestamp(bm.created_at)
+                    )
+                    attrs["LAST_MODIFIED"] = netscape_timestamp(bm.modified_at)
+                attrs["ICON"] = bm.icon
+                if include_tags:
+                    attrs["TAGS"] = ",".join(map(str, bm.tags))
+                written = " ".join(
+                    f'{key}="{escape(value)}"' for key, value in attrs.items() if value
+                )
+                lines.append(f'{pad}<DT><A {written}>{escape(bm.title)}</A>')
+                if include_notes and bm.notes:
+                    note = str(bm.notes).replace("\r\n", "\n").replace("\r", "\n")
+                    lines.append(f'{pad}<DD>{escape(note)}')
+
+        write_contents(tree, 1)
+        lines.append('</DL><p>')
+        self._replace_export(filepath, "\n".join(lines) + "\n")
+
+    def library_extras(self, bookmarks: Optional[Iterable[Bookmark]] = None) -> Dict[str, Any]:
+        """What a native JSON export carries besides its bookmark rows.
+
+        With ``bookmarks`` given, categories, highlights and reading positions
+        cover only those, plus the parent categories they sit under.
+        """
+        from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
+
+        categories = self.category_manager.categories
+        wanted = set(categories)
+        if bookmarks is None:
+            bookmarks = self._iter_snapshot()
+        else:
+            bookmarks = list(bookmarks)
+            folders = self._category_folders()
+            wanted = {name for bm in bookmarks for name in self._folder_path(bm, folders)}
+        ids = {bm.id for bm in bookmarks}
+        annotations = self.filepath.parent / "reader_annotations.json"
+        highlights = ReaderAnnotationStore(annotations).list_all() if annotations.is_file() else []
+        return {
+            "categories": {
+                name: category.to_dict()
+                for name, category in categories.items()
+                if name in wanted
+            },
+            "tags": [tag.to_dict() for tag in self.tag_manager.tags.values()],
+            "highlights": [item.to_dict() for item in highlights if item.bookmark_id in ids],
+            "reading_progress": [
+                item.to_dict()
+                for item in self.reader_progress_store.list_all()
+                if item.bookmark_id in ids
+            ],
+        }
+
     def export_json(self, filepath: str):
-        """Export bookmarks to JSON format"""
+        """Export the library to JSON, in the shape ``import_json_file`` restores."""
         data = {
             "version": 4,
             "exported_at": datetime.now().isoformat(),
             "app_version": APP_VERSION,
-            "categories": {name: cat.to_dict()
-                          for name, cat in self.category_manager.categories.items()},
-            "tags": [tag.to_dict() for tag in self.tag_manager.tags.values()],
+            **self.library_extras(),
             "bookmarks": [bm.to_dict() for bm in self._iter_snapshot()]
         }
+        self._replace_export(filepath, json.dumps(data, indent=2, ensure_ascii=False))
+
+    @staticmethod
+    def _replace_export(filepath: str, text: str) -> None:
+        """Write an export so a failure partway leaves any earlier file alone."""
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
         fd, temp_path = tempfile.mkstemp(dir=filepath.parent, suffix='.tmp', text=True)
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
+                f.write(text)
             os.replace(temp_path, filepath)
         except Exception:
             if os.path.exists(temp_path):

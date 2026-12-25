@@ -171,6 +171,27 @@ def _record_map(document: dict) -> dict[int, ReaderProgress]:
     return records
 
 
+def _progress_rows(records: dict[int, ReaderProgress]) -> list[dict[str, object]]:
+    """The stored form of a record map, most recently read first and bounded."""
+    newest_first = sorted(
+        records.values(),
+        key=lambda item: (item.updated_at, item.bookmark_id),
+        reverse=True,
+    )
+    return [item.to_dict() for item in newest_first[:MAX_PROGRESS_RECORDS]]
+
+
+def _newer_records(
+    current: dict[int, ReaderProgress], incoming: dict[int, ReaderProgress],
+) -> dict[int, ReaderProgress]:
+    return {
+        key: progress
+        for key, progress in incoming.items()
+        if key not in current
+        or _timestamp_key(progress.updated_at) > _timestamp_key(current[key].updated_at)
+    }
+
+
 def _anchor_for(text: str, position: int) -> tuple[str, str, str, int]:
     value = str(text or "")
     if not value:
@@ -302,19 +323,29 @@ class ReaderProgressStore:
                 conflict = True
                 return
             records[candidate.bookmark_id] = candidate
-            document["progress"] = [
-                item.to_dict()
-                for item in sorted(
-                    records.values(),
-                    key=lambda item: (item.updated_at, item.bookmark_id),
-                    reverse=True,
-                )[:MAX_PROGRESS_RECORDS]
-            ]
+            document["progress"] = _progress_rows(records)
             result = candidate
             applied = True
 
         self._store.update(mutate)
         return ReaderProgressWrite(result, applied, conflict)
+
+    def merge(self, rows: Iterable[dict]) -> int:
+        """Add imported positions, keeping whichever side was read last."""
+        incoming = _record_map({"progress": list(rows)})
+        if not incoming or not _newer_records(_record_map(self._store.load()), incoming):
+            return 0
+        merged = 0
+
+        def mutate(document: dict) -> None:
+            nonlocal merged
+            records = _record_map(document)
+            newer = _newer_records(records, incoming)
+            merged = len(newer)
+            document["progress"] = _progress_rows({**records, **newer})
+
+        self._store.update(mutate)
+        return merged
 
     def restore(self, bookmark_id: int, text: str) -> ReaderProgress | None:
         current = self.get(bookmark_id)

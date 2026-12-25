@@ -515,6 +515,7 @@ default extraction untouched.
 - **Automatic Backups**: Timestamped backups with easy restore
 - **Scheduled Snapshots**: Persisted bookmark schedules with lifecycle recovery, pause controls, and bounded retry backoff
 - **Export Options**: HTML, JSON, CSV, OPML, XBEL, Markdown formats
+- **Exports That Come Back**: A JSON export holds every bookmark field plus categories, tags, highlights, and reading positions, and importing it into an empty library puts all of it back. An HTML export nests folders the way your categories nest and carries notes and dates, so other browsers show the same tree
 - **Structured Metadata Templates**: Safe JSON/YAML extraction templates capture fields for GitHub, docs, papers, videos, and store pages into bookmark metadata
 - **Persistent Trash**: Desktop, CLI, REST, and MCP deletions record a separate deletion time while saved pages, extracted text, highlights, progress, and archive state stay intact. Restore is immediate. Purge removes records and owned artifacts only after a complete recovery bundle has been created and verified.
 - **URL Validation**: Check for broken links with concurrent checking
@@ -927,6 +928,15 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
 - Created on every save (if enabled)
 - Stored in `~/.bookmark_organizer/backups/`
 - Named with timestamp: `bookmarks_backup_20260107_143052.json`
+
+**Moving a library with one file:**
+- `bop export library.json` writes bookmarks, categories (empty ones too), tag
+  colors, highlights, and reading positions. `bop import library.json` or the
+  Import Center reads all of it back.
+- Importing the same file again adds nothing. A category or tag you've already
+  customized keeps your settings, and the most recent reading position wins.
+- Saved pages and extracted text aren't in the file. Use a recovery bundle when
+  you want those too.
 
 **Portable recovery bundles:**
 - Include the library, categories/tags, settings, annotations/reviews, flows,

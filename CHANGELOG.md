@@ -76,9 +76,21 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   link in the Highlights workspace, or `reader link`.
 - The app's own annotation JSON now includes each highlight's position and full
   review schedule, and it can be imported again. It used to be export only.
+- A JSON export can now rebuild the library it came from. It carries your
+  highlights and reading positions, and importing it brings back category colors
+  and nesting, empty categories, and tag colors and icons. The file already held
+  some of that, but the import never read it. Importing the same file twice adds
+  nothing, and a category or tag you've changed keeps your version. Scheduled
+  backups use the same file, so they gain all of this too.
 
 ### Fixed
 
+- HTML exports keep your folders inside each other. Every category used to come
+  out at the top level, with notes and dates missing. Notes, the added date and
+  the last change are written now, and the import reads them back, including
+  notes in files from other browsers.
+- Exporting two categories where one sits inside the other no longer lists the
+  same bookmark twice.
 - Exporting highlights from Reader View to a folder it can't write to, or over a
   file that's open elsewhere, now says so. It used to look like nothing happened.
 - Extracting text from a page that has none no longer counts as a success. The

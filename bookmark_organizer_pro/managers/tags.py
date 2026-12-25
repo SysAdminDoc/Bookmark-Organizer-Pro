@@ -100,6 +100,33 @@ class TagManager:
             self.save_tags()
         return tag
 
+    def adopt_tags(self, records) -> int:
+        """Bring in tags from one of this app's own exports.
+
+        A tag this library lacks is added with its color, icon and date. One it
+        already has only takes a color or icon the user never chose. Returns how
+        many tags changed.
+        """
+        changed = 0
+        with self._lock:
+            for record in records if isinstance(records, list) else ():
+                incoming = Tag.from_dict(record)
+                if not incoming.name:
+                    continue
+                current = self.tags.get(incoming.full_path)
+                if current is None:
+                    self.tags[incoming.full_path] = incoming
+                    changed += 1
+                    continue
+                before = (current.color, current.icon)
+                if current.color == current._generate_color():
+                    current.color = incoming.color
+                current.icon = current.icon or incoming.icon
+                changed += (current.color, current.icon) != before
+            if changed:
+                self.save_tags()
+        return changed
+
     def _ensure_hierarchy(self, parts: List[str], color: str = "") -> Tag:
         """Create all intermediate parent tags for a ``/``-separated path."""
         with self._lock:
