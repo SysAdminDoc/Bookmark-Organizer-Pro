@@ -820,7 +820,7 @@ class ImportExportMixin:
         dlg = tk.Toplevel(self.root)
         dlg.title(_("Import Summary"))
         dlg.configure(bg=theme.bg_primary)
-        dlg.geometry("430x230")
+        dlg.geometry("540x230")
         dlg.resizable(False, False)
         dlg.transient(self.root)
 
@@ -854,7 +854,7 @@ class ImportExportMixin:
             bg=theme.bg_primary,
             fg=theme.text_secondary,
             font=FONTS.body(),
-            wraplength=380,
+            wraplength=490,
             justify=tk.LEFT,
         ).pack(anchor="w", padx=22, pady=(0, 12))
 
@@ -864,7 +864,7 @@ class ImportExportMixin:
             bg=theme.bg_primary,
             fg=theme.text_muted,
             font=FONTS.small(),
-            wraplength=380,
+            wraplength=490,
             justify=tk.LEFT,
         ).pack(anchor="w", padx=22)
 
@@ -940,6 +940,13 @@ class ImportExportMixin:
             pady=7,
         ).pack(side=tk.RIGHT)
         ModernButton(buttons, text=_("Close"), command=dlg.destroy, padx=14, pady=7).pack(side=tk.RIGHT, padx=(0, 8))
+        if report and report.added:
+            ModernButton(
+                buttons, text=_("Filing Plan"),
+                command=lambda: (dlg.destroy(), self._open_filing_plan(report.session_id)),
+                tooltip=_("Review a category and tags for everything this import added"),
+                padx=12, pady=7,
+            ).pack(side=tk.RIGHT, padx=(0, 8))
         if report and (report.failed or report.pending):
             ModernButton(
                 buttons, text=_("Save Rejected Rows"), command=lambda: save_rejected_rows(),
@@ -960,6 +967,73 @@ class ImportExportMixin:
                 buttons, text=_("Roll Back"), command=lambda: session_action("rollback"),
                 padx=12, pady=7,
             ).pack(side=tk.LEFT, padx=(0, 8))
+
+    def _open_filing_plan(self, session_id: str):
+        """Build the filing plan for one import off the UI thread, then open it."""
+        from bookmark_organizer_pro.services.import_sessions import ImportSessionManager
+        from bookmark_organizer_pro.services.organization_rules import OrganizationRulesService
+        from bookmark_organizer_pro.services.rule_suggestions import build_filing_plan
+        from bookmark_organizer_pro.ui.filing_plan import FilingPlanDialog
+
+        manager = self.bookmark_manager
+
+        def work():
+            imported = ImportSessionManager().imported_bookmarks(manager, session_id)
+            try:
+                rules = OrganizationRulesService(manager)
+            except (OSError, ValueError, RuntimeError) as exc:
+                log.warning("Saved organization rules could not be read for the filing plan: %s", exc)
+                rules = None
+            return build_filing_plan(imported, manager.get_all_bookmarks(), rules)
+
+        def opened(items):
+            if not items:
+                self._show_toast(_("Nothing this import added is still in the library."), "info")
+                return
+            FilingPlanDialog(
+                self.root, manager, items,
+                command_stack=self.command_stack,
+                post_to_ui=self._post_to_ui,
+                on_change=self._refresh_all,
+                notify=self._show_toast,
+                ask_assistant=self._ask_assistant_to_file if self.ai_config.is_configured() else None,
+                min_confidence=self.ai_config.get_min_confidence(),
+                ensure_category=self._ensure_category_exists,
+            )
+
+        def failed(error):
+            log.warning("Could not build the filing plan: %s", error)
+            self._show_toast(format_message("The filing plan couldn't be built. {error}", error=error), "error")
+
+        self.task_runner.run_task(
+            f"filing-plan-{session_id[:12]}", work, on_complete=opened, on_error=failed,
+        )
+
+    def _ensure_category_exists(self, name: str):
+        if name and name not in self.category_manager.categories:
+            self.category_manager.add_category(name)
+
+    def _ask_assistant_to_file(self, bookmarks):
+        """The assistant's category and tags for each bookmark, run from a worker thread."""
+        from bookmark_organizer_pro.ai import create_failover_client
+        from bookmark_organizer_pro.services.ai_operation import AIOperation, call_ai
+
+        client = create_failover_client(self.ai_config)
+        categories = self.category_manager.get_sorted_categories()
+        batch_size = max(1, int(self.ai_config.get_batch_size()))
+        answers = []
+        with AIOperation("categorization", backend=str(self.ai_config.get_provider() or "")) as operation:
+            for start in range(0, len(bookmarks), batch_size):
+                batch = bookmarks[start:start + batch_size]
+                answers.extend(call_ai(
+                    client.categorize_bookmarks,
+                    [{"url": bookmark.url, "title": bookmark.title} for bookmark in batch],
+                    categories,
+                    self.ai_config.get_auto_create_categories(),
+                    self.ai_config.get_suggest_tags(),
+                    operation=operation,
+                ) or [])
+        return answers
 
     def _import_export_folder(self):
         """Import every export in a folder as one deduplicated batch."""

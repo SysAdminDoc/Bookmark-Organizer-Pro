@@ -163,5 +163,127 @@ class TestRuleSuggestions(unittest.TestCase):
         self.assertEqual([s.domain for s in suggestions], ["big.test", "small.test"])
 
 
+WIKI_NEW, SOUP, ELSEWHERE = (
+    "https://wiki.acme.test/new", "https://recipes.test/soup", "https://elsewhere.test/x",
+)
+
+
+def _fresh_import(tmp_path, monkeypatch):
+    """A library filed by hand, a saved rule, and three bookmarks an import just added."""
+    from bookmark_organizer_pro.core import CategoryManager
+    from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+    from bookmark_organizer_pro.services.organization_rules import OrganizationRulesService
+
+    monkeypatch.setattr(OrganizationRulesService, "RULES_FILE", tmp_path / "organization_rules.json")
+    monkeypatch.setattr(OrganizationRulesService, "LEGACY_RULES_FILE", tmp_path / "smart_tag_rules.json")
+    manager = BookmarkManager(
+        CategoryManager(filepath=tmp_path / "categories.json"),
+        TagManager(filepath=tmp_path / "tags.json"),
+        filepath=tmp_path / "bookmarks.json",
+    )
+    for index in range(3):
+        manager.add_bookmark(Bookmark(
+            id=None, url=f"https://wiki.acme.test/page{index}", title=f"Wiki {index}", category="Work",
+        ))
+    imported = [
+        manager.add_bookmark(Bookmark(id=None, url=url, title=title, category="Imported"))
+        for url, title in ((WIKI_NEW, "New wiki page"), (SOUP, "Tomato soup"), (ELSEWHERE, "Trip notes"))
+    ]
+    rules = OrganizationRulesService(manager)
+    rules.add_rule({
+        "name": "Recipes",
+        "conditions": [{"field": "domain", "operator": "equals", "value": "recipes.test"}],
+        "actions": [{"action": "set_category", "value": "Cooking"},
+                    {"action": "add_tag", "value": "dinner"}],
+    })
+    return manager, imported, rules
+
+
+def test_a_fresh_import_gets_one_plan_from_rules_and_the_assistant_only_fills_gaps(
+        tmp_path, monkeypatch):
+    from bookmark_organizer_pro.services.rule_suggestions import (
+        PLAN_FROM_ASSISTANT,
+        PLAN_FROM_LIBRARY,
+        PLAN_FROM_RULE,
+        build_filing_plan,
+        plan_changes,
+        with_assistant_proposals,
+    )
+
+    manager, imported, rules = _fresh_import(tmp_path, monkeypatch)
+
+    plan = {item.url: item for item in build_filing_plan(imported, manager.get_all_bookmarks(), rules)}
+
+    assert list(plan) == [WIKI_NEW, SOUP, ELSEWHERE]
+    assert plan[SOUP].changes() == {"category": "Cooking", "tags": ["dinner"]}
+    assert (plan[SOUP].source, plan[SOUP].rule_names) == (PLAN_FROM_RULE, ("Recipes",))
+    assert plan[WIKI_NEW].changes() == {"category": "Work"}
+    assert (plan[WIKI_NEW].source, plan[WIKI_NEW].support) == (PLAN_FROM_LIBRARY, 3)
+    assert plan[ELSEWHERE].changes() == {}
+    # Building the plan changes nothing in the library.
+    assert {bookmark.category for bookmark in imported} == {"Imported"}
+
+    answers = [
+        {"url": ELSEWHERE, "category": "Travel", "tags": ["Trips"], "confidence": 0.9},
+        {"url": WIKI_NEW, "category": "Misc", "confidence": 0.99},
+    ]
+    filled = {item.url: item for item in with_assistant_proposals(list(plan.values()), answers,
+                                                                  min_confidence=0.5)}
+    assert filled[ELSEWHERE].changes() == {"category": "Travel", "tags": ["trips"]}
+    assert filled[ELSEWHERE].source == PLAN_FROM_ASSISTANT
+    assert filled[WIKI_NEW] == plan[WIKI_NEW]
+    unsure = with_assistant_proposals(list(plan.values()), answers, min_confidence=0.95)
+    assert [item.changes() for item in unsure] == [item.changes() for item in plan.values()]
+    assert set(plan_changes(filled.values(), [filled[SOUP].bookmark_id, filled[ELSEWHERE].bookmark_id])) == {
+        filled[SOUP].bookmark_id, filled[ELSEWHERE].bookmark_id,
+    }
+
+
+def test_the_plan_is_approved_in_part_decided_one_at_a_time_and_undone_whole(tmp_path, monkeypatch):
+    from bookmark_organizer_pro.commands import CommandStack
+    from bookmark_organizer_pro.services.rule_suggestions import build_filing_plan
+    from bookmark_organizer_pro.ui.filing_plan import FilingPlanDialog
+    from tests.fake_tk import FakeRoot, language, shown_text
+
+    manager, imported, rules = _fresh_import(tmp_path, monkeypatch)
+    wiki, soup, elsewhere = (bookmark.id for bookmark in imported)
+    items = build_filing_plan(imported, manager.get_all_bookmarks(), rules)
+    with language("qps-ploc"):
+        dialog = FilingPlanDialog(
+            FakeRoot(), manager, items, command_stack=CommandStack(),
+            post_to_ui=lambda callback: callback(), on_change=lambda: None,
+        )
+        assert [text for text in shown_text(dialog) if "⟦" not in text] == []
+    # Without the assistant switched on, nothing offers to ask it.
+    assert dialog.assistant_button is None
+
+    dialog.tree.selection_set([str(soup)])
+    dialog._approve_selected()
+    assert (manager.get_bookmark(soup).category, manager.get_bookmark(soup).tags) == ("Cooking", ["dinner"])
+    assert manager.get_bookmark(wiki).category == "Imported"
+    dialog._approve_all()
+    assert manager.get_bookmark(wiki).category == "Work"
+
+    # Nothing was proposed for the last one, so it is the one left to decide.
+    dialog._start_one_at_a_time()
+    assert dialog.card_title.cget("text") == "Trip notes"
+    dialog._read_later()
+    assert manager.get_bookmark(elsewhere).read_later is True
+    assert dialog._current is None and len(dialog.decisions) == 3
+
+    dialog._undo_plan()
+    assert [manager.get_bookmark(bid).category for bid in (wiki, soup, elsewhere)] == ["Imported"] * 3
+    assert manager.get_bookmark(soup).tags == []
+    assert manager.get_bookmark(elsewhere).read_later is False
+    assert dialog.decisions == {}
+
+    dialog._start_one_at_a_time()
+    dialog._trash()
+    dialog._keep()
+    assert manager.get_bookmark(wiki) is None and [b.id for b in manager.get_trash()] == [wiki]
+    dialog._undo_plan()
+    assert manager.get_bookmark(wiki) is not None and manager.get_trash() == []
+
+
 if __name__ == "__main__":
     unittest.main()

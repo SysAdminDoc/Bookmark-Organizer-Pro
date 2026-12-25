@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 74 CLI subcommands, 41 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 51 UI modules, and 58 test files.
+Executable product contract: 74 CLI subcommands, 41 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 52 UI modules, and 58 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -543,6 +543,20 @@ kept as the bookmark's offline copy, with scripts and remote content removed
 like any other copy. The `_files` folder a complete save leaves beside a page is
 treated as part of that page. A file with no address to recover is listed in the
 import report by name. Your original files aren't touched.
+
+### Filing what you just imported
+
+When an import adds bookmarks, its summary has a **Filing Plan** button. The
+plan lists everything that import added, each with the category and tags your
+saved organization rules give it. A bookmark no rule moves gets the category
+the rest of your library already files its site under, when you've been
+consistent about that site. Nothing changes until you approve it. Approve all,
+approve the rows you pick, or approve none, and **Undo plan** puts back
+everything the plan did. If an assistant is set up in Assistant Settings, **Ask
+the assistant** sends the titles and addresses of the bookmarks no rule placed
+and adds its suggestions to the plan. It's never asked unless you press that
+button. **One at a time** then walks through whatever is still undecided, with
+Keep, Read later and Move to Trash for each one.
 
 The Firefox manifest declares Mozilla's data collection consent categories, which
 Firefox shows before install. Saving a bookmark always sends its URL, title, tags,

@@ -18,7 +18,9 @@ from bookmark_organizer_pro.ui.about import AboutDialog
 from bookmark_organizer_pro.ui.archive_storage import ArchiveStorageDialog
 from bookmark_organizer_pro.ui.cleanup_review import CleanupReviewDialog, CleanupReviewGroup
 from bookmark_organizer_pro.ui.dead_links import DeadLinksDialog
+from bookmark_organizer_pro.services.rule_suggestions import PLAN_FROM_LIBRARY, PlanItem
 from bookmark_organizer_pro.ui.dependencies import DependencyCheckDialog
+from bookmark_organizer_pro.ui.filing_plan import FilingPlanDialog
 from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
 from bookmark_organizer_pro.ui.highlight_review import HighlightReviewDialog
 from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
@@ -120,6 +122,23 @@ def _dead_links(fixtures: SurfaceFixtures) -> None:
     )
 
 
+def _filing_plan(fixtures: SurfaceFixtures) -> None:
+    first = fixtures.bookmarks[0]
+    FilingPlanDialog(
+        fixtures.root,
+        fixtures.library,
+        [PlanItem(
+            bookmark_id=1, title=first.title, url=first.url, current_category="Imported",
+            category="Development", source=PLAN_FROM_LIBRARY, domain="example.com",
+            support=4, total=4,
+        )],
+        command_stack=fixtures.app.command_stack,
+        post_to_ui=lambda callback: callback(),
+        on_change=_ignore,
+        ask_assistant=_ignore,
+    )
+
+
 def _highlight_review(fixtures: SurfaceFixtures) -> None:
     HighlightReviewDialog(
         fixtures.root,
@@ -162,6 +181,7 @@ SURFACES = (
         "setup-check", "ui/dependencies.py:DependencyCheckDialog",
         lambda f: DependencyCheckDialog(f.root, f.dependencies),
     ),
+    Surface("filing-plan", "ui/filing_plan.py:FilingPlanDialog", _filing_plan),
     Surface("graph", "ui/graph_view.py:GraphViewDialog", lambda f: GraphViewDialog(f.root, f.bookmarks)),
     Surface(
         "highlight-review", "ui/highlight_review.py:HighlightReviewDialog", _highlight_review,

@@ -93,6 +93,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- An import's summary now offers a filing plan for everything it added. Each
+  bookmark is listed with the category and tags your saved rules give it, or
+  the category the rest of your library files its site under. Approve all of
+  it, the rows you pick or none, and one Undo plan puts it all back. With an
+  assistant set up you can ask it about the bookmarks no rule placed, and a
+  one at a time mode offers Keep, Read later and Move to Trash for whatever's
+  left.
 - The link check now spots a page that answers fine but isn't the one you
   saved. A link that lands on the site's front page, a page that says it
   wasn't found, or a page that no longer reads like your saved title and text

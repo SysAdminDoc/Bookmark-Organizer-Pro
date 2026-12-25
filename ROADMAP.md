@@ -92,13 +92,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P3
 
-- [ ] P3: R-260: Review a fresh import as one filing plan
-  Why: Upkeep is why people abandon a bookmark tool, and a plan to approve beats filing hundreds of rows by hand.
-  Evidence: Raindrop's 7.0 beta adds "Organize Inbox", a filing plan to approve or reject (https://blog.raindrop.io/v7/). Grimoire added short review rounds over saved items (https://github.com/goniszewski/grimoire/releases). Rule suggestions already exist in `bookmark_organizer_pro/services/rule_suggestions.py`.
-  Touches: `services/rule_suggestions.py`, `services/import_sessions.py`, a new workspace under `ui/`, `tests/test_rule_suggestions.py`
-  Acceptance: After an import the user can open one plan that lists each item with a proposed category and tags from rules, with AI only when enabled. They can approve all, some or none and undo the whole plan. A one-at-a-time mode offers keep, read later and trash for the rest.
-  Complexity: L
-
 - [ ] P3: R-264: Offer long-document and multilingual embedding models
   Why: The default model reads 512 tokens of English, and saved articles and non-English libraries need more.
   Evidence: https://huggingface.co/ibm-granite/granite-embedding-small-english-r2 keeps 384 dimensions with a context of up to 8,192 tokens, and https://huggingface.co/minishlab/potion-multilingual-128M covers 101 languages. Defaults live at `bookmark_organizer_pro/services/embeddings.py:26-29`. Whether the pinned fastembed 0.8.0 can load either is unchecked, and a newer fastembed brings a newer ONNX Runtime. Its telemetry is already switched off in `bookmark_organizer_pro/__init__.py`.

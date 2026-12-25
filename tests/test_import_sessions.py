@@ -1124,6 +1124,9 @@ def test_saved_page_folder_imports_each_page_with_its_file_as_the_offline_copy(t
     assert set(reloaded) == {
         "https://example.com/articles/one", "https://example.org/guide", "https://example.net/recipe",
     }
+    # A filing plan starts from exactly what this import added.
+    added = ImportSessionManager(tmp_path / "sessions.json").imported_bookmarks(manager, report.session_id)
+    assert sorted(bookmark.url for bookmark in added) == sorted(reloaded)
     first = reloaded["https://example.com/articles/one"]
     assert first.title == "First article" and first.snapshot_backend == "saved-page"
     copy = Path(first.snapshot_path)

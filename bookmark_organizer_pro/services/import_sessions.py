@@ -712,6 +712,21 @@ class ImportSessionManager:
             })
         return rejected
 
+    def imported_bookmarks(self, manager, session_id: str) -> list[Any]:
+        """The bookmarks this import added that are still in the library, in file order."""
+        session = self.get(session_id) or {}
+        rows = sorted(session.get("rows", []), key=lambda row: int(row.get("index", 0)))
+        found: list[Any] = []
+        seen: set[int] = set()
+        for row in rows:
+            if row.get("state") != "completed" or not row.get("url"):
+                continue
+            bookmark = manager.find_by_url(str(row["url"]))
+            if bookmark is not None and bookmark.id not in seen:
+                seen.add(bookmark.id)
+                found.append(bookmark)
+        return found
+
     def write_rejected_rows(self, session_id: str, destination: str | Path) -> Path:
         """Write the rejected rows somewhere the user can open them."""
         path = Path(destination)

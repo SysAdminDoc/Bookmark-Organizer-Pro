@@ -411,6 +411,10 @@ msgstr ""
 msgid "Add tag"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:444
+msgid "Add to Read Later"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:111
 msgid "Add useful context"
 msgstr ""
@@ -580,6 +584,14 @@ msgstr ""
 msgid "Apply selected"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:163
+msgid "Approve all"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:166
+msgid "Approve selected"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/import_center.py:247
 msgid "Arc Browser sidebar"
 msgstr ""
@@ -630,6 +642,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:152
 msgid "Ask about saved links, themes, projects, or old research."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:172
+msgid "Ask the assistant"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:114
@@ -751,6 +767,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:252
 msgid "BOP"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:213
+msgid "Back to the plan"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:34
@@ -1219,7 +1239,7 @@ msgstr ""
 msgid "Chrome Reading List"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1209
+#: bookmark_organizer_pro/app_mixins/import_export.py:1283
 msgid "Chrome Reading List import runs from the browser extension side panel. Start the local API, open the extension side panel, choose Add, then select Reading List."
 msgstr ""
 
@@ -1309,6 +1329,7 @@ msgstr ""
 #: bookmark_organizer_pro/ui/cleanup_review.py:333
 #: bookmark_organizer_pro/ui/dead_links.py:318
 #: bookmark_organizer_pro/ui/dependencies.py:82
+#: bookmark_organizer_pro/ui/filing_plan.py:182
 #: bookmark_organizer_pro/ui/highlight_review.py:118
 #: bookmark_organizer_pro/ui/management_dialogs.py:150
 #: bookmark_organizer_pro/ui/management_dialogs.py:843
@@ -1697,6 +1718,10 @@ msgstr ""
 msgid "Dead links"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:149
+msgid "Decision"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/organization_rules.py:75
 msgid "Define organization rule"
 msgstr ""
@@ -1985,12 +2010,20 @@ msgstr ""
 msgid "Every bookmark already uses https."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:405
+msgid "Every bookmark in this import has been decided."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/highlight_review.py:333
 msgid "Every highlight from this bookmark is now shown: {choice}"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:82
 msgid "Everything on file"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:127
+msgid "Everything this import added, with the category and tags your rules suggest. Nothing changes until you approve it, and Undo plan puts it all back."
 msgstr ""
 
 #: bookmark_organizer_pro/search.py:105
@@ -2235,6 +2268,10 @@ msgstr ""
 msgid "File here"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:42
+msgid "Filed"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/selection.py:390
 msgid "Filed {title} in '{category}'"
 msgstr ""
@@ -2242,6 +2279,16 @@ msgstr ""
 #: bookmark_organizer_pro/ui/components.py:334
 #: bookmark_organizer_pro/ui/components.py:365
 msgid "Files or browser export"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/import_export.py:945
+msgid "Filing Plan"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:116
+#: bookmark_organizer_pro/ui/filing_plan.py:126
+#: bookmark_organizer_pro/ui/filing_plan.py:150
+msgid "Filing plan"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/smart_collections.py:57
@@ -2333,7 +2380,7 @@ msgstr ""
 msgid "Focus rail"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:984
+#: bookmark_organizer_pro/app_mixins/import_export.py:1058
 msgid "Folder import failed"
 msgstr ""
 
@@ -2555,7 +2602,7 @@ msgid "Image"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:276
-#: bookmark_organizer_pro/app_mixins/import_export.py:985
+#: bookmark_organizer_pro/app_mixins/import_export.py:1059
 #: bookmark_organizer_pro/ui/components.py:332
 #: bookmark_organizer_pro/ui/components.py:359
 #: bookmark_organizer_pro/ui/import_center.py:167
@@ -2588,7 +2635,7 @@ msgstr ""
 msgid "Import Failed"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1107
+#: bookmark_organizer_pro/app_mixins/import_export.py:1181
 msgid "Import Firefox Bookmark Backup"
 msgstr ""
 
@@ -2610,11 +2657,11 @@ msgstr ""
 msgid "Import Theme"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:970
+#: bookmark_organizer_pro/app_mixins/import_export.py:1044
 msgid "Import a folder of bookmark exports"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1050
+#: bookmark_organizer_pro/app_mixins/import_export.py:1124
 msgid "Import a folder of saved web pages"
 msgstr ""
 
@@ -2630,7 +2677,7 @@ msgstr ""
 msgid "Import failed: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1193
+#: bookmark_organizer_pro/app_mixins/import_export.py:1267
 msgid "Import from Zotero"
 msgstr ""
 
@@ -2758,6 +2805,10 @@ msgstr ""
 msgid "Improving bookmark titles with AI…"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:45
+msgid "In Trash"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:434
 msgid "In a month"
 msgstr ""
@@ -2863,6 +2914,10 @@ msgstr ""
 msgid "Karakeep export"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:210
+msgid "Keep"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/saved_searches.py:68
 msgid "Keep a search under a name and run it again from here, from Saved in the search box or from the command palette."
 msgstr ""
@@ -2885,6 +2940,14 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/management_dialogs.py:77
 msgid "Keep your collection structure clean and predictable."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:179
+msgid "Keep, queue for later or trash each bookmark nothing was decided for"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:43
+msgid "Kept"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:98
@@ -2928,6 +2991,10 @@ msgstr ""
 #: bookmark_organizer_pro/ui/organization_rules.py:342
 #: bookmark_organizer_pro/ui/organization_rules.py:343
 msgid "Latest preview"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:53
+msgid "Leave as it is"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:231
@@ -3296,6 +3363,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:316
 #: bookmark_organizer_pro/ui/dead_links.py:749
+#: bookmark_organizer_pro/ui/filing_plan.py:212
 msgid "Move to Trash"
 msgstr ""
 
@@ -3458,7 +3526,7 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1183
+#: bookmark_organizer_pro/app_mixins/import_export.py:1257
 msgid "No Edge profile on this computer has a Collections database. Choose a copied collectionsSQLite file."
 msgstr ""
 
@@ -3515,7 +3583,7 @@ msgstr ""
 msgid "No bookmarks could be restored"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:990
+#: bookmark_organizer_pro/app_mixins/import_export.py:1064
 msgid "No bookmarks found in that folder"
 msgstr ""
 
@@ -3634,7 +3702,7 @@ msgstr ""
 msgid "No profile is selected automatically. The source is preflighted before changes."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:992
+#: bookmark_organizer_pro/app_mixins/import_export.py:1066
 msgid "No readable bookmarks were found in {folder}."
 msgstr ""
 
@@ -3651,7 +3719,7 @@ msgstr ""
 msgid "No retryable snapshot failures"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1064
+#: bookmark_organizer_pro/app_mixins/import_export.py:1138
 msgid "No saved .html or .htm pages were found in {folder}."
 msgstr ""
 
@@ -3758,6 +3826,10 @@ msgstr ""
 msgid "Notes"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:284
+msgid "Nothing chosen has a change proposed."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:82
 msgid "Nothing else in the search index is close to this bookmark yet."
 msgstr ""
@@ -3785,6 +3857,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/cleanup_review.py:398
 msgid "Nothing selected. Choose at least one group to continue."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/import_export.py:991
+msgid "Nothing this import added is still in the library."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:274
@@ -3821,6 +3897,14 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/organization_rules.py:522
 msgid "Nothing was restored"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:146
+msgid "Now in"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:410
+msgid "Now in {category}. The plan says: {proposal}."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:706
@@ -3873,6 +3957,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/import_center.py:307
 msgid "Omnivore export"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:178
+msgid "One at a time"
 msgstr ""
 
 #: bookmark_organizer_pro/search.py:47
@@ -3943,7 +4031,7 @@ msgstr ""
 msgid "Open Selected Bookmark"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1072
+#: bookmark_organizer_pro/app_mixins/import_export.py:1146
 msgid "Open a few offline copies to check them, then file the new bookmarks."
 msgstr ""
 
@@ -4312,6 +4400,10 @@ msgstr ""
 msgid "Processing {start}–{end} of {total}… ({provider}/{model})"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:147
+msgid "Proposed"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:131
 msgid "Provider"
 msgstr ""
@@ -4430,6 +4522,8 @@ msgstr ""
 msgid "Read from an environment variable"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:44
+#: bookmark_organizer_pro/ui/filing_plan.py:211
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:618
 msgid "Read later"
 msgstr ""
@@ -4900,7 +4994,7 @@ msgstr ""
 msgid "Results for each pasted link"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:955
+#: bookmark_organizer_pro/app_mixins/import_export.py:962
 msgid "Resume"
 msgstr ""
 
@@ -4921,7 +5015,7 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:950
+#: bookmark_organizer_pro/app_mixins/import_export.py:957
 msgid "Retry Failed"
 msgstr ""
 
@@ -4958,6 +5052,10 @@ msgstr ""
 msgid "Review Library"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/import_export.py:947
+msgid "Review a category and tags for everything this import added"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:574
 msgid "Review browser folders, then run duplicate and tag cleanup."
 msgstr ""
@@ -4977,11 +5075,11 @@ msgstr ""
 msgid "Review imported categories, then run duplicate and tag cleanup."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1123
+#: bookmark_organizer_pro/app_mixins/import_export.py:1197
 msgid "Review imported folders, then run tag cleanup."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1204
+#: bookmark_organizer_pro/app_mixins/import_export.py:1278
 msgid "Review imported references and export notes if needed."
 msgstr ""
 
@@ -4998,12 +5096,12 @@ msgid "Review the highlights that are due"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:605
-#: bookmark_organizer_pro/app_mixins/import_export.py:1163
-#: bookmark_organizer_pro/app_mixins/import_export.py:1179
+#: bookmark_organizer_pro/app_mixins/import_export.py:1237
+#: bookmark_organizer_pro/app_mixins/import_export.py:1253
 msgid "Review the imported rows and resolve any reported losses."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1041
+#: bookmark_organizer_pro/app_mixins/import_export.py:1115
 msgid "Review the merged rows and resolve any reported losses."
 msgstr ""
 
@@ -5028,7 +5126,7 @@ msgstr ""
 msgid "Revoked '{name}'. Its value no longer works. Create a new credential to give that client access again."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:960
+#: bookmark_organizer_pro/app_mixins/import_export.py:967
 msgid "Roll Back"
 msgstr ""
 
@@ -5093,7 +5191,7 @@ msgid "Save Bundle…"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:915
-#: bookmark_organizer_pro/app_mixins/import_export.py:945
+#: bookmark_organizer_pro/app_mixins/import_export.py:952
 msgid "Save Rejected Rows"
 msgstr ""
 
@@ -5246,7 +5344,7 @@ msgstr ""
 msgid "Scanning {collection} for duplicates (URL + SimHash + semantic)..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:977
+#: bookmark_organizer_pro/app_mixins/import_export.py:1051
 msgid "Scanning {folder} for bookmark exports…"
 msgstr ""
 
@@ -5592,6 +5690,10 @@ msgstr ""
 msgid "Sends bookmark data to {provider}."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:173
+msgid "Sends the titles and addresses of the bookmarks no rule placed to your assistant for a suggestion"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:291
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:302
 msgid "Server"
@@ -5839,6 +5941,7 @@ msgid "Someday, about four weeks"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:798
+#: bookmark_organizer_pro/ui/filing_plan.py:323
 msgid "Something else changed since. Use Undo in the Edit menu instead."
 msgstr ""
 
@@ -6083,6 +6186,7 @@ msgid "That category already exists or the name is not valid."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/bookmarks.py:290
+#: bookmark_organizer_pro/ui/filing_plan.py:306
 msgid "That change wasn't saved. {error}"
 msgstr ""
 
@@ -6167,12 +6271,20 @@ msgstr ""
 msgid "The assistant couldn't read this search. {error}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:377
+msgid "The assistant didn't answer. {error}"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/ai_titles.py:147
 msgid "The assistant had no better titles for the selected bookmarks"
 msgstr ""
 
 #: bookmark_organizer_pro/ai.py:368
 msgid "The assistant now uses {new}. The old default, {old}, is retired or retiring at {provider}."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:76
+msgid "The assistant, {percent}% sure"
 msgstr ""
 
 #: bookmark_organizer_pro/ai.py:374
@@ -6215,6 +6327,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:408
 msgid "The file itself is incomplete ({detail}), so this is not all of it."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/import_export.py:1006
+msgid "The filing plan couldn't be built. {error}"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:1173
@@ -6410,6 +6526,10 @@ msgstr ""
 msgid "The text saved earlier is still here."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:339
+msgid "The whole plan was undone."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:633
 msgid "Theme Import Failed"
 msgstr ""
@@ -6511,6 +6631,10 @@ msgstr ""
 msgid "This doesn't look like an article."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:242
+msgid "This import added nothing that's still in the library."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:509
 msgid "This import path is not available yet."
 msgstr ""
@@ -6563,6 +6687,7 @@ msgstr ""
 #: bookmark_organizer_pro/app_mixins/app_shell.py:577
 #: bookmark_organizer_pro/app_mixins/selection.py:168
 #: bookmark_organizer_pro/ui/dead_links.py:253
+#: bookmark_organizer_pro/ui/filing_plan.py:145
 #: bookmark_organizer_pro/ui/trash.py:156
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:150
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:158
@@ -6738,6 +6863,7 @@ msgid "Undo delete"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:804
+#: bookmark_organizer_pro/ui/filing_plan.py:330
 msgid "Undo failed. {error}"
 msgstr ""
 
@@ -6751,6 +6877,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/archive_storage.py:113
 msgid "Undo last cleanup"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:181
+msgid "Undo plan"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/about.py:280
@@ -6942,6 +7072,10 @@ msgstr ""
 msgid "Which bookmarks still need tags?"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:148
+msgid "Why"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/tools.py:1786
 msgid "With"
 msgstr ""
@@ -7058,6 +7192,10 @@ msgstr ""
 msgid "Your note: {note}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:69
+msgid "Your rule {names}"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:676
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:685
 msgid "Your tagging instructions"
@@ -7104,7 +7242,7 @@ msgstr ""
 msgid "finished"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1037
+#: bookmark_organizer_pro/app_mixins/import_export.py:1111
 msgid "folder"
 msgstr ""
 
@@ -7120,8 +7258,13 @@ msgstr ""
 msgid "local"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:412
+msgid "no category"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:389
-#: bookmark_organizer_pro/app_mixins/import_export.py:1006
+#: bookmark_organizer_pro/app_mixins/import_export.py:1080
+#: bookmark_organizer_pro/ui/filing_plan.py:61
 msgid "none"
 msgstr ""
 
@@ -7145,7 +7288,7 @@ msgstr ""
 msgid "runs locally"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1068
+#: bookmark_organizer_pro/app_mixins/import_export.py:1142
 msgid "saved pages"
 msgstr ""
 
@@ -7159,6 +7302,11 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:835
 msgid "source passage changed"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:59
+#: bookmark_organizer_pro/ui/filing_plan.py:61
+msgid "tags: {tags}"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:655
@@ -7257,7 +7405,7 @@ msgstr ""
 msgid "{field}: {value}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:997
+#: bookmark_organizer_pro/app_mixins/import_export.py:1071
 msgid "{files} files scanned\n{unique} unique, {duplicates} byte-identical duplicates skipped\nFormats: {formats}\n\n{entries} entries merged into {urls} unique bookmarks\n{merged} collapsed, {conflicts} field conflicts, {unreadable} unreadable\n\nImporting {urls} bookmarks."
 msgstr ""
 
@@ -7361,6 +7509,10 @@ msgstr ""
 msgid "{state} · {percent}% read"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:71
+msgid "{support} of your {total} bookmarks from {domain} are filed there"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:651
 msgid "{total} source records\n{ready} ready to import\n{duplicates} duplicates\n{invalid} invalid records\n\nTransformed: {transformed}\n\nUnsupported: {unsupported}"
 msgstr ""
@@ -7369,7 +7521,7 @@ msgstr ""
 msgid "{unaccounted} of {found} records have no recorded outcome, so this import is not verified complete."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1018
+#: bookmark_organizer_pro/app_mixins/import_export.py:1092
 msgid "{urls} merged from {entries}; {files} skipped"
 msgstr ""
 
@@ -7653,6 +7805,13 @@ msgid_plural "Applied {count} tag merges; safepoint ready"
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:354
+#, python-brace-format
+msgid "Asking the assistant about {count} bookmark…"
+msgid_plural "Asking the assistant about {count} bookmarks…"
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/app_mixins/tools.py:936
 #, python-brace-format
 msgid "Cancelled. Changed {count} bookmark."
@@ -7917,6 +8076,20 @@ msgstr[1] ""
 #, python-brace-format
 msgid "Fetching {count} page again without pictures, sound, video or fonts frees about {size}. Its older versions go too."
 msgid_plural "Fetching {count} pages again without pictures, sound, video or fonts frees about {size}. Their older versions go too."
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:289
+#, python-brace-format
+msgid "File {count} imported bookmark"
+msgid_plural "File {count} imported bookmarks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:294
+#, python-brace-format
+msgid "Filed {count} bookmark. Undo plan puts it back."
+msgid_plural "Filed {count} bookmarks. Undo plan puts them back."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -8400,6 +8573,13 @@ msgid_plural "Tag lint: applied {count} merges; restore available from Tools"
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:386
+#, python-brace-format
+msgid "The assistant suggested a place for {count} more bookmark."
+msgid_plural "The assistant suggested a place for {count} more bookmarks."
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/ui/organization_rules.py:633
 #, python-brace-format
 msgid "The {count} rule it replaced can be restored."
@@ -8583,6 +8763,20 @@ msgid_plural "{count} bookmarks in the current view."
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/ui/filing_plan.py:244
+#, python-brace-format
+msgid "{count} bookmark in this plan, {proposed} with a change proposed."
+msgid_plural "{count} bookmarks in this plan, {proposed} with a change proposed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/ui/filing_plan.py:416
+#, python-brace-format
+msgid "{count} bookmark left to decide."
+msgid_plural "{count} bookmarks left to decide."
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/ui/import_center.py:113
 #, python-brace-format
 msgid "{count} bookmark read from {source}. Nothing is saved until you choose."
@@ -8686,7 +8880,7 @@ msgid_plural "{count} duplicate bookmarks will be removed; earliest item is kept
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1028
+#: bookmark_organizer_pro/app_mixins/import_export.py:1102
 #, python-brace-format
 msgid "{count} duplicate file"
 msgid_plural "{count} duplicate files"
@@ -8714,7 +8908,7 @@ msgid_plural "{count} earlier batches can still be restored."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1024
+#: bookmark_organizer_pro/app_mixins/import_export.py:1098
 #: bookmark_organizer_pro/cli.py:1371
 #, python-brace-format
 msgid "{count} entry"
@@ -9025,7 +9219,7 @@ msgid_plural "{count} unique URLs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1020
+#: bookmark_organizer_pro/app_mixins/import_export.py:1094
 #, python-brace-format
 msgid "{count} unique bookmark"
 msgid_plural "{count} unique bookmarks"
