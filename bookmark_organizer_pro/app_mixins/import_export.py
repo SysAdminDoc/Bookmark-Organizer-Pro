@@ -493,6 +493,7 @@ class ImportExportMixin:
                 "edge-collections": self._import_service_edge_collections,
                 "firefox-backup": self._import_service_firefox_backup,
                 "export-folder": self._import_export_folder,
+                "saved-pages": self._import_saved_pages,
                 "csv": self._import_service_csv,
                 "omnivore": self._import_service_omnivore,
             }.get(source.action_arg)
@@ -1038,6 +1039,37 @@ class ImportExportMixin:
             [source.path for source in plan.unique_files],
             source="batch-directory",
             next_action=_("Review the merged rows and resolve any reported losses."),
+        )
+
+    def _import_saved_pages(self):
+        """Import a folder of saved web pages, each file becoming its bookmark's offline copy."""
+        from tkinter import filedialog
+        from bookmark_organizer_pro.importers import SavedPageImporter
+
+        directory = filedialog.askdirectory(
+            title=_("Import a folder of saved web pages"),
+            parent=self.root,
+            mustexist=True,
+        )
+        if not directory:
+            return
+        try:
+            files = SavedPageImporter.discover(directory)
+        except (OSError, ValueError) as exc:
+            log.warning(f"Saved page folder could not be read: {exc}")
+            self._show_toast(str(exc), "error")
+            return
+        if not files:
+            self._show_toast(
+                _("No saved .html or .htm pages were found in {folder}.").format(folder=directory), "info",
+            )
+            return
+        self._begin_import_session(
+            _("saved pages"),
+            SavedPageImporter(),
+            [str(path) for path in files],
+            source="savedpage",
+            next_action=_("Open a few offline copies to check them, then file the new bookmarks."),
         )
 
     def _import_service_pocket(self):

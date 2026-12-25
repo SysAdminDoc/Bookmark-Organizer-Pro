@@ -1073,3 +1073,63 @@ def test_the_desktop_asks_for_choices_before_anything_is_written(monkeypatch):
     assert resolve_import_choices("update", {"Work": True, "": True}) == ImportChoices("update", None)
     assert resolve_import_choices("merge", {"Work": True, "": False}).folders == frozenset({"Work"})
     assert resolve_import_choices("skip", {"Work": False}) is None
+
+
+def test_saved_page_folder_imports_each_page_with_its_file_as_the_offline_copy(tmp_path):
+    from pathlib import Path
+
+    from bookmark_organizer_pro.importers import SavedPageImporter
+    from bookmark_organizer_pro.services.snapshot import is_sanitized_snapshot
+
+    folder = tmp_path / "pages"
+    (folder / "Article_files").mkdir(parents=True)
+    article = (
+        "<!-- saved from url=(0032)https://example.com/articles/one -->\n"
+        "<!DOCTYPE html><html><head><title>First article</title></head>"
+        '<body><p onclick="steal()">Body one</p><script>steal()</script></body></html>'
+    )
+    (folder / "Article.html").write_text(article, encoding="utf-8")
+    # A "complete" save's frame sits in the page's _files folder; it is not a page of its own.
+    (folder / "Article_files" / "frame.html").write_text(
+        "<!-- saved from url=(0023)https://ads.example.net/ --><html><body>ad</body></html>", encoding="utf-8"
+    )
+    (folder / "singlefile.html").write_text(
+        '<!DOCTYPE html> <html lang="en"><!--\n Page saved with SingleFile \n url: https://example.org/guide \n'
+        " saved date: Mon Jan 01 2024 10:00:00 GMT+0000\n--><head><title>The guide</title></head>"
+        "<body><p>Guide text</p></body></html>",
+        encoding="utf-8",
+    )
+    (folder / "savepage.htm").write_text(
+        '<html><head><meta name="savepage-url" content="https://example.net/recipe">'
+        "<title>Recipe</title></head><body>Soup</body></html>",
+        encoding="utf-8",
+    )
+    (folder / "notes.htm").write_text(
+        "<html><head><title>Local notes</title></head><body>no address</body></html>", encoding="utf-8"
+    )
+
+    files = SavedPageImporter.discover(folder)
+    assert [path.name for path in files] == ["Article.html", "notes.htm", "savepage.htm", "singlefile.html"]
+
+    manager = _real_manager(tmp_path)
+    report = ImportSessionManager(tmp_path / "sessions.json").run(
+        manager, SavedPageImporter(), files, source="savedpage"
+    )
+
+    assert (report.added, report.losses) == (3, 1)
+    assert [cause for cause in report.causes if cause.startswith("notes.htm")] == [
+        "notes.htm: no saved-from address in the file"
+    ]
+    reloaded = {bookmark.url: bookmark for bookmark in _real_manager(tmp_path).get_all_bookmarks()}
+    assert set(reloaded) == {
+        "https://example.com/articles/one", "https://example.org/guide", "https://example.net/recipe",
+    }
+    first = reloaded["https://example.com/articles/one"]
+    assert first.title == "First article" and first.snapshot_backend == "saved-page"
+    copy = Path(first.snapshot_path)
+    assert copy.parent == tmp_path / "library" / "snapshots"
+    payload = copy.read_bytes()
+    assert is_sanitized_snapshot(payload) and b"Body one" in payload
+    assert b"<script" not in payload and b"onclick" not in payload
+    assert all(Path(bookmark.snapshot_path).is_file() for bookmark in reloaded.values())
+    assert (folder / "Article.html").read_text(encoding="utf-8") == article

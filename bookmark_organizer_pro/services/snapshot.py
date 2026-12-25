@@ -1233,6 +1233,46 @@ class SnapshotArchiver:
             ),
         }
 
+    def import_saved_page(self, bookmark: Bookmark, path: str | Path) -> Path:
+        """Store a page the user saved earlier as the bookmark's offline copy.
+
+        The file is only read. Its HTML goes through the same sanitizer as
+        every capture, and the copy is dated when the file was last written.
+        """
+        source = Path(path)
+        info = source.stat()
+        if info.st_size > self.MAX_BYTES:
+            raise ValueError("the saved page is larger than the 25 MB limit")
+        payload = source.read_bytes()
+        detected, error = classify_snapshot_payload(payload, "text/html")
+        if detected is None or detected.representation != "bundled-html":
+            raise ValueError(error or "the file is not an HTML page")
+        document, _elements, _attributes = sanitize_snapshot_html(decode_page(payload))
+        try:
+            saved_at = datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat()
+        except (OSError, OverflowError, ValueError):
+            saved_at = ""
+        staging_path = self._staging_path(bookmark, "saved-page")
+        self._last_provenance = {
+            "artifact_path": str(staging_path),
+            "mime_type": "text/html",
+            "resolved_url": bookmark.url,
+            "status_code": None,
+        }
+        try:
+            staging_path.write_bytes(document.encode("utf-8"))
+            out_path, _manifest = self._commit_capture(
+                bookmark,
+                staging_path,
+                source_url=bookmark.url,
+                backend="saved-page",
+                captured_at=saved_at,
+                sanitized=True,
+            )
+        finally:
+            self._cleanup_staging(staging_path)
+        return out_path
+
     def delete_snapshot(self, bookmark: Bookmark) -> bool:
         try:
             safe_id = self._safe_snapshot_id(bookmark)

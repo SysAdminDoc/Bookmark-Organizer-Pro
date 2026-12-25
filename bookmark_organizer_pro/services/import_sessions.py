@@ -37,6 +37,9 @@ _PLACEHOLDER_CATEGORIES = frozenset({"", "Imported", "Uncategorized", "Uncategor
 # States a row is finished in: running the import again leaves it alone.
 _SETTLED_ROW_STATES = frozenset({"completed", "duplicate", "updated", "merged", "excluded"})
 
+# States whose row is a bookmark in the library now.
+_LANDED_ROW_STATES = frozenset({"completed", "updated", "merged"})
+
 # Every state a row can end in that one of the report's counters covers. A row
 # outside this set is a record with no reported outcome.
 _COUNTED_ROW_STATES = _SETTLED_ROW_STATES | {"failed", "pending"}
@@ -548,6 +551,7 @@ class ImportSessionManager:
                 manager, parsed, session_id, cancel_requested, on_progress,
                 policy=duplicate_policy, folders=chosen,
             )
+            self._after_rows(importer, manager, parsed, session_id)
             if cancelled_early:
                 self._update_session(session_id, lambda item: item.update(status="cancelled") or item)
                 job.cancel("import cancelled with remaining rows checkpointed")
@@ -575,6 +579,33 @@ class ImportSessionManager:
             )
             job.fail(exc, retryable=True, bytes_processed=self._source_size(paths))
             raise
+
+    def _after_rows(self, importer, manager, parsed, session_id: str) -> None:
+        """Let the importer finish the rows in the library (a saved page attaches its file).
+
+        A row it could not finish keeps its state and gets the reason as its
+        cause, so the report names it.
+        """
+        hook = getattr(importer, "after_rows", None)
+        if not callable(hook):
+            return
+        states = {row.get("key"): row.get("state") for row in (self.get(session_id) or {}).get("rows", [])}
+        landed = [
+            (key, bookmark, states[key]) for key, bookmark in parsed
+            if states.get(key) in _LANDED_ROW_STATES
+        ]
+        problems = hook(manager, landed) if landed else {}
+        if not problems:
+            return
+
+        def mutate(item):
+            for row in item.get("rows", []):
+                cause = problems.get(row.get("key"))
+                if cause:
+                    row["cause"] = str(cause)[:300]
+            return item
+
+        self._update_session(session_id, mutate)
 
     @staticmethod
     def _source_size(paths: list[Path]) -> int:
@@ -808,6 +839,7 @@ class ImportSessionManager:
             BrowserProfileSessionImporter,
             FirefoxBookmarkBackupImporter,
             GenericFileSessionImporter,
+            SavedPageImporter,
             ZoteroRDFSessionImporter,
         )
 
@@ -833,6 +865,7 @@ class ImportSessionManager:
                 importers_extra.OmnivoreImporter,
                 FirefoxBookmarkBackupImporter,
                 ZoteroRDFSessionImporter,
+                SavedPageImporter,
             )
         }
         importer_class = classes.get(normalized)

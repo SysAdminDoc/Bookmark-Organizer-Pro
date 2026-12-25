@@ -22,6 +22,7 @@ except ImportError:  # pragma: no cover - defusedxml is a declared dependency
     _safe_ET = None
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Dict, List, Tuple
 from urllib.parse import urlparse
@@ -924,6 +925,185 @@ class ZoteroRDFSessionImporter:
         if not bookmarks:
             raise ValueError("Zotero RDF source contains 0 valid bookmarks")
         return bookmarks
+
+
+# A browser's "Save Page As" writes this first line (the mark of the web).
+_SAVED_FROM_RE = re.compile(r"<!--\s*saved from url=\(\d+\)\s*(\S+?)\s*-->", re.IGNORECASE)
+# SingleFile opens the page with a comment holding the address and save date.
+_SINGLEFILE_RE = re.compile(
+    r"<!--\s*Page saved with SingleFile\b(?:(?!-->).)*?\burl:\s*(\S+)", re.IGNORECASE | re.DOTALL
+)
+_HEAD_END_RE = re.compile(r"</head\s*>", re.IGNORECASE)
+
+
+class _SavedPageHead(HTMLParser):
+    """Collect the title and the address markers from a saved page's head."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title = ""
+        self.markers: Dict[str, str] = {}
+        self._in_title = False
+        self._title_parts: List[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        values = {str(name).lower(): str(value or "") for name, value in attrs}
+        if tag == "title" and not self.title:
+            self._in_title = True
+        elif tag == "meta":
+            name = (values.get("name") or values.get("property") or "").strip().lower()
+            if name in {"savepage-url", "savepage-title", "og:url"} and name not in self.markers:
+                self.markers[name] = values.get("content", "").strip()
+        elif tag == "link":
+            relations = values.get("rel", "").lower().split()
+            if "canonical" in relations and "canonical" not in self.markers:
+                self.markers["canonical"] = values.get("href", "").strip()
+
+    def handle_data(self, data):
+        if self._in_title:
+            self._title_parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "title" and self._in_title:
+            self._in_title = False
+            self.title = " ".join("".join(self._title_parts).split())
+
+
+class SavedPageImporter:
+    """Pages saved by SingleFile, Save Page WE or a browser's "Save Page As".
+
+    Each file becomes one bookmark whose address comes from the marker the
+    saving tool wrote into it (a canonical link is the last resort). Once the
+    rows land, the file is attached as that bookmark's sanitized offline copy.
+    Files with no address go in the report, one line per file.
+    """
+
+    SUFFIXES = frozenset({".html", ".htm"})
+    #: The same ceiling as any other offline copy.
+    MAX_BYTES = 25_000_000
+
+    def __init__(self):
+        self.stats = SessionImportStats()
+        self._files: Dict[int, Path] = {}
+
+    @classmethod
+    def discover(cls, folder) -> List[Path]:
+        """Every saved page under ``folder``, in a stable order."""
+        root = Path(folder)
+        if not root.is_dir():
+            raise ValueError(f"Not a folder: {root}")
+        found: List[Path] = []
+        for current, folders, files in os.walk(root):
+            names = {name.lower() for name in files}
+            # "Save Page As, complete" keeps a page's pictures and frames in a
+            # "<page>_files" folder beside it. Those are parts of that page.
+            folders[:] = sorted(
+                name for name in folders
+                if not name.startswith(".") and not (
+                    name.lower().endswith("_files")
+                    and {f"{name[:-6].lower()}.html", f"{name[:-6].lower()}.htm"} & names
+                )
+            )
+            for name in sorted(files):
+                if not name.startswith(".") and Path(name).suffix.lower() in cls.SUFFIXES:
+                    found.append(Path(current) / name)
+        return found
+
+    def from_path(self, path: str) -> List[Bookmark]:
+        return self.from_paths([path])
+
+    def from_paths(self, paths: List[str]) -> List[Bookmark]:
+        self.stats = SessionImportStats()
+        self._files = {}
+        bookmarks: List[Bookmark] = []
+        for value in paths:
+            path = Path(value)
+            try:
+                bookmark = self._read_page(path)
+            except (OSError, ValueError) as exc:
+                self.stats.record(f"{path.name}: {str(exc)[:160]}")
+                continue
+            self._files[id(bookmark)] = path
+            bookmarks.append(bookmark)
+        if not bookmarks:
+            detail = next(iter(self.stats.causes), "no saved pages found")
+            raise ValueError(f"Import source contains 0 valid bookmarks ({detail})")
+        return bookmarks
+
+    @classmethod
+    def page_address(cls, text: str) -> Tuple[str, str]:
+        """The page's address and title from the markers in its HTML."""
+        top = text[:65536]
+        candidates = []
+        for pattern in (_SAVED_FROM_RE, _SINGLEFILE_RE):
+            match = pattern.search(top)
+            if match:
+                candidates.append(_decode(match.group(1)))
+        end = _HEAD_END_RE.search(text)
+        head = _SavedPageHead()
+        head.feed(text[:end.end()] if end else text[:2_000_000])
+        head.close()
+        candidates.extend(head.markers.get(name, "") for name in ("savepage-url", "canonical", "og:url"))
+        url = next((value.strip() for value in candidates if _is_supported_web_url(value.strip())), "")
+        return url, head.title or head.markers.get("savepage-title", "")
+
+    def _read_page(self, path: Path) -> Bookmark:
+        info = path.stat()
+        if info.st_size > self.MAX_BYTES:
+            raise ValueError("larger than the 25 MB limit for an offline copy")
+        from .utils.charset import decode_page
+
+        url, title = self.page_address(decode_page(path.read_bytes()))
+        if not url:
+            raise ValueError("no saved-from address in the file")
+        return Bookmark(
+            id=None,
+            url=url,
+            title=title or path.stem,
+            add_date=str(int(info.st_mtime)),
+            source_file=path.name,
+        )
+
+    def after_rows(self, manager, landed) -> Dict[str, str]:
+        """Attach each landed page's file as its bookmark's offline copy.
+
+        ``landed`` holds ``(row key, bookmark, state)`` for rows now in the
+        library. A bookmark that already has a copy keeps it. Returns the rows
+        whose copy could not be attached, with the reason.
+        """
+        work = [
+            (key, bookmark, self._files[id(bookmark)])
+            for key, bookmark, _state in landed if id(bookmark) in self._files
+        ]
+        if not work:
+            return {}
+        import contextlib
+
+        from .services.snapshot import SnapshotArchiver
+
+        filepath = getattr(manager, "filepath", None)
+        archiver = (
+            SnapshotArchiver(snapshots_dir=Path(filepath).parent / "snapshots")
+            if filepath else SnapshotArchiver()
+        )
+        problems: Dict[str, str] = {}
+        batch = getattr(manager, "batch", None)
+        with batch() if callable(batch) else contextlib.nullcontext():
+            for key, bookmark, path in work:
+                target = manager.find_by_url(bookmark.url)
+                if target is None:
+                    continue
+                current = str(target.snapshot_path or "")
+                if current and Path(current).is_file():
+                    continue
+                try:
+                    manager.edit_bookmark(
+                        target.id, lambda saved, page=path: archiver.import_saved_page(saved, page)
+                    )
+                except (OSError, RuntimeError, ValueError) as exc:
+                    log.warning(f"Saved page {path.name} was not attached: {exc}")
+                    problems[key] = f"{path.name}: offline copy not attached ({str(exc)[:160]})"
+        return problems
 
 
 class PocketImporter:

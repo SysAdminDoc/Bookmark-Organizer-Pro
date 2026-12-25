@@ -136,13 +136,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Extension captures and the Python backend remove known consent-overlay containers and restore page scrolling before the copy is stored. A fixture page with an overlay is saved without it. An option keeps the page as it was.
   Complexity: M
 
-- [ ] P3: R-262: Import a folder of saved HTML pages
-  Why: People who already saved pages with SingleFile or the browser want them in one library with their copies attached.
-  Evidence: https://github.com/wallabag/wallabag/issues/6847 has 13 reactions.
-  Touches: `importers.py`, `services/snapshot.py`, `ui/import_center.py`, `tests/test_import_sessions.py`
-  Acceptance: Pointing the importer at a folder creates one bookmark per page with the file attached as its sanitized copy and the URL taken from the file's saved-from marker. The report lists files with no recoverable URL.
-  Complexity: M
-
 - [ ] P3: R-263: Flag soft 404s and drifted pages
   Why: A page that answers 200 with an error message, or now shows something else, passes every status check.
   Evidence: Redirect and soft-404 behavior at web scale is studied in https://arxiv.org/abs/2507.22019, and https://arxiv.org/abs/2604.05711 verifies links by comparing meaning. Nothing in `bookmark_organizer_pro/link_checker.py` looks at page content.

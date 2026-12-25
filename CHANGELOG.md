@@ -81,6 +81,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - Assistant Settings has a box for your own tagging instructions, up to 500
   characters. Whatever you write there goes into every tagging request, from
   the app, `bop` and MCP alike. Leave it empty and tagging works as before.
+- The Import Center can bring in a folder of saved web pages. Pages saved with
+  SingleFile, Save Page WE or a browser's Save Page As each become a bookmark,
+  with the address read from the note the saving tool left in the file and the
+  file itself kept as the bookmark's offline copy, cleaned like any other copy.
+  The import report names each file that had no address to recover. The
+  originals are never changed.
 - Tools > Library Doctor and `bop doctor` check the library against its files.
   They list bookmarks whose saved page, screenshot, text or transcript is gone,
   saved files no bookmark owns and dead-link records for bookmarks that were

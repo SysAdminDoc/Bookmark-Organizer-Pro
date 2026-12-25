@@ -488,6 +488,7 @@ be undone from **Tools > Import Sessions** or `bop imports`.
 | OneTab | Exported text list | `bop import file.txt` |
 | RSS subscriptions | OPML | `bop import file.opml` |
 | KDE, GNOME, Buku and other XBEL tools | XBEL | `bop import file.xbel` |
+| SingleFile, Save Page WE, a browser's Save Page As | A folder of saved .html pages | Import Center **Saved web pages** card |
 
 Before anything is saved, the desktop app asks two things once the file is
 read. You can untick source folders you don't want, and you pick what happens
@@ -523,6 +524,17 @@ across files on the same canonical URL the deduplicator uses, keeping the newest
 date and the longest title. The preview lists files, formats, merged entries,
 and field conflicts before anything is written; `--dry-run` stops there. The
 import itself runs as one durable session with a single rollback safepoint.
+
+### Importing saved web pages
+
+If you've been keeping pages with SingleFile or your browser's Save Page As,
+choose **Saved web pages** in the Import Center and pick the folder. Each page
+becomes one bookmark. Its address comes from the note the saving tool wrote
+into the file (a canonical link if there's nothing else), and the file is
+kept as the bookmark's offline copy, with scripts and remote content removed
+like any other copy. The `_files` folder a complete save leaves beside a page is
+treated as part of that page. A file with no address to recover is listed in the
+import report by name. Your original files aren't touched.
 
 The Firefox manifest declares Mozilla's data collection consent categories, which
 Firefox shows before install. Saving a bookmark always sends its URL, title, tags,

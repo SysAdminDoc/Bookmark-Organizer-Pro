@@ -346,6 +346,22 @@ def build_import_sources(
             action_arg="export-folder",
         ),
         ImportSource(
+            key="saved-pages",
+            title=_("Saved web pages"),
+            description=(
+                "Bring in pages saved with SingleFile or a browser's Save Page As. "
+                "Each file becomes the bookmark's offline copy."
+            ),
+            accepted_formats="Folder of saved .html or .htm pages",
+            privacy_note="The files are read where they are, never changed and never uploaded.",
+            duplicate_policy="Existing normalized URLs are skipped unless you choose update or merge.",
+            import_summary="The report names every file whose web address couldn't be found.",
+            next_action="Open a few offline copies to check them, then file the new bookmarks.",
+            action_label="Choose Folder",
+            action_kind="service",
+            action_arg="saved-pages",
+        ),
+        ImportSource(
             key="firefox-backup",
             title=_("Firefox bookmark backup"),
             description="Import Firefox bookmarkbackups JSON with folders and tags preserved.",
