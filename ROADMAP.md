@@ -144,13 +144,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Search returns its diagnostics with its results. The watcher checks size and modified time before parsing and survives a load error. A slow-drip body is cut at the deadline. The four exports write through a temporary file and `os.replace`, and the Markdown count leaves out Trash.
   Complexity: M
 
-- [ ] P2: R-242: Start child processes without a console window
-  Why: A windowed build can flash a console when it sets file permissions, fetches a transcript or talks to Ollama, and the permission step may fail on work accounts.
-  Evidence: `subprocess.run` without `CREATE_NO_WINDOW` at `bookmark_organizer_pro/services/private_files.py:41`, `services/youtube_transcript.py:152` and `services/ollama_manager.py:71`. `services/private_files.py:35-41` grants access to the bare `%USERNAME%`, which `icacls` may not resolve on Entra or domain accounts. Needs live validation.
-  Touches: the three services, `tests/test_hardening.py`
-  Acceptance: All three calls pass `CREATE_NO_WINDOW` with explicit standard handles on Windows. `icacls` grants to the current user's SID. Saving an AI key from the frozen build shows no console.
-  Complexity: S
-
 - [ ] P2: R-243: Honor or refuse a remote Ollama address in plain sight
   Why: Assistant Settings offers a Server field, and any address that is not local is silently replaced with localhost.
   Evidence: `bookmark_organizer_pro/ai.py:326-328` rewrites a non-local URL and only logs it.

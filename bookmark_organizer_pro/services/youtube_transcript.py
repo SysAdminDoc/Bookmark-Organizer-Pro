@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Callable, Tuple
 from urllib.parse import parse_qs, urlsplit
 
+from bookmark_organizer_pro.child_process import quiet_child_options
 from bookmark_organizer_pro.constants import YOUTUBE_TRANSCRIPTS_DIR
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
@@ -170,6 +171,7 @@ def _fetch_via_cli(url: str, lang: str, timeout: int) -> Tuple[bool, str]:
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                **quiet_child_options(),
             )
         except subprocess.TimeoutExpired:
             return False, "yt-dlp timed out"

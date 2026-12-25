@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Iterable, Optional, Tuple
 from urllib.parse import unquote_to_bytes, urljoin, urlsplit
 
+from bookmark_organizer_pro.child_process import quiet_child_options
 from bookmark_organizer_pro.constants import DATA_DIR, SNAPSHOTS_DIR
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
@@ -1287,6 +1288,7 @@ class SnapshotArchiver:
                 check=True, timeout=self.egress_policy.backend_timeout_seconds,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
+                **quiet_child_options(),
             )
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
             return False, f"monolith failed: {exc}"
@@ -1316,6 +1318,7 @@ class SnapshotArchiver:
                 check=True, timeout=self.egress_policy.backend_timeout_seconds,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
+                **quiet_child_options(),
             )
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
             return False, f"single-file failed: {exc}"

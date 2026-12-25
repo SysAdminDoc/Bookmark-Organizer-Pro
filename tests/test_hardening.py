@@ -577,28 +577,61 @@ class TestMcpTokenAuth(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(mgr.filepath.stat().st_mode), 0o600)
 
     def test_windows_acl_restricts_inheritance_to_current_user(self):
-        from bookmark_organizer_pro.services.private_files import restrict_private_file
+        import subprocess
+
+        from bookmark_organizer_pro.services import private_files
 
         completed = mock.Mock(returncode=0)
         with (
             mock.patch.dict(os.environ, {"USERNAME": "TestUser"}),
-            mock.patch(
-                "bookmark_organizer_pro.services.private_files._platform_name",
-                return_value="nt",
+            mock.patch.object(private_files, "_platform_name", return_value="nt"),
+            mock.patch.object(
+                private_files, "_current_user_sid", return_value="S-1-12-1-100-200-300-400",
             ),
             mock.patch(
                 "bookmark_organizer_pro.services.private_files.subprocess.run",
                 return_value=completed,
             ) as run,
         ):
-            restrict_private_file(Path("mcp_tokens.tmp"))
+            private_files.restrict_private_file(Path("mcp_tokens.tmp"))
+        # A SID needs no account lookup, so Entra ID and domain users work too.
         self.assertEqual(
             run.call_args.args[0],
             [
                 "icacls", "mcp_tokens.tmp", "/inheritance:r",
-                "/grant:r", "TestUser:(F)",
+                "/grant:r", "*S-1-12-1-100-200-300-400:(F)",
             ],
         )
+        self.assertIs(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
+        if os.name == "nt":
+            self.assertEqual(run.call_args.kwargs["creationflags"], subprocess.CREATE_NO_WINDOW)
+            self.assertRegex(private_files._current_user_sid(), r"^S-1-\d+(-\d+)+$")
+
+    def test_transcript_and_ollama_children_open_no_console(self):
+        import subprocess
+
+        from bookmark_organizer_pro.services import ollama_manager, youtube_transcript
+
+        completed = mock.Mock(returncode=1, stdout="", stderr="no subtitles")
+        with mock.patch.object(subprocess, "run", return_value=completed) as run:
+            ok, _message = youtube_transcript._fetch_via_cli(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "en", 10,
+            )
+            with mock.patch.object(ollama_manager.shutil, "which", return_value="ollama"), \
+                 mock.patch.object(
+                     ollama_manager.OllamaManager, "_check_server", return_value=(False, []),
+                 ):
+                ollama_manager.OllamaManager().detect()
+        self.assertFalse(ok)
+        self.assertEqual(run.call_count, 2)
+        for call in run.call_args_list:
+            self.assertIs(call.kwargs["stdin"], subprocess.DEVNULL)
+            self.assertTrue(
+                call.kwargs.get("capture_output")
+                or call.kwargs.get("stdout") is subprocess.PIPE
+            )
+            if os.name == "nt":
+                self.assertEqual(call.kwargs["creationflags"], subprocess.CREATE_NO_WINDOW)
 
     def test_corrupt_verifier_store_does_not_enable_open_mode(self):
         from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager

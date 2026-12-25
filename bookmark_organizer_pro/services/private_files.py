@@ -7,7 +7,10 @@ import os
 import subprocess
 import tempfile
 import threading
+import types
 from pathlib import Path
+
+from bookmark_organizer_pro.child_process import quiet_child_options
 
 
 RECOVERY_GUIDANCE = (
@@ -58,8 +61,8 @@ def _remember_private(path: Path) -> None:
 
 
 @functools.lru_cache(maxsize=1)
-def _acl_api():
-    """Bind the few Win32 security calls a rewrite needs, or None off Windows."""
+def _win32():
+    """Bind the few Win32 security calls used here, or None off Windows."""
     try:
         import ctypes
         from ctypes import wintypes
@@ -69,39 +72,99 @@ def _acl_api():
     except (ImportError, OSError, AttributeError):
         return None
     pointer = ctypes.c_void_p
-    get_info = advapi32.GetNamedSecurityInfoW
-    get_info.argtypes = [
-        wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD, pointer, pointer,
-        ctypes.POINTER(pointer), pointer, ctypes.POINTER(pointer),
-    ]
-    get_info.restype = wintypes.DWORD
-    set_info = advapi32.SetNamedSecurityInfoW
-    set_info.argtypes = [
-        wintypes.LPWSTR, ctypes.c_int, wintypes.DWORD, pointer, pointer, pointer, pointer,
-    ]
-    set_info.restype = wintypes.DWORD
-    get_control = advapi32.GetSecurityDescriptorControl
-    get_control.argtypes = [pointer, ctypes.POINTER(wintypes.WORD), ctypes.POINTER(wintypes.DWORD)]
-    get_control.restype = wintypes.BOOL
-    local_free = kernel32.LocalFree
-    local_free.argtypes = [pointer]
-    local_free.restype = pointer
-    return ctypes, wintypes, get_info, set_info, get_control, local_free
+
+    def bind(library, name, restype, *argtypes):
+        function = getattr(library, name)
+        function.argtypes = list(argtypes)
+        function.restype = restype
+        return function
+
+    return types.SimpleNamespace(
+        ctypes=ctypes,
+        wintypes=wintypes,
+        get_named_security_info=bind(
+            advapi32, "GetNamedSecurityInfoW", wintypes.DWORD,
+            wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD, pointer, pointer,
+            ctypes.POINTER(pointer), pointer, ctypes.POINTER(pointer),
+        ),
+        set_named_security_info=bind(
+            advapi32, "SetNamedSecurityInfoW", wintypes.DWORD,
+            wintypes.LPWSTR, ctypes.c_int, wintypes.DWORD, pointer, pointer, pointer, pointer,
+        ),
+        get_descriptor_control=bind(
+            advapi32, "GetSecurityDescriptorControl", wintypes.BOOL,
+            pointer, ctypes.POINTER(wintypes.WORD), ctypes.POINTER(wintypes.DWORD),
+        ),
+        open_process_token=bind(
+            advapi32, "OpenProcessToken", wintypes.BOOL,
+            wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE),
+        ),
+        get_token_information=bind(
+            advapi32, "GetTokenInformation", wintypes.BOOL,
+            wintypes.HANDLE, ctypes.c_int, pointer, wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+        ),
+        sid_to_string=bind(
+            advapi32, "ConvertSidToStringSidW", wintypes.BOOL,
+            pointer, ctypes.POINTER(pointer),
+        ),
+        current_process=bind(kernel32, "GetCurrentProcess", wintypes.HANDLE),
+        close_handle=bind(kernel32, "CloseHandle", wintypes.BOOL, wintypes.HANDLE),
+        local_free=bind(kernel32, "LocalFree", pointer, pointer),
+    )
+
+
+@functools.lru_cache(maxsize=1)
+def _current_user_sid() -> str:
+    """Return the string SID of the account running this process, or ''.
+
+    icacls resolves a bare user name through the account database, which can
+    fail for Entra ID and domain accounts. A SID needs no lookup.
+    """
+    api = _win32()
+    if api is None:
+        return ""
+    ctypes, wintypes = api.ctypes, api.wintypes
+    token = wintypes.HANDLE()
+    if not api.open_process_token(api.current_process(), 0x0008, ctypes.byref(token)):
+        return ""
+    try:
+        token_user = 1  # TokenUser
+        needed = wintypes.DWORD()
+        api.get_token_information(token, token_user, None, 0, ctypes.byref(needed))
+        if not needed.value:
+            return ""
+        buffer = ctypes.create_string_buffer(needed.value)
+        if not api.get_token_information(
+            token, token_user, buffer, needed, ctypes.byref(needed),
+        ):
+            return ""
+        # TOKEN_USER starts with the SID pointer of its SID_AND_ATTRIBUTES.
+        sid = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_void_p))[0]
+        text = ctypes.c_void_p()
+        if not sid or not api.sid_to_string(sid, ctypes.byref(text)):
+            return ""
+        try:
+            return ctypes.wstring_at(text.value)
+        finally:
+            api.local_free(text)
+    finally:
+        api.close_handle(token)
 
 
 def _copy_private_acl(source: Path, target: Path) -> bool:
     """Give ``target`` the protected access list ``source`` has, in process."""
-    api = _acl_api()
+    api = _win32()
     if api is None:
         return False
-    ctypes, wintypes, get_info, set_info, get_control, local_free = api
+    ctypes, wintypes = api.ctypes, api.wintypes
     file_object = 1  # SE_FILE_OBJECT
     dacl_information = 0x00000004
     protected_dacl_information = 0x80000000
     dacl_protected = 0x1000  # SE_DACL_PROTECTED
     dacl = ctypes.c_void_p()
     descriptor = ctypes.c_void_p()
-    if get_info(
+    if api.get_named_security_info(
         str(source), file_object, dacl_information, None, None,
         ctypes.byref(dacl), None, ctypes.byref(descriptor),
     ) != 0:
@@ -111,16 +174,18 @@ def _copy_private_acl(source: Path, target: Path) -> bool:
         revision = wintypes.DWORD()
         if (
             not dacl.value
-            or not get_control(descriptor, ctypes.byref(control), ctypes.byref(revision))
+            or not api.get_descriptor_control(
+                descriptor, ctypes.byref(control), ctypes.byref(revision),
+            )
             or not control.value & dacl_protected
         ):
             return False
-        return set_info(
+        return api.set_named_security_info(
             str(target), file_object, dacl_information | protected_dacl_information,
             None, None, dacl, None,
         ) == 0
     finally:
-        local_free(descriptor)
+        api.local_free(descriptor)
 
 
 def restrict_private_file(path: str | Path) -> None:
@@ -159,8 +224,9 @@ def publish_private_file(temporary: str | Path, path: str | Path) -> None:
 
 
 def _restrict_with_icacls(path: Path) -> None:
-    username = os.environ.get("USERNAME", "").strip()
-    if not username:
+    sid = _current_user_sid()
+    trustee = f"*{sid}" if sid else os.environ.get("USERNAME", "").strip()
+    if not trustee:
         raise PrivateFilePermissionError(
             f"Windows user identity is unavailable for {path.name}. {RECOVERY_GUIDANCE}"
         )
@@ -171,11 +237,12 @@ def _restrict_with_icacls(path: Path) -> None:
                 str(path),
                 "/inheritance:r",
                 "/grant:r",
-                f"{username}:(F)",
+                f"{trustee}:(F)",
             ],
             capture_output=True,
             check=False,
             timeout=30,
+            **quiet_child_options(),
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise PrivateFilePermissionError(

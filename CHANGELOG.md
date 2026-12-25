@@ -230,6 +230,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- The Windows build no longer flashes a console window when it locks down a
+  credential file, fetches a YouTube transcript with yt-dlp, checks the Ollama
+  version or saves a page with monolith or single-file. Locking a credential
+  file now grants access by your account's SID instead of its name, so it
+  works for Entra ID and domain accounts whose name `icacls` couldn't look up.
 - A busy extension or script no longer slows the local API and MCP server
   down. Each accepted request used to rewrite the credential file and start
   `icacls` to lock it down again, which could take seconds on a loaded PC.

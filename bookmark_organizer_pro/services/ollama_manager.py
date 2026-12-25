@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
+from bookmark_organizer_pro.child_process import quiet_child_options
 from bookmark_organizer_pro.logging_config import log
 
 
@@ -71,6 +72,7 @@ class OllamaManager:
                 result = subprocess.run(
                     [binary, "--version"],
                     capture_output=True, text=True, timeout=5,
+                    **quiet_child_options(),
                 )
                 version_text = result.stdout.strip() or result.stderr.strip()
                 if version_text:
@@ -151,12 +153,14 @@ class OllamaManager:
                 if platform.system() == "Windows":
                     subprocess.Popen(
                         [binary, "serve"],
+                        stdin=subprocess.DEVNULL,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                         creationflags=subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS,
                     )
                 else:
                     subprocess.Popen(
                         [binary, "serve"],
+                        stdin=subprocess.DEVNULL,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                         start_new_session=True,
                     )
