@@ -69,10 +69,10 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: After two profile switches and a store reopen, only the active generation's table is left. A store still holding the previous manifest reloads it instead of failing, and `bop doctor` shows space it can free before the cleanup runs.
   Complexity: S
 
-- [ ] P3: R-266: Validate Python 3.15
+- [ ] P3: R-266: Add Python 3.15 to the supported list once the whole suite passes on it
   Why: 3.15 has been out since 2026-10-09 and is absent from the supported list.
-  Evidence: https://peps.python.org/api/release-cycle.json lists 3.15 with a first release of 2026-10-09 and status bugfix. `packaging/release_manifest.json` names no version above 3.14.
-  Touches: `packaging/release_manifest.json`, `pyproject.toml`, `tests/test_packaging.py`
-  Acceptance: The suite and the frozen-artifact smoke pass on 3.15 and it joins the supported list, or the exact failure is recorded in `Roadmap_Blocked.md`. Follows R-189.
+  Evidence: On CPython 3.15.3 (2026-12-25) every runtime, release-extra and dev requirement installs now that lingua and fastembed carry a `python_version < '3.15'` marker (lz4 builds from its sdist). `tests/test_packaging.py` (every module imports), `tests/test_package_manifest_acceptance.py`, `tests/test_release_artifact_smoke.py`, `tests/test_dependency_vulnerability_audit.py` and `tests/test_extension_e2e_smoke.py` pass there. The whole suite hasn't run on 3.15. Freezing the release on 3.15 is blocked on upstream wheels (R-340 in `Roadmap_Blocked.md`). The release keeps freezing on the verified 3.14 lock, so the support claim is for source installs, which is what `unlocked_supported_environments` means.
+  Touches: `packaging/release_manifest.json`, `tests/test_packaging.py`, `CHANGELOG.md`
+  Acceptance: The whole suite passes on 3.15 in a venv holding `pyproject.toml`'s runtime, release-extra and dev requirements, with `BOOKMARK_DATA_DIR` pointed at a fresh temp folder (the two real-window files need a private desktop). Then "3.15" joins `unlocked_supported_environments.python` in the release manifest, `test_no_supported_python_is_past_its_end_of_life` asserts it is listed, and CHANGELOG says 3.15 is supported, naming lingua and fastembed as missing there until they ship 3.15 builds. Anything the suite finds is fixed first or recorded in `Roadmap_Blocked.md`.
   Complexity: S
 

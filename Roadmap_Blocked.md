@@ -125,3 +125,11 @@ Every control already stores its name and role, and `accessible()` in `bookmark_
 **Recommendation:** wait for the first Python 3.16 beta rather than building Tk by hand. Nothing changes for users until then, and the README makes no screen reader claim that depends on it.
 
 **Source:** Tcl TIP 733; Tk 9.1.0 release, 2026-09-29.
+
+## R-340: Build the release on Python 3.15
+
+**Blocker:** The release is frozen from a hash-verified lock of the `all` profile, and two packages in it have nothing that installs on Python 3.15. lingua-language-detector 2.2.0 publishes wheels for CPython 3.12 to 3.14 and no sdist. fastembed 0.10 needs onnxruntime 1.24.2 or newer, and onnxruntime 1.32.0 publishes cp311 to cp314 wheels with no cp315 build. A 3.15 lock without them fails `scripts/package_contract_audit.py`, because the release manifest declares `language_detection` (lingua) and `local_embeddings` (fastembed) as runtime capabilities. lz4 4.4.5 has no cp315 wheel either, but its sdist builds with a C compiler. Source installs on 3.15 aren't affected, since the `ai` extra skips lingua and fastembed there.
+
+**Re-tested 2026-12-25:** On CPython 3.15.3 for Windows x64, a wheels-only install of every runtime, release and dev requirement stops at exactly those three. PyInstaller 6.22.3 imports on 3.15.3 and its Tk is 9.0, so nothing known blocks the freeze itself.
+
+**Recommendation:** Keep freezing the release on 3.14. Its lock stays verified, and the 3.14 build runs everywhere a 3.15 one would, so users lose nothing while this waits. Don't drop the two capabilities from the manifest just to get a 3.15 lock. At the next dependency refresh, check PyPI for cp315 wheels of lingua-language-detector, onnxruntime and lz4. Once all three exist, regenerate the lock on 3.15 with `python scripts/package_contract_audit.py --update-lock`, build with `python scripts/build_release.py` and run the artifact smoke. Fallback if a 3.15 build is wanted sooner: a release profile without `ai`, which gives up local embeddings and lingua's language detection in the packaged app.
