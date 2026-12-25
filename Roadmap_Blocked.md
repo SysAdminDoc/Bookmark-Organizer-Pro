@@ -133,3 +133,15 @@ Every control already stores its name and role, and `accessible()` in `bookmark_
 **Re-tested 2026-12-25:** On CPython 3.15.3 for Windows x64, a wheels-only install of every runtime, release and dev requirement stops at exactly those three. PyInstaller 6.22.3 imports on 3.15.3 and its Tk is 9.0, so nothing known blocks the freeze itself.
 
 **Recommendation:** Keep freezing the release on 3.14. Its lock stays verified, and the 3.14 build runs everywhere a 3.15 one would, so users lose nothing while this waits. Don't drop the two capabilities from the manifest just to get a 3.15 lock. At the next dependency refresh, check PyPI for cp315 wheels of lingua-language-detector, onnxruntime and lz4. Once all three exist, regenerate the lock on 3.15 with `python scripts/package_contract_audit.py --update-lock`, build with `python scripts/build_release.py` and run the artifact smoke. Fallback if a 3.15 build is wanted sooner: a release profile without `ai`, which gives up local embeddings and lingua's language detection in the packaged app.
+
+## R-290: Check one live request per provider on the new default models
+
+**Blocker:** No API key for OpenAI, Anthropic, Google or Groq is on this PC. Checked 2026-12-25: the app's keyring entries, `ai_config.json`, the provider environment variables and the local account store hold none (the store has website logins only, not API keys). OpenAI and Anthropic API access needs prepaid credit on top of a key.
+
+**Done 2026-12-25:** DeepSeek passes on its default `deepseek-flash`. `test_connection()` answered "Connected to DeepSeek (deepseek-flash)", and one categorize run returned parsed categories, tags and confidence for 3 of 3 bookmarks.
+
+**Still unproven:** a real request on `gpt-6-luna`, `claude-sonnet-4-6` and `claude-opus-5-6` (no temperature, `output_config.effort` low, thinking blocks skipped), `gemini-3.6-flash` (now through the google-genai SDK, ported the same day) and `openai/gpt-oss-120b` on Groq with JSON mode on categorize. The unit tests fake every SDK.
+
+**To unblock:** put a key per provider in Assistant Settings, press Test Provider, and run one categorize on a few bookmarks. A provider that refuses a field gets its request shape fixed and a test that pins it.
+
+**Recommendation:** create free keys for Google (aistudio.google.com) and Groq (console.groq.com) under the personal Google account and check those two first. Both have free tiers, and Google's client is the one that just moved to a new SDK, so it carries the most risk. Add $5 of API credit to OpenAI and Anthropic only if you want those two proven before the next release. Otherwise check them in the release walk with whatever key exists, and leave any claim that they're verified out of the release notes. Risk of waiting: a request-shape change on one of those four ships unseen, and users would get an error from Test Provider rather than wrong results.
