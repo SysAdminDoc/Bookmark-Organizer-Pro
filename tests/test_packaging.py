@@ -111,6 +111,8 @@ class TestNuitkaBuildHelper(unittest.TestCase):
         command = module.build_command(jobs=2, version="6.6.22", root=ROOT)
 
         self.assertIn("--jobs=2", command)
+        self.assertNotIn("--low-memory", command)
+        self.assertIn("--low-memory", module.build_command(version="6.6.22", root=ROOT, low_memory=True))
 
     def test_smoke_target_uses_console_entrypoint(self):
         module = _load_nuitka_build()
@@ -118,11 +120,65 @@ class TestNuitkaBuildHelper(unittest.TestCase):
         command = module.build_command(target="smoke", version="6.6.22", root=ROOT)
 
         self.assertIn("--output-filename=BookmarkOrganizerProSmoke", command)
-        self.assertFalse(any(arg.startswith("--include-module=") for arg in command))
         self.assertNotIn("--include-package=bookmark_organizer_pro", command)
+        self.assertNotIn("--enable-plugin=tk-inter", command)
         if sys.platform.startswith("win"):
             self.assertIn("--windows-console-mode=force", command)
         self.assertEqual(command[-1], str(ROOT / "packaging" / "nuitka_smoke.py"))
+
+    def test_both_targets_bundle_what_the_release_contract_probe_checks(self):
+        """The probe imports every manifest capability by name and reads its version.
+
+        Nuitka can't follow ai.ensure_package or importlib, so a build that
+        doesn't name the capabilities and their metadata fails the probe.
+        """
+        module = _load_nuitka_build()
+        manifest = json.loads((ROOT / "packaging" / "release_manifest.json").read_text(encoding="utf-8"))
+        metadata_dir = ROOT / "build" / "release_metadata"
+
+        for target in ("app", "smoke"):
+            command = module.build_command(
+                target=target, version="6.6.22", root=ROOT, metadata_dir=metadata_dir,
+                metadata_distributions=["httpx2", "requests"],
+            )
+            for name in ("release_manifest.json", "pylock.toml", "build_identity.json", "sbom.cdx.json"):
+                with self.subTest(target=target, metadata=name):
+                    self.assertIn(f"--include-data-files={metadata_dir / name}=release/{name}", command)
+            for capability in manifest["runtime_capabilities"]:
+                with self.subTest(target=target, capability=capability["name"]):
+                    self.assertIn(f"--include-module={capability['module']}", command)
+                    if capability.get("distribution"):
+                        self.assertIn(f"--include-distribution-metadata={capability['distribution']}", command)
+            # httpx2 reads its own version on import, and the provider SDKs import httpx2.
+            self.assertIn("--include-distribution-metadata=httpx2", command)
+            self.assertEqual(command.count("--include-distribution-metadata=requests"), 1)
+            # ijson picks its parser backend by name at runtime.
+            self.assertIn("--include-package=ijson.backends", command)
+            # Only the app's own code is compiled to C. Libraries ship as bytecode.
+            self.assertIn("--noinclude-custom-mode=requests:bytecode", command)
+            self.assertFalse(any(arg.startswith("--noinclude-custom-mode=bookmark_organizer_pro") for arg in command))
+
+        tools = module.nuitka_build_tools(manifest)
+        self.assertNotIn("pyinstaller", tools)
+        self.assertEqual(tools["nuitka"], manifest["optional_build_tools"]["nuitka"])
+        self.assertEqual(tools["pip"], manifest["build_tools"]["pip"])
+
+    def test_smoke_entrypoint_answers_the_release_contract_probe(self):
+        module = _load_nuitka_smoke()
+        passing = {"ok": True, "app_version": "6.6.22", "errors": []}
+        failing = {"ok": False, "app_version": "6.6.22", "errors": ["capability groq_sdk failed"]}
+        target = "bookmark_organizer_pro.release_contract.build_runtime_contract"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "contract.json"
+            with patch(target, return_value=passing), patch("builtins.print"):
+                code = module.main(["--release-contract", "--release-contract-output", str(output)])
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), passing)
+
+        with patch(target, return_value=failing), patch("builtins.print") as printed:
+            self.assertEqual(module.main(["--release-contract"]), 1)
+        self.assertEqual(json.loads(printed.call_args.args[0]), failing)
 
     def test_smoke_entrypoint_version_matches_app(self):
         from bookmark_organizer_pro.constants import APP_NAME, APP_VERSION

@@ -160,7 +160,7 @@
     {
       "name": "sun_valley_theme",
       "module": "sv_ttk",
-      "distribution": "sv-ttk"
+      "distribution": "sv_ttk"
     },
     {
       "name": "os_theme_detection",

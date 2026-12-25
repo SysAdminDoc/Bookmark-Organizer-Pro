@@ -346,8 +346,12 @@ def _cyclonedx_sbom(versions: dict[str, str], lock_data: dict, identity: dict) -
     }
 
 
-def prepare_build_metadata(output_dir: Path = BUILD_METADATA) -> dict:
-    """Verify the build environment and emit deterministic embedded metadata."""
+def prepare_build_metadata(output_dir: Path = BUILD_METADATA, *, build_tools: dict | None = None) -> dict:
+    """Verify the build environment and emit deterministic embedded metadata.
+
+    ``build_tools`` is the toolchain to check and record. It defaults to the
+    PyInstaller release tools. The Nuitka build passes its own.
+    """
     validate_dependency_contract()
     manifest = json.loads(RELEASE_MANIFEST.read_text(encoding="utf-8"))
     lock_data = _lock_data()
@@ -378,7 +382,8 @@ def prepare_build_metadata(output_dir: Path = BUILD_METADATA) -> dict:
                     raise ContractError(f"Unlocked release capability is missing: {distribution}")
                 dependency_versions[_dependency_name(str(distribution))] = actual
 
-    for tool, expected in manifest["build_tools"].items():
+    build_tools = dict(manifest["build_tools"] if build_tools is None else build_tools)
+    for tool, expected in build_tools.items():
         actual = _installed_version(tool)
         if actual != expected:
             raise ContractError(f"Build tool {tool}={actual or 'missing'} does not match {expected}")
@@ -399,7 +404,7 @@ def prepare_build_metadata(output_dir: Path = BUILD_METADATA) -> dict:
         "lock_sha256": hashlib.sha256(LOCK.read_bytes()).hexdigest(),
         "lock_verified": target is not None,
         "dependency_versions": dict(sorted(dependency_versions.items())),
-        "build_tools": manifest["build_tools"],
+        "build_tools": build_tools,
     }
     sbom = _cyclonedx_sbom(dependency_versions, lock_data, identity)
     output_dir = Path(output_dir)

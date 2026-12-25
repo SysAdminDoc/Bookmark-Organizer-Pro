@@ -398,6 +398,14 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- The Nuitka build works again, on Python 3.14 with Nuitka 4.4.4. It used to
+  leave out the release metadata and the cloud AI provider packages, so a
+  Nuitka build couldn't pass the `--release-contract` check the PyInstaller
+  build passes. It now bundles everything that check looks at, and it checks
+  the build environment against the lock before it starts. Only the app's own
+  code is compiled to C. Libraries ship as bytecode, so the compile covers
+  about 200 modules instead of thousands. `--target smoke` builds a small
+  console program that answers `--release-contract` too.
 - The Windows app couldn't use OpenAI, Anthropic, Google Gemini, Groq or
   DeepSeek since 6.14. Every request stopped with "Required package 'openai'
   is not installed" (or the same for the provider's own package), and only
