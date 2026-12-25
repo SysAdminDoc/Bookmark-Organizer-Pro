@@ -366,6 +366,15 @@ class SQLiteStorageManager:
         return bookmarks
 
     @classmethod
+    def _validate_structure(cls, path: Path) -> None:
+        """Check a database's integrity and schema without decoding its rows."""
+        uri = f"file:{Path(path).resolve().as_posix()}?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as conn:
+            conn.row_factory = sqlite3.Row
+            cls._validate_integrity(conn)
+            cls._validate_schema(conn)
+
+    @classmethod
     def _validate_database_file(cls, path: Path) -> List[Bookmark]:
         uri = f"file:{Path(path).resolve().as_posix()}?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as conn:
@@ -397,7 +406,12 @@ class SQLiteStorageManager:
             sqlite3.connect(str(destination))
         ) as target:
             source.backup(target)
-        self._validate_database_file(destination)
+        if label == "backup":
+            # Made on every save. restore_backup() checks the hash and decodes
+            # every row before one of these is ever used.
+            self._validate_structure(destination)
+        else:
+            self._validate_database_file(destination)
         digest = hashlib.sha256(destination.read_bytes()).hexdigest()
         destination.with_suffix(".sha256").write_text(
             f"{digest}  {destination.name}\n", encoding="utf-8"
@@ -486,15 +500,26 @@ class SQLiteStorageManager:
                         f"{persisted_revision}. Reload and retry the change."
                     )
                 next_revision = persisted_revision + 1
-                conn.execute("DELETE FROM bookmarks")
-                for position, bookmark, encoded in prepared:
-                    conn.execute(
-                        """
-                        INSERT INTO bookmarks(
-                            id, position, url, title, category, parent_category,
-                            created_at, modified_at, is_pinned, read_later, payload_json
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
+                # Most saves change one bookmark, so only the rows that differ
+                # are written. The other columns are all copies of the payload.
+                stored = {
+                    row["id"]: (row["position"], row["payload_json"])
+                    for row in conn.execute(
+                        "SELECT id, position, payload_json FROM bookmarks"
+                    )
+                }
+                conn.executemany(
+                    "DELETE FROM bookmarks WHERE id = ?",
+                    [(bookmark_id,) for bookmark_id in stored.keys() - seen_ids],
+                )
+                conn.executemany(
+                    """
+                    INSERT OR REPLACE INTO bookmarks(
+                        id, position, url, title, category, parent_category,
+                        created_at, modified_at, is_pinned, read_later, payload_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
                         (
                             str(bookmark.id),
                             position,
@@ -507,8 +532,11 @@ class SQLiteStorageManager:
                             int(bookmark.is_pinned),
                             int(bookmark.read_later),
                             encoded,
-                        ),
-                    )
+                        )
+                        for position, bookmark, encoded in prepared
+                        if stored.get(str(bookmark.id)) != (position, encoded)
+                    ],
+                )
                 persisted_count = conn.execute("SELECT COUNT(*) FROM bookmarks").fetchone()[0]
                 if persisted_count != len(prepared):
                     raise sqlite3.IntegrityError(

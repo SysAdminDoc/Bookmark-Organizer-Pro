@@ -839,8 +839,9 @@ value.
 | `BOOKMARK_DATA_DIR` | Override data directory location |
 | `BOOKMARK_STORAGE_BACKEND` | `json` or `sqlite`, ahead of the saved choice. The default is `json` |
 
-Lookups are indexed and stay fast at any size, but the JSON backend rewrites
-the whole library on every save, which is roughly a second per 25,000 bookmarks.
+Lookups are indexed and stay fast at any size, but a save takes longer as the
+library grows, up to a few seconds at 25,000 bookmarks. JSON and SQLite take
+about the same time, so switching won't speed it up.
 
 To keep the library in SQLite instead, use **Tools > Migrate to SQLite**. It
 copies the library, checks the copy against the JSON file, and switches to it.

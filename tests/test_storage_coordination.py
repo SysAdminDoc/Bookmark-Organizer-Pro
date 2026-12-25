@@ -493,6 +493,35 @@ def test_sqlite_malformed_row_requires_explicit_salvage(tmp_path):
     assert storage.status.state == "valid"
 
 
+def test_sqlite_save_writes_only_the_rows_that_changed(tmp_path):
+    path = tmp_path / "bookmarks.sqlite"
+    storage = SQLiteStorageManager(path)
+    first, second, third = (_bookmark(i, name) for i, name in enumerate(("A", "B", "C"), 1))
+    storage.save([item.to_dict() for item in (first, second, third)])
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE written(what TEXT)")
+        conn.execute(
+            "CREATE TRIGGER put AFTER INSERT ON bookmarks "
+            "BEGIN INSERT INTO written VALUES('put ' || NEW.id); END"
+        )
+        conn.execute(
+            "CREATE TRIGGER gone AFTER DELETE ON bookmarks "
+            "BEGIN INSERT INTO written VALUES('gone ' || OLD.id); END"
+        )
+    conn.close()
+
+    second.title = "B, renamed"
+    storage.save([item.to_dict() for item in (first, second, _bookmark(4, "D"))])
+
+    conn = sqlite3.connect(path)
+    written = sorted(row[0] for row in conn.execute("SELECT what FROM written"))
+    conn.close()
+    assert written == ["gone 3", "put 2", "put 4"]
+    assert [(item.id, item.title) for item in SQLiteStorageManager(path).load()] == [
+        (1, "A"), (2, "B, renamed"), (4, "D"),
+    ]
+
+
 def test_sqlite_restore_rejects_tampering_and_recovers_verified_backup(tmp_path):
     path = tmp_path / "bookmarks.sqlite"
     backup_dir = tmp_path / "backups"

@@ -261,6 +261,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   a column still sorts all of them, and Ctrl+A still selects the whole view.
   The accessible table gains the most, since it used to add rows one by one.
 - Refreshing the table while zoomed in keeps the zoomed row height.
+- Saving a SQLite library writes only the bookmarks that changed. It used to
+  delete and write back every one of them. With 25,000 bookmarks a save takes a
+  bit over half as long as it did.
 - Restoring a recovery bundle made from a SQLite library opens that library the
   next time you start. It used to come up empty until you set an environment
   variable.
