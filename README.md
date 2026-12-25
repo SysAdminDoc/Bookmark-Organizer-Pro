@@ -490,7 +490,7 @@ default extraction untouched.
 - **Page Metadata Fetch**: Auto-fetch title, description, and favicon from live URLs
 - **Wayback Machine Integration**: Check archive.org for snapshots, submit pages for archival
 - **URL Normalization**: RFC 3986 canonicalization for precise deduplication
-- **7,826 Categorization Patterns**: 48 categories with curated domain, keyword, and regex rules
+- **7,791 Categorization Patterns**: 48 categories with curated domain, keyword, and regex rules
 - **Redirect Detection**: Link checker detects and offers to fix redirected URLs
 - **Batch Metadata Refresh**: Multi-threaded re-fetch of all bookmark titles/descriptions
 - **Random Bookmark**: Rediscover forgotten bookmarks

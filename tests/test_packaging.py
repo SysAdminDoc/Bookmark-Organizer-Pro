@@ -481,6 +481,21 @@ raise SystemExit(entry())
         self.assertEqual(capabilities["firefox_jsonlz4"]["distribution"], "lz4")
         self.assertIn("default_categories", capabilities)
 
+    def test_shipped_categories_clear_the_floor_a_frozen_build_enforces(self):
+        from bookmark_organizer_pro.core.default_categories import DEFAULT_CATEGORIES
+
+        module = _load_package_contract_audit()
+        manifest = json.loads(module.RELEASE_MANIFEST.read_text(encoding="utf-8"))
+        floor = next(
+            item for item in manifest["runtime_capabilities"] if item["name"] == "default_categories"
+        )
+        shipped = sum(len(patterns) for patterns in DEFAULT_CATEGORIES.values())
+
+        # release_contract.py refuses to start a frozen build below these floors,
+        # so a pattern cleanup that crosses one breaks the next release.
+        self.assertGreaterEqual(len(DEFAULT_CATEGORIES), floor["minimum_categories"])
+        self.assertGreaterEqual(shipped, floor["minimum_patterns"])
+
     def test_release_builder_uses_platform_specific_venv_python(self):
         module = _load_release_builder()
 
