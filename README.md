@@ -4,7 +4,7 @@ Bookmark Organizer Pro is a local-first desktop bookmark and research manager. I
 
 Executable product contract: 71 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 59 service modules, 51 UI modules, and 57 test files.
 
-![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20|%20macOS%20|%20Linux-green.svg)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
@@ -678,7 +678,7 @@ default extraction untouched.
 ## Installation
 
 ### Requirements
-- Python 3.10 or higher
+- Python 3.11 or higher
 - Tkinter (usually included with Python)
 
 ### Quick Start

@@ -41,14 +41,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Recommendation: run it before the next release with the keys in the store. If a key is missing, check that provider in the release walk instead.
   Complexity: S
 
-- [ ] P1: R-189: Validate the build against Tk 9.0.4 and Python 3.14 and retire 3.10
-  Why: The supported matrix lists a runtime that goes end of life on 2026-10-31 and omits the current stable line, and Tk changed underneath Windows CPython in a way that renames the DLLs the frozen build collects.
-  Evidence: `packaging/release_manifest.json` lists `3.10`, `3.12`, `3.13` as unlocked supported environments with the verified lock on 3.11; Python 3.10 end of life 2026-10-31 (https://devguide.python.org/versions/); CPython `PCbuild/tcltk.props` on the 3.14 branch sets `TclVersion` to 9.0.4.0, first shipped in 3.14.7 on 2026-08-05, with DLLs renamed to `tcl90.dll` and `tcl9tk90.dll` plus a new `libtommath.dll` and the Tk script library embedded in the DLL (https://github.com/python/cpython/issues/124111); Nuitka 4.2 on 2026-08-27 adds official 3.14 support
-  Touches: `pyproject.toml` `requires-python`, `packaging/release_manifest.json`, `packaging/bookmark_organizer.spec`, `packaging/nuitka_build.py`, `scripts/build_release.py`, `scripts/release_artifact_smoke.py`, README support matrix, `tests/test_packaging.py`
-  Acceptance: The full suite, the ruff gate, and the offscreen desktop smoke pass on a 3.14.7 or later interpreter; a frozen artifact built against that interpreter launches and reports its version through the release artifact smoke, proving the Tk 9 DLL set is collected; `requires-python` and the supported-environment list drop 3.10 and add 3.14; a test asserts no supported environment is past its upstream end-of-life date; if the Tk 9 frozen build fails, 3.14 stays out of the matrix and the exact failure is recorded in `Roadmap_Blocked.md` rather than silently omitted.
-  Complexity: M
-  Note 2026-12-25: Python 3.10 reached end of life on 2026-10-01, not 2026-10-31 (https://peps.python.org/api/release-cycle.json). The suite ran on CPython 3.14.10 with Tk 9.0.4 on 2026-12-25 and three failures remain, none from the interpreter: a fixture that changes under trafilatura 2.4.0 (R-256), a contract test that calls a bare `python`, and a deadline test that races the wall clock (R-257). PyInstaller 6.21.0 can't freeze a Tk 9 build, and support arrived in 6.22.0 (https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/doc/CHANGES.rst), so the PyInstaller bump in R-198 has to come before the frozen build here.
-
 ### P2
 
 - [ ] P2: R-197: Cover the modules that carry lint exemptions or no tests at all

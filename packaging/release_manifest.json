@@ -28,9 +28,9 @@
   ],
   "unlocked_supported_environments": {
     "python": [
-      "3.10",
       "3.12",
-      "3.13"
+      "3.13",
+      "3.14"
     ],
     "platforms": [
       "linux",

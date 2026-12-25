@@ -8,7 +8,7 @@ version = "6.16.0"
 description = "Professional bookmark manager with AI categorization, semantic search, MCP server, and HTML snapshots"
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "beautifulsoup4>=4.12",
     "requests>=2.34.2",
@@ -25,7 +25,9 @@ dependencies = [
 
 [project.optional-dependencies]
 ai = [
-    "trafilatura>=2.2",
+    # 2.3 and 2.4 keep text 2.2 drops as boilerplate ("Sponsored" lines in the
+    # news fixture), so stay on 2.2 until the extraction fixtures are re-read.
+    "trafilatura>=2.2,<2.3",
     # lingua 2.2 raised its floor to Python 3.12, but the verified release lock
     # is built on Python 3.11 (packaging/release_manifest.json). Without this
     # marker a lock regenerated on 3.11 either fails or silently pins an older
@@ -74,7 +76,7 @@ python_files = ["test_*.py"]
 addopts = "-ra"
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 120
 # Large existing GUI codebase — lint for real correctness problems, not style.
 extend-exclude = ["build", "dist", "packaging"]

@@ -37,6 +37,11 @@ def test_documented_contract_commands_run_without_pythonpath() -> None:
     environment = os.environ.copy()
     environment.pop("PYTHONPATH", None)
     for command in commands:
+        # The README writes "python". Run that under the interpreter running
+        # this test: the first "python" on PATH can be a different install with
+        # none of the project's dependencies (inside an unactivated venv it is).
+        if command[0] == "python":
+            command = [sys.executable, *command[1:]]
         completed = subprocess.run(
             command,
             cwd=ROOT,

@@ -146,8 +146,8 @@ def validate_environment():
     """Validate the runtime environment at startup."""
     warnings = []
 
-    if sys.version_info < (3, 8):
-        warnings.append(f"Python 3.10+ recommended (running {sys.version})")
+    if sys.version_info < (3, 11):
+        warnings.append(f"Python 3.11+ recommended (running {sys.version})")
 
     if not APP_DIR.exists():
         try:

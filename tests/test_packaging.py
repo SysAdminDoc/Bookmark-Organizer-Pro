@@ -154,6 +154,35 @@ class TestNuitkaBuildHelper(unittest.TestCase):
         self.assertGreaterEqual(recorded, floor)
         self.assertLess(recorded, ceiling)
 
+    def test_no_supported_python_is_past_its_end_of_life(self):
+        """Every interpreter the manifest names must still get upstream security fixes.
+
+        Dates are the last day of the end-of-life month in the CPython release
+        cycle (https://peps.python.org/api/release-cycle.json). A version
+        missing from the table fails, so adding one means looking its date up.
+        """
+        from datetime import date
+
+        end_of_life = {
+            "3.11": date(2027, 10, 31),
+            "3.12": date(2028, 10, 31),
+            "3.13": date(2029, 10, 31),
+            "3.14": date(2030, 10, 31),
+            "3.15": date(2031, 10, 31),
+        }
+        manifest = json.loads((ROOT / "packaging" / "release_manifest.json").read_text(encoding="utf-8"))
+        supported = [target["python"] for target in manifest["locks"]]
+        supported += manifest["unlocked_supported_environments"]["python"]
+        self.assertIn("3.14", supported)
+        for version in supported:
+            with self.subTest(python=version):
+                self.assertIn(version, end_of_life, f"no end-of-life date recorded for Python {version}")
+                self.assertGreater(end_of_life[version], date.today(), f"Python {version} is past end of life")
+
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        floor = project["project"]["requires-python"].removeprefix(">=")
+        self.assertEqual(floor, min(supported, key=lambda v: tuple(int(p) for p in v.split("."))))
+
     def test_vulnerable_updater_is_not_in_release_extras(self):
         pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertNotIn('updates = ["tufup', pyproject_text)
