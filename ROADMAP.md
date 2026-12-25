@@ -33,12 +33,12 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P1
 
-- [ ] P1: R-205: Move provider defaults off retired models
-  Why: The default model of four hosted providers no longer answers, and the fifth stops on 2027-01-14. A new install that adds a key and changes nothing fails on its first request. Assistant Settings warns about it since the model catalog landed, but the default itself is still the dead one.
-  Evidence: provider lifecycle pages read 2026-12-25: `gemini-2.0-flash` (the app-wide default and the failover default) shut down 2026-06-01, `claude-sonnet-4-20250514` 2026-06-15, `deepseek-chat` 2026-07-24, `llama-3.3-70b-versatile` 2026-08-16 outside enterprise plans, `gpt-4o-mini` 2027-01-14; `bookmark_organizer_pro/model_catalog.json` carries the dates and a working replacement for each; `AnthropicClient` always sends a temperature and reads only the first content block, so it can't call that provider's 5.x models yet
-  Touches: `bookmark_organizer_pro/ai.py`, `bookmark_organizer_pro/model_catalog.json`, `tests/test_ai_clients.py`, `README.md`
-  Acceptance: Every `default_model`, client constructor default and `AIConfigManager` default is an active catalog entry, held by a test that fails when a default retires; a saved model the user chose is never rewritten; a saved model equal to an old untouched default moves to the new one with a notice; the Messages client leaves out temperature and skips thinking blocks for models that need it, and those models join the catalog; one live request per provider is recorded as checked by hand.
-  Recommendation: do it before the next release. Use the replacements the catalog already names. The risk is a price change for people who never picked a model, so show the notice once. If it's declined, the warning in Assistant Settings stays as the fallback.
+- [ ] P1: R-290: Check one live request per provider on the new default models
+  Why: R-205 moved every provider's default to a current model and changed the Anthropic request shape (no temperature on SDK 2.0 and later or on Claude 5 models, `output_config.effort` low on Claude 5, thinking blocks skipped). The unit tests fake every provider, so nothing has proved a real request answers on `gemini-3.6-flash`, `gpt-6-luna`, `claude-sonnet-4-6`, `claude-opus-5-6`, `openai/gpt-oss-120b` (with JSON mode on categorize) or `deepseek-flash`.
+  Evidence: `tests/test_ai_clients.py` mocks each SDK client; the lane that built R-205 had no provider keys and no network allowance.
+  Touches: none unless a request fails; then `bookmark_organizer_pro/ai.py` or `bookmark_organizer_pro/model_catalog.json`
+  Acceptance: With a real key per provider, Assistant Settings, Test Provider (or a scratch call to `create_ai_client(...).test_connection()`) answers on each default above, one categorize run returns parsed categories on each, and the result per provider is written in the repo notes with the date. A provider that refuses a field gets its request shape fixed and a test that pins it.
+  Recommendation: run it before the next release with the keys in the store. If a key is missing, check that provider in the release walk instead.
   Complexity: S
 
 - [ ] P1: R-189: Validate the build against Tk 9.0.4 and Python 3.14 and retire 3.10

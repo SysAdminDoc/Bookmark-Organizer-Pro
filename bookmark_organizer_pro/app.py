@@ -199,6 +199,9 @@ class FinalBookmarkOrganizerApp(
         # Surface durable import work left pending by cancellation or a prior crash.
         self.root.after(500, self._reopen_incomplete_import_sessions)
 
+        # Say once when a retired default model was moved to its replacement.
+        self.root.after(700, self._announce_model_notice)
+
         # Say so when a local client keeps being refused.
         self._start_credential_watch()
 

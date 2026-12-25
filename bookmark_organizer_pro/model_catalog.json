@@ -14,6 +14,9 @@
     ],
     "anthropic": [
       {"id": "claude-sonnet-4-6", "context_tokens": 1000000, "runs": "provider", "status": "active"},
+      {"id": "claude-sonnet-5-6", "context_tokens": 1000000, "runs": "provider", "status": "active", "reasoning_effort": "low"},
+      {"id": "claude-opus-5-6", "context_tokens": 1000000, "runs": "provider", "status": "active", "reasoning_effort": "low"},
+      {"id": "claude-haiku-5-5", "context_tokens": 1000000, "runs": "provider", "status": "active", "reasoning_effort": "low"},
       {"id": "claude-haiku-4-5-20251001", "context_tokens": 200000, "runs": "provider", "status": "active"},
       {"id": "claude-sonnet-4-20250514", "context_tokens": 200000, "runs": "provider", "status": "retired", "retires_on": "2026-06-15", "replacement": "claude-sonnet-4-6"},
       {"id": "claude-3-5-sonnet-20241022", "context_tokens": 200000, "runs": "provider", "status": "retired", "retires_on": "2025-10-28", "replacement": "claude-sonnet-4-6"},

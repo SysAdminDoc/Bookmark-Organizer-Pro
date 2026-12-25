@@ -255,6 +255,16 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   the future is replaced with the import time. A link in an HTML export with an
   empty or non-web address is counted in the import report with its reason
   instead of vanishing.
+- A new install that added an API key and changed nothing else failed on its
+  first request, because four providers' default models were retired and
+  OpenAI's retires in January. Each provider now starts on a current model
+  (`gemini-3.6-flash`, `gpt-6-luna`, `claude-sonnet-4-6`, `openai/gpt-oss-120b`
+  and `deepseek-flash`). Settings still on an old default move to the new one
+  at the next start, with a one-time notice that prices can differ. A model you
+  typed yourself is no longer reset to the default when you save. Claude Sonnet
+  5.6, Opus 5.6 and Haiku 5.5 join the model list, and the app asks them for a
+  low effort, sends no temperature and reads their answer past the thinking.
+  Anthropic SDK 2.0 and later get no temperature on any model.
 - A bookmark whose address redirects used to get "301 Moved Permanently" as its
   title. Page titles now come from the page the redirects lead to, and an error
   page gives no title at all. Refreshing metadata from the processing timeline

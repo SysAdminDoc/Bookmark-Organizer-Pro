@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from .constants import AI_CONFIG_FILE
+from .i18n import _, format_message
 from .logging_config import log
 from .model_catalog import MODEL_CATALOG
 from .services.private_files import (
@@ -158,8 +159,8 @@ AI_PROVIDERS = {
         display_name="OpenAI",
         api_key_url="https://platform.openai.com/api-keys",
         api_key_env="OPENAI_API_KEY",
-        models=_known_models("openai", "gpt-4o-mini"),
-        default_model="gpt-4o-mini",
+        models=_known_models("openai", "gpt-6-luna"),
+        default_model="gpt-6-luna",
         description="Reliable, fast GPT models"
     ),
     "anthropic": AIProviderInfo(
@@ -167,8 +168,8 @@ AI_PROVIDERS = {
         display_name="Anthropic Claude",
         api_key_url="https://console.anthropic.com/settings/keys",
         api_key_env="ANTHROPIC_API_KEY",
-        models=_known_models("anthropic", "claude-sonnet-4-20250514"),
-        default_model="claude-sonnet-4-20250514",
+        models=_known_models("anthropic", "claude-sonnet-4-6"),
+        default_model="claude-sonnet-4-6",
         description="Claude models, strong at reasoning"
     ),
     "google": AIProviderInfo(
@@ -176,8 +177,8 @@ AI_PROVIDERS = {
         display_name="Google Gemini",
         api_key_url="https://aistudio.google.com/app/apikey",
         api_key_env="GOOGLE_API_KEY",
-        models=_known_models("google", "gemini-2.0-flash"),
-        default_model="gemini-2.0-flash",
+        models=_known_models("google", "gemini-3.6-flash"),
+        default_model="gemini-3.6-flash",
         description="Fast Google models",
         free_tier=True
     ),
@@ -186,8 +187,8 @@ AI_PROVIDERS = {
         display_name="Groq",
         api_key_url="https://console.groq.com/keys",
         api_key_env="GROQ_API_KEY",
-        models=_known_models("groq", "llama-3.3-70b-versatile"),
-        default_model="llama-3.3-70b-versatile",
+        models=_known_models("groq", "openai/gpt-oss-120b"),
+        default_model="openai/gpt-oss-120b",
         description="Very fast inference",
         free_tier=True
     ),
@@ -196,9 +197,9 @@ AI_PROVIDERS = {
         display_name="DeepSeek",
         api_key_url="https://platform.deepseek.com/api_keys",
         api_key_env="DEEPSEEK_API_KEY",
-        models=_known_models("deepseek", "deepseek-chat"),
-        default_model="deepseek-chat",
-        description="DeepSeek V3 and R1, capable and cheap",
+        models=_known_models("deepseek", "deepseek-flash"),
+        default_model="deepseek-flash",
+        description="DeepSeek models, capable and cheap",
         free_tier=False,
     ),
     "ollama": AIProviderInfo(
@@ -214,6 +215,29 @@ AI_PROVIDERS = {
         local=True
     ),
 }
+
+DEFAULT_PROVIDER = "google"
+DEFAULT_MODEL = AI_PROVIDERS[DEFAULT_PROVIDER].default_model
+
+# Each provider's earlier defaults. A saved model still equal to one was left
+# untouched, so it moves to today's default once, with a notice. Bump
+# MODEL_DEFAULTS_VERSION whenever a default changes and list the old one here.
+PREVIOUS_DEFAULT_MODELS = {
+    "openai": ("gpt-4o-mini",),
+    "anthropic": ("claude-sonnet-4-20250514",),
+    "google": ("gemini-2.0-flash",),
+    "groq": ("llama-3.3-70b-versatile",),
+    "deepseek": ("deepseek-chat",),
+}
+MODEL_DEFAULTS_VERSION = 2
+
+
+def _listed_only_elsewhere(provider: str, model: str) -> bool:
+    """A model another provider lists and this one doesn't: left over from a switch."""
+    if MODEL_CATALOG.find(provider, model) is not None:
+        return False
+    return any(MODEL_CATALOG.find(other, model) is not None
+               for other in AI_PROVIDERS if other != provider)
 
 
 # How tightly AI tag suggestions are bound to tags the library already uses.
@@ -231,7 +255,8 @@ class AIConfigManager:
 
     def _load_config(self):
         """Load configuration from file"""
-        if self.filepath.exists():
+        saved = self.filepath.exists()
+        if saved:
             try:
                 restrict_private_file(self.filepath)
                 with open(self.filepath, 'r', encoding='utf-8') as f:
@@ -245,8 +270,9 @@ class AIConfigManager:
                 log.warning(f"Could not load AI config: {e}")
                 self._config = {}
 
-        self._config.setdefault("provider", "google")
-        self._config.setdefault("model", "gemini-2.0-flash")
+        defaults_version = self._config.get("model_defaults", 1)
+        self._config.setdefault("provider", DEFAULT_PROVIDER)
+        self._config.setdefault("model", DEFAULT_MODEL)
         self._config.setdefault("api_keys", {})
         self._config.setdefault("batch_size", 20)
         self._config.setdefault("requests_per_minute", 30)
@@ -257,10 +283,60 @@ class AIConfigManager:
         self._config.setdefault("auto_apply", False)
         self._config.setdefault("suggest_tags", True)
         self._config.setdefault("failover_enabled", False)
-        self._config.setdefault("failover_provider", "google")
-        self._config.setdefault("failover_model", "gemini-2.0-flash")
+        self._config.setdefault("failover_provider", DEFAULT_PROVIDER)
+        self._config.setdefault("failover_model", DEFAULT_MODEL)
         self._config.setdefault("failover_confidence_threshold", 0.6)
         self._normalize_config()
+        outdated = not isinstance(defaults_version, int) or defaults_version < MODEL_DEFAULTS_VERSION
+        self._config["model_defaults"] = MODEL_DEFAULTS_VERSION
+        if saved and outdated:
+            self._move_untouched_defaults()
+
+    def _move_untouched_defaults(self):
+        """Move models still on a provider's old default to today's, and say so once."""
+        notices = []
+        moved = self._move_default("provider", "model")
+        if moved:
+            old, new, provider = moved
+            notices.append(format_message(
+                "The assistant now uses {new}. The old default, {old}, is retired or "
+                "retiring at {provider}.", new=new, old=old, provider=provider))
+        moved = self._move_default("failover_provider", "failover_model")
+        if moved:
+            old, new, provider = moved
+            notices.append(format_message(
+                "The backup assistant now uses {new}. The old default, {old}, is retired "
+                "or retiring at {provider}.", new=new, old=old, provider=provider))
+        if not notices:
+            return
+        notices.append(_("Prices can differ, and Assistant Settings lists the other models."))
+        self._config["model_notice"] = " ".join(notices)
+        log.info("Moved untouched default models: %s", self._config["model_notice"])
+        self._save_quietly()
+
+    def _move_default(self, provider_key: str, model_key: str) -> Optional[Tuple[str, str, str]]:
+        """Swap one slot's old default for today's; return (old, new, provider name)."""
+        provider = str(self._config.get(provider_key, "")).strip().lower()
+        info = AI_PROVIDERS.get(provider)
+        old = self._config.get(model_key)
+        if info is None or old not in PREVIOUS_DEFAULT_MODELS.get(provider, ()):
+            return None
+        self._config[model_key] = info.default_model
+        return old, info.default_model, info.display_name
+
+    def _save_quietly(self):
+        """Save outside a user action. A failed write is retried on the next start."""
+        try:
+            self.save_config()
+        except (OSError, PrivateFilePermissionError) as exc:
+            log.warning(f"Could not save AI config: {exc}")
+
+    def take_model_notice(self) -> str:
+        """Hand over the moved-default notice once, then forget it."""
+        notice = str(self._config.pop("model_notice", "") or "")
+        if notice:
+            self._save_quietly()
+        return notice
 
     def _bounded_int(self, value, default: int, lower: int, upper: int) -> int:
         try:
@@ -282,10 +358,11 @@ class AIConfigManager:
             provider = "google"
         self._config["provider"] = provider
 
-        info = AI_PROVIDERS[provider]
-        model = str(self._config.get("model") or info.default_model).strip()
-        if provider != "ollama" and info.models and model not in info.models:
-            model = info.default_model
+        # A typed model name stays as the user wrote it. Only an empty one, or
+        # one left behind by a provider switch, takes the provider's default.
+        model = str(self._config.get("model") or "").strip()
+        if not model or _listed_only_elsewhere(provider, model):
+            model = AI_PROVIDERS[provider].default_model
         self._config["model"] = model
 
         api_keys = self._config.get("api_keys", {})
@@ -346,10 +423,10 @@ class AIConfigManager:
             raise
 
     def get_provider(self) -> str:
-        return self._config.get("provider", "google")
+        return self._config.get("provider", DEFAULT_PROVIDER)
 
     def get_model(self) -> str:
-        return self._config.get("model", "gemini-2.0-flash")
+        return self._config.get("model", DEFAULT_MODEL)
 
     def get_batch_size(self) -> int:
         return self._bounded_int(self._config.get("batch_size"), 20, 5, 50)
@@ -449,14 +526,14 @@ class AIConfigManager:
         self.save_config()
 
     def get_failover_provider(self) -> str:
-        return self._config.get("failover_provider", "google")
+        return self._config.get("failover_provider", DEFAULT_PROVIDER)
 
     def set_failover_provider(self, v: str):
-        self._config["failover_provider"] = str(v or "google").strip().lower()
+        self._config["failover_provider"] = str(v or DEFAULT_PROVIDER).strip().lower()
         self.save_config()
 
     def get_failover_model(self) -> str:
-        return self._config.get("failover_model", "gemini-2.0-flash")
+        return self._config.get("failover_model", DEFAULT_MODEL)
 
     def set_failover_model(self, v: str):
         self._config["failover_model"] = str(v or "").strip()
@@ -892,7 +969,7 @@ class OpenAIClient(OpenAICompatibleClient):
     provider_label = "OpenAI"
     api_key_hint = "platform.openai.com/api-keys"
 
-    def __init__(self, api_key: str, model: str = "gpt-4o-mini"):
+    def __init__(self, api_key: str, model: str = "gpt-6-luna"):
         super().__init__(api_key, model)
 
     def _output_options(self, max_tokens: Optional[int] = None,
@@ -911,15 +988,34 @@ class OpenAIClient(OpenAICompatibleClient):
         return openai.OpenAI(api_key=self.api_key, timeout=REQUEST_TIMEOUT)
 
 
+def _major_release(module: Any) -> int:
+    try:
+        return int(str(getattr(module, "__version__", "0")).split(".")[0])
+    except ValueError:
+        return 0
+
+
+def _message_text(response: Any) -> str:
+    """Join the answer's text blocks. Thinking blocks come first and hold no answer."""
+    return "".join(
+        block.text for block in (getattr(response, "content", None) or ())
+        if getattr(block, "type", "text") == "text" and getattr(block, "text", None)
+    )
+
+
 class AnthropicClient(AIClient):
     """Anthropic Claude API client"""
 
     supports_native_streaming = True
+    # From release 2.0 the SDK sends API version 2026-10-21, where every model
+    # refuses a temperature.
+    SAMPLING_FREE_SDK_RELEASE = 2
 
-    def __init__(self, api_key: str, model: str = "claude-sonnet-4-20250514"):
+    def __init__(self, api_key: str, model: str = "claude-sonnet-4-6"):
         self.api_key = api_key
         self.model = model
         self._client = None
+        self._sdk_release = 0
 
     @property
     def client(self):
@@ -927,8 +1023,33 @@ class AnthropicClient(AIClient):
             if not self.api_key:
                 raise ValueError("Anthropic API key is required. Get one at console.anthropic.com/settings/keys")
             anthropic = ensure_package("anthropic")
+            self._sdk_release = _major_release(anthropic)
             self._client = anthropic.Anthropic(api_key=self.api_key, timeout=REQUEST_TIMEOUT)
         return self._client
+
+    def _request(self, max_tokens: int, prompt: str, system: str = "",
+                 temperature: Optional[float] = None, operation: Any = None) -> Dict[str, Any]:
+        """Shape one Messages request the way the selected model and SDK take it.
+
+        Read the ``client`` property first: building it records the SDK release.
+        """
+        request: Dict[str, Any] = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if system:
+            request["system"] = system
+        entry = MODEL_CATALOG.find("anthropic", self.model)
+        if entry is not None and entry.reasoning_effort:
+            # These models think on every request and refuse a temperature. A
+            # low effort leaves most of the token limit to the answer.
+            request["extra_body"] = {"output_config": {"effort": entry.reasoning_effort}}
+        elif temperature is not None and self._sdk_release < self.SAMPLING_FREE_SDK_RELEASE:
+            request["temperature"] = temperature
+        if operation is not None:
+            request["timeout"] = operation.timeout(REQUEST_TIMEOUT)
+        return request
 
     def categorize_bookmarks(self, bookmarks: List[Dict], categories: List[str],
                             allow_new: bool = True, suggest_tags: bool = True,
@@ -937,13 +1058,13 @@ class AnthropicClient(AIClient):
         self._check_operation(operation)
         if operation is not None:
             operation.add_input(prompt)
-        response = _retry(lambda: self.client.messages.create(
-            model=self.model,
-            max_tokens=operation.output_tokens(4096) if operation else 4096,
-            messages=[{"role": "user", "content": prompt}],
-            timeout=operation.timeout(REQUEST_TIMEOUT) if operation else REQUEST_TIMEOUT,
-        ), label="Anthropic categorize", operation=operation)
-        content = response.content[0].text if response.content else ""
+        client = self.client
+        request = self._request(
+            operation.output_tokens(4096) if operation else 4096, prompt, operation=operation)
+        request.setdefault("timeout", REQUEST_TIMEOUT)
+        response = _retry(lambda: client.messages.create(**request),
+                          label="Anthropic categorize", operation=operation)
+        content = _message_text(response)
         self._record_output(operation, content)
         return self._parse_response(content, bookmarks)
 
@@ -951,11 +1072,8 @@ class AnthropicClient(AIClient):
         try:
             if not self.api_key:
                 return False, "Anthropic API key is required. Get one at console.anthropic.com/settings/keys"
-            self.client.messages.create(
-                model=self.model,
-                max_tokens=10,
-                messages=[{"role": "user", "content": "Say OK"}]
-            )
+            client = self.client
+            client.messages.create(**self._request(10, "Say OK"))
             return True, f"Connected to Anthropic ({self.model})"
         except Exception as e:
             return False, _friendly_model_error(e, "Anthropic", self.model)
@@ -966,22 +1084,16 @@ class AnthropicClient(AIClient):
         self._check_operation(operation)
         if operation is not None:
             operation.add_input(f"{system}\n\n{prompt}" if system else prompt)
-        kwargs = {
-            "model": self.model,
-            "max_tokens": operation.output_tokens(max_tokens) if operation else max_tokens,
-            "temperature": temperature,
-            "messages": [{"role": "user", "content": prompt}],
-        }
-        if system:
-            kwargs["system"] = system
-        if operation is not None:
-            kwargs["timeout"] = operation.timeout(REQUEST_TIMEOUT)
+        client = self.client
+        request = self._request(
+            operation.output_tokens(max_tokens) if operation else max_tokens,
+            prompt, system, temperature, operation)
         response = _retry(
-            lambda: self.client.messages.create(**kwargs),
+            lambda: client.messages.create(**request),
             label="Anthropic complete",
             operation=operation,
         )
-        content = response.content[0].text if response.content else ""
+        content = _message_text(response)
         self._record_output(operation, content)
         return content
 
@@ -992,18 +1104,14 @@ class AnthropicClient(AIClient):
         self._check_operation(operation)
         if operation is not None:
             operation.add_input(f"{system}\n\n{prompt}" if system else prompt)
-        kwargs = {
-            "model": self.model,
-            "max_tokens": operation.output_tokens(max_tokens) if operation else max_tokens,
-            "temperature": temperature,
-            "messages": [{"role": "user", "content": prompt}],
-        }
-        if system:
-            kwargs["system"] = system
+        client = self.client
+        request = self._request(
+            operation.output_tokens(max_tokens) if operation else max_tokens,
+            prompt, system, temperature, operation)
         if operation is not None:
-            kwargs["timeout"] = operation.timeout(REQUEST_TIMEOUT)
             operation.begin_attempt()
-        with self.client.messages.stream(**kwargs) as stream:
+        # text_stream carries only answer text, so thinking never reaches the reader.
+        with client.messages.stream(**request) as stream:
             for text in stream.text_stream:
                 if operation is not None:
                     operation.check()
@@ -1017,7 +1125,7 @@ class GoogleClient(AIClient):
 
     supports_native_streaming = True
 
-    def __init__(self, api_key: str, model: str = "gemini-2.0-flash"):
+    def __init__(self, api_key: str, model: str = "gemini-3.6-flash"):
         self.api_key = api_key
         self.model = model
         self._client = None
@@ -1144,7 +1252,7 @@ class GroqClient(OpenAICompatibleClient):
     provider_label = "Groq"
     api_key_hint = "console.groq.com/keys"
 
-    def __init__(self, api_key: str, model: str = "llama-3.3-70b-versatile"):
+    def __init__(self, api_key: str, model: str = "openai/gpt-oss-120b"):
         super().__init__(api_key, model)
 
     def _client_factory(self):
@@ -1158,7 +1266,7 @@ class DeepSeekClient(OpenAICompatibleClient):
     provider_label = "DeepSeek"
     api_key_hint = "platform.deepseek.com/api_keys"
 
-    def __init__(self, api_key: str, model: str = "deepseek-chat"):
+    def __init__(self, api_key: str, model: str = "deepseek-flash"):
         super().__init__(api_key, model)
 
     def _client_factory(self):

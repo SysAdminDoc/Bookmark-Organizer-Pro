@@ -714,6 +714,91 @@ class TestModelCatalog(unittest.TestCase):
                     expected,
                 )
 
+    def test_every_default_model_is_active_in_the_catalog(self):
+        import inspect
+
+        from bookmark_organizer_pro import ai
+        from bookmark_organizer_pro.model_catalog import MODEL_CATALOG
+
+        defaults = [(provider, info.default_model, "provider list")
+                    for provider, info in ai.AI_PROVIDERS.items()]
+        for provider, client_class in (
+            ("openai", ai.OpenAIClient), ("anthropic", ai.AnthropicClient),
+            ("google", ai.GoogleClient), ("groq", ai.GroqClient),
+            ("deepseek", ai.DeepSeekClient), ("ollama", ai.OllamaClient),
+        ):
+            model = inspect.signature(client_class).parameters["model"].default
+            defaults.append((provider, model, client_class.__name__))
+        with tempfile.TemporaryDirectory() as tmp:
+            config = ai.AIConfigManager(Path(tmp) / "ai.json")
+            defaults.append((config.get_provider(), config.get_model(), "settings"))
+            defaults.append((config.get_failover_provider(), config.get_failover_model(),
+                             "backup settings"))
+        for provider, model, source in defaults:
+            with self.subTest(source=source, model=model):
+                entry = MODEL_CATALOG.find(provider, model)
+                self.assertIsNotNone(entry)
+                self.assertEqual(entry.status, "active")
+                self.assertFalse(entry.is_retired(date.today()))
+
+    def test_untouched_old_default_moves_once_and_chosen_models_stay(self):
+        from bookmark_organizer_pro.ai import AIConfigManager
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ai.json"
+            path.write_text(json.dumps({
+                "provider": "google", "model": "gemini-2.0-flash",
+                "failover_provider": "groq", "failover_model": "llama-3.3-70b-versatile",
+            }), encoding="utf-8")
+            config = AIConfigManager(path)
+            self.assertEqual(config.get_model(), "gemini-3.6-flash")
+            self.assertEqual(config.get_failover_model(), "openai/gpt-oss-120b")
+            notice = AIConfigManager(path).take_model_notice()
+            self.assertIn("gemini-2.0-flash", notice)
+            self.assertIn("llama-3.3-70b-versatile", notice)
+            self.assertEqual(AIConfigManager(path).take_model_notice(), "")
+
+            # Picking an old default again after the move is a choice.
+            config = AIConfigManager(path)
+            config.set_model("gemini-2.0-flash")
+            self.assertEqual(AIConfigManager(path).get_model(), "gemini-2.0-flash")
+
+            for provider, model in (("anthropic", "claude-3-5-haiku-20241022"),
+                                    ("openai", "my-own-model")):
+                with self.subTest(model=model):
+                    path.write_text(json.dumps({"provider": provider, "model": model}),
+                                    encoding="utf-8")
+                    config = AIConfigManager(path)
+                    config.set_batch_size(10)
+                    self.assertEqual(AIConfigManager(path).get_model(), model)
+                    self.assertEqual(config.take_model_notice(), "")
+
+    def test_messages_request_fits_the_model_and_skips_thinking(self):
+        from bookmark_organizer_pro.ai import AnthropicClient
+
+        reply = SimpleNamespace(content=[
+            SimpleNamespace(type="thinking", thinking="", signature="sig"),
+            SimpleNamespace(type="text", text="o"),
+            SimpleNamespace(type="text", text="k"),
+        ])
+        for model, sdk_release, expected in (
+            ("claude-opus-5-6", 1, {"extra_body": {"output_config": {"effort": "low"}}}),
+            ("claude-sonnet-4-6", 1, {"temperature": 0.2}),
+            ("claude-sonnet-4-6", 2, {}),
+        ):
+            with self.subTest(model=model, sdk_release=sdk_release):
+                client = AnthropicClient("key", model)
+                client._client = MagicMock()
+                client._sdk_release = sdk_release
+                client._client.messages.create.return_value = reply
+                self.assertEqual(client.complete("hi", max_tokens=50), "ok")
+                sent = client._client.messages.create.call_args.kwargs
+                self.assertEqual(
+                    {key: value for key, value in sent.items()
+                     if key not in ("model", "messages", "max_tokens")},
+                    expected,
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

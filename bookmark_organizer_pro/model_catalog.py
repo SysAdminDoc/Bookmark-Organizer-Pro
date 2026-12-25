@@ -32,7 +32,9 @@ class CatalogModel:
     status: str = "active"
     retires_on: date | None = None
     replacement: str = ""
-    # Set for models that reject a temperature and the older token limit name.
+    # Set for reasoning models, which reject a temperature (OpenAI's also
+    # reject the older token limit name). The value is the effort the app
+    # asks for.
     reasoning_effort: str = ""
 
     def is_retired(self, today: date | None = None) -> bool:

@@ -16,6 +16,7 @@ from bookmark_organizer_pro.services.ollama_manager import (
     OllamaStatus,
 )
 from bookmark_organizer_pro.ui.components import ScrollableFrame
+from bookmark_organizer_pro.ui.feedback import ToastNotification
 from bookmark_organizer_pro.ui.foundation import FONTS
 from bookmark_organizer_pro.ui.widgets import ModernButton, apply_window_chrome, get_theme
 from bookmark_organizer_pro.ui.tk_interactions import accessible
@@ -65,6 +66,16 @@ class ModelPicker:
 
 class AiSettingsMixin:
     """AI settings UI and provider connection testing workflow."""
+
+    def _announce_model_notice(self):
+        """Say once that a retired default model was swapped for its replacement."""
+        notice = self.ai_config.take_model_notice()
+        if not notice:
+            return
+        self._set_status(notice)
+        ToastNotification.show(
+            self.root, notice, "info", duration=12000,
+            action=self._show_ai_settings, action_label=_("Assistant Settings"))
 
     def _show_ai_settings(self):
         theme = get_theme()
