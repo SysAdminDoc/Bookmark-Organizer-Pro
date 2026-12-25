@@ -92,7 +92,8 @@ class TestCLIDispatch(CLITestBase):
         purged = self._run(["trash", "purge", bookmark_id])
         self.assertIn("Recovery bundle:", purged)
         self.assertIn("Permanently purged 1 bookmark", purged)
-        self.assertIn("Trash is empty", self._run(["trash", "list"]))
+        # Other modules share this library, so only this bookmark is checked.
+        self.assertNotIn(f"[{bookmark_id}]", self._run(["trash", "list"]))
 
     def test_updates_status_command(self):
         out = self._run(["updates", "status"])
