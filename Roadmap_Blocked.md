@@ -1,183 +1,125 @@
 # Blocked Roadmap Items
 
-Items moved here from ROADMAP.md because they have hard blockers preventing implementation.
+Work that can't move until something outside the code changes. Every entry was re-tested on 2026-12-25 and ends with a recommendation. Two entries from earlier passes are gone: MCP Apps and the R-106 specification prototype no longer wait on SDK support (FastMCP 4.2.11 and the MCP SDK 2.4.1 are stable), so that work now lives in R-200 and R-268 in `ROADMAP.md`.
 
-## R-41 — tufup auto-update (apply stage)
+## R-41: Apply downloaded updates with tufup
 
-**Blocker:** Applying downloaded updates requires design decisions about install isolation, rollback safety, user confirmation UI, and binary replacement of a running process. The non-mutating infrastructure (policy, check, download, staging, preflight, cleanup, planning) is complete through v6.6.27. The `apply_preflight()` method deliberately returns "update application is disabled in this release" as a blocker. Unblocking requires:
+**Blocker:** Two things. Applying an update needs a design for replacing a running Windows executable, rolling back a build that won't start, and showing the user what is about to happen. The updater library is also stuck: tufup 0.10.0 (2025-10-04) is still the newest release and still pins `tuf==4.0.*`, which GHSA-qp9x-wp8f-qgjj affects on Windows. The fix is in tuf 7.0.0, outside tufup's range. The non-mutating parts (policy, check, download, staging, preflight, cleanup) exist, and `apply_preflight()` refuses on purpose. tufup stays out of the release extras.
 
-1. Safe binary extraction and replacement strategy (especially for running executables on Windows)
-2. Rollback mechanism that can restore the previous version if the new one fails to start
-3. User confirmation UI in the desktop app
-4. End-to-end testing with real tufup repositories
+**Re-tested 2026-12-25:** PyPI still lists tufup 0.10.0 as latest with the same `tuf` pin.
 
-**Source:** [S-28][S-88]
+**Recommendation:** Keep applying updates blocked, and don't wait on tufup for the rest. A plain "a new version is out" notice is not blocked. It can read the GitHub releases feed, be disclosed in the README network inventory and be switched off in Settings, which fits the no-tracking rule. If tufup ships a release on tuf 7, revisit the apply stage then. Risk of waiting: users on old builds miss fixes, which the notice covers. Fallback if the notice is refused too: the README tells people to check the releases page.
 
-## R-02 — Web client (FastAPI + HTMX + PWA)
+## R-02: Web client (FastAPI, HTMX, installable web app)
 
-**Blocker:** XL effort (1-2 weeks). Requires designing a full FastAPI application with HTMX templates, authentication, PWA manifest, and service worker. While SQLite (R-31) is complete, the web client needs its own architecture, routing, template system, and security model. No partial implementation exists.
+**Blocker:** One to two weeks of new architecture: routing, templates, sign-in, a service worker and a security model for a server that today only listens on loopback. Nothing exists to build on.
 
-**Source:** [S-3][S-5][S-6][S-8][S-12]
+**Re-tested 2026-12-25:** Still true. The local REST API and the extension cover saving and searching from a browser on the same PC, and R-221 adds browser saves straight into the desktop app.
 
-## R-03 — Mobile PWA share-intent
+**Recommendation:** Leave it parked. The product's promise is a single-user Windows app with nothing hosted, and a web client weakens that while competing with Karakeep and Linkwarden on their home ground. Revisit only if people ask for phone access in numbers. Fallback if you want it anyway: a read-only search page served by the existing API on loopback, which is days, not weeks.
 
-**Blocker:** Depends on R-02 (web client). Android share-intent requires a served PWA with a Web Share Target API manifest entry. Cannot be implemented without the web client.
+## R-03: Share to the app from a phone
 
-**Source:** [S-8][S-12]
+**Blocker:** Needs the web client in R-02, since the Web Share Target API works only from an installed web app.
 
-## Publish browser extension to Chrome Web Store and Firefox AMO
+**Re-tested 2026-12-25:** Still depends on R-02.
 
-**Blocker:** Requires $5 Chrome Web Store developer account, Mozilla AMO developer account, store listing screenshots, and a privacy policy URL. These are operator-gated actions that cannot be automated without credentials and human review.
+**Recommendation:** Same as R-02. Keep parked with it.
 
-**Source:** [S-5][S-3][S-8] (Karakeep CWS+AMO+Safari; Linkwarden CWS+AMO; Wallabag CWS+AMO)
+## Publish the browser extension to the Chrome Web Store and Firefox Add-ons
 
-## Extension native messaging for server-free save
+**Blocker:** Store accounts, listing screenshots, a privacy policy page and human review. The Chrome account costs $5 once. Publishing is an outward-facing release step that waits for your word.
 
-**Blocker:** Depends on the browser extension being published to stores (or at minimum, stable enough for native messaging registration). Native messaging also requires platform-specific manifest registration (Windows registry keys, macOS/Linux JSON manifests) that varies by browser. Implementation is feasible but should follow store publication.
+**Re-tested 2026-12-25:** Unchanged. The extension builds and its smokes run locally.
 
-**Source:** S-67 (MDN native messaging), S-97 (Universal Bookmark Manager), S-110 (Zotero connectors)
+**Recommendation:** Publish to Firefox Add-ons first. It's free, Firefox needs a signed build for a permanent install anyway, and its review is the stricter one, so passing it de-risks Chrome. Then Chrome. The privacy policy can be a page in the repo that says nothing leaves the PC. Risk: store reviewers may question the `localhost` host permissions, which a short justification in the listing answers. Fallback: keep the unpacked install steps in the README.
 
-## Chrome Prompt API integration for zero-cost extension categorization
+## Extension native messaging for saving without the API server
 
-**Blocker:** Requires Chrome 138+ with Gemini Nano on-device model (2.7-4 GB download, 16 GB RAM). Cannot be tested or validated without a Chrome 138+ browser environment with the Prompt API enabled. Implementation is straightforward once a test environment is available.
+**Blocker:** Native messaging needs a registered host manifest per browser (registry keys on Windows), and it only pays off once the extension is installed from a store with a fixed ID.
 
-**Update 2026-08-21:** The Prompt API has been stable for extensions since Chrome 138 (2025-06) with the extensions channel at Chrome 148, so the test-environment blocker no longer applies. The remaining blocker is the hardware gate (16 GB RAM or >4 GB VRAM, 22 GB free disk on the profile volume, desktop only), which means it can only ever be an optional accelerator over the desktop app's own Ollama/fastembed path, never a default. Source: https://developer.chrome.com/docs/ai/prompt-api (fetched 2026-08-21).
+**Re-tested 2026-12-25:** Still tied to store publication. Most of the need is covered by R-221, which lets the desktop app accept browser saves itself.
 
-**Source:** [S-130][S-135]
+**Recommendation:** Build R-221 first and drop this unless saves fail in practice with the app's own API running. Fallback: revisit after store publication, when the extension ID is stable.
 
-## First community translation (es or zh)
+## Chrome Prompt API for free on-device categorization in the extension
 
-**Blocker:** The GUI strings are wrapped with `_()` and the POT file is generated. Creating the actual `.po` translation file requires a fluent translator for the target language. This is a human-gated task.
+**Blocker:** Hardware. Chrome's built-in model needs 16 GB of RAM or more than 4 GB of video memory and 22 GB free on the profile drive, desktop only.
 
-**Update 2026-09-05 (R-186):** the packaging half of this blocker is cleared. Catalog lookup used to resolve only `<package parent>/locale`, which exists in a source checkout and nowhere else, and no build shipped `locale/` at all, so a finished `.po` could not have loaded from a wheel or a release build even once someone wrote it. `i18n.locale_roots()` now covers the wheel, PyInstaller `_MEIPASS`, frozen and source layouts, and all three build paths collect compiled catalogs. Only the translator is still needed.
+**Re-tested 2026-12-25:** The requirements page still lists 22 GB of free disk. The API itself is stable for extensions.
 
-**Source:** [S-128]
+**Recommendation:** Keep blocked as a default and don't build it as an option either for now. The desktop app already categorizes locally with rules, and with Ollama or fastembed when the user wants AI, so the extension gains little. Fallback: if extension-only users appear, add it as an opt-in accelerator that falls back to the desktop app.
+
+## First community translation (Spanish or Chinese)
+
+**Blocker:** A fluent translator. Every desktop string goes through gettext, the POT file is generated, and since R-186 every build path ships compiled catalogs, so a finished `.po` file would load.
+
+**Re-tested 2026-12-25:** Only the translator is missing.
+
+**Recommendation:** Open a GitHub discussion asking for a Spanish translator, link the POT file and a two-line how-to. Machine translation isn't worth shipping for a UI this dense. Fallback: R-196's pseudo-locale pass keeps the layout ready for whenever one arrives.
 
 ## Publish the MCP server to the official registry
 
-**Blocker:** `packaging/server.json` is written and validated by
-`scripts/package_contract_audit.py` (name, version, and PyPI identifier are
-asserted against the live app), but publishing requires operator-gated actions:
-the package must first exist on PyPI under `bookmark-organizer-pro`, and
-publishing to registry.modelcontextprotocol.io needs GitHub namespace
-authentication for `io.github.sysadmindoc`. Neither can be automated here.
+**Blocker:** The registry entry points at a PyPI package, and `bookmark-organizer-pro` isn't on PyPI. Publishing a package is a release step that waits for your word.
 
-**Source:** https://modelcontextprotocol.io/registry/about; https://glama.ai/blog/2026-01-24-official-mcp-registry-serverjson-requirements
+**Re-tested 2026-12-25:** `packaging/server.json` still validates against the live app. The registry's `mcp-publisher` tool can now publish from a script, so GitHub namespace sign-in is no longer the hard part.
 
-## Awesome-list and ecosystem submissions
+**Recommendation:** Do it with the next release you approve. Publish the wheel to PyPI with a trusted-publisher setup, then run `mcp-publisher` once. It puts the 40-tool server in front of every MCP client that browses the registry, which is the cheapest reach this project has. Risk: a public package name is permanent, so the name has to be right first. Fallback: list the install-from-GitHub command in the README.
 
-**Blocker:** Requires submitting PRs to external repositories (awesome-bookmarking, awesome-mcp-servers, awesome-selfhosted). These are operator-gated actions requiring a GitHub account with permissions to fork and submit PRs to third-party repos, plus waiting for maintainer review.
+## Submit to awesome lists
 
-**Source:** [S-145][S-154]
+**Blocker:** Pull requests to other people's repositories (awesome-mcp-servers, awesome-selfhosted and similar), which is public posting under your account.
 
-## MSIX packaging + SignPath Foundation code signing
+**Re-tested 2026-12-25:** Unchanged.
 
-**Blocker:** Requires operator to apply to SignPath Foundation for free OV code signing (signpath.org), create a Microsoft Partner Center developer account ($19 one-time fee), generate AppxManifest.xml with app identity, and set up MSIX build pipeline. These are account-gated actions.
+**Recommendation:** Submit to awesome-mcp-servers right after the next release, since its readers are the audience for the MCP server. Skip awesome-selfhosted, which expects a server people host. Fallback: none needed, this is pure reach.
 
-**Source:** S-121 (research pass), signpath.org, 82phil.github.io MSIX guide
+## MSIX packaging and SignPath code signing
 
-## MCP Apps exploration
+**Blocker:** The SignPath Foundation application for free code signing, an MSIX manifest with an app identity, and a signed build pipeline.
 
-**Blocker:** MCP Apps (SEP-1865) is part of the 2026-07-28 Release Candidate spec. The spec finalizes July 28, 2026. Neither the Python MCP SDK (v1.28) nor FastMCP (v3.4) support MCP Apps declarations yet. Implementation requires waiting for SDK support.
+**Re-tested 2026-12-25:** Microsoft now states there are no registration fees for individual Store developers, so the old $19 fee is gone. The SignPath application is still the open step.
 
-**Source:** [S-148]
+**Recommendation:** Apply to SignPath now. Unsigned builds raise SmartScreen warnings, and signing helps every download, MSIX or not. Package MSIX only after signing works. Fallback: ship the signed onefile build alone.
 
-## SQLite-vec as alternative to LanceDB
+## sqlite-vec as a vector backend beside LanceDB
 
-**Blocker:** Requires the `sqlite-vec` C extension (github.com/asg017/sqlite-vec) which needs compilation from source on most platforms. L-effort refactor of `services/vector_store.py` to add a third backend alongside LanceDB and in-memory JSON. Should be validated only when SQLite becomes the default storage backend.
+**Blocker:** It only makes sense once SQLite is the default library format, which is the decision in R-179 below.
 
-**Source:** [S-130]
+**Re-tested 2026-12-25:** The old reason (no Windows build) is gone, since sqlite-vec 0.1.9 ships Windows wheels. Upstream has been quiet since 2026-05-18.
 
-## Python 3.14 free-threaded mode for embedding generation
+**Recommendation:** Keep blocked behind R-179, and even then prefer LanceDB unless its install size becomes a real complaint. A quiet upstream is a risk for a storage dependency. Fallback: the in-memory JSON index already covers small libraries.
 
-**Blocker:** Requires a Python 3.14t (free-threaded) CPython build for testing. Current CI matrix covers 3.10-3.13. The feature can only be validated after 3.14t is available in the CI environment and dependency ecosystem (fastembed, lancedb, etc.) confirms compatibility.
+## Free-threaded Python 3.14 for embedding generation
 
-**Source:** [S-145][S-157]
+**Blocker:** The AI stack has no free-threaded wheels. Python 3.14t itself is available.
 
-## Re-enable the optional TUF updater dependency
+**Re-tested 2026-12-25:** onnxruntime and lancedb still publish no `cp314t` wheels. Everything else this feature needs installs.
 
-**Blocker:** The latest `tufup` release (0.10.0) pins `tuf==4.0.*`, which is affected by GHSA-qp9x-wp8f-qgjj on Windows; the fix is in `tuf` 7.0.0, but that version is incompatible with tufup's published constraint. Keep updater runtime code dormant and exclude tufup from release extras until an upstream-compatible release exists.
+**Recommendation:** Keep blocked and check again when onnxruntime ships `cp314t` wheels. The gain is faster batch embedding on many cores, which matters little next to model download time. Fallback: the process pool the embedder can already use.
 
-**Source:** PyPI tufup 0.10.0 metadata; PyPI tuf 7.0.0; GHSA-qp9x-wp8f-qgjj
+## R-179: Stop rewriting the whole library on every single-record change
 
-## Roadmap cleanup — 2026-08-10 — ROADMAP.md
+**Blocker:** The item asks that the cost of adding one bookmark stop growing with library size. On the JSON backend that can't happen by coalescing, because a JSON array can't be partly rewritten. There are three ways out, and each changes how user data is kept:
 
-**Blocked on:** The source roadmap marked this work as parked, optional, or dependent on external input.
+1. **Delay the write.** `BookmarkManager.batch()` already coalesces. But a delay means edits the app has acknowledged aren't on disk for a while, which reverses every other durability choice in this repo (atomic replace, revision checks, safepoints, a verified bundle before purge). A benchmark that times one add would also show zero, which games the measure.
+2. **Add a write-ahead journal.** Append each change to a small file, replay it on load, fold it in later. Cost no longer grows with size and nothing is lost. It's also a new on-disk format that every recovery path has to learn.
+3. **Make SQLite the default for new libraries.** SQLite now writes only the rows a save changed, and moving an existing library is one desktop action.
 
-Blocked items moved from the actionable roadmap:
+Bulk work isn't affected. Imports already run inside a batch.
 
-- [ ] P3 — R-106: Prototype the 2026-07-28 MCP specification and MCP Apps
-  Why: `Roadmap_Blocked.md` treats MCP Apps as draft-only, but the final 2026-07-28 specification is published and current FastMCP documentation exposes spec-level UI configuration.
-  Evidence: MCP 2026-07-28 specification and security guidance; FastMCP changelog; `pyproject.toml` MCP/FastMCP ranges; `bookmark_organizer_pro/mcp_server.py`.
-  Touches: dependency compatibility matrix, MCP server resources/tools, optional AppConfig UI, capability negotiation, fallback and security tests, then the stale blocked entry if validation succeeds.
-  Acceptance: An isolated prototype runs the existing MCP contract suite against the minimum and latest allowed dependency versions, negotiates capabilities with both pre-2026-07-28 and final-spec clients, renders one read-only bookmark-search app without broadening scopes or exposing content unexpectedly, and documents a keep/reject decision with measured compatibility evidence.
-  Complexity: L
-  Note 2026-08-21: mcp SDK 2.0.0 shipped 2026-07-28 (stateless requests, `server/discover`, Tasks + MCP Apps extensions, Roots/Sampling/Logging deprecated on a 12-month clock; `FastMCP` class renamed `MCPServer`); fastmcp 4.0.0b3 (2026-08-14) targets SDK v2 but is still beta, and fastmcp 3.4.x pins `mcp<2`. Current pins (`mcp>=1.28,<2.0`, `fastmcp>=3.4.1,<4.0`) are correct until fastmcp 4 goes stable or a decision is made to target the raw SDK. Sources: https://github.com/modelcontextprotocol/python-sdk/releases; https://github.com/jlowin/fastmcp/releases.
+**Re-tested 2026-12-25:** SQLite saves write only changed rows since commit `00dbb99`. Measured the same day, one add at 25,000 bookmarks still costs about 1.7 seconds of CPU on SQLite because the manager deep-copies the library for rollback. R-204 in `ROADMAP.md` removes that copy.
 
-## R-179 — Stop rewriting the whole library on every single-record mutation
-
-**Blocker:** The acceptance criterion contradicts the storage architecture, and
-resolving it needs a product decision about user data safety that should not be
-made by an implementer alone.
-
-The item asks that "the `incremental_add` benchmark is measured at a tier above
-5,000 and its per-record cost stops growing with library size". On the JSON
-backend that is not achievable by coalescing. A JSON array cannot be partially
-rewritten, so `_save_snapshot` is O(n) by construction
-(`bookmark_organizer_pro/managers/bookmarks.py:484-502` into
-`core/storage_manager.py:200-221`). Three ways out, each needing a decision:
-
-1. **Debounce the write.** The item sanctions this ("debounced or batched"), and
-   the coalescing machinery already exists as `BookmarkManager.batch()`
-   (`managers/bookmarks.py:504`), including rollback through `_batch_snapshot`.
-   But a debounce measured by a benchmark that adds one bookmark reports ~0ms
-   because the write never happens inside the timed region, which games the
-   criterion rather than meeting it. More importantly it introduces a window in
-   which acknowledged user edits are not on disk. Every other durability
-   decision in this repo goes the other way: atomic replace, revision checks,
-   safepoints before destructive work, a verified recovery bundle before purge.
-   Accepting a loss window is a reversal of that stance and belongs to the
-   maintainer.
-2. **Write-ahead journal.** Append each mutation to a small journal (O(1),
-   fsynced), replay it on load, compact into the library periodically. This
-   genuinely makes per-record cost independent of library size with no loss
-   window. It is also a new on-disk format that every recovery path
-   (safepoints, rolling backups, recovery bundles, the revision-polling file
-   watcher, `StorageConflictError` semantics, and the SQLite backend) has to
-   understand. That is a storage redesign, not a fix.
-3. **Make SQLite the default backend.** Moving an existing library is one
-   desktop action now, so this is only a product decision about the default
-   install.
-
-**What is already true and needs no work:** bulk paths are not affected. The
-batch scope exists and is used by the import paths, so the README's "high CPU on
-large imports" note is about the loop, not the single-record path.
-
-**To unblock:** pick 1, 2 or 3. If 1, state the acceptable window and whether it
-applies to the desktop only (leaving CLI, REST and MCP writing immediately), and
-drop the benchmark criterion because a deferred write cannot be measured by a
-timer around the mutation.
-
-**Source:** RESEARCH.md 2026-09-04; `benchmarks/bench_core.py` `incremental_add`.
+**Recommendation:** Option 3, after R-204 lands. New libraries start on SQLite, existing JSON libraries stay where they are with the one-click move offered once, and JSON stays fully supported for people who read or edit the file by hand. It removes the growth without a loss window or a new format. Risk: a SQLite file can't be read in a text editor, which matters to some users, hence keeping JSON as a choice. Fallback if you'd rather keep JSON as the default: option 1 for the desktop only with a two-second window, flushed on exit and before any backup, with CLI, REST and MCP still writing at once.
 
 ## R-269: Check control names with Narrator on Tk 9.1
 
-**Blocker:** No Python for Windows carries Tk 9.1. The 3.14 and 3.15 installers
-bundle Tk 9.0.5, and Python 3.16 is the first planned release with the newer one
-(checked 2026-12-25).
+**Blocker:** No Python for Windows carries Tk 9.1. The 3.14 and 3.15 installers bundle Tk 9.0.5, and Python 3.16 is the first planned release with the newer one (checked 2026-12-25).
 
-Every control already stores its name and role, and `accessible()` in
-`bookmark_organizer_pro/ui/tk_interactions.py` sends them through `tk accessible`
-when `tk.TkVersion` is 9.1 or newer. That path has only run against a stand-in.
+Every control already stores its name and role, and `accessible()` in `bookmark_organizer_pro/ui/tk_interactions.py` sends them through `tk accessible` when `tk.TkVersion` is 9.1 or newer. That path has only run against a stand-in.
 
-**To unblock:** install a Python with Tk 9.1, run
-`python scripts/accessibility_contract_smoke.py`, then walk the main window,
-Quick Add, Assistant Settings and the bookmark graph with Narrator on. Each
-control should read its own name and role, and moving between graph nodes should
-read the new node.
+**To unblock:** install a Python with Tk 9.1, run `python scripts/accessibility_contract_smoke.py`, then walk the main window, Quick Add, Assistant Settings and the bookmark graph with Narrator on. Each control should read its own name and role, and moving between graph nodes should read the new node.
 
-**Recommendation:** wait for the first Python 3.16 beta rather than building Tk by
-hand. Nothing changes for users until then, and the README makes no screen reader
-claim that depends on it.
+**Recommendation:** wait for the first Python 3.16 beta rather than building Tk by hand. Nothing changes for users until then, and the README makes no screen reader claim that depends on it.
 
 **Source:** Tcl TIP 733; Tk 9.1.0 release, 2026-09-29.
