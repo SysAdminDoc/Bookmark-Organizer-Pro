@@ -52,6 +52,16 @@ from bookmark_organizer_pro.constants import APP_NAME, APP_VERSION, SNAPSHOTS_DI
 from bookmark_organizer_pro.core import CategoryManager
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+from bookmark_organizer_pro.mcp_search_card import (
+    MCP_UI_EXTENSION,
+    SEARCH_CARD_DESCRIPTION,
+    SEARCH_CARD_MIME_TYPE,
+    SEARCH_CARD_NAME,
+    SEARCH_CARD_RESOURCE_META,
+    SEARCH_CARD_TOOL_UI,
+    SEARCH_CARD_URI,
+    search_card_resource_payload,
+)
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.search import (
     MAX_SEARCH_QUERY_CHARS,
@@ -391,6 +401,9 @@ def _tool_meta(name: str) -> Dict[str, Any]:
     if name == "chat_with_collection_stream":
         meta["io.bookmarkorganizer/streamContractVersion"] = CHAT_STREAM_CONTRACT_VERSION
         meta["io.bookmarkorganizer/streamEventTypes"] = list(CHAT_STREAM_EVENT_TYPES)
+    if name == "search_bookmarks":
+        # Hosts that render MCP Apps show results in the card; others ignore it.
+        meta["ui"] = dict(SEARCH_CARD_TOOL_UI)
     return meta
 
 
@@ -475,6 +488,14 @@ def _build_mcp_resources_result(types: Any) -> Any:
         _mcp_resource_definition(types, uri, name, desc)
         for uri, name, desc in MCP_RESOURCE_DEFINITIONS
     ]
+    resources.append(types.Resource(
+        name=SEARCH_CARD_NAME,
+        title="Search results card",
+        uri=SEARCH_CARD_URI,
+        description=SEARCH_CARD_DESCRIPTION,
+        mimeType=SEARCH_CARD_MIME_TYPE,
+        _meta=SEARCH_CARD_RESOURCE_META,
+    ))
     return types.ListResourcesResult(resources=resources)
 
 
@@ -545,6 +566,13 @@ def _mcp_resource_payload(uri: str) -> Optional[str]:
 
 
 def _build_mcp_resource_read_result(types: Any, uri: str) -> Any:
+    if str(uri) == SEARCH_CARD_URI:
+        return types.ReadResourceResult(contents=[types.TextResourceContents(
+            uri=SEARCH_CARD_URI,
+            mimeType=SEARCH_CARD_MIME_TYPE,
+            text=search_card_resource_payload(),
+            _meta=SEARCH_CARD_RESOURCE_META,
+        )])
     payload = _mcp_resource_payload(uri)
     if payload is None:
         raise ValueError(f"Unknown resource: {uri}")
@@ -2264,7 +2292,8 @@ async def serve_stdio() -> int:
     server_module = _try_import("mcp.server")
     stdio = _try_import("mcp.server.stdio")
     types = _try_import("mcp.types")
-    if server_module is None or stdio is None or types is None:
+    helper_types = _try_import("mcp.server.lowlevel.helper_types")
+    if server_module is None or stdio is None or types is None or helper_types is None:
         print("error: incomplete MCP installation", file=sys.stderr)
         return 1
 
@@ -2287,7 +2316,15 @@ async def serve_stdio() -> int:
 
     @server.read_resource()
     async def _read_resource(uri: Any) -> Any:
-        return _build_mcp_resource_read_result(types, str(uri))
+        # The SDK wraps what this returns in its own result, so it takes the
+        # contents, not a ReadResourceResult (iterating one yields tuples).
+        result = _build_mcp_resource_read_result(types, str(uri))
+        return [
+            helper_types.ReadResourceContents(
+                content=item.text, mime_type=item.mimeType, meta=item.meta,
+            )
+            for item in result.contents
+        ]
 
     @server.call_tool()
     async def _call_tool(name: str, arguments: Dict[str, Any]) -> List[Any]:
@@ -2315,13 +2352,17 @@ async def serve_stdio() -> int:
 
     init_options = None
     if InitializationOptions is not None and NotificationOptions is not None:
+        capabilities = server.get_capabilities(
+            notification_options=NotificationOptions(),
+            experimental_capabilities={},
+        )
+        # Say the server offers MCP Apps (the search card), as FastMCP does.
+        extensions = dict((getattr(capabilities, "model_extra", None) or {}).get("extensions") or {})
+        extensions[MCP_UI_EXTENSION] = {}
         init_options = InitializationOptions(
             server_name="bookmark-organizer-pro",
             server_version=APP_VERSION,
-            capabilities=server.get_capabilities(
-                notification_options=NotificationOptions(),
-                experimental_capabilities={},
-            ),
+            capabilities=capabilities.model_copy(update={"extensions": extensions}),
         )
 
     async with stdio.stdio_server() as (read_stream, write_stream):
@@ -2683,6 +2724,17 @@ def _build_fastmcp_server():
     def reader_due_reviews_resource() -> str:
         """Reader highlights currently due for review."""
         return _reader_due_reviews_resource_payload()
+
+    @mcp_app.resource(
+        SEARCH_CARD_URI,
+        name=SEARCH_CARD_NAME,
+        title="Search results card",
+        description=SEARCH_CARD_DESCRIPTION,
+        mime_type=SEARCH_CARD_MIME_TYPE,
+        meta=SEARCH_CARD_RESOURCE_META,
+    )
+    def search_card_resource() -> str:
+        return search_card_resource_payload()
 
     @mcp_app.prompt()
     def organize_recent(days: int = 7) -> str:

@@ -257,9 +257,3 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: The suite and the frozen-artifact smoke pass on 3.15 and it joins the supported list, or the exact failure is recorded in `Roadmap_Blocked.md`. Follows R-189.
   Complexity: S
 
-- [ ] P3: R-268: Render search results as an MCP App card
-  Why: Clients that support MCP Apps can show results as cards, and a small Python bookmark server already does it.
-  Evidence: https://raw.githubusercontent.com/rossshannon/pinboard-bookmarks-mcp-server/main/docs/mcp-apps-ui.md shows the pattern, with hosts that lack support ignoring the card. Support by client is listed at https://modelcontextprotocol.io/extensions/client-matrix.
-  Touches: `bookmark_organizer_pro/mcp_server.py`, `tests/test_mcp_tools.py`
-  Acceptance: After the FastMCP 4 decision in R-200, `search_bookmarks` returns a card that supporting clients render and others ignore. Titles and text in the card are escaped, and nothing from a saved page can run in it.
-  Complexity: L

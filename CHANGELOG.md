@@ -89,6 +89,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - Every MCP tool has a readable title, and every tool that changes something
   says whether it only adds or can overwrite and remove. Set
   `BOOKMARK_MCP_TOOLS` to a list of tool names and the server offers only those.
+- MCP clients that render MCP Apps show `search_bookmarks` results as cards,
+  with a link that asks the client to open each page. Saved titles and text
+  show as plain text, and the card loads nothing from the network. Other
+  clients get the same results as before.
 - The desktop app can take saves from the browser extension by itself. Turn on
   **Accept saves from the browser** in the Settings menu and a page you save
   shows up in the open window, with no terminal and no `bop api-server`. It's
@@ -288,6 +292,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   copy of that pipe.
 - The MCP server told clients its version was FastMCP's. It reports Bookmark
   Organizer Pro's version now.
+- Reading a resource such as `bookmarks://library` failed on the MCP server's
+  fallback for installs without FastMCP. It returns the resource now.
 - EPUB exports said every book was English. Each chapter now carries its page's
   language, the book takes the language most pages share, and
   `bop epub-export --language` sets it outright.

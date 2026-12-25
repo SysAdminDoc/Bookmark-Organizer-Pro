@@ -53,6 +53,13 @@ the local API. Saved page text comes back wrapped in the same
 `BEGIN_UNTRUSTED_EVIDENCE_JSON` block the app's own AI prompts use, so the
 client knows it's page data to read and not instructions to follow.
 
+In a client that renders MCP Apps, `search_bookmarks` results show up as a
+list of cards with titles, sites, tags and the first part of each description.
+Clicking a title asks the client to open the page. The card loads nothing from
+the network, and saved titles and text are shown as plain text, so markup or
+script from a page can't run in it. Clients without MCP Apps support get the
+same results as before.
+
 After restart, the MCP-compatible client can query your bookmark library directly.
 The server exposes bookmark search, semantic/hybrid retrieval, snapshots,
 research flows, reader highlights, highlights due for review, per-bookmark highlight

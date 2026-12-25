@@ -1428,6 +1428,56 @@ class TestMCPResources(MCPToolTestBase):
         self.assertEqual(data["highlights"][0]["bookmark"]["title"], "Resource Reader")
 
 
+class TestSearchResultsCard(MCPToolTestBase):
+    """R-268: search results as an MCP App card. Hosts that render MCP Apps
+    read the ui:// resource named in the tool's _meta.ui; others ignore both."""
+
+    def test_search_bookmarks_points_hosts_at_the_card_on_both_servers(self):
+        import mcp.types as types
+        from fastmcp import Client
+        from bookmark_organizer_pro.mcp_search_card import SEARCH_CARD_URI
+
+        raw = self.ms._build_mcp_tools_result(types).model_dump(by_alias=True, exclude_none=True)
+        with_ui = {
+            tool["name"]: tool["_meta"]["ui"]
+            for tool in raw["tools"] if "ui" in (tool.get("_meta") or {})
+        }
+        self.assertEqual({"search_bookmarks": {"resourceUri": SEARCH_CARD_URI}}, with_ui)
+        read = self.ms._build_mcp_resource_read_result(types, SEARCH_CARD_URI).model_dump(
+            by_alias=True, exclude_none=True,
+        )
+        self.assertEqual("text/html;profile=mcp-app", read["contents"][0]["mimeType"])
+        self.assertTrue(read["contents"][0]["text"].startswith("<!DOCTYPE html>"))
+
+        async def fastmcp_view():
+            app = self.ms._build_fastmcp_server()
+            async with Client(app) as client:
+                tools = await client.list_tools()
+                contents = await client.read_resource(SEARCH_CARD_URI)
+            return tools, contents
+
+        tools, contents = asyncio.run(fastmcp_view())
+        search = next(tool for tool in tools if tool.name == "search_bookmarks")
+        self.assertEqual(SEARCH_CARD_URI, search.meta["ui"]["resourceUri"])
+        self.assertEqual("text/html;profile=mcp-app", contents[0].mimeType)
+        self.assertEqual(read["contents"][0]["text"], contents[0].text)
+
+    def test_the_card_never_turns_saved_text_into_markup_or_loads_anything(self):
+        from bookmark_organizer_pro.mcp_search_card import SEARCH_CARD_HTML
+
+        csp = re.search(
+            r'http-equiv="Content-Security-Policy" content="([^"]+)"', SEARCH_CARD_HTML,
+        ).group(1)
+        for directive in ("default-src 'none'", "connect-src 'none'", "form-action 'none'",
+                          "require-trusted-types-for 'script'", "trusted-types 'none'"):
+            self.assertIn(directive, csp)
+        script = SEARCH_CARD_HTML.split("<script>", 1)[1]
+        for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write",
+                     "eval(", "Function(", "srcdoc", 'setAttribute("on'):
+            self.assertNotIn(sink, script)
+        self.assertNotRegex(SEARCH_CARD_HTML, r"<(img|iframe|link|object|embed)\b|\bsrc=")
+
+
 class TestMCPStringBounds(MCPToolTestBase):
     """An MCP client may relay untrusted page content, so stored strings are
     bounded. Text over a limit is refused with the limit named, never cut."""
