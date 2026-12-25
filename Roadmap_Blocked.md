@@ -112,6 +112,8 @@ Bulk work isn't affected. Imports already run inside a batch.
 
 **Recommendation:** Option 3, after R-204 lands. New libraries start on SQLite, existing JSON libraries stay where they are with the one-click move offered once, and JSON stays fully supported for people who read or edit the file by hand. It removes the growth without a loss window or a new format. Risk: a SQLite file can't be read in a text editor, which matters to some users, hence keeping JSON as a choice. Fallback if you'd rather keep JSON as the default: option 1 for the desktop only with a two-second window, flushed on exit and before any backup, with CLI, REST and MCP still writing at once.
 
+**When it lands:** the README "High CPU usage" troubleshooting entry is a symptom of this. Rewrite it then to match the new save cost.
+
 ## R-269: Check control names with Narrator on Tk 9.1
 
 **Blocker:** No Python for Windows carries Tk 9.1. The 3.14 and 3.15 installers bundle Tk 9.0.5, and Python 3.16 is the first planned release with the newer one (checked 2026-12-25).

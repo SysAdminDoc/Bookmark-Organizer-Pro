@@ -6,15 +6,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P2
 
-- [ ] P2: R-172: Correct architecture and product documentation against live composition
-  Why: Architecture docs still call thin `main.py` the large legacy UI entry point, and several product counts and surface claims have drifted.
-  Evidence: `docs/ARCHITECTURE.md:4`; `main.py:10`; live composition in `bookmark_organizer_pro/app.py`; current counts in `README.md` and `CLAUDE.md`
-  Touches: `docs/ARCHITECTURE.md`, `README.md`, `CLAUDE.md`, `main.py`, documentation contract tests
-  Acceptance: Documentation names the 14-mixin coordinator, current storage and service boundaries, actual large-file seams, supported list view, six AI providers, and the real quick-add behavior; product counts come from existing contract sources; a stale-claim test covers view modes, provider names, mixin count, and command and tool counts.
-  Complexity: S
-  Note 2026-09-04: The README troubleshooting entry for high CPU on large imports is a symptom of R-179 and should be revisited once that lands rather than restated.
-  Note 2026-12-25: More claims to correct in the same pass. The README files Pinboard under services that shut down, and it is live and selling accounts (https://pinboard.in/). It says no host permission beyond `127.0.0.1` while both extension manifests also ask for `http://localhost/*`. One more claim is fixed by its own item and needs rewording only if that slips: exit code 1 on a failed import (R-225). The undo claim was reworded when the toast Undo landed. Sanitized page copies (R-216) and Wayback submission are true now.
-
 - [ ] P2: R-173: Extract named domain modules from CLI, MCP, and desktop tools
   Why: Three large dispatch files mix unrelated domains, making cross-surface outcome contracts hard to compare and test.
   Evidence: `bookmark_organizer_pro/cli.py`; `bookmark_organizer_pro/mcp_server.py`; `bookmark_organizer_pro/app_mixins/tools.py`; recurring cross-surface fixes in commit history

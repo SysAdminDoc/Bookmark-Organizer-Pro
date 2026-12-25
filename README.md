@@ -454,9 +454,10 @@ states through a live region; its responsive layout remains usable at narrow
 ### Migrating from another service
 
 Pocket shut down on 2025-07-08 and deleted exported data on 2025-11-12.
-Pinboard's domain lapsed on 2026-06-16 with its archiving already broken.
-Omnivore closed in November 2024. If you are carrying an export around from any
-of them, it imports here without an account, and nothing leaves your machine.
+Omnivore closed in November 2024. If you are carrying an export around from
+either of them, it imports here without an account, and nothing leaves your
+machine. Pinboard is still running, and its JSON export comes in the same way
+when you want a local copy.
 Arc stopped on 2026-12-22. Nothing rewrites its sidebar file now, so the copy on
 your disk is the last one. On Windows the Import Center finds it in Arc's
 package folder by itself, and every link keeps its space and folders as the
@@ -566,8 +567,9 @@ Firefox shows before install. Saving a bookmark always sends its URL, title, tag
 and notes to the local API, so `bookmarksInfo` is declared as required. Page
 content leaves the browser only when you tick the snapshot box or save selected
 text on an individual save, so `websiteContent` is declared as optional.
-Everything goes to the API on your own machine at `127.0.0.1`; the extension has
-no other host permissions and reports nothing to the developer.
+Everything goes to the API on your own machine at `127.0.0.1`. The extension's
+only host permissions are `http://127.0.0.1/*` and `http://localhost/*`, both of
+them this computer, and it reports nothing to the developer.
 `python scripts/build_extension.py firefox` refuses to build a manifest that
 omits or misdeclares these categories.
 
@@ -670,7 +672,7 @@ default extraction untouched.
 
 ### Core Features
 - **Multi-format Import**: HTML (Chrome, Firefox, Edge, Safari), Firefox bookmark backup JSON/JSONLZ4, JSON, CSV, OPML, XBEL, TXT
-- **Nested Categories**: Hierarchical category organization with drag-and-drop
+- **Nested Categories**: Hierarchical category organization
 - **Advanced Tagging**: User tags + AI-suggested tags with color coding
 - **Premium Library Workspace**: Guided first-run capture, organization, and rediscovery actions; a dense searchable bookmark table; a contextual Focus inspector with one state-aware next action; and cohesive empty, multi-selection, and on-demand assistant states
 - **Full-text Search**: Advanced syntax with filters, boolean operators, and highlighting
@@ -709,7 +711,7 @@ default extraction untouched.
 - **Multiple Providers**: OpenAI, Anthropic, Google Gemini, Groq, DeepSeek, Ollama (local)
 
 ### UI/UX
-- **10+ Built-in Themes**: GitHub Dark/Light, Dracula, Nord, Monokai, Tokyo Night, and more
+- **12 Built-in Themes**: Studio Dark, GitHub Light, Dracula, Nord, Monokai Pro, One Dark Pro, Tokyo Night, Gruvbox Dark, Solarized Dark, Catppuccin Mocha, Midnight Blue and High Contrast
 - **Custom Themes**: Create, import, and export custom color schemes
 - **High DPI Support**: Crisp rendering on high-resolution displays
 - **Keyboard navigation**: Tab, Enter, Escape and the arrow keys reach every action. There are no shortcut keys to learn or trip over.
@@ -744,7 +746,6 @@ default extraction untouched.
 - **URL Normalization**: RFC 3986 canonicalization for precise deduplication
 - **7,791 Categorization Patterns**: 48 categories with curated domain, keyword, and regex rules
 - **Redirect Detection**: The link checker spots a page that moved for good (every hop a 301 or 308) and offers the new address, for one bookmark or a whole selection you've looked over first. A temporary redirect, such as a sign-in page for signed-out visitors, is never offered, and each hop's status is kept with the link's record
-- **Batch Metadata Refresh**: Multi-threaded re-fetch of all bookmark titles/descriptions
 - **Random Bookmark**: Rediscover forgotten bookmarks
 - **Auto-Clean URLs**: Tracking params come off on add, and the rest of the address is kept as you saved it. Names like `ref`, `source` and `si` are real page parameters on many sites, so they only come off on the sites that use them for tracking (YouTube, Medium, X and a few more). **Clean Tracking Parameters** lists every change by site before it writes anything
 
@@ -804,11 +805,18 @@ Bookmark Organizer Pro never starts pip or another installer at runtime.
 ### Basic Operations
 
 #### Adding Bookmarks
-1. Click the **+ Add** button
-2. Enter the URL (title auto-fetched)
-3. Select a category or let AI suggest one
-4. Add tags (optional)
-5. Click Save
+1. Click **+ Add bookmark** (or File > New Bookmark)
+2. Paste the URL. A bare domain gets `https://` added
+3. Type a title if you want one. Left blank, the address is used as the title,
+   and nothing is fetched from the page
+4. Pick a category. It starts on **Uncategorized / Needs Review**
+5. Optionally choose a custom icon, an image file or an image link up to 1 MB
+6. Click **Add bookmark**
+
+Tracking parameters come off the address as it's saved. A link you already have
+isn't added twice. You get an "already saved" toast instead, and the existing
+row is selected. Tags and notes come afterwards, from the bookmark editor or the
+assistant actions.
 
 To add a batch, paste text holding several links into the URL field, whether it's a list or a chat message. The dialog finds every link, saves the good ones with a single save and lists each one as added, already saved or invalid. Invalid ones stay in the field so you can fix them and add again.
 
@@ -1152,8 +1160,8 @@ page.
 3. Check if domain blocks favicon requests
 
 #### High CPU usage
-- Disable URL validation on large imports
-- Reduce favicon download concurrency in settings
+- If you turned on **Show site icons** (Settings, Appearance), turn it off while
+  a large import runs. Icons download up to 15 at a time
 
 #### Blurry text on Windows
 The app should auto-detect DPI. If text is blurry:
@@ -1329,14 +1337,14 @@ rmdir /s %USERPROFILE%\.bookmark_organizer
 ### Command Line Interface
 
 ```bash
-# Add a bookmark
-python main.py add "https://example.com" --title "Example" --category "General"
+# Add a bookmark (the title is optional, and it lands in Uncategorized / Needs Review)
+python main.py add "https://example.com" Example Site
 
 # Search bookmarks
 python main.py search "python tutorial"
 
-# Export bookmarks
-python main.py export --format html --output bookmarks.html
+# Export bookmarks (the extension picks the format: .html, .json, .csv, .md, .xbel)
+python main.py export bookmarks.html
 
 # Import bookmarks
 python main.py import bookmarks.html
@@ -1363,20 +1371,20 @@ category_mgr = CategoryManager()
 tag_mgr = TagManager()
 bookmark_mgr = BookmarkManager(category_mgr, tag_mgr)
 
-# Add a bookmark
-bookmark = bookmark_mgr.add_bookmark(
+# Add a bookmark. Leave out category and the pattern rules pick one.
+result = bookmark_mgr.add_bookmark_result(
     url="https://example.com",
     title="Example Site",
-    category="General",
-    tags=["example", "test"]
+    tags=["example", "test"],
 )
+bookmark = result.bookmark  # result.already_exists is True for a link you had
 
-# Search bookmarks
-results = bookmark_mgr.search("python")
+# Search bookmarks (same syntax as the search box)
+results = bookmark_mgr.search_bookmarks("python")
 
 # Get statistics
 stats = bookmark_mgr.get_statistics()
-print(f"Total bookmarks: {stats['total']}")
+print(f"Total bookmarks: {stats['total_bookmarks']}")
 ```
 
 ## Contributing
@@ -1500,18 +1508,62 @@ signtool sign /f certificate.pfx /p password /t http://timestamp.url dist\Bookma
 codesign --deep --force --verify --verbose --sign "Developer ID" dist/BookmarkOrganizerPro.app
 ```
 
-## File Manifest
+## Project Layout
+
+`main.py` is a short launcher. It answers `--version` and `--release-contract`
+before any app code loads, runs the dependency preflight, then hands over to
+`bookmark_organizer_pro/launcher.py`. That starts the CLI when there are
+arguments and the desktop app when there aren't. `main.py` also re-exports the
+package's names so older scripts that import from it keep working.
+
+The desktop window is `FinalBookmarkOrganizerApp` in
+`bookmark_organizer_pro/app.py`. It's a coordinator built from 17 action mixins
+in `app_mixins/` (shell, list view, add and edit, categories, filters,
+selection, saved searches, smart collections, highlights, import and export,
+tools, themes, zoom, lifecycle, the assistant, dashboard and command palette),
+and the assistant mixin is itself four smaller ones. It owns the shared
+managers, the background task runner and the undo stack. The library shows in
+one list view, a tksheet table in `ui/treeview.py`.
+
+Storage sits behind `BookmarkManager` in `managers/bookmarks.py`. It saves
+through `core/storage_manager.py` (JSON with atomic writes, rolling backups,
+safepoints and corruption recovery) or `core/sqlite_storage.py` once you switch
+with **Tools > Migrate to SQLite**. Categories and their pattern rules live in `core/`,
+tags in `managers/tags.py` and the data classes in `models/`. The features the
+desktop, CLI, MCP server and browser extension share live in `services/`,
+along with the REST API the extension talks to (`services/api.py`). The six
+assistant providers are defined in `ai.py`.
+
+The counts on the contract line at the top come from
+`packaging/product_claims.json`, and `scripts/package_contract_audit.py` checks
+them against the code.
+
+Five files are over 2,000 lines, and each has a seam it would split along:
+
+- `cli.py` builds the parser and holds one `_cmd_*` handler per subcommand on
+  `BookmarkCLI`. The import and migration, maintenance, and reader and export
+  handlers are the groups that would move out.
+- `mcp_server.py` holds the MCP transport next to every tool's schema and
+  handler (`TOOLS` and the `t_*` functions). The tools would move out by domain
+  and the transport would stay.
+- `managers/bookmarks.py` is the library itself: storage choice, lookup
+  indexes, search, batch saves and statistics.
+- `services/reader_annotations.py` is the highlight store, with its anchoring
+  selectors, migrations and import and export.
+- `app_mixins/tools.py` is the Tools menu. Its data, maintenance and research
+  actions are the natural split.
 
 | File | Description |
 |------|-------------|
-| `main.py` | UI entry point (Tk app). Imports backend from `bookmark_organizer_pro/` |
-| `bookmark_organizer_pro/` | Modular backend package (models, core, utils, importers, AI, search, link checker, URL utils) |
+| `main.py` | Launcher and compatibility imports (see above) |
+| `bookmark_organizer_pro/` | The application package: desktop app, CLI, MCP server, services, storage and models |
+| `browser-extension/` | MV3 extension with a popup, side panel and options page |
+| `tests/` | pytest suite |
 | `assets/` | Source-controlled app icons and README screenshot |
 | `packaging/bookmark_organizer.spec` | PyInstaller build specification |
+| `packaging/product_claims.json` | The product counts the contract line states |
 | `packaging/version_info.txt` | Windows version metadata |
 | `scripts/build_windows.bat` | Windows build script |
 | `scripts/build_unix.sh` | macOS/Linux build script |
 | `scripts/clean_workspace.py` | Removes generated caches/build output |
-| `docs/REPOSITORY_STRUCTURE.md` | Repository layout guide |
-| `docs/ARCHITECTURE.md` | Architecture boundaries and refactor map |
 | `README.md` | This documentation |

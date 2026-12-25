@@ -72,7 +72,7 @@ class FinalBookmarkOrganizerApp(
         Layout:
             - Header: Logo, search bar, toolbar buttons
             - Left Sidebar: Categories, quick filters
-            - Main Content: Bookmark list/grid
+            - Main Content: Bookmark list (the only view mode)
             - Right Sidebar: Details of the selected bookmark, or the assistant
             - Status Bar: Status, counts, progress
         

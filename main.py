@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 """
-Bookmark Organizer Pro - Ultimate Edition
-==========================================
-A powerful, modern bookmark manager with:
-- Modular architecture: backend in `bookmark_organizer_pro` package
-- Multi-theme system with 10+ built-in themes
-- Nested category hierarchy
-- Full tagging system
-- Grid/Card and List views
-- Advanced search syntax
-- Analytics dashboard
-- Enhanced favicon caching
-- Professional UI with DPI awareness
+Bookmark Organizer Pro launcher.
+
+Answers --version and --release-contract before any application code loads,
+runs the dependency preflight, then hands over to
+bookmark_organizer_pro.launcher.main(): the CLI when there are arguments, the
+desktop app when there aren't. The desktop window is the mixin-composed
+FinalBookmarkOrganizerApp coordinator in bookmark_organizer_pro/app.py, with a
+single list view of the library. The star imports below keep the names older
+scripts imported from main.py working.
 """
 
 import multiprocessing
