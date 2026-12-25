@@ -48,7 +48,7 @@ from bookmark_organizer_pro.ui.management_dialogs import (
 from bookmark_organizer_pro.ui.read_later_queue import ReadLaterQueueDialog
 from bookmark_organizer_pro.ui.reader_view import ReaderViewDialog
 from bookmark_organizer_pro.ui.trash import TrashDialog
-from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable
+from bookmark_organizer_pro.ui.tk_interactions import accessible, make_keyboard_activatable
 from bookmark_organizer_pro.ui.treeview import (
                 accessible_list_mode_enabled,
                 save_accessible_list_mode,
@@ -274,9 +274,9 @@ class ToolsActionsMixin:
 
         body = tk.Frame(dialog, bg=theme.bg_primary, padx=20, pady=18)
         body.pack(fill=tk.BOTH, expand=True)
-        ttk.Checkbutton(
+        accessible(ttk.Checkbutton(
             body, text=_("Enable scheduled snapshots"), variable=enabled_var,
-        ).pack(anchor="w", pady=(0, 14))
+        )).pack(anchor="w", pady=(0, 14))
 
         interval_row = tk.Frame(body, bg=theme.bg_primary)
         interval_row.pack(fill=tk.X, anchor="w")
@@ -284,10 +284,10 @@ class ToolsActionsMixin:
             interval_row, text=_("Capture interval (hours)"),
             bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.body(),
         ).pack(side=tk.LEFT)
-        ttk.Spinbox(
+        accessible(ttk.Spinbox(
             interval_row, from_=1, to=24 * 30, textvariable=interval_var,
             width=8, wrap=False,
-        ).pack(side=tk.LEFT, padx=(12, 0))
+        ), _("Capture interval (hours)")).pack(side=tk.LEFT, padx=(12, 0))
 
         scheduled_count = len(scheduler.list_scheduled()) if scheduler else 0
         tk.Label(
@@ -569,13 +569,13 @@ class ToolsActionsMixin:
             body_frame = tk.Frame(win, bg=theme.bg_primary)
             body_frame.pack(fill=tk.BOTH, expand=True, padx=18, pady=(0, 12))
             scroll = tk.Scrollbar(body_frame)
-            body = tk.Text(
+            body = accessible(tk.Text(
                 body_frame, bg=theme.bg_secondary, fg=theme.text_primary,
                 insertbackground=theme.text_primary, font=FONTS.mono(),
                 relief=tk.FLAT, wrap=tk.WORD, yscrollcommand=scroll.set,
                 padx=12, pady=10, borderwidth=0, highlightthickness=1,
                 highlightbackground=theme.border_muted,
-            )
+            ), title)
             scroll.configure(command=body.yview)
             scroll.pack(side=tk.RIGHT, fill=tk.Y)
             body.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -740,7 +740,7 @@ class ToolsActionsMixin:
             font=FONTS.small(), padx=8, pady=2, cursor="hand2"
         )
         cancel_btn.pack(side=tk.LEFT, padx=10)
-        make_keyboard_activatable(cancel_btn, lambda: setattr(self, '_cat_cancelled', True))
+        make_keyboard_activatable(cancel_btn, lambda: setattr(self, '_cat_cancelled', True), accessible_name=_("Cancel"))
         Tooltip(cancel_btn, "Cancel Categorization")
         
         # Categorize in batches using after() for UI responsiveness
@@ -932,7 +932,7 @@ class ToolsActionsMixin:
             self._link_check_cancelled = True
             cancel_btn.configure(text=_("Cancelling…"), bg=theme.text_muted)
 
-        make_keyboard_activatable(cancel_btn, cancel_check)
+        make_keyboard_activatable(cancel_btn, cancel_check, accessible_name=_("Cancel"))
         Tooltip(cancel_btn, "Cancel Link Check")
         
         self._set_status("Checking links…")

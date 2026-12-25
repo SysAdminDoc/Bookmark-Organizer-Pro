@@ -7,7 +7,11 @@ from tkinter import messagebox
 
 from bookmark_organizer_pro.i18n import _, collation_key, format_message, format_plural
 from bookmark_organizer_pro.ui.foundation import FONTS, format_compact_count, truncate_middle
-from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable, route_pointer_to_control
+from bookmark_organizer_pro.ui.tk_interactions import (
+    accessible,
+    make_keyboard_activatable,
+    route_pointer_to_control,
+)
 from bookmark_organizer_pro.ui.widgets import ModernButton, Tooltip, apply_window_chrome, get_theme
 
 
@@ -178,13 +182,13 @@ class CategoryActionsMixin:
             font=FONTS.small(), wraplength=320, justify=tk.LEFT
         ).pack(anchor="w", padx=24, pady=(0, 10))
         
-        entry = tk.Entry(
+        entry = accessible(tk.Entry(
             dialog, bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary,
             font=FONTS.body(), relief=tk.FLAT, width=34,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.accent_primary
-        )
+        ), _("Collection name"))
         entry.pack(anchor="w", padx=24, ipady=6)
         entry.focus_set()
         
@@ -228,10 +232,10 @@ class CategoryActionsMixin:
             fg=theme.text_primary, font=FONTS.body()
         ).pack(pady=(20, 5))
         
-        entry = tk.Entry(
+        entry = accessible(tk.Entry(
             dialog, bg=theme.bg_secondary, fg=theme.text_primary,
             font=FONTS.body(), relief=tk.FLAT, width=30
-        )
+        ), _("New Name:"))
         entry.pack(pady=5, ipady=5)
         entry.insert(0, old_name)
         entry.select_range(0, tk.END)

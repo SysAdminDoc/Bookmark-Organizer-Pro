@@ -159,3 +159,25 @@ drop the benchmark criterion because a deferred write cannot be measured by a
 timer around the mutation.
 
 **Source:** RESEARCH.md 2026-09-04; `benchmarks/bench_core.py` `incremental_add`.
+
+## R-269: Check control names with Narrator on Tk 9.1
+
+**Blocker:** No Python for Windows carries Tk 9.1. The 3.14 and 3.15 installers
+bundle Tk 9.0.5, and Python 3.16 is the first planned release with the newer one
+(checked 2026-12-25).
+
+Every control already stores its name and role, and `accessible()` in
+`bookmark_organizer_pro/ui/tk_interactions.py` sends them through `tk accessible`
+when `tk.TkVersion` is 9.1 or newer. That path has only run against a stand-in.
+
+**To unblock:** install a Python with Tk 9.1, run
+`python scripts/accessibility_contract_smoke.py`, then walk the main window,
+Quick Add, Assistant Settings and the bookmark graph with Narrator on. Each
+control should read its own name and role, and moving between graph nodes should
+read the new node.
+
+**Recommendation:** wait for the first Python 3.16 beta rather than building Tk by
+hand. Nothing changes for users until then, and the README makes no screen reader
+claim that depends on it.
+
+**Source:** Tcl TIP 733; Tk 9.1.0 release, 2026-09-29.

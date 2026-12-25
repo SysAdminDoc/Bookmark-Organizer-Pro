@@ -12,7 +12,7 @@ from bookmark_organizer_pro.managers import TagManager
 from bookmark_organizer_pro.models import Bookmark
 
 from .foundation import FONTS, DesignTokens, readable_text_on
-from .tk_interactions import bind_scoped_mousewheel, make_keyboard_activatable
+from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
 from .widget_controls import ModernButton, TagEditor, ThemedWidget
 from .widget_runtime import _open_external_url, apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
@@ -128,13 +128,13 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
         # URL
         self._create_field(content, _("URL"), 1)
         self.url_var = tk.StringVar(value=bookmark.url if bookmark else "")
-        self.url_entry = tk.Entry(
+        self.url_entry = accessible(tk.Entry(
             content, textvariable=self.url_var,
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.border_active, font=FONTS.body()
-        )
+        ), _("URL"))
         self.url_entry.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(0, 4), ipady=8, ipadx=10)
         self.url_feedback = tk.Label(
             content, text=_("Paste a full URL, or type a domain and the app will add https://."),
@@ -146,13 +146,13 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
         # Title
         self._create_field(content, _("Title"), 4)
         self.title_var = tk.StringVar(value=bookmark.title if bookmark else "")
-        self.title_entry = tk.Entry(
+        self.title_entry = accessible(tk.Entry(
             content, textvariable=self.title_var,
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.border_active, font=FONTS.body()
-        )
+        ), _("Title"))
         self.title_entry.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(0, 18), ipady=8, ipadx=10)
 
         tk.Label(
@@ -163,11 +163,11 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
         # Category
         self._create_field(content, _("Category"), 7)
         self.category_var = tk.StringVar(value=bookmark.category if bookmark else "Uncategorized / Needs Review")
-        self.category_combo = ttk.Combobox(
+        self.category_combo = accessible(ttk.Combobox(
             content, textvariable=self.category_var,
             values=self.categories,
             font=FONTS.body()
-        )
+        ), _("Category"))
         self.category_combo.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(0, 15))
         
         # Tags
@@ -186,13 +186,13 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
         ).grid(row=11, column=0, columnspan=2, sticky="w", pady=(2, 10))
         
         # Notes
-        self.notes_text = tk.Text(
+        self.notes_text = accessible(tk.Text(
             content, bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.border_active, font=FONTS.body(), height=4,
             wrap=tk.WORD
-        )
+        ), _("Notes"))
         self.notes_text.grid(row=12, column=0, columnspan=2, sticky="ew", pady=(0, 18))
         if bookmark and bookmark.notes:
             self.notes_text.insert("1.0", bookmark.notes)
@@ -241,7 +241,7 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
                                   fg=readable_text_on(theme.accent_primary),
                                   font=FONTS.tiny(), padx=5, pady=1, cursor="hand2")
                 add_btn.pack(side=tk.RIGHT, padx=5)
-                make_keyboard_activatable(add_btn, add_ai_tags)
+                make_keyboard_activatable(add_btn, add_ai_tags, accessible_name=_("Add suggested tags"))
             
             if bookmark.description:
                 desc_row = tk.Frame(ai_inner, bg=theme.bg_primary)
@@ -262,21 +262,21 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
         checks_frame.grid(row=checks_row, column=0, columnspan=2, sticky="w", pady=(0, 15))
         
         self.pinned_var = tk.BooleanVar(value=bookmark.is_pinned if bookmark else False)
-        self.pinned_check = ttk.Checkbutton(
+        self.pinned_check = accessible(ttk.Checkbutton(
             checks_frame, text=_("Pinned"), variable=self.pinned_var
-        )
+        ))
         self.pinned_check.pack(side=tk.LEFT, padx=(0, 20))
         
         self.archived_var = tk.BooleanVar(value=bookmark.is_archived if bookmark else False)
-        self.archived_check = ttk.Checkbutton(
+        self.archived_check = accessible(ttk.Checkbutton(
             checks_frame, text=_("Archived"), variable=self.archived_var
-        )
+        ))
         self.archived_check.pack(side=tk.LEFT, padx=(0, 20))
 
         self.read_later_var = tk.BooleanVar(value=bookmark.read_later if bookmark else False)
-        self.read_later_check = ttk.Checkbutton(
+        self.read_later_check = accessible(ttk.Checkbutton(
             checks_frame, text=_("Read Later"), variable=self.read_later_var
-        )
+        ))
         self.read_later_check.pack(side=tk.LEFT)
         
         content.columnconfigure(0, weight=1)

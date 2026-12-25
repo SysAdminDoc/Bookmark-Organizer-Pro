@@ -35,7 +35,7 @@ from bookmark_organizer_pro.services.local_state import (
 from bookmark_organizer_pro.services.settings_store import active_library_file
 
 from .foundation import FONTS, readable_text_on
-from .tk_interactions import bind_scoped_mousewheel
+from .tk_interactions import accessible, bind_scoped_mousewheel
 from .widgets import ModernButton, get_theme
 from .window_geometry import apply_screen_aware_geometry
 
@@ -176,7 +176,7 @@ class AboutDialog(tk.Toplevel):
         self.bind("<Configure>", lambda _event: self.after_idle(self._fit_footer_actions), add="+")
 
         # Tab notebook
-        notebook = ttk.Notebook(self)
+        notebook = accessible(ttk.Notebook(self), _("About sections"))
         notebook.pack(fill=tk.BOTH, expand=True, padx=15, pady=10)
 
         # Create tabs
@@ -227,11 +227,11 @@ class AboutDialog(tk.Toplevel):
         frame = tk.Frame(notebook, bg=theme.bg_primary)
         notebook.add(frame, text="  " + _("About") + "  ")
         
-        text = tk.Text(
+        text = accessible(tk.Text(
             frame, bg=theme.bg_primary, fg=theme.text_primary,
             font=FONTS.body(), relief=tk.FLAT, padx=15, pady=15,
             wrap=tk.WORD, cursor="arrow", highlightthickness=0
-        )
+        ), _("About"))
         text.pack(fill=tk.BOTH, expand=True)
         
         content = f"""
@@ -306,12 +306,12 @@ License: {LICENSE}
         frame = tk.Frame(notebook, bg=theme.bg_primary)
         notebook.add(frame, text="  " + _("System") + "  ")
         
-        text = tk.Text(
+        text = accessible(tk.Text(
             frame, bg=theme.bg_primary, fg=theme.text_primary,
             font=FONTS.mono(),
             relief=tk.FLAT, padx=15, pady=15, wrap=tk.WORD,
             cursor="arrow", highlightthickness=0
-        )
+        ), _("System"))
         text.pack(fill=tk.BOTH, expand=True)
         
         info = f"""
@@ -348,11 +348,11 @@ Logs:           {LOG_FILE.name}
         frame = tk.Frame(notebook, bg=theme.bg_primary)
         notebook.add(frame, text="  " + _("Credits") + "  ")
         
-        text = tk.Text(
+        text = accessible(tk.Text(
             frame, bg=theme.bg_primary, fg=theme.text_primary,
             font=FONTS.body(), relief=tk.FLAT, padx=15, pady=15,
             wrap=tk.WORD, cursor="arrow", highlightthickness=0
-        )
+        ), _("Credits"))
         text.pack(fill=tk.BOTH, expand=True)
         
         credits = f"""
@@ -440,7 +440,7 @@ to deal in the Software without restriction.
         ).pack(fill=tk.X, pady=(5, 0))
 
         retain_hosts = tk.BooleanVar(value=False)
-        host_option = tk.Checkbutton(
+        host_option = accessible(tk.Checkbutton(
             preview_window,
             text=_("Include website hostnames (paths, queries, and fragments stay excluded)"),
             variable=retain_hosts,
@@ -451,12 +451,12 @@ to deal in the Software without restriction.
             selectcolor=theme.bg_secondary,
             font=FONTS.small(),
             anchor="w",
-        )
+        ))
         host_option.pack(fill=tk.X, padx=18, pady=(12, 6))
 
         text_frame = tk.Frame(preview_window, bg=theme.bg_primary)
         text_frame.pack(fill=tk.BOTH, expand=True, padx=18, pady=(0, 10))
-        preview_text = tk.Text(
+        preview_text = accessible(tk.Text(
             text_frame,
             wrap=tk.NONE,
             bg=theme.bg_dark,
@@ -468,7 +468,7 @@ to deal in the Software without restriction.
             relief=tk.FLAT,
             padx=10,
             pady=10,
-        )
+        ), _("Report preview"))
         y_scroll = ttk.Scrollbar(
             text_frame,
             orient=tk.VERTICAL,

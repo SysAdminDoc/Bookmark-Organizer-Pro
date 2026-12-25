@@ -99,13 +99,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P3
 
-- [ ] P3: R-201: Give widgets accessible names and roles ahead of Tk 9.1
-  Why: Tk widgets are largely invisible to Windows screen readers today, and the accepted Tcl proposal that changes this needs per-widget role and name metadata. Designing that metadata now turns the eventual upgrade into wiring rather than an audit of every surface.
-  Evidence: Tcl TIP 733 "Add accessibility/screen reader support to Tk" is state Final, vote 7/0/0, targeted at Tcl-Version 9.1, adding a `tk accessible` command with an MSAA backend on Windows (https://core.tcl-lang.org/tips/doc/trunk/tip/733.md); Tk 9.0.4 only reached CPython Windows builds in 3.14.7 on 2026-08-05 so 9.1 is further out; `bookmark_organizer_pro/ui/tk_interactions.py:75` `_bop_accessible_name` is read only by the smoke test and is invisible to Narrator; the worst surface is `bookmark_organizer_pro/ui/graph_view.py:181`, a `tk.Canvas` with hand-rolled directional navigation and no accessible name
-  Touches: `bookmark_organizer_pro/ui/components.py`, `bookmark_organizer_pro/ui/widget_controls.py`, `bookmark_organizer_pro/ui/treeview.py`, `bookmark_organizer_pro/ui/graph_view.py`, the modal helper from R-184, `tests/test_accessibility_contracts.py`
-  Acceptance: Every interactive control built through the shared widget factories carries a declared role and an accessible name drawn from its visible label or an explicit override, stored on the widget rather than computed at render time; the graph canvas exposes a name and a role for the canvas and for the selected node; a contract test enumerates interactive widgets across the main window and every dialog and fails naming any without both; the metadata is inert on Tk 8.6 and 9.0 and costs no measurable render time; no behavior changes until a Tk 9.1 interpreter is available, at which point wiring `tk accessible` is a separate item.
-  Complexity: M
-
 - [ ] P2: R-204: Stop copying the whole library in memory on every save
   Why: One added bookmark costs about 2 seconds of CPU at 25,000 bookmarks on either backend, and close to half of it is `BookmarkManager` deep-copying every bookmark to keep a rollback copy. It hides the gain from SQLite writing only changed rows, so moving to SQLite doesn't make saves faster.
   Evidence: Measured 2026-12-25 with one `add_bookmark` at 25,000 records: JSON 4.1 s wall and 2.1 s CPU, SQLite 4.8 s and 1.7 s. A profile of the SQLite save put 6.8 of 14.6 profiled seconds in the `copy.deepcopy(mapping)` in `_record_committed_state` (`bookmark_organizer_pro/managers/bookmarks.py`), and most of the rest in `Bookmark.from_dict` and `to_dict` over every record in `SQLiteStorageManager.save`.

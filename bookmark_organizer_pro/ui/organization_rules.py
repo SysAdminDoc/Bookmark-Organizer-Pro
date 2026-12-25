@@ -21,6 +21,7 @@ from .foundation import FONTS
 from .widget_controls import ModernButton, Tooltip
 from .window_geometry import apply_screen_aware_geometry
 from .widgets import apply_window_chrome, get_theme
+from .tk_interactions import accessible
 
 
 def _compact(value, limit: int = 70) -> str:
@@ -86,10 +87,10 @@ class OrganizationRuleEditorDialog(tk.Toplevel):
             row=0, column=0, sticky="w", padx=(0, 8), pady=4,
         )
         self.name_var = tk.StringVar()
-        self.name_entry = ttk.Entry(details, textvariable=self.name_var)
+        self.name_entry = accessible(ttk.Entry(details, textvariable=self.name_var), _("Name"))
         self.name_entry.grid(row=0, column=1, sticky="ew", pady=4)
         self.enabled_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(details, text=_("Enabled"), variable=self.enabled_var).grid(
+        accessible(ttk.Checkbutton(details, text=_("Enabled"), variable=self.enabled_var)).grid(
             row=0, column=2, sticky="e", padx=(12, 0), pady=4,
         )
 
@@ -163,11 +164,11 @@ class OrganizationRuleEditorDialog(tk.Toplevel):
         field_var = tk.StringVar(value=(condition or {}).get("field", "domain"))
         operator_var = tk.StringVar(value=(condition or {}).get("operator", "contains"))
         value_var = tk.StringVar(value=(condition or {}).get("value", ""))
-        field_combo = ttk.Combobox(row, textvariable=field_var, state="readonly", width=16, values=sorted(ALLOWED_FIELDS))
+        field_combo = accessible(ttk.Combobox(row, textvariable=field_var, state="readonly", width=16, values=sorted(ALLOWED_FIELDS)), _("Condition field"))
         field_combo.pack(side=tk.LEFT, padx=(0, 6))
-        operator_combo = ttk.Combobox(row, textvariable=operator_var, state="readonly", width=14, values=sorted(ALLOWED_OPERATORS))
+        operator_combo = accessible(ttk.Combobox(row, textvariable=operator_var, state="readonly", width=14, values=sorted(ALLOWED_OPERATORS)), _("Condition operator"))
         operator_combo.pack(side=tk.LEFT, padx=(0, 6))
-        value_entry = ttk.Entry(row, textvariable=value_var)
+        value_entry = accessible(ttk.Entry(row, textvariable=value_var), _("Condition value"))
         value_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6))
         remove = ModernButton(row, text=_("Remove"), command=lambda: self._remove_row(self._condition_rows, row), padx=7, pady=4)
         remove.pack(side=tk.LEFT)
@@ -182,9 +183,9 @@ class OrganizationRuleEditorDialog(tk.Toplevel):
         action_var = tk.StringVar(value=(action or {}).get("action", "add_tag"))
         value = (action or {}).get("value", "")
         value_var = tk.StringVar(value=str(value).lower() if isinstance(value, bool) else str(value))
-        action_combo = ttk.Combobox(row, textvariable=action_var, state="readonly", width=20, values=sorted(ALLOWED_ACTIONS))
+        action_combo = accessible(ttk.Combobox(row, textvariable=action_var, state="readonly", width=20, values=sorted(ALLOWED_ACTIONS)), _("Action"))
         action_combo.pack(side=tk.LEFT, padx=(0, 6))
-        value_entry = ttk.Entry(row, textvariable=value_var)
+        value_entry = accessible(ttk.Entry(row, textvariable=value_var), _("Action value"))
         value_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6))
         remove = ModernButton(row, text=_("Remove"), command=lambda: self._remove_row(self._action_rows, row), padx=7, pady=4)
         remove.pack(side=tk.LEFT)
@@ -309,18 +310,18 @@ class OrganizationRulesDialog(tk.Toplevel):
         # Replace or merge is a choice about the import, not a confirmation of
         # it, so it lives here as a control instead of a modal at click time.
         self.replace_on_import_var = tk.BooleanVar(value=False)
-        replace_toggle = ttk.Checkbutton(
+        replace_toggle = accessible(ttk.Checkbutton(
             rule_toolbar,
             text=_("Replace all rules on import"),
             variable=self.replace_on_import_var,
-        )
+        ))
         replace_toggle.pack(side=tk.LEFT, padx=(10, 0))
         Tooltip(
             replace_toggle,
             _("Off, an import merges. On, it discards every current rule first, "
               "and Restore brings them back until this window closes."),
         )
-        self.rules_tree = ttk.Treeview(rule_frame, columns=("enabled", "name", "conditions", "actions"), show="headings", selectmode="browse", height=7)
+        self.rules_tree = accessible(ttk.Treeview(rule_frame, columns=("enabled", "name", "conditions", "actions"), show="headings", selectmode="browse", height=7), _("Organization rules"))
         for column, label, width in (
             ("enabled", _("Enabled"), 100), ("name", _("Name"), 190),
             ("conditions", _("Conditions"), 430), ("actions", _("Actions"), 330),
@@ -339,7 +340,7 @@ class OrganizationRulesDialog(tk.Toplevel):
         preview_frame.grid_rowconfigure(1, weight=1)
         preview_frame.grid_columnconfigure(0, weight=1)
         tk.Label(preview_frame, text=_("Latest preview"), bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.small(bold=True), anchor="w").grid(row=0, column=0, sticky="w", pady=(0, 6))
-        self.preview_tree = ttk.Treeview(preview_frame, columns=("bookmark", "rules", "changes", "conflicts"), show="headings", selectmode="browse", height=6)
+        self.preview_tree = accessible(ttk.Treeview(preview_frame, columns=("bookmark", "rules", "changes", "conflicts"), show="headings", selectmode="browse", height=6), _("Latest preview"))
         for column, label, width in (
             ("bookmark", _("Bookmark"), 230), ("rules", _("Matched rules"), 260),
             ("changes", _("Changes"), 390), ("conflicts", _("Conflicts"), 180),

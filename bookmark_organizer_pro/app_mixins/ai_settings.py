@@ -18,6 +18,7 @@ from bookmark_organizer_pro.services.ollama_manager import (
 from bookmark_organizer_pro.ui.components import ScrollableFrame
 from bookmark_organizer_pro.ui.foundation import FONTS
 from bookmark_organizer_pro.ui.widgets import ModernButton, apply_window_chrome, get_theme
+from bookmark_organizer_pro.ui.tk_interactions import accessible
 
 
 def _provider_name(provider: str) -> str:
@@ -119,12 +120,12 @@ class AiSettingsMixin:
             row = tk.Frame(provider_frame, bg=theme.bg_primary)
             row.pack(fill=tk.X, pady=1)
 
-            rb = tk.Radiobutton(
+            rb = accessible(tk.Radiobutton(
                 row, text=info.display_name, variable=provider_var, value=pname,
                 bg=theme.bg_primary, fg=theme.text_primary,
                 activebackground=theme.bg_primary, activeforeground=theme.text_primary,
                 selectcolor=theme.bg_secondary, font=FONTS.body(),
-            )
+            ))
             rb.pack(side=tk.LEFT)
 
             badge = ""
@@ -149,7 +150,7 @@ class AiSettingsMixin:
             provider_var.get(), _provider_name(provider_var.get()), self.ai_config.get_model())
         model_choice.server_url = self.ai_config.get_ollama_url()
         model_label_var = tk.StringVar()
-        model_combo = ttk.Combobox(body, textvariable=model_label_var, state="readonly", width=70)
+        model_combo = accessible(ttk.Combobox(body, textvariable=model_label_var, state="readonly", width=70), _("Model"))
         model_combo.pack(anchor="w", pady=(0, 6), ipady=3)
 
         typed_row = tk.Frame(body, bg=theme.bg_primary)
@@ -159,13 +160,13 @@ class AiSettingsMixin:
             fg=theme.text_secondary, font=FONTS.small(),
         ).pack(side=tk.LEFT, padx=(0, 8))
         typed_model_var = tk.StringVar()
-        tk.Entry(
+        accessible(tk.Entry(
             typed_row, textvariable=typed_model_var,
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, font=FONTS.small(),
             relief=tk.FLAT, width=34, highlightthickness=1,
             highlightbackground=theme.border_muted, highlightcolor=theme.accent_primary,
-        ).pack(side=tk.LEFT, ipady=3)
+        ), _("Or type a model name (unverified)")).pack(side=tk.LEFT, ipady=3)
 
         model_note = tk.Label(
             body, text="", bg=theme.bg_primary, fg=theme.text_muted,
@@ -191,13 +192,13 @@ class AiSettingsMixin:
         ).pack(anchor="w", pady=(0, 4))
 
         api_key_var = tk.StringVar(value=self.ai_config.get_api_key())
-        api_entry = tk.Entry(
+        api_entry = accessible(tk.Entry(
             api_key_frame, textvariable=api_key_var, show="•",
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, font=FONTS.body(),
             relief=tk.FLAT, width=52, highlightthickness=1,
             highlightbackground=theme.border_muted, highlightcolor=theme.accent_primary,
-        )
+        ), _("API key"))
         api_entry.pack(anchor="w", ipady=5, pady=(0, 4))
 
         key_row = tk.Frame(api_key_frame, bg=theme.bg_primary)
@@ -266,13 +267,13 @@ class AiSettingsMixin:
         ).pack(side=tk.LEFT, padx=(0, 6))
 
         ollama_url_var = tk.StringVar(value=self.ai_config.get_ollama_url())
-        ollama_url_entry = tk.Entry(
+        ollama_url_entry = accessible(tk.Entry(
             url_row, textvariable=ollama_url_var,
             bg=theme.bg_primary, fg=theme.text_primary,
             insertbackground=theme.text_primary, font=FONTS.small(),
             relief=tk.FLAT, width=30, highlightthickness=1,
             highlightbackground=theme.border_muted, highlightcolor=theme.accent_primary,
-        )
+        ), _("Server"))
         ollama_url_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=3)
 
         def _on_server_change(*_args):
@@ -314,7 +315,7 @@ class AiSettingsMixin:
         model_names_for_pull = [f"{m[0]}  ({m[1]}): {m[2]}" for m in popular]
 
         pull_var = tk.StringVar(value=model_names_for_pull[0] if model_names_for_pull else "")
-        pull_combo = ttk.Combobox(download_frame, textvariable=pull_var, values=model_names_for_pull, state="readonly", width=40)
+        pull_combo = accessible(ttk.Combobox(download_frame, textvariable=pull_var, values=model_names_for_pull, state="readonly", width=40), _("Download model"))
         pull_combo.pack(side=tk.LEFT, padx=(0, 6), ipady=2)
 
         # Progress label for downloads
@@ -483,14 +484,14 @@ class AiSettingsMixin:
         failover_frame.pack(fill=tk.X, pady=(0, 8))
 
         failover_enabled_var = tk.BooleanVar(value=self.ai_config.get_failover_enabled())
-        tk.Checkbutton(
+        accessible(tk.Checkbutton(
             failover_frame,
             text=_("Retry uncertain results with a second provider"),
             variable=failover_enabled_var,
             bg=theme.bg_primary, fg=theme.text_primary,
             activebackground=theme.bg_primary, activeforeground=theme.text_primary,
             selectcolor=theme.bg_secondary, font=FONTS.body(),
-        ).pack(anchor="w")
+        )).pack(anchor="w")
 
         failover_detail = tk.Frame(failover_frame, bg=theme.bg_primary, padx=20)
         failover_detail.pack(fill=tk.X, pady=(4, 0))
@@ -502,8 +503,8 @@ class AiSettingsMixin:
 
         fo_providers = [n for n in AI_PROVIDERS if n != "ollama"]
         fo_provider_var = tk.StringVar(value=self.ai_config.get_failover_provider())
-        fo_combo = ttk.Combobox(failover_detail, textvariable=fo_provider_var,
-                                values=fo_providers, state="readonly", width=16)
+        fo_combo = accessible(ttk.Combobox(failover_detail, textvariable=fo_provider_var,
+                                values=fo_providers, state="readonly", width=16), _("Failover provider:"))
         fo_combo.grid(row=0, column=1, padx=8, pady=2)
 
         tk.Label(
@@ -515,7 +516,7 @@ class AiSettingsMixin:
             fo_provider_var.get(), _provider_name(fo_provider_var.get()),
             self.ai_config.get_failover_model())
         fo_model_var = tk.StringVar(value=fo_choice.model)
-        fo_model_combo = ttk.Combobox(failover_detail, textvariable=fo_model_var, width=56)
+        fo_model_combo = accessible(ttk.Combobox(failover_detail, textvariable=fo_model_var, width=56), _("Failover model"))
         fo_model_combo.grid(row=1, column=1, columnspan=3, sticky="w", padx=8, pady=2)
         fo_note = tk.Label(
             failover_detail, text="", bg=theme.bg_primary, fg=theme.text_muted,
@@ -555,8 +556,8 @@ class AiSettingsMixin:
         ).grid(row=3, column=0, sticky="w", pady=2)
 
         fo_thresh_var = tk.DoubleVar(value=self.ai_config.get_failover_confidence_threshold())
-        ttk.Spinbox(failover_detail, from_=0.1, to=1.0, increment=0.1,
-                     textvariable=fo_thresh_var, width=6, format="%.1f").grid(row=3, column=1, sticky="w", padx=8, pady=2)
+        accessible(ttk.Spinbox(failover_detail, from_=0.1, to=1.0, increment=0.1,
+                     textvariable=fo_thresh_var, width=6, format="%.1f"), _("Threshold:")).grid(row=3, column=1, sticky="w", padx=8, pady=2)
 
         tk.Label(
             failover_detail, text=_("Results below this confidence retry with the failover provider"),
@@ -586,7 +587,7 @@ class AiSettingsMixin:
         ).grid(row=0, column=0, sticky="w", pady=4)
 
         batch_var = tk.IntVar(value=self.ai_config.get_batch_size())
-        ttk.Spinbox(settings_frame, from_=5, to=50, textvariable=batch_var, width=8).grid(row=0, column=1, padx=10, pady=4)
+        accessible(ttk.Spinbox(settings_frame, from_=5, to=50, textvariable=batch_var, width=8), _("Batch size")).grid(row=0, column=1, padx=10, pady=4)
 
         tk.Label(
             settings_frame, text=_("Rate limit (req/min)"), bg=theme.bg_primary,
@@ -594,7 +595,7 @@ class AiSettingsMixin:
         ).grid(row=1, column=0, sticky="w", pady=4)
 
         rate_var = tk.IntVar(value=self.ai_config.get_rate_limit())
-        ttk.Spinbox(settings_frame, from_=1, to=120, textvariable=rate_var, width=8).grid(row=1, column=1, padx=10, pady=4)
+        accessible(ttk.Spinbox(settings_frame, from_=1, to=120, textvariable=rate_var, width=8), _("Rate limit (req/min)")).grid(row=1, column=1, padx=10, pady=4)
 
         tk.Label(
             settings_frame, text=_("Tag vocabulary"), bg=theme.bg_primary,
@@ -607,10 +608,10 @@ class AiSettingsMixin:
             "free": _("Let the model invent tags"),
         }
         vocabulary_var = tk.StringVar(value=vocabulary_labels[self.ai_config.get_tag_vocabulary_mode()])
-        ttk.Combobox(
+        accessible(ttk.Combobox(
             settings_frame, textvariable=vocabulary_var, width=30, state="readonly",
             values=[vocabulary_labels[m] for m in TAG_VOCABULARY_MODES],
-        ).grid(row=2, column=1, padx=10, pady=4, sticky="w")
+        ), _("Tag vocabulary")).grid(row=2, column=1, padx=10, pady=4, sticky="w")
 
         tk.Label(
             settings_frame, text=_("Max tags per bookmark"), bg=theme.bg_primary,
@@ -618,7 +619,7 @@ class AiSettingsMixin:
         ).grid(row=3, column=0, sticky="w", pady=4)
 
         max_tags_var = tk.IntVar(value=self.ai_config.get_max_suggested_tags())
-        ttk.Spinbox(settings_frame, from_=1, to=5, textvariable=max_tags_var, width=8).grid(row=3, column=1, padx=10, pady=4)
+        accessible(ttk.Spinbox(settings_frame, from_=1, to=5, textvariable=max_tags_var, width=8), _("Max tags per bookmark")).grid(row=3, column=1, padx=10, pady=4)
 
         tk.Label(
             body,

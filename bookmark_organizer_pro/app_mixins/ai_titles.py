@@ -27,6 +27,7 @@ from bookmark_organizer_pro.services.ai_operation import (
 from bookmark_organizer_pro.ui.foundation import FONTS
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
 from bookmark_organizer_pro.ui.widgets import ModernButton, apply_window_chrome, get_theme
+from bookmark_organizer_pro.ui.tk_interactions import accessible
 
 
 class AiTitleImprovementMixin:
@@ -208,7 +209,7 @@ Respond with ONLY valid JSON in this exact format:
             var = tk.BooleanVar(value=True)
             check_vars.append((bm, new_title, var))
             
-            cb = ttk.Checkbutton(frame, variable=var)
+            cb = accessible(ttk.Checkbutton(frame, variable=var), new_title)
             cb.pack(side=tk.LEFT, padx=(0, 10))
             
             text_frame = tk.Frame(frame, bg=theme.bg_tertiary)

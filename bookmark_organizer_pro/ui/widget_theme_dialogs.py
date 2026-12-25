@@ -11,7 +11,7 @@ from bookmark_organizer_pro.i18n import N_, _, format_message, layout_anchor, la
 
 from .foundation import FONTS, readable_text_on
 from .theme import ThemeColors, ThemeInfo, ThemeManager, theme_contrast_report
-from .tk_interactions import bind_scoped_mousewheel
+from .tk_interactions import accessible, bind_scoped_mousewheel
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
@@ -115,19 +115,19 @@ class ThemeCreatorDialog(tk.Toplevel, ThemedWidget):
         ).pack(side=layout_side(tk.LEFT))
         
         self.name_var = tk.StringVar(value=_("My Custom Theme"))
-        name_entry = tk.Entry(
+        name_entry = accessible(tk.Entry(
             name_frame, textvariable=self.name_var,
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
             font=FONTS.body(), width=30
-        )
+        ), _("Theme name"))
         name_entry.pack(side=tk.LEFT, padx=10, ipady=5)
         
         # Dark mode toggle
         self.is_dark_var = tk.BooleanVar(value=self.base_theme.is_dark)
-        dark_check = ttk.Checkbutton(
+        dark_check = accessible(ttk.Checkbutton(
             name_frame, text=_("Dark Theme"), variable=self.is_dark_var
-        )
+        ))
         dark_check.pack(side=tk.RIGHT)
         
         # Base theme selector
@@ -149,11 +149,11 @@ class ThemeCreatorDialog(tk.Toplevel, ThemedWidget):
         self.base_var = tk.StringVar(
             value=self.base_name_to_display.get(self.base_theme.name, self.base_theme.name)
         )
-        base_combo = ttk.Combobox(
+        base_combo = accessible(ttk.Combobox(
             base_frame, textvariable=self.base_var,
             values=base_displays,
             state="readonly", width=25
-        )
+        ), _("Base theme"))
         base_combo.pack(side=tk.LEFT, padx=10)
         base_combo.bind("<<ComboboxSelected>>", self._on_base_change)
         
@@ -168,10 +168,10 @@ class ThemeCreatorDialog(tk.Toplevel, ThemedWidget):
         )
         preview_frame.pack(fill=tk.X, padx=10, pady=15)
         
-        self.preview_canvas = tk.Canvas(
+        self.preview_canvas = accessible(tk.Canvas(
             preview_frame, width=640, height=100,
             bg=theme.bg_secondary, highlightthickness=0
-        )
+        ), _("Workspace preview"), role="Label")
         self.preview_canvas.pack(padx=10, pady=10)
         self.contrast_status = tk.Label(
             preview_frame, text="", bg=theme.bg_primary, fg=theme.text_secondary,
@@ -232,20 +232,20 @@ class ThemeCreatorDialog(tk.Toplevel, ThemedWidget):
             ).grid(row=row, column=col*3, sticky="w", pady=3)
             
             # Color button
-            btn = tk.Button(
+            btn = accessible(tk.Button(
                 inner, text="", width=3, height=1,
                 command=lambda f=field_name: self._pick_color(f)
-            )
+            ), format_message("Pick a color for {field}", field=_(display_name)))
             btn.grid(row=row, column=col*3+1, padx=5, pady=3)
             self.color_buttons[field_name] = btn
             
             # Hex entry
-            entry = tk.Entry(
+            entry = accessible(tk.Entry(
                 inner, textvariable=var, width=8,
                 bg=theme.bg_secondary, fg=theme.text_primary,
                 insertbackground=theme.text_primary, bd=0,
                 font=FONTS.mono()
-            )
+            ), format_message("{field} color code", field=_(display_name)))
             entry.grid(row=row, column=col*3+2, padx=(0, 20), pady=3)
             var.trace_add('write', lambda *args, f=field_name: self._on_color_change(f))
             

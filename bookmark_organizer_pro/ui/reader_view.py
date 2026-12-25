@@ -38,6 +38,7 @@ from .foundation import FONTS, readable_text_on
 from .widget_controls import ModernButton
 from .window_geometry import apply_screen_aware_geometry
 from .widgets import apply_window_chrome, get_theme
+from .tk_interactions import accessible
 
 
 def text_index_offset(text_widget: tk.Text, index: str) -> int:
@@ -198,7 +199,7 @@ class ReaderViewDialog(tk.Toplevel):
         self.reader_body = body
 
         text_frame = tk.Frame(body, bg=theme.bg_primary)
-        self.text = tk.Text(
+        self.text = accessible(tk.Text(
             text_frame,
             wrap=tk.WORD,
             bg=theme.bg_primary,
@@ -210,7 +211,7 @@ class ReaderViewDialog(tk.Toplevel):
             padx=14,
             pady=14,
             font=FONTS.body(),
-        )
+        ), _("Article text"))
         scrollbar = ttk.Scrollbar(text_frame, orient=tk.VERTICAL, command=self.text.yview)
         self.reader_scrollbar = scrollbar
         self.text.configure(yscrollcommand=self._on_text_scroll)
@@ -249,13 +250,13 @@ class ReaderViewDialog(tk.Toplevel):
         )
         self.progress_label.pack(side=tk.LEFT, padx=(0, 5))
         self.progress_state_var = tk.StringVar(value="unread")
-        self.progress_combo = ttk.Combobox(
+        self.progress_combo = accessible(ttk.Combobox(
             progress_frame,
             textvariable=self.progress_state_var,
             values=[_("Unread"), _("In progress"), _("Finished")],
             state="readonly",
             width=11,
-        )
+        ), _("Reading progress"))
         self.progress_combo.pack(side=tk.LEFT, padx=(0, 5))
         self.progress_combo.bind("<<ComboboxSelected>>", self._on_progress_combo)
         self.reset_progress_button = ModernButton(
@@ -299,7 +300,7 @@ class ReaderViewDialog(tk.Toplevel):
         )
         self.status.grid(row=2, column=0, sticky="ew", pady=(0, 6))
 
-        self.highlight_list = tk.Listbox(
+        self.highlight_list = accessible(tk.Listbox(
             side,
             bg=theme.bg_primary,
             fg=theme.text_primary,
@@ -308,20 +309,20 @@ class ReaderViewDialog(tk.Toplevel):
             relief=tk.FLAT,
             height=4,
             font=FONTS.small(),
-        )
+        ), _("Highlights"))
         self.highlight_list.grid(row=3, column=0, sticky="nsew", pady=(0, 8))
         self.highlight_list.bind("<<ListboxSelect>>", self._on_highlight_selected)
 
         controls = tk.Frame(side, bg=theme.bg_secondary)
         controls.grid(row=4, column=0, sticky="ew")
         self.color_var = tk.StringVar(value="yellow")
-        self.color_combo = ttk.Combobox(
+        self.color_combo = accessible(ttk.Combobox(
             controls,
             textvariable=self.color_var,
             values=list(HIGHLIGHT_COLORS.keys()),
             width=10,
             state="readonly",
-        )
+        ), _("Highlight color"))
         self.color_combo.pack(fill=tk.X)
         self.add_button = ModernButton(
             controls,
@@ -342,7 +343,7 @@ class ReaderViewDialog(tk.Toplevel):
             font=FONTS.small(),
             anchor="w",
         ).grid(row=5, column=0, sticky="ew", pady=(9, 4))
-        self.note_text = tk.Text(
+        self.note_text = accessible(tk.Text(
             side,
             height=2,
             wrap=tk.WORD,
@@ -352,7 +353,7 @@ class ReaderViewDialog(tk.Toplevel):
             font=FONTS.small(),
             padx=8,
             pady=8,
-        )
+        ), _("Note"))
         self.note_text.grid(row=6, column=0, sticky="nsew")
 
         note_actions = tk.Frame(side, bg=theme.bg_secondary)

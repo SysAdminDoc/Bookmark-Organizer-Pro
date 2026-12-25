@@ -9,7 +9,7 @@ from typing import Callable
 from bookmark_organizer_pro.i18n import _
 
 from .foundation import FONTS
-from .tk_interactions import bind_scoped_mousewheel, make_keyboard_activatable
+from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
 from .widget_controls import ThemedWidget
 from .widget_runtime import apply_window_chrome, get_theme
 
@@ -63,12 +63,12 @@ class EmojiPicker(tk.Toplevel, ThemedWidget):
         self.search_var = tk.StringVar()
         self.search_var.trace_add('write', self._filter_emojis)
         
-        search_entry = tk.Entry(
+        search_entry = accessible(tk.Entry(
             search_frame, textvariable=self.search_var,
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
             font=FONTS.body()
-        )
+        ), _("Search emojis..."))
         search_entry.pack(fill=tk.X, ipady=8)
         search_entry.insert(0, _("Search emojis..."))
         search_entry.bind("<FocusIn>", lambda e: search_entry.delete(0, tk.END)

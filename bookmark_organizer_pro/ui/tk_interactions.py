@@ -2,10 +2,88 @@
 
 from __future__ import annotations
 
+import tkinter as tk
 from typing import Callable
+
+from bookmark_organizer_pro.logging_config import log
 
 
 WHEEL_EVENTS = ("<MouseWheel>", "<Button-4>", "<Button-5>")
+
+# The role names Tk 9.1's ``tk accessible`` takes.
+ACCESSIBLE_ROLES = frozenset({
+    "Button", "Canvas", "Checkbutton", "Combobox", "Entry", "Label", "Listbox", "Menu",
+    "Notebook", "Progressbar", "Radiobutton", "Scale", "Scrollbar", "Spinbox", "Table",
+    "Text", "Tree",
+})
+# Every tree view in the app shows headed columns, so it reads as a table.
+_ROLES_BY_CLASS = {role: role for role in ACCESSIBLE_ROLES} | {"Treeview": "Table"}
+_publish_failed = False
+
+
+def _screen_reader_api() -> bool:
+    """Whether this Tk has ``tk accessible``. Tk 8.6 and 9.0 don't."""
+    return tk.TkVersion >= 9.1
+
+
+def _publish(widget, options: dict[str, str], signal: str = "") -> None:
+    """Hand accessibility details to Tk 9.1, logging the first failure only."""
+    global _publish_failed
+    try:
+        for option, value in options.items():
+            widget.tk.call("tk", "accessible", option, str(widget), value)
+        if signal:
+            widget.tk.call("tk", "accessible", signal, str(widget))
+    except (tk.TclError, AttributeError) as exc:
+        if not _publish_failed:
+            _publish_failed = True
+            log.warning(f"Tk would not take accessibility details: {exc}")
+
+
+def _publish_name(widget) -> None:
+    _publish(widget, {
+        "set_acc_role": widget._bop_accessible_role,
+        "set_acc_name": widget._bop_accessible_name,
+    })
+
+
+def accessible(widget, name: str = "", role: str = ""):
+    """Store what a control is and what it's called, and return the control.
+
+    The name comes from the control's own text unless one is given. Tk 8.6 and
+    9.0 have nowhere to send either, so they stay on the widget. Tk 9.1 gets both.
+    """
+    if role and role not in ACCESSIBLE_ROLES:
+        raise ValueError(f"unknown accessible role: {role}")
+    if not role:
+        role = next(
+            (_ROLES_BY_CLASS[kind.__name__] for kind in type(widget).__mro__
+             if kind.__name__ in _ROLES_BY_CLASS), "")
+    if not name:
+        try:
+            name = str(widget.cget("text"))
+        except Exception:
+            name = ""
+    first_time = not hasattr(widget, "_bop_accessible_role")
+    widget._bop_accessible_role = role
+    widget._bop_accessible_name = name.strip().rstrip(":")
+    if _screen_reader_api():
+        _publish_name(widget)
+        if first_time:
+            # Tk names its own widget classes each time they're mapped, so ours
+            # has to go in after that.
+            widget.bind(
+                "<Map>", lambda _event: widget.after_idle(_publish_name, widget), add="+")
+    return widget
+
+
+def accessible_selection(widget, name: str, role: str) -> None:
+    """Store which item is selected on a surface that draws its own items."""
+    if role not in ACCESSIBLE_ROLES:
+        raise ValueError(f"unknown accessible role: {role}")
+    widget._bop_accessible_selection = (role, name)
+    if _screen_reader_api():
+        _publish(widget, {"set_acc_value": name}, signal="emit_selection_change")
 
 
 def _get_focus_color(fallback: str = "#5b8cff") -> str:
@@ -67,12 +145,7 @@ def make_keyboard_activatable(
     except Exception:
         pass
 
-    if not accessible_name:
-        try:
-            accessible_name = str(widget.cget("text")).strip()
-        except Exception:
-            accessible_name = ""
-    widget._bop_accessible_name = accessible_name
+    accessible(widget, accessible_name, role="Button")
 
     def focus_in(event=None):
         try:

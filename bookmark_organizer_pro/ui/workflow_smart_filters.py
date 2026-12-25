@@ -11,7 +11,7 @@ from bookmark_organizer_pro.i18n import _, format_message
 from bookmark_organizer_pro.models import Bookmark
 
 from .foundation import FONTS
-from .tk_interactions import make_keyboard_activatable
+from .tk_interactions import accessible, make_keyboard_activatable
 from .widget_controls import ThemedWidget, Tooltip
 from .widget_runtime import get_theme
 
@@ -40,7 +40,7 @@ class SmartFiltersPanel(tk.Frame, ThemedWidget):
             cursor="hand2", padx=10, pady=8
         )
         self.toggle_btn.pack(side=tk.LEFT)
-        make_keyboard_activatable(self.toggle_btn, self._toggle)
+        make_keyboard_activatable(self.toggle_btn, self._toggle, accessible_name=_("Collapse Smart Filters"))
         Tooltip(self.toggle_btn, "Collapse Smart Filters")
         
         tk.Label(
@@ -55,7 +55,7 @@ class SmartFiltersPanel(tk.Frame, ThemedWidget):
             cursor="hand2", padx=10
         )
         self.clear_btn.pack(side=tk.RIGHT)
-        make_keyboard_activatable(self.clear_btn, self._clear_filters)
+        make_keyboard_activatable(self.clear_btn, self._clear_filters, accessible_name=_("Clear Smart Filters"))
         Tooltip(self.clear_btn, "Clear Smart Filters")
         
         # Content
@@ -80,10 +80,10 @@ class SmartFiltersPanel(tk.Frame, ThemedWidget):
         ).pack(side=tk.LEFT)
         
         self.date_from_var = tk.StringVar()
-        date_from = tk.Entry(
+        date_from = accessible(tk.Entry(
             date_frame, textvariable=self.date_from_var, width=12,
             bg=theme.bg_tertiary, fg=theme.text_primary, bd=0
-        )
+        ), _("From:"))
         date_from.pack(side=tk.LEFT, padx=5)
         date_from.insert(0, _("YYYY-MM-DD"))
         date_from.bind("<FocusIn>", lambda e: date_from.delete(0, tk.END) if date_from.get() == _("YYYY-MM-DD") else None)
@@ -94,10 +94,10 @@ class SmartFiltersPanel(tk.Frame, ThemedWidget):
         ).pack(side=tk.LEFT, padx=(10, 0))
         
         self.date_to_var = tk.StringVar()
-        date_to = tk.Entry(
+        date_to = accessible(tk.Entry(
             date_frame, textvariable=self.date_to_var, width=12,
             bg=theme.bg_tertiary, fg=theme.text_primary, bd=0
-        )
+        ), _("To:"))
         date_to.pack(side=tk.LEFT, padx=5)
         
         # Quick date buttons
@@ -122,10 +122,10 @@ class SmartFiltersPanel(tk.Frame, ThemedWidget):
                               ("unchecked", "Unchecked")]:
             var = tk.BooleanVar(value=True)
             self.status_vars[status] = var
-            cb = ttk.Checkbutton(
+            cb = accessible(ttk.Checkbutton(
                 self.content, text=label, variable=var,
                 command=self._on_change
-            )
+            ))
             cb.pack(anchor="w", pady=2)
         
         # Bookmark Attributes
@@ -138,20 +138,20 @@ class SmartFiltersPanel(tk.Frame, ThemedWidget):
                             ("has_tags", "Has Tags")]:
             var = tk.BooleanVar(value=False)
             self.attr_vars[attr] = var
-            cb = ttk.Checkbutton(
+            cb = accessible(ttk.Checkbutton(
                 self.content, text=label, variable=var,
                 command=self._on_change
-            )
+            ))
             cb.pack(anchor="w", pady=2)
         
         # Domain Filter
         self._create_section("Domain")
         
         self.domain_var = tk.StringVar()
-        domain_entry = tk.Entry(
+        domain_entry = accessible(tk.Entry(
             self.content, textvariable=self.domain_var,
             bg=theme.bg_tertiary, fg=theme.text_primary, bd=0
-        )
+        ), _("Domain"))
         domain_entry.pack(fill=tk.X, pady=5, ipady=5)
         domain_entry.bind("<KeyRelease>", lambda e: self._on_change())
         
@@ -168,10 +168,10 @@ class SmartFiltersPanel(tk.Frame, ThemedWidget):
         )
         self.confidence_label.pack(side=tk.LEFT)
         
-        confidence_scale = ttk.Scale(
+        confidence_scale = accessible(ttk.Scale(
             confidence_frame, from_=0, to=100, variable=self.confidence_var,
             command=self._on_confidence_change
-        )
+        ), _("AI Confidence"))
         confidence_scale.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=10)
     
     def _create_section(self, title: str):
@@ -191,10 +191,12 @@ class SmartFiltersPanel(tk.Frame, ThemedWidget):
         if self.is_collapsed:
             self.content.pack_forget()
             self.toggle_btn.configure(text=_("▶"))
+            accessible(self.toggle_btn, _("Expand Smart Filters"), role="Button")
             self.configure(width=40)
         else:
             self.content.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
             self.toggle_btn.configure(text=_("◀"))
+            accessible(self.toggle_btn, _("Collapse Smart Filters"), role="Button")
             self.configure(width=250)
     
     def _clear_filters(self, e=None):

@@ -54,6 +54,7 @@ from .workspace_widgets import (
     workspace_table,
     wrap_to_width,
 )
+from .tk_interactions import accessible
 
 VIEW_ALL = "all"
 VIEWS = (
@@ -197,10 +198,10 @@ class DeadLinksDialog(tk.Toplevel):
         ).pack(side=tk.LEFT, padx=(0, 8))
         self._view_labels = {_(label): view for view, label in VIEWS}
         self.view_var = tk.StringVar(self, value=_(VIEWS[0][1]))
-        self.view_combo = ttk.Combobox(
+        self.view_combo = accessible(ttk.Combobox(
             filters, textvariable=self.view_var, state="readonly",
             values=list(self._view_labels), width=24,
-        )
+        ), _("Show"))
         self.view_combo.pack(side=tk.LEFT)
         self.view_combo.bind("<<ComboboxSelected>>", lambda _event: self._refresh())
 
@@ -225,7 +226,7 @@ class DeadLinksDialog(tk.Toplevel):
             ("result", _("Last result"), 170, False),
             ("checked", _("Checked"), 160, False),
             ("checks", _("Checks"), 70, False),
-        ))
+        ), name=_("Dead links"))
         self.tree.bind("<<TreeviewSelect>>", lambda _event: self._selection_changed())
 
     def _build_details(self, parent) -> None:
@@ -243,7 +244,7 @@ class DeadLinksDialog(tk.Toplevel):
             font=FONTS.small(),
         ).pack(side=tk.LEFT, padx=(0, 8))
         self.url_var = tk.StringVar(self)
-        self.url_entry = ttk.Entry(editor, textvariable=self.url_var)
+        self.url_entry = accessible(ttk.Entry(editor, textvariable=self.url_var), _("Edit URL"))
         self.url_entry.bind("<Return>", lambda _event: self._save_url())
         self.save_url_button = ModernButton(
             editor, text=_("Save URL"), command=self._save_url, padx=10, pady=6,

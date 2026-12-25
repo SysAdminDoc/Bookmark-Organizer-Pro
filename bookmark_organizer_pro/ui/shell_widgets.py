@@ -9,7 +9,7 @@ from typing import Callable, List, Tuple
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 
 from .foundation import FONTS, DesignTokens
-from .tk_interactions import make_keyboard_activatable, route_pointer_to_control
+from .tk_interactions import accessible, make_keyboard_activatable, route_pointer_to_control
 from .widget_controls import ThemedWidget
 from .widget_runtime import get_theme
 
@@ -84,7 +84,7 @@ class CommandPalette(tk.Toplevel, ThemedWidget):
         self.search_var = tk.StringVar()
         self.search_var.trace_add('write', self._filter)
         
-        self.search_entry = tk.Entry(
+        self.search_entry = accessible(tk.Entry(
             shell, textvariable=self.search_var,
             bg=theme.bg_tertiary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
@@ -92,7 +92,7 @@ class CommandPalette(tk.Toplevel, ThemedWidget):
             highlightbackground=theme.border_muted,
             highlightcolor=theme.border_active,
             font=FONTS.body()
-        )
+        ), _("Command Palette"))
         self.search_entry.pack(fill=tk.X, ipady=8)
         self.search_entry.focus_set()
         

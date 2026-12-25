@@ -14,6 +14,7 @@ from bookmark_organizer_pro.services.read_later import ReadLaterQueue
 from .foundation import FONTS, truncate_middle
 from .window_geometry import apply_screen_aware_geometry
 from .widgets import ModernButton, apply_window_chrome, get_theme
+from .tk_interactions import accessible
 
 
 @dataclass(frozen=True)
@@ -99,7 +100,7 @@ class ReadLaterQueueDialog(tk.Toplevel):
         body.pack(fill=tk.BOTH, expand=True, padx=22, pady=(0, 12))
         list_frame = tk.Frame(body, bg=theme.bg_secondary, highlightthickness=1, highlightbackground=theme.border_muted)
         list_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        self.listbox = tk.Listbox(
+        self.listbox = accessible(tk.Listbox(
             list_frame,
             bg=theme.bg_secondary,
             fg=theme.text_primary,
@@ -109,7 +110,7 @@ class ReadLaterQueueDialog(tk.Toplevel):
             borderwidth=0,
             highlightthickness=0,
             font=FONTS.body(),
-        )
+        ), _("Read Later queue"))
         scrollbar = ttk.Scrollbar(list_frame, orient=tk.VERTICAL, command=self.listbox.yview)
         self.listbox.configure(yscrollcommand=scrollbar.set)
         self.listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=10, pady=10)

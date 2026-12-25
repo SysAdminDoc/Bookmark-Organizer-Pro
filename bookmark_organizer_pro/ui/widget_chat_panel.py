@@ -9,7 +9,7 @@ from typing import Callable
 from bookmark_organizer_pro.i18n import _, format_message
 
 from .foundation import FONTS, DesignTokens, readable_text_on
-from .tk_interactions import bind_scoped_mousewheel, make_keyboard_activatable
+from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import get_theme
 
@@ -46,7 +46,7 @@ class ChatPanel(tk.Frame, ThemedWidget):
             font=FONTS.tiny(), cursor="hand2",
         )
         self._clear_btn.pack(side=tk.RIGHT)
-        make_keyboard_activatable(self._clear_btn, self.clear_conversation)
+        make_keyboard_activatable(self._clear_btn, self.clear_conversation, accessible_name=_("Clear conversation"))
         self._clear_btn.pack_forget()
 
         self._messages_frame = tk.Frame(self, bg=theme.bg_dark, height=54)
@@ -95,12 +95,12 @@ class ChatPanel(tk.Frame, ThemedWidget):
         input_row = tk.Frame(input_frame, bg=theme.border_muted)
         input_row.pack(fill=tk.X)
 
-        self._entry = tk.Entry(
+        self._entry = accessible(tk.Entry(
             input_row, bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0, font=FONTS.body(),
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.accent_primary,
-        )
+        ), _("Ask your library"))
         self._entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=8, ipadx=8)
         self._entry.insert(0, _("Type your question..."))
         self._entry.config(fg=theme.text_muted)

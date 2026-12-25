@@ -16,6 +16,7 @@ from bookmark_organizer_pro.models import Bookmark
 from .foundation import FONTS, truncate_middle
 from .window_geometry import apply_screen_aware_geometry
 from .widgets import ModernButton, apply_window_chrome, get_theme
+from .tk_interactions import accessible
 
 
 @dataclass(frozen=True)
@@ -145,13 +146,13 @@ class TrashDialog(tk.Toplevel):
         )
         table_frame.pack(fill=tk.BOTH, expand=True)
         columns = ("title", "url", "deleted", "archive")
-        self.tree = ttk.Treeview(
+        self.tree = accessible(ttk.Treeview(
             table_frame,
             columns=columns,
             show="headings",
             selectmode="extended",
             style="Trash.Treeview",
-        )
+        ), _("Trash"))
         self.tree.heading("title", text=_("Title"))
         self.tree.heading("url", text=_("URL"))
         self.tree.heading("deleted", text=_("Deleted"))

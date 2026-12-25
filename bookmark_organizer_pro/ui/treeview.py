@@ -12,12 +12,13 @@ from tkinter import ttk
 from typing import Callable, Dict, Iterable, List, Mapping, Sequence
 
 from bookmark_organizer_pro.constants import SETTINGS_FILE
-from bookmark_organizer_pro.i18n import collation_key
+from bookmark_organizer_pro.i18n import _, collation_key
 from bookmark_organizer_pro.services.settings_store import (
     SettingsStore,
     load_settings,
 )
 from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens
+from bookmark_organizer_pro.ui.tk_interactions import accessible
 
 try:  # pragma: no cover - exercised when the optional GUI dependency exists
     from tksheet import Sheet
@@ -450,6 +451,7 @@ class SortableTreeview(PagedTableMixin, ttk.Treeview):
         if "#0" in columns:
             raise ValueError("Bookmark table data columns must not include the tree column #0")
         super().__init__(parent, columns=columns, **kwargs)
+        accessible(self, _("Bookmarks"))
         
         self._sort_column = None
         self._sort_reverse = False
@@ -735,7 +737,7 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
         self._semantic_message = ""
         self._focused_id = ""
 
-        self._sheet = Sheet(
+        self._sheet = accessible(Sheet(
             self,
             headers=[""] * len(self._columns),
             data=[],
@@ -782,7 +784,7 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
             popup_menu_fg=theme.text_primary,
             popup_menu_highlight_bg=theme.selection,
             popup_menu_highlight_fg=theme.text_primary,
-        )
+        ), _("Bookmarks"), role="Table")
         self._sheet.pack(fill=tk.BOTH, expand=True)
         self._sheet.enable_bindings(
             "single_select",

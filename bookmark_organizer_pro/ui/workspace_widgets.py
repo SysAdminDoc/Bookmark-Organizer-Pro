@@ -10,6 +10,7 @@ from typing import Sequence
 from .foundation import FONTS
 from .widgets import apply_window_chrome, get_theme
 from .window_geometry import WindowGeometry, apply_screen_aware_geometry
+from .tk_interactions import accessible
 
 
 def display_scale(window) -> float:
@@ -71,7 +72,7 @@ def labelled_entry(form, row: int, label: str, variable, *, column: int = 0) -> 
         form, text=label, bg=theme.bg_primary, fg=theme.text_secondary,
         font=FONTS.small(), anchor="w",
     ).grid(row=row, column=2 * column, sticky="w", padx=(18 if column else 0, 10), pady=3)
-    entry = ttk.Entry(form, textvariable=variable)
+    entry = accessible(ttk.Entry(form, textvariable=variable), label)
     entry.grid(row=row, column=2 * column + 1, sticky="ew", pady=3)
     form.grid_columnconfigure(2 * column + 1, weight=1)
     return entry
@@ -80,34 +81,37 @@ def labelled_entry(form, row: int, label: str, variable, *, column: int = 0) -> 
 def workspace_checkbutton(parent, text: str, variable, command=None) -> tk.Checkbutton:
     """A themed on/off switch that shows when it has the keyboard."""
     theme = get_theme()
-    return tk.Checkbutton(
+    return accessible(tk.Checkbutton(
         parent, text=text, variable=variable, command=command or "",
         bg=theme.bg_primary, fg=theme.text_primary, selectcolor=theme.bg_tertiary,
         activebackground=theme.bg_primary, activeforeground=theme.text_primary,
         font=FONTS.small(), anchor="w", highlightthickness=1,
         highlightbackground=theme.bg_primary, highlightcolor=theme.border_active,
-    )
+    ))
 
 
 def workspace_table(parent, style_name: str, columns: Sequence[tuple[str, str, int, bool]],
-                    *, selectmode: str = "extended", height: int = 6) -> ttk.Treeview:
-    """A themed, scrollable table. Columns are (id, heading, width, stretches)."""
+                    *, name: str, selectmode: str = "extended", height: int = 6) -> ttk.Treeview:
+    """A themed, scrollable table. Columns are (id, heading, width, stretches).
+
+    ``name`` is what a screen reader calls the table.
+    """
     theme = get_theme()
     style = ttk.Style(parent)
-    name = f"{style_name}.Treeview"
+    table_style = f"{style_name}.Treeview"
     # A fixed row height clips the text once the display scales past 125%.
     line_height = int(tkfont.Font(root=parent, font=FONTS.body()).metrics("linespace"))
     style.configure(
-        name, background=theme.bg_secondary, fieldbackground=theme.bg_secondary,
+        table_style, background=theme.bg_secondary, fieldbackground=theme.bg_secondary,
         foreground=theme.text_primary, rowheight=line_height + 12, borderwidth=0,
         font=FONTS.body(),
     )
     style.configure(
-        f"{name}.Heading", background=theme.bg_tertiary, foreground=theme.text_primary,
+        f"{table_style}.Heading", background=theme.bg_tertiary, foreground=theme.text_primary,
         font=FONTS.small(bold=True), relief=tk.FLAT,
     )
     style.map(
-        name, background=[("selected", theme.selection)],
+        table_style, background=[("selected", theme.selection)],
         foreground=[("selected", theme.text_primary)],
     )
     frame = tk.Frame(
@@ -115,10 +119,10 @@ def workspace_table(parent, style_name: str, columns: Sequence[tuple[str, str, i
         highlightbackground=theme.border_muted,
     )
     frame.pack(fill=tk.BOTH, expand=True)
-    tree = ttk.Treeview(
+    tree = accessible(ttk.Treeview(
         frame, columns=tuple(column[0] for column in columns), show="headings",
-        selectmode=selectmode, style=name, height=height,
-    )
+        selectmode=selectmode, style=table_style, height=height,
+    ), name)
     for column, label, width, stretch in columns:
         tree.heading(column, text=label)
         tree.column(column, width=width, minwidth=min(width, 80), stretch=stretch)

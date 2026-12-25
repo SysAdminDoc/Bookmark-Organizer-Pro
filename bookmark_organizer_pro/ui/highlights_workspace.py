@@ -26,6 +26,7 @@ from .reader_view import ReaderViewDialog
 from .widget_controls import ModernButton
 from .window_geometry import apply_screen_aware_geometry
 from .widgets import apply_window_chrome, get_theme
+from .tk_interactions import accessible
 
 
 def _truncate(value: object, length: int) -> str:
@@ -119,15 +120,15 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
 
         self.bookmark_combo = self._bookmark_entry
         self.color_combo = self._combo(
-            filters, 0, 2, _("All colors"), self.color_var,
+            filters, 0, 2, _("Color"), self.color_var,
             [_("All colors"), *HIGHLIGHT_COLORS.keys()],
         )
         self.review_combo = self._combo(
-            filters, 2, 2, _("All review states"), self.review_var,
+            filters, 2, 2, _("Review"), self.review_var,
             [_("All review states"), _("New"), _("Due"), _("Scheduled"), _("Reviewed")],
         )
         self.anchor_combo = self._combo(
-            filters, 4, 2, _("All anchor states"), self.anchor_var,
+            filters, 4, 2, _("Anchor"), self.anchor_var,
             [_("All anchor states"), _("Anchored"), _("Reanchored"), _("Orphaned"), _("Unverified")],
         )
         ModernButton(
@@ -143,13 +144,13 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
         body.grid(row=2, column=0, sticky="nsew")
         body.grid_rowconfigure(0, weight=1)
         body.grid_columnconfigure(0, weight=1)
-        self.tree = ttk.Treeview(
+        self.tree = accessible(ttk.Treeview(
             body,
             columns=("bookmark", "highlight", "note", "tags", "color", "review", "anchor"),
             show="headings",
             selectmode="extended",
             height=6,
-        )
+        ), _("Highlights"))
         headings = {
             "bookmark": _("Bookmark"),
             "highlight": _("Highlight"),
@@ -235,19 +236,19 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
             fg=theme.text_muted, font=FONTS.tiny(), anchor="w",
         ).grid(row=0, column=column, sticky="w", padx=(0, 6))
         if readonly:
-            self._bookmark_entry = ttk.Combobox(
+            self._bookmark_entry = accessible(ttk.Combobox(
                 parent, textvariable=variable, state="readonly", width=26,
-            )
+            ), label)
             self._bookmark_entry.grid(row=1, column=column, columnspan=2, sticky="ew", padx=(0, 8), pady=(4, 0))
             self._bookmark_entry.bind("<<ComboboxSelected>>", lambda _event: self._apply_filters())
         else:
-            entry = ttk.Entry(parent, textvariable=variable)
+            entry = accessible(ttk.Entry(parent, textvariable=variable), label)
             entry.grid(row=1, column=column, columnspan=2, sticky="ew", padx=(0, 8), pady=(4, 0))
             entry.bind("<Return>", lambda _event: self._apply_filters())
 
     @staticmethod
     def _combo(parent, column: int, row: int, label: str, variable: tk.StringVar, values: list[str]):
-        combo = ttk.Combobox(parent, textvariable=variable, state="readonly", values=values, width=16)
+        combo = accessible(ttk.Combobox(parent, textvariable=variable, state="readonly", values=values, width=16), label)
         combo.grid(row=row, column=column, columnspan=2, sticky="ew", padx=(0, 8), pady=(4, 0))
         combo.bind("<<ComboboxSelected>>", lambda _event: None)
         return combo

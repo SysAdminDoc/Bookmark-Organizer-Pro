@@ -422,7 +422,7 @@ class ToastNotification(tk.Toplevel):
         close_lbl.pack(side=tk.RIGHT, fill=tk.Y)
         close_lbl.bind("<Enter>", lambda e: close_lbl.configure(fg=theme.text_primary))
         close_lbl.bind("<Leave>", lambda e: close_lbl.configure(fg=theme.text_muted))
-        make_keyboard_activatable(close_lbl, self._dismiss)
+        make_keyboard_activatable(close_lbl, self._dismiss, accessible_name=_("Dismiss"))
 
         # Position: top-right of parent, stacked below existing toasts
         self.update_idletasks()

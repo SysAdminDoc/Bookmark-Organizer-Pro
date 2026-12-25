@@ -19,7 +19,7 @@ from bookmark_organizer_pro.tag_suggestions import (
 
 from .foundation import FONTS, DesignTokens, readable_text_on
 from .theme import ThemeColors
-from .tk_interactions import make_keyboard_activatable
+from .tk_interactions import accessible, make_keyboard_activatable
 from .widget_runtime import get_theme
 
 
@@ -272,6 +272,7 @@ class ModernButton(tk.Frame, ThemedWidget):
         self.bind("<Return>", self._on_key_activate)
         self.bind("<KP_Enter>", self._on_key_activate)
         self.bind("<space>", self._on_key_activate)
+        accessible(self, self.text, role="Button")
 
     def _display_text(self):
         return f"{self.icon} {self.text}" if self.icon else self.text
@@ -364,6 +365,7 @@ class ModernButton(tk.Frame, ThemedWidget):
     def set_text(self, text):
         self.text = _(text)
         self.label.configure(text=self._display_text())
+        accessible(self, self.text, role="Button")
 
 
 # =============================================================================
@@ -422,12 +424,12 @@ class ModernSearch(tk.Frame, ThemedWidget):
         self.icon_label.pack(side=tk.LEFT, padx=(0, 10))
         
         # Entry
-        self.entry = tk.Entry(
+        self.entry = accessible(tk.Entry(
             self.inner, textvariable=textvariable,
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
             font=FONTS.body(), highlightthickness=0
-        )
+        ), _("Search"))
         self.entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
         
         # Help button
@@ -438,7 +440,7 @@ class ModernSearch(tk.Frame, ThemedWidget):
                 cursor="hand2"
             )
             self.help_btn.pack(side=tk.RIGHT, padx=(8, 0))
-            make_keyboard_activatable(self.help_btn, self._show_help)
+            make_keyboard_activatable(self.help_btn, self._show_help, accessible_name=_("Show search syntax"))
             Tooltip(self.help_btn, "Show Search Syntax")
         
         # Clear button
@@ -446,7 +448,7 @@ class ModernSearch(tk.Frame, ThemedWidget):
             self.inner, text=_("Clear"), bg=theme.bg_secondary,
             fg=theme.text_muted, font=FONTS.body(), cursor="hand2"
         )
-        make_keyboard_activatable(self.clear_btn, self._clear)
+        make_keyboard_activatable(self.clear_btn, self._clear, accessible_name=_("Clear search"))
         Tooltip(self.clear_btn, "Clear Search")
         
         # Kept as an attribute for callers that previously inspected the
@@ -546,7 +548,7 @@ class TagWidget(tk.Frame, ThemedWidget):
                 cursor="hand2", padx=4
             )
             self.remove_btn.pack(side=tk.LEFT)
-            make_keyboard_activatable(self.remove_btn, lambda: on_remove(tag_name))
+            make_keyboard_activatable(self.remove_btn, lambda: on_remove(tag_name), accessible_name=format_message("Remove #{tag}", tag=tag_name))
             self.remove_btn.bind("<Enter>", lambda e: self.remove_btn.configure(fg=theme.accent_error))
             self.remove_btn.bind("<Leave>", lambda e: self.remove_btn.configure(fg=theme.text_muted))
             Tooltip(self.remove_btn, f"Remove #{tag_name}")
@@ -585,12 +587,12 @@ class TagEditor(tk.Frame, ThemedWidget):
         self.entry_var = tk.StringVar()
         self._placeholder = "Add a tag…"
         self._placeholder_active = True
-        self.entry = tk.Entry(
+        self.entry = accessible(tk.Entry(
             self.entry_frame, textvariable=self.entry_var,
             bg=theme.bg_secondary, fg=theme.text_muted,
             insertbackground=theme.text_primary, bd=0,
             font=FONTS.small()
-        )
+        ), _("Add a tag"))
         self.entry.insert(0, self._placeholder)
         self.entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
         self.entry.bind("<FocusIn>", self._on_entry_focus_in)
@@ -610,13 +612,13 @@ class TagEditor(tk.Frame, ThemedWidget):
             cursor="hand2", padx=6
         )
         self.add_btn.pack(side=tk.RIGHT)
-        make_keyboard_activatable(self.add_btn, self._add_tag)
+        make_keyboard_activatable(self.add_btn, self._add_tag, accessible_name=_("Add tag"))
         Tooltip(self.add_btn, "Add tag (Enter)")
         
         # The listbox never takes focus; the entry remains the only keyboard
         # stop, so autocomplete cannot trap focus in the editor.
         self.suggestions_frame = tk.Frame(self, bg=theme.bg_primary)
-        self.suggestions_list = tk.Listbox(
+        self.suggestions_list = accessible(tk.Listbox(
             self.suggestions_frame,
             height=4,
             activestyle="none",
@@ -632,7 +634,7 @@ class TagEditor(tk.Frame, ThemedWidget):
             highlightcolor=theme.border_active,
             relief=tk.FLAT,
             font=FONTS.small(),
-        )
+        ), _("Tag suggestions"))
         self.suggestions_list.pack(fill=tk.X)
         self.suggestions_list.bind("<Button-1>", self._choose_suggestion_with_mouse)
         self.suggestions_frame.pack_forget()

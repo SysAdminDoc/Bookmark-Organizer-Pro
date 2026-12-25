@@ -11,7 +11,7 @@ from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 
 from .foundation import FONTS, truncate_middle
-from .tk_interactions import bind_scoped_mousewheel
+from .tk_interactions import accessible, bind_scoped_mousewheel
 from .widgets import ModernButton, apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
 
@@ -261,7 +261,7 @@ class CleanupReviewDialog(tk.Toplevel):
             pady=12,
         )
         card.pack(fill=tk.X, pady=(0, 10))
-        check = tk.Checkbutton(
+        check = accessible(tk.Checkbutton(
             card,
             variable=var,
             command=self._selection_changed,
@@ -273,7 +273,7 @@ class CleanupReviewDialog(tk.Toplevel):
             activeforeground=theme.text_primary,
             font=FONTS.subtitle(bold=True),
             anchor="w",
-        )
+        ))
         check.pack(anchor="w")
         tk.Label(
             card,

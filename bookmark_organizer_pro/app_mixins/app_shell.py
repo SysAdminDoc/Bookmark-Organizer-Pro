@@ -23,7 +23,11 @@ from bookmark_organizer_pro.ui.feedback import EmptyState, FilteredEmptyState
 from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, readable_text_on, truncate_middle
 from bookmark_organizer_pro.ui.reader_view import suitability_message
 from bookmark_organizer_pro.ui.shell_widgets import ViewMode
-from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable, route_pointer_to_control
+from bookmark_organizer_pro.ui.tk_interactions import (
+    accessible,
+    make_keyboard_activatable,
+    route_pointer_to_control,
+)
 from bookmark_organizer_pro.ui.treeview import BookmarkListWidget
 from bookmark_organizer_pro.ui.widget_chat_panel import ChatPanel
 from bookmark_organizer_pro.ui.workflow_detail_panel import BookmarkDetailPanel
@@ -103,9 +107,9 @@ class AppShellMixin:
         win.focus_set()
         win.bind("<Escape>", lambda e: win.destroy())
         theme = get_theme()
-        text = tk.Text(win, bg=theme.bg_primary, fg=theme.text_primary,
+        text = accessible(tk.Text(win, bg=theme.bg_primary, fg=theme.text_primary,
                        font=FONTS.body(), wrap=tk.WORD, padx=12, pady=12,
-                       relief=tk.FLAT, highlightthickness=0)
+                       relief=tk.FLAT, highlightthickness=0), _("Search Syntax"))
         text.insert(tk.END, get_syntax_help())
         text.configure(state=tk.DISABLED)
         text.pack(fill=tk.BOTH, expand=True)
@@ -203,12 +207,12 @@ class AppShellMixin:
         self.search_var = tk.StringVar()
         self.search_var.trace_add('write', self._on_search_change)
 
-        self.search_entry = tk.Entry(
+        self.search_entry = accessible(tk.Entry(
             search_frame, textvariable=self.search_var,
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
             font=FONTS.body(), width=22
-        )
+        ), _("Search library"))
         self.search_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=7, padx=5)
         Tooltip(self.search_entry,
                "Search by title, URL, category, or tags.\n"
@@ -234,7 +238,7 @@ class AppShellMixin:
         self.clear_search_btn.pack(side=tk.LEFT, padx=(4, 0))
         self.clear_search_btn.pack_forget()
 
-        make_keyboard_activatable(self.clear_search_btn, self._clear_search)
+        make_keyboard_activatable(self.clear_search_btn, self._clear_search, accessible_name=_("Clear search and filters"))
         self.clear_search_btn.bind("<Enter>", lambda e: self.clear_search_btn.configure(
             fg=theme.accent_error))
         self.clear_search_btn.bind("<Leave>", lambda e: self.clear_search_btn.configure(
@@ -248,7 +252,7 @@ class AppShellMixin:
             padx=7, pady=3, cursor="hand2",
         )
         self._nl_toggle_btn.pack(side=tk.RIGHT, padx=(4, 4))
-        make_keyboard_activatable(self._nl_toggle_btn, self._toggle_nl_search)
+        make_keyboard_activatable(self._nl_toggle_btn, self._toggle_nl_search, accessible_name=_("Interpret the query as natural language"))
         Tooltip(self._nl_toggle_btn, _("Interpret the query as natural language"))
 
         self.saved_search_btn = tk.Label(
@@ -269,7 +273,7 @@ class AppShellMixin:
             padx=7, pady=3, cursor="hand2",
         )
         search_shortcut.pack(side=tk.RIGHT, padx=(8, 4))
-        make_keyboard_activatable(search_shortcut, self._focus_search)
+        make_keyboard_activatable(search_shortcut, self._focus_search, accessible_name=_("Focus library search"))
         Tooltip(search_shortcut, _("Focus library search"))
         
         # ===== TOOLBAR BUTTONS =====
@@ -429,7 +433,7 @@ class AppShellMixin:
             cursor="hand2", padx=5,
         )
         add_collection.pack(side=tk.RIGHT)
-        make_keyboard_activatable(add_collection, self._add_new_category_dialog)
+        make_keyboard_activatable(add_collection, self._add_new_category_dialog, accessible_name=_("Create a collection"))
         Tooltip(add_collection, _("Create a collection"))
         
         # Categories list
@@ -444,7 +448,7 @@ class AppShellMixin:
             fg=theme.text_muted, font=FONTS.tiny(bold=True), cursor="hand2",
         )
         rl_title.pack(side=tk.LEFT)
-        make_keyboard_activatable(rl_title, self._show_read_later_queue)
+        make_keyboard_activatable(rl_title, self._show_read_later_queue, accessible_name=_("Open Read Later queue"))
         Tooltip(rl_title, _("Open Read Later queue"))
         self._rl_count_label = tk.Label(
             rl_header, text=_("0"), bg=theme.bg_dark,
@@ -456,7 +460,7 @@ class AppShellMixin:
             fg=theme.accent_primary, font=FONTS.tiny(bold=True), cursor="hand2",
         )
         rl_open.pack(side=tk.RIGHT, padx=(0, 8))
-        make_keyboard_activatable(rl_open, self._show_read_later_queue)
+        make_keyboard_activatable(rl_open, self._show_read_later_queue, accessible_name=_("Open Read Later queue"))
         Tooltip(rl_open, _("Open Read Later queue"))
 
         self._rl_frame = tk.Frame(self.left_scroll.inner, bg=theme.bg_dark)
@@ -507,7 +511,7 @@ class AppShellMixin:
             fg=theme.text_secondary, font=FONTS.body(), cursor="hand2", padx=12,
         )
         sidebar_settings.pack(side=tk.RIGHT, pady=5)
-        make_keyboard_activatable(sidebar_settings, self._show_settings_menu)
+        make_keyboard_activatable(sidebar_settings, self._show_settings_menu, accessible_name=_("Open settings"))
         Tooltip(sidebar_settings, _("Open settings"))
         self.left_scroll.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 

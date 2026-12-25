@@ -20,7 +20,7 @@ from bookmark_organizer_pro.utils.runtime import atomic_json_write, csv_safe_cel
 
 from .foundation import FONTS, format_compact_count
 from .quick_add import DEFAULT_CATEGORY
-from .tk_interactions import bind_scoped_mousewheel, make_keyboard_activatable
+from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
 from .widget_controls import ModernButton, ThemedWidget, Tooltip
 from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
@@ -110,9 +110,9 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         for fmt, label in [("html", "HTML"), ("json", "JSON"), 
                            ("csv", "CSV"), ("md", "Markdown"), ("opml", "OPML"),
                            ("xbel", "XBEL")]:
-            ttk.Radiobutton(
+            accessible(ttk.Radiobutton(
                 formats_frame, text=label, variable=self.format_var, value=fmt
-            ).pack(side=tk.LEFT, padx=(0, 15))
+            )).pack(side=tk.LEFT, padx=(0, 15))
         
         # Category selection
         tk.Label(
@@ -194,10 +194,10 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             var = tk.BooleanVar(value=True)
             self.cat_vars[cat] = var
             
-            cb = ttk.Checkbutton(
+            cb = accessible(ttk.Checkbutton(
                 cat_inner, text=format_message('{value_0} ({value_1})', value_0=cat, value_1=format_compact_count(count)),
                 variable=var, command=self._update_export_summary
-            )
+            ))
             cb.pack(anchor="w", padx=10, pady=2)
         
         # Options
@@ -210,20 +210,20 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         ).pack(anchor="w", pady=(0, 4))
         
         self.include_tags_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(
+        accessible(ttk.Checkbutton(
             opts_frame, text=_("Include tags"), variable=self.include_tags_var
-        ).pack(anchor="w")
+        )).pack(anchor="w")
         
         self.include_notes_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(
+        accessible(ttk.Checkbutton(
             opts_frame, text=_("Include notes"), variable=self.include_notes_var
-        ).pack(anchor="w")
+        )).pack(anchor="w")
         
         self.include_metadata_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(
+        accessible(ttk.Checkbutton(
             opts_frame, text=_("Include metadata (dates, visit count)"),
             variable=self.include_metadata_var
-        ).pack(anchor="w")
+        )).pack(anchor="w")
         
         self.format_var.trace_add('write', lambda *args: self._update_export_summary())
         self.bind("<Escape>", lambda e: self.destroy())

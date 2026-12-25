@@ -21,6 +21,7 @@ from bookmark_organizer_pro.ui.foundation import FONTS
 from bookmark_organizer_pro.ui.import_center import ImportCenterDialog, ImportSource, build_import_sources
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
 from bookmark_organizer_pro.ui.widgets import ModernButton, get_theme
+from bookmark_organizer_pro.ui.tk_interactions import accessible
 
 
 class ImportProgressModal(tk.Toplevel):
@@ -142,9 +143,9 @@ class ImportExportMixin:
         frame = tk.Frame(dlg, bg=theme.bg_primary)
         frame.pack(fill=tk.BOTH, expand=True, padx=18, pady=(0, 4))
         sb = ttk.Scrollbar(frame, orient=tk.VERTICAL)
-        lb = tk.Listbox(frame, yscrollcommand=sb.set, bg=theme.bg_secondary,
+        lb = accessible(tk.Listbox(frame, yscrollcommand=sb.set, bg=theme.bg_secondary,
                         fg=theme.text_primary, font=FONTS.body(), activestyle="none",
-                        highlightthickness=0, selectmode=tk.SINGLE, borderwidth=0)
+                        highlightthickness=0, selectmode=tk.SINGLE, borderwidth=0), _("Backups and safepoints"))
         sb.config(command=lb.yview)
         sb.pack(side=tk.RIGHT, fill=tk.Y)
         lb.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -499,7 +500,7 @@ class ImportExportMixin:
             wraplength=470,
             justify=tk.LEFT,
         ).pack(anchor="w", padx=22, pady=(0, 12))
-        listing = tk.Listbox(
+        listing = accessible(tk.Listbox(
             dlg,
             bg=theme.bg_secondary,
             fg=theme.text_primary,
@@ -507,7 +508,7 @@ class ImportExportMixin:
             font=FONTS.body(),
             exportselection=False,
             activestyle="none",
-        )
+        ), _("Browser profiles"))
         listing.pack(fill=tk.BOTH, expand=True, padx=22)
         for name, path in profiles:
             listing.insert(tk.END, f"{name}:  {path}")
@@ -691,7 +692,7 @@ class ImportExportMixin:
             fg=theme.text_secondary,
             font=FONTS.body(),
         ).pack(anchor="w", padx=22, pady=(0, 12))
-        listing = tk.Listbox(
+        listing = accessible(tk.Listbox(
             dlg,
             bg=theme.bg_secondary,
             fg=theme.text_primary,
@@ -699,7 +700,7 @@ class ImportExportMixin:
             font=FONTS.body(),
             exportselection=False,
             activestyle="none",
-        )
+        ), _("Incomplete imports"))
         listing.pack(fill=tk.BOTH, expand=True, padx=22)
         for report in reports:
             listing.insert(

@@ -65,7 +65,7 @@ def test_mouse_only_labels_use_shared_keyboard_activation():
         encoding="utf-8"
     )
     assert "make_keyboard_activatable(self._nl_toggle_btn" in shell
-    assert "make_keyboard_activatable(add_btn, add_ai_tags)" in editor
+    assert "make_keyboard_activatable(add_btn, add_ai_tags, accessible_name=" in editor
 
 
 def test_bookmark_editor_uses_scrollable_body_and_fixed_footer():

@@ -35,6 +35,7 @@ from .quick_add import (
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
+from .tk_interactions import accessible
 
 # =============================================================================
 # AI background services are implemented in bookmark_organizer_pro.services.
@@ -97,13 +98,13 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
         ).pack(side=tk.LEFT)
         
         self.url_var = tk.StringVar(value=initial_url)
-        self.url_entry = tk.Entry(
+        self.url_entry = accessible(tk.Entry(
             url_frame, textvariable=self.url_var,
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.border_active, font=FONTS.body()
-        )
+        ), _("URL"))
         self.url_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=10, ipady=8)
         self.url_feedback = tk.Label(
             self,
@@ -127,13 +128,13 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
         ).pack(side=tk.LEFT)
 
         self.title_var = tk.StringVar()
-        self.title_entry = tk.Entry(
+        self.title_entry = accessible(tk.Entry(
             title_frame, textvariable=self.title_var,
             bg=theme.bg_secondary, fg=theme.text_muted,
             insertbackground=theme.text_primary, bd=0,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.border_active, font=FONTS.body()
-        )
+        ), _("Title"))
         self.title_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=10, ipady=6)
         self.title_entry.insert(0, TITLE_PLACEHOLDER)
         self.title_entry.bind("<FocusIn>", self._clear_title_placeholder)
@@ -151,10 +152,10 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
 
         default_category = pick_default_category(categories)
         self.category_var = tk.StringVar(value=default_category)
-        self.category_combo = ttk.Combobox(
+        self.category_combo = accessible(ttk.Combobox(
             cat_frame, textvariable=self.category_var,
             values=categories or [default_category], state="readonly"
-        )
+        ), _("Category"))
         self.category_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=10)
         
         # Custom favicon field
@@ -177,13 +178,13 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
         favicon_input_frame.pack(fill=tk.X, padx=24, pady=(0, 10))
         
         self.favicon_var = tk.StringVar()
-        self.favicon_entry = tk.Entry(
+        self.favicon_entry = accessible(tk.Entry(
             favicon_input_frame, textvariable=self.favicon_var,
             bg=theme.bg_secondary, fg=theme.text_muted,
             insertbackground=theme.text_primary, bd=0,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.border_active, font=FONTS.small(), width=40
-        )
+        ), _("Custom favicon (optional)"))
         self.favicon_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=5, padx=(35, 5))
         self.favicon_entry.insert(0, FAVICON_PLACEHOLDER)
         self.favicon_entry.bind("<FocusIn>", self._clear_favicon_placeholder)

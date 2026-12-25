@@ -12,6 +12,7 @@ from bookmark_organizer_pro.models import Bookmark
 from .foundation import FONTS
 from .widget_controls import ModernButton, TagEditor, TagWidget, ThemedWidget
 from .widget_runtime import apply_window_chrome, get_theme
+from .tk_interactions import accessible
 
 
 # =============================================================================
@@ -110,18 +111,18 @@ class BulkTagEditorDialog(tk.Toplevel, ThemedWidget):
             var = tk.BooleanVar(value=False)
             self.remove_vars[tag] = var
             
-            cb = ttk.Checkbutton(
+            cb = accessible(ttk.Checkbutton(
                 row_frame, text=format_message('#{value_0}', value_0=tag), variable=var
-            )
+            ))
             cb.grid(row=col // 3, column=col % 3, sticky="w", padx=5, pady=2)
             col += 1
         
         # Replace all option
         self.replace_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(
+        accessible(ttk.Checkbutton(
             content, text=_("Replace all existing tags (instead of add/remove)"),
             variable=self.replace_var
-        ).pack(anchor="w", pady=(15, 10))
+        )).pack(anchor="w", pady=(15, 10))
         
         # Buttons
         btn_frame = tk.Frame(self, bg=theme.bg_primary)

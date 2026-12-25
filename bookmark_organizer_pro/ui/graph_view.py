@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog
 from typing import Callable, Dict, Iterable, Optional
 
-from bookmark_organizer_pro.i18n import _
+from bookmark_organizer_pro.i18n import _, format_message
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.bookmark_graph import (
     BookmarkGraph,
@@ -17,7 +17,7 @@ from bookmark_organizer_pro.services.bookmark_graph import (
 )
 
 from .foundation import FONTS
-from .tk_interactions import WHEEL_EVENTS, wheel_scroll_units
+from .tk_interactions import WHEEL_EVENTS, accessible, accessible_selection, wheel_scroll_units
 from .widget_controls import ModernButton
 from .window_geometry import apply_screen_aware_geometry
 from .widgets import apply_window_chrome, get_theme
@@ -178,7 +178,7 @@ class GraphViewDialog(tk.Toplevel):
         body.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
         canvas_frame = tk.Frame(body, bg=theme.bg_primary)
-        self.canvas = tk.Canvas(
+        self.canvas = accessible(tk.Canvas(
             canvas_frame,
             bg=theme.bg_primary,
             takefocus=1,
@@ -186,7 +186,7 @@ class GraphViewDialog(tk.Toplevel):
             highlightbackground=theme.border_muted,
             highlightcolor=theme.accent_primary,
             scrollregion=(0, 0, self.graph_width, self.graph_height),
-        )
+        ), _("Bookmark Graph"))
         xbar = tk.Scrollbar(canvas_frame, orient=tk.HORIZONTAL, command=self.canvas.xview)
         ybar = tk.Scrollbar(canvas_frame, orient=tk.VERTICAL, command=self.canvas.yview)
         self.canvas.configure(xscrollcommand=xbar.set, yscrollcommand=ybar.set)
@@ -217,7 +217,7 @@ class GraphViewDialog(tk.Toplevel):
             anchor="w",
         )
         self.detail_title.pack(fill=tk.X, pady=(16, 6))
-        self.detail_text = tk.Text(
+        self.detail_text = accessible(tk.Text(
             side,
             height=8,
             wrap=tk.WORD,
@@ -227,7 +227,7 @@ class GraphViewDialog(tk.Toplevel):
             padx=8,
             pady=8,
             font=FONTS.small(),
-        )
+        ), _("Selected"))
         self.detail_text.pack(fill=tk.X, expand=False)
         self.detail_text.insert("1.0", _("Select a node to inspect its relationship details."))
         self.detail_text.configure(state=tk.DISABLED)
@@ -486,6 +486,12 @@ class GraphViewDialog(tk.Toplevel):
         theme = get_theme()
         self.canvas.itemconfigure("node-shape", outline=theme.bg_primary, width=2)
         self.canvas.itemconfigure(f"node-shape:{node_id}", outline=theme.accent_primary, width=4)
+        # Enter opens a bookmark node. The others only describe a connection.
+        accessible_selection(
+            self.canvas,
+            format_message("{label}, {type}", label=node.label, type=node.type),
+            role="Button" if node_id in self.bookmarks_by_node else "Label",
+        )
         connected = [
             edge for edge in self.graph.edges
             if edge.source == node_id or edge.target == node_id

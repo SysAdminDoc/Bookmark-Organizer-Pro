@@ -87,7 +87,7 @@ class SavedSearchesDialog(tk.Toplevel):
         self.tree = workspace_table(body, "SavedSearches", (
             ("name", _("Name"), 240, True),
             ("query", _("Search"), 480, True),
-        ), selectmode="browse")
+        ), name=_("Saved searches"), selectmode="browse")
         self.tree.bind("<<TreeviewSelect>>", lambda _event: self._selection_changed())
         self.tree.bind("<Return>", lambda _event: self._run())
         self.tree.bind("<Double-1>", lambda _event: self._run())

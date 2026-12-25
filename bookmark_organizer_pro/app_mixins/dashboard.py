@@ -11,7 +11,11 @@ from bookmark_organizer_pro.constants import APP_VERSION
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.ui.components import EnhancedProgressBar, FaviconStatusDisplay
 from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, format_compact_count, truncate_middle
-from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable, route_pointer_to_control
+from bookmark_organizer_pro.ui.tk_interactions import (
+    accessible,
+    make_keyboard_activatable,
+    route_pointer_to_control,
+)
 from bookmark_organizer_pro.ui.view_models import build_collection_pulse, build_collection_summary
 from bookmark_organizer_pro.ui.widgets import ModernButton, Tooltip, get_theme
 
@@ -41,11 +45,11 @@ class DashboardActionsMixin:
             local_search, text=_("⌕"), bg=theme.bg_secondary,
             fg=theme.text_muted, font=FONTS.body(),
         ).pack(side=tk.LEFT, padx=(11, 5))
-        self.library_search_entry = tk.Entry(
+        self.library_search_entry = accessible(tk.Entry(
             local_search, textvariable=self.search_var, bg=theme.bg_secondary,
             fg=theme.text_primary, insertbackground=theme.text_primary,
             bd=0, font=FONTS.small(),
-        )
+        ), _("Search library"))
         self.library_search_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=8, padx=(0, 8))
         self.library_search_entry.bind(
             "<FocusIn>",
@@ -267,7 +271,7 @@ class DashboardActionsMixin:
             cursor="hand2", padx=DesignTokens.SPACE_SM,
         )
         refresh_btn.pack(side=tk.RIGHT)
-        make_keyboard_activatable(refresh_btn, self._refresh_analytics)
+        make_keyboard_activatable(refresh_btn, self._refresh_analytics, accessible_name=_("Refresh collection pulse"))
         Tooltip(refresh_btn, _("Refresh collection pulse"))
 
         self.collection_pulse_frame = tk.Frame(parent, bg=theme.bg_dark)
@@ -304,10 +308,10 @@ class DashboardActionsMixin:
         summary = tk.Frame(card, bg=theme.bg_card)
         summary.pack(fill=tk.X, padx=12, pady=12)
 
-        ring = tk.Canvas(
+        ring = accessible(tk.Canvas(
             summary, width=114, height=114, bg=theme.bg_card,
             highlightthickness=0, bd=0,
-        )
+        ), _("Collection Health"), role="Label")
         ring.pack(side=tk.LEFT, padx=(0, 10))
         ring.create_oval(13, 13, 101, 101, outline=theme.bg_tertiary, width=11)
         if pulse.health_score:
@@ -403,7 +407,7 @@ class DashboardActionsMixin:
             fg=theme.text_secondary, font=FONTS.title(),
         ).pack(side=tk.RIGHT, padx=12)
         callback = lambda: self._run_pulse_action(pulse.action_key)
-        make_keyboard_activatable(action_card, callback)
+        make_keyboard_activatable(action_card, callback, accessible_name=_(pulse.action_title))
 
         action_children = []
 
@@ -622,7 +626,7 @@ class DashboardActionsMixin:
             fill.place(x=0, y=0, relheight=1.0, relwidth=max(0.05, count / max_count))
             
             # Bind click to select category (like clicking in left panel)
-            make_keyboard_activatable(cat_frame, lambda c=cat: self._select_category(c))
+            make_keyboard_activatable(cat_frame, lambda c=cat: self._select_category(c), accessible_name=format_message("Show category: {category}", category=cat))
             for widget in [top, cat_lbl]:
                 widget.bind("<Enter>", lambda e, lbl=cat_lbl: lbl.configure(fg=theme.accent_success))
                 widget.bind("<Leave>", lambda e, lbl=cat_lbl: lbl.configure(fg=theme.accent_primary))
@@ -641,7 +645,7 @@ class DashboardActionsMixin:
                 fg=theme.text_primary, font=FONTS.small(), cursor="hand2", anchor="w",
             )
             title_lbl.pack(side=tk.LEFT, fill=tk.X, expand=True)
-            make_keyboard_activatable(row, lambda bid=bm.id: self._select_bookmark_by_id(bid))
+            make_keyboard_activatable(row, lambda bid=bm.id: self._select_bookmark_by_id(bid), accessible_name=bm.title or bm.url)
             route_pointer_to_control(row, title_lbl)
 
         # Pinned bookmarks
@@ -656,7 +660,7 @@ class DashboardActionsMixin:
                     fg=theme.accent_warning, font=FONTS.small(), cursor="hand2", anchor="w",
                 )
                 title_lbl.pack(side=tk.LEFT, fill=tk.X, expand=True)
-                make_keyboard_activatable(row, lambda bid=bm.id: self._select_bookmark_by_id(bid))
+                make_keyboard_activatable(row, lambda bid=bm.id: self._select_bookmark_by_id(bid), accessible_name=bm.title or bm.url)
                 route_pointer_to_control(row, title_lbl)
 
         # Read Later queue
@@ -674,7 +678,7 @@ class DashboardActionsMixin:
                     fg=theme.accent_primary, font=FONTS.small(), cursor="hand2", anchor="w",
                 )
                 title_lbl.pack(side=tk.LEFT, fill=tk.X, expand=True)
-                make_keyboard_activatable(row, lambda bid=bm.id: self._select_bookmark_by_id(bid))
+                make_keyboard_activatable(row, lambda bid=bm.id: self._select_bookmark_by_id(bid), accessible_name=bm.title or bm.url)
                 route_pointer_to_control(row, title_lbl)
 
         # Dead links badge
@@ -695,7 +699,7 @@ class DashboardActionsMixin:
                 fg=theme.accent_error, font=FONTS.small(bold=True), cursor="hand2",
             )
             dead_lbl.pack(side=tk.LEFT)
-            make_keyboard_activatable(dead_row, lambda: self._apply_filter("Broken"))
+            make_keyboard_activatable(dead_row, lambda: self._apply_filter("Broken"), accessible_name=str(dead_lbl.cget("text")))
             route_pointer_to_control(dead_row, dead_lbl)
 
         # Snapshot failures badge
@@ -718,7 +722,7 @@ class DashboardActionsMixin:
                 cursor="hand2",
             )
             snap_lbl.pack(side=tk.LEFT)
-            make_keyboard_activatable(snap_row, self._view_snapshot_failures)
+            make_keyboard_activatable(snap_row, self._view_snapshot_failures, accessible_name=str(snap_lbl.cget("text")))
             route_pointer_to_control(snap_row, snap_lbl)
 
         if job_health.get("jobs"):
@@ -754,7 +758,7 @@ class DashboardActionsMixin:
                         fg=theme.accent_primary, font=FONTS.small(), cursor="hand2", anchor="w",
                     )
                     title_lbl.pack(side=tk.LEFT, fill=tk.X, expand=True)
-                    make_keyboard_activatable(row, lambda bid=bm.id: self._select_bookmark_by_id(bid))
+                    make_keyboard_activatable(row, lambda bid=bm.id: self._select_bookmark_by_id(bid), accessible_name=bm.title or bm.url)
                     route_pointer_to_control(row, title_lbl)
         except Exception:
             pass
@@ -780,7 +784,7 @@ class DashboardActionsMixin:
                         row, text=day_label, bg=theme.bg_secondary,
                         fg=theme.text_muted, font=FONTS.small(),
                     ).pack(side=tk.RIGHT)
-                    make_keyboard_activatable(row, lambda bid=hl.bookmark_id: self._select_bookmark_by_id(bid))
+                    make_keyboard_activatable(row, lambda bid=hl.bookmark_id: self._select_bookmark_by_id(bid), accessible_name=preview)
                     route_pointer_to_control(row, hl_lbl)
         except Exception:
             pass
@@ -815,7 +819,7 @@ class DashboardActionsMixin:
             ).pack(side=tk.RIGHT)
             
             # Bind click to filter by domain
-            make_keyboard_activatable(row, lambda d=domain: self._filter_by_domain(d))
+            make_keyboard_activatable(row, lambda d=domain: self._filter_by_domain(d), accessible_name=format_message("Show bookmarks from {domain}", domain=domain))
             for widget in [domain_lbl]:
                 widget.bind("<Enter>", lambda e, lbl=domain_lbl: lbl.configure(fg=theme.accent_success))
                 widget.bind("<Leave>", lambda e, lbl=domain_lbl: lbl.configure(fg=theme.accent_primary))

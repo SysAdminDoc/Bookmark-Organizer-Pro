@@ -25,7 +25,7 @@ from bookmark_organizer_pro.services.mcp_auth import (
 )
 
 from .foundation import FONTS, DesignTokens
-from .tk_interactions import bind_scoped_mousewheel, make_keyboard_activatable
+from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
 from .widgets import ModernButton, Tooltip, apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
 
@@ -84,13 +84,13 @@ class CategoryManagementDialog(tk.Toplevel):
         add_inner = tk.Frame(add_frame, bg=theme.bg_primary)
         add_inner.pack(fill=tk.X, padx=10, pady=10)
         
-        self.new_cat_entry = tk.Entry(
+        self.new_cat_entry = accessible(tk.Entry(
             add_inner, bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, font=FONTS.body(),
             relief=tk.FLAT,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.accent_primary
-        )
+        ), _("New category name"))
         self.new_cat_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10), ipady=5)
         self._show_category_placeholder()
         self.new_cat_entry.bind("<FocusIn>", lambda e: self._clear_placeholder())
@@ -240,7 +240,7 @@ class CategoryManagementDialog(tk.Toplevel):
                 padx=4
             )
             edit_btn.pack(side=tk.LEFT, padx=5, pady=5)
-            make_keyboard_activatable(edit_btn, lambda n=cat_name: self._edit_category(n))
+            make_keyboard_activatable(edit_btn, lambda n=cat_name: self._edit_category(n), accessible_name=format_message("Rename {category}", category=cat_name))
             Tooltip(edit_btn, f"Rename {cat_name}")
 
             # Delete button
@@ -250,7 +250,7 @@ class CategoryManagementDialog(tk.Toplevel):
                 padx=4
             )
             del_btn.pack(side=tk.LEFT, padx=5, pady=5)
-            make_keyboard_activatable(del_btn, lambda n=cat_name: self._delete_category(n))
+            make_keyboard_activatable(del_btn, lambda n=cat_name: self._delete_category(n), accessible_name=format_message("Delete {category}", category=cat_name))
             Tooltip(del_btn, f"Delete {cat_name}")
     
     def _add_category(self):
@@ -292,10 +292,10 @@ class CategoryManagementDialog(tk.Toplevel):
             fg=theme.text_primary, font=FONTS.body()
         ).pack(pady=(20, 5))
         
-        entry = tk.Entry(
+        entry = accessible(tk.Entry(
             dialog, bg=theme.bg_secondary, fg=theme.text_primary,
             font=FONTS.body(), relief=tk.FLAT, width=30
-        )
+        ), _("New name:"))
         entry.pack(pady=5, ipady=5)
         entry.insert(0, old_name)
         entry.select_range(0, tk.END)
@@ -734,14 +734,14 @@ class CredentialSecurityDialog(tk.Toplevel):
             "name", "audience", "scope", "status", "created",
             "last_used", "expires", "fingerprint",
         )
-        self.inventory = ttk.Treeview(
+        self.inventory = accessible(ttk.Treeview(
             inventory_frame,
             columns=columns,
             show="headings",
             height=4,
             selectmode="browse",
             style="Credential.Treeview",
-        )
+        ), _("Credential inventory"))
         headings = {
             "name": _("Name"),
             "audience": _("Audience"),
@@ -822,13 +822,13 @@ class CredentialSecurityDialog(tk.Toplevel):
         audit_columns = (
             "timestamp", "name", "audience", "operation", "result", "reason",
         )
-        self.audit = ttk.Treeview(
+        self.audit = accessible(ttk.Treeview(
             audit_frame,
             columns=audit_columns,
             show="headings",
             height=3,
             style="Credential.Treeview",
-        )
+        ), _("Recent credential activity"))
         audit_headings = {
             "timestamp": _("Time"),
             "name": _("Credential"),
@@ -1035,7 +1035,7 @@ class CredentialSecurityDialog(tk.Toplevel):
         ).pack(anchor="w", pady=(3, 12))
 
         name_var = tk.StringVar()
-        name_entry = tk.Entry(
+        name_entry = accessible(tk.Entry(
             content,
             textvariable=name_var,
             bg=self._theme.bg_secondary,
@@ -1043,24 +1043,24 @@ class CredentialSecurityDialog(tk.Toplevel):
             insertbackground=self._theme.text_primary,
             relief=tk.FLAT,
             font=FONTS.body(),
-        )
+        ), _("Token name"))
         name_entry.pack(fill=tk.X, ipady=6)
 
         purpose_var = tk.StringVar(value=next(iter(self.PURPOSES)))
-        ttk.Combobox(
+        accessible(ttk.Combobox(
             content,
             textvariable=purpose_var,
             values=list(self.PURPOSES),
             state="readonly",
-        ).pack(fill=tk.X, pady=(12, 0), ipady=3)
+        ), _("Purpose")).pack(fill=tk.X, pady=(12, 0), ipady=3)
 
         lifetime_var = tk.StringVar(value=next(iter(self.LIFETIMES)))
-        ttk.Combobox(
+        accessible(ttk.Combobox(
             content,
             textvariable=lifetime_var,
             values=list(self.LIFETIMES),
             state="readonly",
-        ).pack(fill=tk.X, pady=(12, 0), ipady=3)
+        ), _("Lifetime")).pack(fill=tk.X, pady=(12, 0), ipady=3)
 
         status_var = tk.StringVar(value="")
         tk.Label(
@@ -1165,7 +1165,7 @@ class CredentialSecurityDialog(tk.Toplevel):
             ).pack(anchor="w", pady=(0, 12))
 
         token_var = tk.StringVar(value=created.token)
-        token_entry = tk.Entry(
+        token_entry = accessible(tk.Entry(
             content,
             textvariable=token_var,
             state="readonly",
@@ -1173,7 +1173,7 @@ class CredentialSecurityDialog(tk.Toplevel):
             fg=self._theme.text_primary,
             font=FONTS.mono(),
             relief=tk.FLAT,
-        )
+        ), _("Access token"))
         token_entry.pack(fill=tk.X, ipady=7)
         token_entry.selection_range(0, tk.END)
 

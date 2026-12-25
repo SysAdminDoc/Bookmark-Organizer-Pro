@@ -32,6 +32,7 @@ from .workspace_widgets import (
     workspace_table,
     wrap_to_width,
 )
+from .tk_interactions import accessible
 
 MARGIN = 22
 LIST_FIELDS = (
@@ -150,7 +151,7 @@ class SmartCollectionsDialog(tk.Toplevel):
             ("name", _("Name"), 220, True),
             ("filters", _("Filters"), 560, True),
             ("matches", _("Bookmarks"), 110, False),
-        ), selectmode="browse")
+        ), name=_("Smart collections"), selectmode="browse")
         self.tree.bind("<<TreeviewSelect>>", lambda _event: self._selection_changed())
         self.tree.bind("<Return>", lambda _event: self._apply())
         self.tree.bind("<Double-1>", lambda _event: self._apply())
@@ -175,10 +176,10 @@ class SmartCollectionsDialog(tk.Toplevel):
             font=FONTS.small(),
         ).pack(side=tk.LEFT, padx=(0, 10))
         self.reading_var = tk.StringVar(self, value=_(READING_STATES[0][1]))
-        self.reading_combo = ttk.Combobox(
+        self.reading_combo = accessible(ttk.Combobox(
             options, textvariable=self.reading_var, state="readonly",
             values=[_(label) for _state, label in READING_STATES], width=16,
-        )
+        ), _("Reading"))
         self.reading_combo.pack(side=tk.LEFT, padx=(0, 16))
         self.switches: dict[str, tk.BooleanVar] = {}
         for name, label in SWITCHES:

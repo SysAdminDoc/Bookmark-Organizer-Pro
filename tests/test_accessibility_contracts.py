@@ -5,10 +5,12 @@ from types import SimpleNamespace
 from bookmark_organizer_pro.services.bookmark_graph import BookmarkGraph, GraphNode
 from bookmark_organizer_pro.services.settings_store import load_settings
 from bookmark_organizer_pro.ui.graph_view import GraphViewDialog, _directional_node_id
-from bookmark_organizer_pro.ui import treeview
+from bookmark_organizer_pro.ui import tk_interactions, treeview
 from bookmark_organizer_pro.ui.tk_interactions import (
     ScopedMousewheelBinding,
     WHEEL_EVENTS,
+    accessible,
+    accessible_selection,
     wheel_scroll_units,
 )
 from scripts import accessibility_contract_smoke as a11y
@@ -527,3 +529,165 @@ def test_the_gate_is_not_fooled_by_a_sibling_that_meets_the_contract(tmp_path: P
             ["escape", "focus", "transient"],
         )
     ]
+
+
+# Scrollbars are left out: they mirror the control they scroll and never take focus.
+INTERACTIVE_WIDGETS = {
+    "Button", "Canvas", "Checkbutton", "Combobox", "Entry", "Listbox", "Menubutton",
+    "Notebook", "Radiobutton", "Scale", "ScrolledText", "Sheet", "Spinbox", "Text", "Treeview",
+}
+
+
+def _worded(node: ast.AST | None) -> bool:
+    """Whether a label expression can be read out. A lone symbol can't."""
+    if node is None:
+        return False
+    if isinstance(node, ast.Constant):
+        return any(char.isalpha() for char in str(node.value))
+    return True
+
+
+def _keyword(call: ast.Call, name: str) -> ast.AST | None:
+    return next((item.value for item in call.keywords if item.arg == name), None)
+
+
+def _call_name(call: ast.Call) -> str:
+    return getattr(call.func, "attr", "") or getattr(call.func, "id", "")
+
+
+def _unnamed_controls(root: Path) -> list[str]:
+    """Every control built without a name and a role, as ``file:line what``."""
+    missing = []
+    for path in sorted((root / "bookmark_organizer_pro").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        where = path.relative_to(root).as_posix()
+        wrapped, built, scroll_hosts, controls = {}, {}, set(), []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+                call = node.value
+                if _call_name(call) == "accessible" and call.args:
+                    call = call.args[0]
+                for target in node.targets:
+                    built.setdefault(ast.unparse(target), []).append(call)
+            if not isinstance(node, ast.Call):
+                continue
+            name = _call_name(node)
+            if name == "accessible" and node.args:
+                wrapped[id(node.args[0])] = node
+            elif name == "create_window":
+                scroll_hosts.add(ast.unparse(node.func.value))
+            elif name in INTERACTIVE_WIDGETS:
+                owner = getattr(getattr(node.func, "value", None), "id", "")
+                if owner in {"tk", "ttk", "scrolledtext", "tksheet"} or name == "Sheet":
+                    controls.append(node)
+            elif name == "make_keyboard_activatable" and node.args:
+                controls.append(node)
+        # A canvas that only scrolls a frame isn't a control of its own.
+        scrolling = {
+            id(call) for target in scroll_hosts for call in built.get(target, [])
+            if _call_name(call) == "Canvas"
+        }
+        for control in controls:
+            if id(control) in scrolling:
+                continue
+            if _call_name(control) == "make_keyboard_activatable":
+                target = ast.unparse(control.args[0])
+                labels = [_keyword(call, "text") for call in built.get(target, [])]
+                named = _worded(_keyword(control, "accessible_name")) or (
+                    bool(labels) and all(_worded(label) for label in labels))
+            else:
+                call = wrapped.get(id(control))
+                given = call and (call.args[1] if len(call.args) > 1 else _keyword(call, "name"))
+                named = bool(call) and _worded(given or _keyword(control, "text"))
+            if not named:
+                missing.append(f"{where}:{control.lineno} {_call_name(control)}")
+    return missing
+
+
+def test_every_interactive_control_carries_a_name_and_a_role(tmp_path: Path):
+    missing = _unnamed_controls(ROOT)
+    assert not missing, "build these through accessible(widget, name):\n" + "\n".join(missing)
+
+    # And the gate does see one that breaks the rule.
+    package = tmp_path / "bookmark_organizer_pro"
+    package.mkdir()
+    (package / "quiet.py").write_text(
+        "import tkinter as tk\n"
+        "named = accessible(tk.Entry(root), 'Search')\n"
+        "bare = tk.Entry(root)\n"
+        "icon = tk.Label(root, text='\u00d7')\n"
+        "make_keyboard_activatable(icon, close)\n",
+        encoding="utf-8",
+    )
+    assert _unnamed_controls(tmp_path) == [
+        "bookmark_organizer_pro/quiet.py:3 Entry",
+        "bookmark_organizer_pro/quiet.py:5 make_keyboard_activatable",
+    ]
+
+
+class Checkbutton:
+    """Stands in for a Tk check box, and records what it's asked to tell Tk."""
+
+    def __init__(self, text=""):
+        self.text = text
+        self.tk = self
+        self.sent = []
+        self.mapped = []
+
+    def __str__(self):
+        return ".box"
+
+    def cget(self, _option):
+        return self.text
+
+    def call(self, *args):
+        self.sent.append(args)
+
+    def bind(self, sequence, callback, add=None):
+        self.mapped.append((sequence, callback))
+
+    def after_idle(self, callback, *args):
+        callback(*args)
+
+
+def test_names_and_roles_stay_on_the_widget_until_tk_can_take_them(monkeypatch):
+    box = accessible(Checkbutton("Read Later:"))
+    accessible_selection(box, "Example, bookmark", role="Button")
+
+    assert (box._bop_accessible_role, box._bop_accessible_name) == ("Checkbutton", "Read Later")
+    assert box._bop_accessible_selection == ("Button", "Example, bookmark")
+    assert (box.sent, box.mapped) == ([], [])
+
+    monkeypatch.setattr(tk_interactions, "_screen_reader_api", lambda: True)
+    box = accessible(Checkbutton("Pinned"), "Pin this bookmark")
+    details = [
+        ("tk", "accessible", "set_acc_role", ".box", "Checkbutton"),
+        ("tk", "accessible", "set_acc_name", ".box", "Pin this bookmark"),
+    ]
+    assert box.sent == details
+    # Tk writes its own name when the widget is mapped, so ours goes in again.
+    [(sequence, on_map)] = box.mapped
+    on_map(None)
+    assert sequence == "<Map>"
+    assert box.sent == details * 2
+
+
+def test_the_graph_canvas_stores_the_selected_node():
+    dialog = object.__new__(GraphViewDialog)
+    dialog.graph = BookmarkGraph(nodes=[], edges=[])
+    dialog.node_lookup = {
+        "bookmark:42": GraphNode("bookmark:42", "Example", "bookmark"),
+        "tag:news": GraphNode("tag:news", "news", "tag"),
+    }
+    dialog.bookmarks_by_node = {
+        "bookmark:42": SimpleNamespace(url="https://example.com", full_category_path="Reading"),
+    }
+    dialog.canvas = SimpleNamespace(itemconfigure=lambda *_args, **_kwargs: None)
+    dialog.detail_text = SimpleNamespace(
+        configure=lambda **_kwargs: None, delete=lambda *_args: None, insert=lambda *_args: None)
+    dialog.status = SimpleNamespace(configure=lambda **_kwargs: None)
+
+    dialog._select_node("bookmark:42")
+    assert dialog.canvas._bop_accessible_selection == ("Button", "Example, bookmark")
+    dialog._select_node("tag:news")
+    assert dialog.canvas._bop_accessible_selection == ("Label", "news, tag")

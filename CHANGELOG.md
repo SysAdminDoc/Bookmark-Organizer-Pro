@@ -16,6 +16,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   `bookmark_organizer_pro` in your own script, that import will fail now. The app
   also stops creating an empty `screenshots` folder. One you already have is left
   alone and still goes into recovery bundles.
+- Every button, field, list and table in the desktop app now keeps a name and a
+  role, and the bookmark graph keeps the name of the selected node. You won't
+  notice a difference yet. Tk 9.1 is the first version that can pass them on, and
+  no Python for Windows comes with it so far.
+- The filters in Highlights are labelled Color, Review and Anchor instead of
+  repeating what's already picked.
 
 ### Added
 

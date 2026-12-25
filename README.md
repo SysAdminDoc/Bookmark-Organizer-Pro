@@ -1015,6 +1015,9 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
 - The AI-search and AI-tag controls expose standard keyboard activation and
   visible focus. Major fixed dialogs fit the supported 1280x720 viewport with
   scrollable content and persistent action buttons.
+- Each desktop control stores a name and a role, and a test fails when one is
+  missing. Tk 9.1 is the first version with a way to pass them to Windows. The Tk
+  that ships with Python today (8.6 or 9.0) ignores them.
 - Desktop and extension strings have missing-key gates. `BOOKMARK_LOCALE=qps-ploc`
   expands desktop copy for layout testing; `qps-plocm` also mirrors representative RTL layouts.
 - Custom and imported themes show required WCAG ratios and cannot activate when
