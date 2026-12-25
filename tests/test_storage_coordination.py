@@ -18,6 +18,7 @@ from bookmark_organizer_pro.core import (
 )
 from bookmark_organizer_pro.managers.bookmarks import BookmarkManager
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.services import private_files
 from bookmark_organizer_pro.services.atomic_document_store import (
     AtomicDocumentConflictError,
     AtomicDocumentRecoveryError,
@@ -170,6 +171,54 @@ def test_multiprocess_disjoint_settings_changes_merge_without_loss(tmp_path):
         "theme": "github_light",
         "display_density": "compact",
     }
+
+
+def _sharing_violation() -> PermissionError:
+    error = PermissionError(13, "The process cannot access the file because it is being used by another process")
+    error.winerror = 32
+    return error
+
+
+def test_a_settings_save_waits_out_another_process_holding_the_file(tmp_path, monkeypatch):
+    path = tmp_path / "settings.json"
+    store = SettingsStore(path)
+    store.set("theme", "github_dark")
+    real_replace = private_files.os.replace
+    refusals = []
+
+    def held_open_twice(source, destination):
+        if Path(destination) == path and len(refusals) < 2:
+            refusals.append(destination)
+            raise _sharing_violation()
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(private_files.os, "replace", held_open_twice)
+    store.set("display_density", "compact")
+
+    assert len(refusals) == 2
+    assert SettingsStore(path).read().values == {"theme": "github_dark", "display_density": "compact"}
+    assert not list(tmp_path.glob(".settings.json.*.tmp"))
+
+
+def test_a_settings_save_that_stays_refused_keeps_the_old_file(tmp_path, monkeypatch):
+    path = tmp_path / "settings.json"
+    store = SettingsStore(path)
+    store.set("theme", "github_dark")
+    before = path.read_bytes()
+    real_replace = private_files.os.replace
+
+    def always_held(source, destination):
+        if Path(destination) == path:
+            raise _sharing_violation()
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(private_files, "REPLACE_RETRY_SECONDS", 0.05)
+    monkeypatch.setattr(private_files.os, "replace", always_held)
+    with pytest.raises(PermissionError):
+        store.set("theme", "github_light")
+
+    assert path.read_bytes() == before
+    assert not list(tmp_path.glob(".settings.json.*.tmp"))
 
 
 def test_multiprocess_same_key_settings_change_surfaces_one_conflict(tmp_path):

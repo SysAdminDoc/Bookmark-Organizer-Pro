@@ -19,6 +19,7 @@ from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.private_files import (
     atomic_copy_private_file,
     publish_private_file,
+    replace_with_retry,
     restrict_private_file,
 )
 
@@ -381,7 +382,7 @@ class AtomicDocumentStore:
             if self.sensitive:
                 publish_private_file(temporary, self.path)
             else:
-                os.replace(temporary, self.path)
+                replace_with_retry(temporary, self.path)
             self._fsync_parent()
             self.revision = revision
             self.status = AtomicDocumentStatus(
@@ -411,7 +412,7 @@ class AtomicDocumentStore:
             if self.sensitive:
                 publish_private_file(temporary, destination)
             else:
-                os.replace(temporary, destination)
+                replace_with_retry(temporary, destination)
         except Exception:
             Path(temporary).unlink(missing_ok=True)
             raise

@@ -7,6 +7,7 @@ import os
 import subprocess
 import tempfile
 import threading
+import time
 import types
 from pathlib import Path
 
@@ -17,6 +18,11 @@ RECOVERY_GUIDANCE = (
     "Credential was not published. Use the OS keyring, or restore owner-only "
     "file-permission support and retry."
 )
+
+# Windows "Access is denied" and "file in use by another process". Either one
+# from a rename means another process has the file open for a moment.
+_SHARING_VIOLATIONS = frozenset({5, 32})
+REPLACE_RETRY_SECONDS = 2.0
 
 # Files this process has restricted on Windows, keyed by path, with the
 # identity, modified time and size they had then. A file that still matches
@@ -218,9 +224,35 @@ def publish_private_file(temporary: str | Path, path: str | Path) -> None:
         restrict_private_file(temporary)
     elif not (_known_private(path) and _copy_private_acl(path, temporary)):
         _restrict_with_icacls(temporary)
-    os.replace(temporary, path)
+    replace_with_retry(temporary, path)
     if _platform_name() == "nt":
         _remember_private(path)
+
+
+def replace_with_retry(source: str | Path, destination: str | Path) -> None:
+    """``os.replace`` that waits out a brief hold by another process on Windows.
+
+    Windows refuses to swap a file that another process has open without delete
+    sharing, which Python's own ``open`` never grants: a reader in the desktop
+    app, the CLI or the MCP server, a virus scanner or the search indexer. Such a
+    hold lasts milliseconds, so a sharing violation is retried for up to
+    ``REPLACE_RETRY_SECONDS`` before the error is raised. Every other error is
+    raised at once, and a failed swap leaves the destination as it was.
+    """
+
+    deadline = time.monotonic() + REPLACE_RETRY_SECONDS
+    delay = 0.005
+    while True:
+        try:
+            os.replace(source, destination)
+            return
+        except OSError as exc:
+            if getattr(exc, "winerror", None) not in _SHARING_VIOLATIONS:
+                raise
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(delay)
+        delay = min(delay * 2, 0.1)
 
 
 def _restrict_with_icacls(path: Path) -> None:
