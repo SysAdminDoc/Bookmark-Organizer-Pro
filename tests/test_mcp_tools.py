@@ -418,6 +418,69 @@ class TestReaderMCPTools(MCPToolTestBase):
         )
         return bookmark, store
 
+    def test_extracted_text_pages_snap_to_paragraphs_and_refuse_stale_cursors(self):
+        import hashlib
+
+        from bookmark_organizer_pro.services import mcp_auth
+        from bookmark_organizer_pro.services.reader_annotations import EXTRACTED_TEXT_MAX_CHARS
+
+        bookmark, _store = self._install_reader_services()
+        source_path = Path(bookmark.extracted_text_path)
+        text = "\n\n".join(f"Paragraph {i} " + "word " * 40 for i in range(200))
+        source_path.write_text(text, encoding="utf-8", newline="\n")
+
+        pages = []
+        cursor = ""
+        first_cursor = None
+        for _ in range(100):
+            page = self.ms.t_get_extracted_text_page(bookmark.id, cursor=cursor, max_chars=5000)
+            self.assertEqual(page["status"], "ok")
+            self.assertLessEqual(len(page["content"]), 5000)
+            self.assertEqual(page["total_chars"], len(text))
+            self.assertEqual(page["source_sha256"], hashlib.sha256(text.encode("utf-8")).hexdigest())
+            pages.append(page["content"])
+            cursor = page["next_cursor"]
+            if first_cursor is None:
+                first_cursor = cursor
+            if cursor is None:
+                break
+            self.assertTrue(page["content"].endswith("\n\n"), "a page must end on a paragraph break")
+        self.assertIsNone(cursor, "paging never reached the end")
+        self.assertGreater(len(pages), 5)
+        self.assertEqual("".join(pages), text)
+
+        oversized = self.ms.t_get_extracted_text_page(bookmark.id, max_chars=10 ** 9)
+        self.assertLessEqual(len(oversized["content"]), EXTRACTED_TEXT_MAX_CHARS)
+
+        other_bookmark = first_cursor.replace(f":{bookmark.id}:", f":{bookmark.id + 1}:")
+        self.assertEqual(
+            self.ms.t_get_extracted_text_page(bookmark.id, cursor=other_bookmark)["status"],
+            "invalid_cursor",
+        )
+
+        source_path.write_text(text + "\n\nRecaptured ending.", encoding="utf-8", newline="\n")
+        stale = self.ms.t_get_extracted_text_page(bookmark.id, cursor=first_cursor)
+        self.assertEqual(stale["status"], "invalid_cursor")
+        self.assertNotIn("content", stale)
+
+        self.assertIn("get_extracted_text_page", self.ms.MCP_READ_ONLY_TOOLS)
+        self.assertIn("get_extracted_text_page", mcp_auth.READ_ONLY_TOOLS)
+
+    def test_unpaged_extracted_text_names_the_paging_tool_above_its_ceiling(self):
+        from bookmark_organizer_pro.services.reader_annotations import EXTRACTED_TEXT_INLINE_LIMIT
+
+        bookmark, _store = self._install_reader_services()
+        self.assertEqual(
+            self.ms.t_get_extracted_text(bookmark.id), "Alpha selected reader passage omega"
+        )
+
+        long_text = "Long transcript line.\n" * (EXTRACTED_TEXT_INLINE_LIMIT // 10)
+        Path(bookmark.extracted_text_path).write_text(long_text, encoding="utf-8", newline="\n")
+        reply = self.ms.t_get_extracted_text(bookmark.id)
+        self.assertIn("get_extracted_text_page", reply)
+        self.assertNotIn("Long transcript line.", reply)
+        self.assertLess(len(reply), 500)
+
     def test_reader_highlight_tools_list_export_note_and_review(self):
         bookmark, store = self._install_reader_services()
         highlight = store.add_from_text(

@@ -16,6 +16,7 @@ Tools exposed:
     list_tags() -> list
     list_categories() -> list
     get_extracted_text(bookmark_id) -> str
+    get_extracted_text_page(bookmark_id, cursor, max_chars) -> dict
     list_reader_highlights(bookmark_id, limit, offset, due_only, filters) -> list
     list_due_reader_reviews(limit, offset) -> list
     export_reader_highlights(bookmark_id, filters) -> dict
@@ -62,8 +63,12 @@ from bookmark_organizer_pro.services.mcp_auth import (
     MCPTokenManager,
 )
 from bookmark_organizer_pro.services.reader_annotations import (
+    EXTRACTED_TEXT_INLINE_LIMIT,
+    EXTRACTED_TEXT_MAX_CHARS,
+    ExtractedTextCursorError,
     ReaderAnnotationStore,
     ReaderHighlight,
+    paginate_extracted_text,
     read_extracted_text,
     render_highlights_markdown,
 )
@@ -251,7 +256,7 @@ CHAT_STREAM_EVENT_TYPES = ("chunk", "complete")
 MCP_READ_ONLY_TOOLS = {
     "list_bookmarks", "get_bookmark", "search_bookmarks",
     "semantic_search", "hybrid_search", "list_tags", "list_categories",
-    "get_extracted_text", "daily_digest", "list_dead_links",
+    "get_extracted_text", "get_extracted_text_page", "daily_digest", "list_dead_links",
     "list_flows", "get_flow", "list_snapshots",
     "list_trash",
     "list_reader_highlights", "list_due_reader_reviews", "export_reader_highlights",
@@ -766,7 +771,40 @@ def t_get_extracted_text(bookmark_id: int) -> str:
     bm = _services().bookmark_manager.get_bookmark(int(bookmark_id))
     if not bm:
         return ""
-    return read_extracted_text(bm)
+    text = read_extracted_text(bm)
+    if len(text) > EXTRACTED_TEXT_INLINE_LIMIT:
+        # Returning a whole transcript here would blow the response budget and
+        # leave the caller no way to resume, so it is told what to call instead
+        # rather than being handed a silently truncated article.
+        return (
+            f"This bookmark's extracted text is {len(text)} characters, above the "
+            f"{EXTRACTED_TEXT_INLINE_LIMIT} character limit for this tool. "
+            f"Call get_extracted_text_page(bookmark_id={int(bookmark_id)}) and follow "
+            "next_cursor to read it in order."
+        )
+    return text
+
+
+def t_get_extracted_text_page(
+    bookmark_id: int,
+    cursor: str = "",
+    max_chars: int = EXTRACTED_TEXT_MAX_CHARS,
+) -> Dict[str, Any]:
+    """Return one paragraph-aligned page of a bookmark's extracted text."""
+    bm = _services().bookmark_manager.get_bookmark(int(bookmark_id))
+    if not bm:
+        return {"status": "not_found", "error": "Bookmark not found"}
+    text = read_extracted_text(bm)
+    try:
+        page = paginate_extracted_text(
+            text, bookmark_id=int(bookmark_id), cursor=cursor, max_chars=max_chars
+        )
+    except ExtractedTextCursorError as exc:
+        return {"status": "invalid_cursor", "error": str(exc)}
+    payload = page.to_dict()
+    payload["status"] = "ok"
+    payload["bookmark_id"] = int(bookmark_id)
+    return payload
 
 
 def t_youtube_transcript(
@@ -1606,11 +1644,37 @@ TOOLS = [
      "List all categories with bookmark counts, sorted alphabetically.",
      {"type": "object", "properties": {}}),
     ("get_extracted_text", t_get_extracted_text,
-     "Return the extracted readable text for a bookmark (requires prior ingest).",
+     "Return the extracted readable text for a bookmark (requires prior ingest). "
+     f"Text longer than {EXTRACTED_TEXT_INLINE_LIMIT} characters is not returned here: "
+     "the reply names get_extracted_text_page instead.",
      {
          "type": "object",
          "properties": {
              "bookmark_id": {"type": "integer", "description": "The bookmark ID"},
+         },
+         "required": ["bookmark_id"],
+     }),
+    ("get_extracted_text_page", t_get_extracted_text_page,
+     "Read a bookmark's extracted text one paragraph-aligned page at a time. Returns content, "
+     "next_cursor (null on the last page), total_chars and source_sha256. A cursor only works for "
+     "the bookmark and the exact text it was issued for; if the text was recaptured, start again "
+     "with no cursor.",
+     {
+         "type": "object",
+         "properties": {
+             "bookmark_id": {"type": "integer", "description": "The bookmark ID"},
+             "cursor": {
+                 "type": "string",
+                 "description": "next_cursor from the previous page; omit for the first page",
+                 "default": "",
+             },
+             "max_chars": {
+                 "type": "integer",
+                 "description": f"Page size in characters, 1 to {EXTRACTED_TEXT_MAX_CHARS}",
+                 "default": EXTRACTED_TEXT_MAX_CHARS,
+                 "minimum": 1,
+                 "maximum": EXTRACTED_TEXT_MAX_CHARS,
+             },
          },
          "required": ["bookmark_id"],
      }),
@@ -2111,6 +2175,14 @@ def _build_fastmcp_server():
     @tool("get_extracted_text", "Return extracted readable text for a bookmark.")
     def get_extracted_text(bookmark_id: int) -> str:
         return t_get_extracted_text(bookmark_id)
+
+    @tool(
+        "get_extracted_text_page",
+        "Read one paragraph-aligned page of a bookmark's extracted text.",
+    )
+    def get_extracted_text_page(bookmark_id: int, cursor: str = "",
+                                max_chars: int = EXTRACTED_TEXT_MAX_CHARS) -> dict:
+        return t_get_extracted_text_page(bookmark_id, cursor, max_chars)
 
     @tool("youtube_transcript", "Fetch or remove an opt-in YouTube transcript.")
     def youtube_transcript(bookmark_id: int, language: str = "en",

@@ -165,6 +165,116 @@ def normalize_highlight_color(value: str) -> str:
     return DEFAULT_HIGHLIGHT_COLOR
 
 
+# Paging for extracted text.
+#
+# An article or a transcript can be far larger than a tool response should be,
+# and returning it whole leaves a client with no way to resume. Paging needs a
+# cursor, and a cursor over text that can be recaptured underneath it needs to
+# be refused rather than silently resumed at a meaningless offset.
+
+#: Largest page a caller may ask for, and the default.
+EXTRACTED_TEXT_MAX_CHARS = 20_000
+#: Above this, the unpaged tool refuses and names the paging tool instead.
+EXTRACTED_TEXT_INLINE_LIMIT = 20_000
+_CURSOR_PREFIX = "bop.text.v1"
+
+
+class ExtractedTextCursorError(ValueError):
+    """A cursor does not belong to this bookmark or this version of its text."""
+
+
+@dataclass(frozen=True)
+class ExtractedTextPage:
+    """One page of extracted text plus what a caller needs to continue."""
+
+    content: str
+    next_cursor: Optional[str]
+    total_chars: int
+    source_sha256: str
+    start_char: int
+    end_char: int
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+def _encode_text_cursor(bookmark_id: int, digest: str, offset: int) -> str:
+    return f"{_CURSOR_PREFIX}:{int(bookmark_id)}:{digest[:32]}:{int(offset)}"
+
+
+def _decode_text_cursor(cursor: str, bookmark_id: int, digest: str, total: int) -> int:
+    """Return the offset a cursor points at, or refuse it.
+
+    The digest is part of the cursor because extracted text can be recaptured.
+    Resuming an old cursor against new text would return a page from the middle
+    of something the caller never saw, with no indication anything changed.
+    """
+    parts = str(cursor or "").split(":")
+    if len(parts) != 4 or parts[0] != _CURSOR_PREFIX:
+        raise ExtractedTextCursorError("cursor is not a valid extracted-text cursor")
+    _prefix, raw_id, raw_digest, raw_offset = parts
+    try:
+        cursor_id = int(raw_id)
+        offset = int(raw_offset)
+    except ValueError as exc:
+        raise ExtractedTextCursorError("cursor is malformed") from exc
+    if cursor_id != int(bookmark_id):
+        raise ExtractedTextCursorError(
+            f"cursor belongs to bookmark {cursor_id}, not {int(bookmark_id)}"
+        )
+    if raw_digest != digest[:32]:
+        raise ExtractedTextCursorError(
+            "the extracted text changed since this cursor was issued; "
+            "start again with no cursor"
+        )
+    if offset < 0 or offset > total:
+        raise ExtractedTextCursorError("cursor is outside the extracted text")
+    return offset
+
+
+def _paragraph_break(text: str, start: int, end: int) -> int:
+    """The best place to cut between start and end, snapping to a paragraph.
+
+    Falls back to a line break, then to the hard limit. Without that last
+    fallback a single paragraph longer than a page would never advance.
+    """
+    window = text[start:end]
+    for separator in ("\n\n", "\r\n\r\n", "\n"):
+        cut = window.rfind(separator)
+        if cut > 0:
+            return start + cut + len(separator)
+    return end
+
+
+def paginate_extracted_text(
+    text: str,
+    *,
+    bookmark_id: int,
+    cursor: str = "",
+    max_chars: int = EXTRACTED_TEXT_MAX_CHARS,
+) -> ExtractedTextPage:
+    """Return one paragraph-aligned page of ``text`` and a cursor for the next."""
+    body = str(text or "")
+    total = len(body)
+    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+    limit = max(1, min(int(max_chars or EXTRACTED_TEXT_MAX_CHARS), EXTRACTED_TEXT_MAX_CHARS))
+    start = _decode_text_cursor(cursor, bookmark_id, digest, total) if cursor else 0
+
+    if start >= total:
+        return ExtractedTextPage("", None, total, digest, total, total)
+    end = min(start + limit, total)
+    if end < total:
+        end = _paragraph_break(body, start, end)
+    return ExtractedTextPage(
+        content=body[start:end],
+        next_cursor=_encode_text_cursor(bookmark_id, digest, end) if end < total else None,
+        total_chars=total,
+        source_sha256=digest,
+        start_char=start,
+        end_char=end,
+    )
+
+
 def read_extracted_text(bookmark: Bookmark) -> str:
     """Read extracted text for a bookmark, returning an empty string on failure."""
     paths = [

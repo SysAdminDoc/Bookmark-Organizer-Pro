@@ -6,6 +6,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- MCP clients can read a long article or transcript in pages. The new
+  `get_extracted_text_page` tool returns one page that ends on a paragraph
+  break, plus a cursor for the next one, the total length, and a SHA-256 of the
+  source. A cursor only works for the bookmark and the exact text it came from,
+  so a recapture between pages gets a clear "start again" answer. The older
+  `get_extracted_text` still returns short text whole and points to the paging
+  tool once the text passes 20,000 characters.
 - Deletion now has one persistent Trash contract in the desktop app, command
   line, REST API, and MCP server. A deleted bookmark gets its own timestamp and
   disappears from normal views, while its archive state, saved pages, extracted

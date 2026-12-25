@@ -6,13 +6,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P1
 
-- [ ] P1: R-161: Add revision-bound paragraph paging for MCP extracted content
-  Why: `get_extracted_text` can return an entire article or transcript in one tool response, with no way to resume safely after recapture.
-  Evidence: `bookmark_organizer_pro/mcp_server.py:762`; Karakeep 0.33.1 https://github.com/karakeep-app/karakeep/releases/tag/v0.33.1
-  Touches: reader text service, MCP registry and annotations, MCP auth scopes, tool tests, generated product contracts
-  Acceptance: A `get_extracted_text_page` tool returns `content`, `next_cursor`, `total_chars`, and `source_sha256`; chunks honor a bounded `max_chars` and snap to paragraph boundaries; cursors are validated against bookmark ID and source digest; changed content rejects an old cursor; the legacy tool handles small files and returns a clear paging instruction above its documented ceiling.
-  Complexity: M
-
 - [ ] P1: R-162: Activate SQLite migration safely from the desktop
   Why: The GUI creates a database but leaves users to set an environment variable or rename files manually before it is used.
   Evidence: `bookmark_organizer_pro/app_mixins/tools.py:1525`; JSON performance guidance in `README.md:692`; recovery primitives in `bookmark_organizer_pro/services/recovery_bundle.py`
