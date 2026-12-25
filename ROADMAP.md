@@ -90,6 +90,13 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: The full visual smoke, pseudo-locale and RTL phases included, passes at 125% on Python 3.12 and 3.14 on a private desktop. Wrap lengths and widths come from the container or the measured text, not fixed pixels. The HIGHLIGHTS DUE row shows its whole Review link. Re-measure first: the 2026-12-25 failure count predates the corrected Tk scaling, which made text a quarter larger and grew every dialog with the display.
   Complexity: L
 
+- [ ] P2: R-330: Retry the settings file swap when another process has it open on Windows
+  Why: Two processes saving settings at once (the desktop app and the CLI or MCP server) can lose a save: on Windows `os.replace` fails with "Access is denied" while another process holds the target file open.
+  Evidence: On 2026-12-25 `tests/test_storage_coordination.py::test_multiprocess_disjoint_settings_changes_merge_without_loss` failed once on Python 3.12 with `PermissionError: [WinError 5]` from `os.replace(temporary, self.path)` in `bookmark_organizer_pro/services/atomic_document_store.py` (`_write_locked`), then passed on a rerun. Readers open the file without the write lock, and Python opens files without `FILE_SHARE_DELETE`, so a concurrent read blocks the swap.
+  Touches: `services/atomic_document_store.py` (the replace in `_write_locked`, and `publish_private_file` if it has the same race), `tests/test_storage_coordination.py`
+  Acceptance: The swap retries a sharing violation (WinError 5 and 32) for a short bounded time before failing, a failure still leaves the old file in place and the temp file cleaned up, and a test with a stand-in `os.replace` that refuses twice and then succeeds proves the save lands. The multiprocess test passes ten runs in a row.
+  Complexity: S
+
 ### P3
 
 - [ ] P3: R-264: Offer long-document and multilingual embedding models
