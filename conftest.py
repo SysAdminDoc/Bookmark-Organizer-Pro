@@ -97,6 +97,17 @@ else:
     keyring.set_keyring(MemoryKeyring())
 
 
+@pytest.hookimpl(trylast=True)
+def pytest_runtest_teardown(item, nextitem):
+    """Put the session's isolated folder back if a test's teardown unset it.
+
+    A class teardown that pops the variable leaves every later test, and every
+    process they start, pointed at the user's real data directory.
+    """
+    if not os.environ.get("BOOKMARK_DATA_DIR"):
+        os.environ["BOOKMARK_DATA_DIR"] = SESSION_DATA_DIR
+
+
 def _protected_state() -> dict:
     """Fingerprint every protected real path without creating any of them."""
     state = {}
