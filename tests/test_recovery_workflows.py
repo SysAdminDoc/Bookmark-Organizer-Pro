@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import bookmark_organizer_pro.constants as app_constants
-from bookmark_organizer_pro.app_mixins import tools as tools_module
+from bookmark_organizer_pro.app_mixins import tools_data as tools_data_module
 from bookmark_organizer_pro.app_mixins.tools import ToolsActionsMixin
 from bookmark_organizer_pro.cli import BookmarkCLI
 from bookmark_organizer_pro.core import CategoryManager
@@ -429,7 +429,7 @@ def test_desktop_backup_and_restore_match_the_cli(tmp_path, monkeypatch):
     desktop_manager = _library_with(desktop_target, "Keep me", "Old")
     _library_with(cli_target, "Keep me", "Old")
     cli = BookmarkCLI()
-    monkeypatch.setattr(tools_module, "threading", SimpleNamespace(Thread=_InlineThread))
+    monkeypatch.setattr(tools_data_module, "threading", SimpleNamespace(Thread=_InlineThread))
     monkeypatch.setattr(full_backup_module, "threading", SimpleNamespace(Thread=_InlineThread))
     desktop = _Desktop(FakeRoot(), desktop_manager)
 

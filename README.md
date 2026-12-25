@@ -1559,8 +1559,11 @@ The desktop window is `FinalBookmarkOrganizerApp` in
 `bookmark_organizer_pro/app.py`. It's a coordinator built from 17 action mixins
 in `app_mixins/` (shell, list view, add and edit, categories, filters,
 selection, saved searches, smart collections, highlights, import and export,
-tools, themes, zoom, lifecycle, the assistant, dashboard and command palette),
-and the assistant mixin is itself four smaller ones. It owns the shared
+tools, themes, zoom, lifecycle, the assistant, dashboard and command palette).
+The assistant mixin is itself four smaller ones. The tools mixin keeps the
+Settings and Tools menus and the link check, and pulls in its data,
+maintenance and research actions from `tools_data.py`, `tools_maintenance.py`
+and `tools_research.py`. The coordinator owns the shared
 managers, the background task runner and the undo stack. The library shows in
 one list view, a tksheet table in `ui/treeview.py`.
 
@@ -1577,7 +1580,7 @@ The counts on the contract line at the top come from
 `packaging/product_claims.json`, and `scripts/package_contract_audit.py` checks
 them against the code.
 
-Five files are over 2,000 lines, and each has a seam it would split along:
+Four files are over 2,000 lines, and each has a seam it would split along:
 
 - `cli.py` builds the parser and holds one `_cmd_*` handler per subcommand on
   `BookmarkCLI`. The import and migration, maintenance, and reader and export
@@ -1589,8 +1592,6 @@ Five files are over 2,000 lines, and each has a seam it would split along:
   indexes, search, batch saves and statistics.
 - `services/reader_annotations.py` is the highlight store, with its anchoring
   selectors, migrations and import and export.
-- `app_mixins/tools.py` is the Tools menu. Its data, maintenance and research
-  actions are the natural split.
 
 | File | Description |
 |------|-------------|
