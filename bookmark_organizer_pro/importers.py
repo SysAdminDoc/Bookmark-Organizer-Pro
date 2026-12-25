@@ -612,6 +612,28 @@ class BrowserProfileImporter:
                 available.append(browser)
         return available
 
+    def get_edge_collections(self) -> List[Tuple[str, Path]]:
+        """Every Edge profile's Collections database, as (profile, file).
+
+        Edge 149 removed Collections but left ``Collections\\collectionsSQLite``
+        in each profile folder. Every folder under User Data is checked, not
+        only Default and "Profile N", since any of them can hold one.
+        """
+        user_data = self.BROWSER_PATHS.get("edge", {}).get(self.os_name)
+        found: List[Tuple[str, Path]] = []
+        try:
+            folders = sorted(
+                (item for item in user_data.iterdir() if item.is_dir()),
+                key=lambda item: (item.name != "Default", item.name.lower()),
+            ) if user_data else []
+        except OSError:
+            return found
+        for folder in folders:
+            database = folder / "Collections" / "collectionsSQLite"
+            if database.is_file():
+                found.append((folder.name, database))
+        return found
+
     def get_profiles(self, browser: str) -> List[Tuple[str, Path]]:
         """Get available profiles for a browser"""
         browser_path = self.BROWSER_PATHS.get(browser, {}).get(self.os_name)

@@ -434,7 +434,9 @@ class ImportExportMixin:
 
         importer = BrowserProfileImporter()
         sources = build_import_sources(
-            importer.get_available_browsers(), arc_sidebars=arc_sidebar_candidates()
+            importer.get_available_browsers(),
+            arc_sidebars=arc_sidebar_candidates(),
+            edge_collections=[name for name, _path in importer.get_edge_collections()],
         )
         ImportCenterDialog(self.root, sources, self._handle_import_center_source)
 
@@ -452,6 +454,7 @@ class ImportExportMixin:
                 "readwise": self._import_service_readwise,
                 "raindrop": self._import_service_raindrop,
                 "arc": self._import_service_arc,
+                "edge-collections": self._import_service_edge_collections,
                 "firefox-backup": self._import_service_firefox_backup,
                 "export-folder": self._import_export_folder,
                 "csv": self._import_service_csv,
@@ -1096,6 +1099,26 @@ class ImportExportMixin:
             return
         self._import_service_file(ArcBrowserImporter, "Arc Browser",
                                   [("JSON", "*.json"), ("All", "*.*")])
+
+    def _import_service_edge_collections(self):
+        from bookmark_organizer_pro.importers_extra import EdgeCollectionsImporter
+
+        databases = BrowserProfileImporter().get_edge_collections()
+        if databases:
+            self._begin_import_session(
+                "Edge Collections",
+                EdgeCollectionsImporter(),
+                [str(path) for _name, path in databases],
+                source="edgecollections",
+                next_action=_("Review the imported rows and resolve any reported losses."),
+            )
+            return
+        self._show_toast(
+            _("No Edge profile on this computer has a Collections database. Choose a copied collectionsSQLite file."),
+            "warning",
+        )
+        self._import_service_file(EdgeCollectionsImporter, "Edge Collections",
+                                  [("collectionsSQLite", "collectionsSQLite*"), ("All", "*.*")])
 
     def _import_service_zotero(self):
         from tkinter import filedialog

@@ -353,8 +353,10 @@ class BookmarkCLI:
         p = sub.add_parser("import-browser",
                           help="Import bookmarks from Chrome/Firefox/Edge/Brave/Vivaldi/Opera/Zen profiles")
         p.add_argument("browser", nargs="?",
-                       choices=["chrome", "firefox", "edge", "brave", "vivaldi", "opera", "zen"],
-                       help="Browser to import from (auto-detect if omitted)")
+                       choices=["chrome", "firefox", "edge", "brave", "vivaldi", "opera", "zen",
+                                "edge-collections"],
+                       help="Browser to import from (auto-detect if omitted); edge-collections reads "
+                            "the Collections every Edge profile kept")
         p.add_argument("--profile", help="Profile name (default: Default)")
         p.set_defaults(func=self._cmd_import_browser)
 
@@ -3327,6 +3329,8 @@ Top Domains:
     def _cmd_import_browser(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.importers import BrowserProfileImporter
         importer = BrowserProfileImporter()
+        if ns.browser == "edge-collections":
+            return self._import_edge_collections(importer, ns.profile)
 
         browsers = [ns.browser] if ns.browser else importer.get_available_browsers()
         if not browsers:
@@ -3372,6 +3376,26 @@ Top Domains:
         if not matched_profiles:
             return 1
         print(f"Browser import complete: {total_added} added, {total_dupes} duplicates skipped")
+        return 0
+
+    def _import_edge_collections(self, profiles, profile_name=None) -> int:
+        from bookmark_organizer_pro.importers_extra import EdgeCollectionsImporter, import_into
+
+        databases = profiles.get_edge_collections()
+        if profile_name:
+            databases = [(name, path) for name, path in databases if name == profile_name]
+        if not databases:
+            where = profiles.BROWSER_PATHS.get("edge", {}).get(profiles.os_name)
+            return self._failure(
+                "No Edge Collections database was found"
+                + (f" in profile '{profile_name}'" if profile_name else " in any Edge profile")
+                + f" (looked for Collections/collectionsSQLite under {where})."
+            )
+        importer = EdgeCollectionsImporter()
+        added, dupes = import_into(self.bookmark_manager, importer, [str(path) for _name, path in databases])
+        names = ", ".join(name for name, _path in databases)
+        print(f"Edge Collections import ({names}): {added} added, {dupes} duplicates skipped")
+        self._print_import_session(importer)
         return 0
 
 

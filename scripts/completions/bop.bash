@@ -946,8 +946,13 @@ _bop_completions() {
                     vivaldi
                     opera
                     zen
+                    edge-collections
                 )
                 _bop_complete_array "$cur" "${values[@]}"
+                return 0
+            fi
+            if (( COMP_CWORD == 2 )); then
+                _bop_complete_files "$cur"
                 return 0
             fi
             return 0

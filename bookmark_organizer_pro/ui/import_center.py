@@ -105,8 +105,38 @@ def _arc_source(sidebars: List[str]) -> ImportSource:
     )
 
 
+def _edge_collections_source(profiles: List[str]) -> ImportSource:
+    if profiles:
+        description = format_message(
+            "Edge kept your Collections after removing them. Found in: {profiles}",
+            profiles=", ".join(profiles),
+        )
+        action_label = "Import Edge Collections"
+    else:
+        description = (
+            "No Edge profile on this computer has a Collections database. "
+            "Choose a copied collectionsSQLite file instead."
+        )
+        action_label = "Choose collectionsSQLite"
+    return ImportSource(
+        key="edge-collections",
+        title=_("Edge Collections"),
+        description=description,
+        accepted_formats="Collections\\collectionsSQLite from any Edge profile",
+        privacy_note="The database is copied and the copy is read; Edge's own file is never opened for writing.",
+        duplicate_policy="Existing normalized URLs are skipped.",
+        import_summary="Result shows added pages, duplicates, and notes or images that had no web address.",
+        next_action="Each collection is a category now, with the notes you typed under a page in its notes.",
+        action_label=action_label,
+        action_kind="service",
+        action_arg="edge-collections",
+    )
+
+
 def build_import_sources(
-    detected_browsers: Iterable[str] = (), arc_sidebars: Iterable[str] = ()
+    detected_browsers: Iterable[str] = (),
+    arc_sidebars: Iterable[str] = (),
+    edge_collections: Iterable[str] = (),
 ) -> List[ImportSource]:
     """Return the source cards shown by the import center."""
     detected = {str(name).lower() for name in detected_browsers}
@@ -119,6 +149,7 @@ def build_import_sources(
         _browser_source("opera", "opera" in detected),
         _browser_source("zen", "zen" in detected),
         _browser_source("safari", False),
+        _edge_collections_source([str(name) for name in edge_collections]),
         ImportSource(
             key="omnivore",
             title=_("Omnivore export"),

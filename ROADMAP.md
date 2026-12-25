@@ -106,13 +106,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Reads from the UI return during a purge of a large library. An injected save failure loses no files. One foreign path is skipped and reported while the rest purge. Only the last five purge bundles are kept, and each holds only the purged records and their files.
   Complexity: M
 
-- [ ] P1: R-228: Import Edge Collections
-  Why: Microsoft removed Collections and carries only plain URLs into Favorites, and people are asking how to get the rest back.
-  Evidence: "Collections is no longer available starting with Microsoft Edge version 149, released on June 04th, 2026" (https://support.microsoft.com/en-us/edge/organize-your-ideas-with-collections-in-microsoft-edge). A recovery question shows "Same question (80+)" (https://learn.microsoft.com/en-us/answers/questions/5912670/how-do-i-recover-all-of-my-collections-in-microsof). The data usually remains in `%LOCALAPPDATA%\Microsoft\Edge\User Data\<profile>\Collections\collectionsSQLite`, with tables `collections`, `items` and `collections_items_relationship` (https://contextbolt.com/blog/edge-collections-gone/, one vendor's inspection). Nothing in this repository reads it.
-  Touches: `importers.py` `BrowserProfileImporter`, `importers_extra.py`, `cli.py` `import-browser`, `ui/import_center.py`, `tests/test_import_sessions.py`
-  Acceptance: `bop import-browser edge-collections` and an Import Center card copy the database, open the copy read-only and create one category per collection with note text carried into notes. Every Edge profile is searched. A missing or unreadable database gives a clear message. The schema is checked against a real file before the README claims support.
-  Complexity: M
-
 - [ ] P1: R-230: Declare keyring and show where keys are stored
   Why: A plain install has no keyring package, so AI keys fall back to a file protected by permissions alone, and nothing on screen says so.
   Evidence: `bookmark_organizer_pro/ai.py:399` and `services/api.py:210` import `keyring`, which `pyproject.toml` never declares. It arrives only through FastMCP. Any keyring failure returns `False` silently (`ai.py:406-416`) and the key goes to `ai_config.json`.

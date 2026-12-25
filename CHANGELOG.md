@@ -55,6 +55,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Edge Collections come back. Edge 149 removed them and moved only plain links
+  into Favorites, but each profile usually still holds the database.
+  `bop import-browser edge-collections` and the new **Edge Collections** card in
+  the Import Center search every Edge profile, copy the database and read the
+  copy without touching Edge's file. Every collection becomes a category, and
+  the notes you typed under a saved page land in that bookmark's notes. If no
+  profile has one, or the file can't be read, you're told which.
 - An HTML export can leave out `javascript:` and `data:` links, which run in
   whatever browser opens the file. There's a check box for it in the export
   window and `--skip-unsafe-links` on `bop export`, and both tell you how many

@@ -609,8 +609,13 @@ _bop() {
                             vivaldi
                             opera
                             zen
+                            edge-collections
                         )
                         _describe 'argument' values
+                        return
+                        ;;
+                    2)
+                        _files
                         return
                         ;;
                 esac

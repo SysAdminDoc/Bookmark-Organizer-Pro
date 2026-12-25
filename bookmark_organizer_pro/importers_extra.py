@@ -814,6 +814,143 @@ class ArcBrowserImporter:
         return " / ".join([space or self.FALLBACK_CATEGORY, *folders])
 
 
+# ---------------------------------------------------------------------------
+#: Tables the Collections database has to hold for this reader to trust it.
+_EDGE_COLLECTIONS_TABLES = frozenset({"collections", "items", "collections_items_relationship"})
+
+
+def _edge_item_url(source, remote_url) -> str:
+    """The page address of a Collections item, or "" for a note or an image.
+
+    ``items.source`` is a small JSON blob carrying the page's ``url``.
+    """
+    if isinstance(source, (bytes, bytearray, memoryview)):
+        source = bytes(source).decode("utf-8", "replace")
+    text = str(source or "").strip().lstrip("\ufeff")
+    url = ""
+    if text.startswith("{"):
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            url = str(data.get("url") or "").strip()
+    elif text.startswith(("http://", "https://")):
+        url = text
+    if not url.startswith(("http://", "https://")):
+        remote = str(remote_url or "").strip()
+        url = remote if remote.startswith(("http://", "https://")) else ""
+    return url
+
+
+class EdgeCollectionsImporter:
+    """Microsoft Edge Collections, read from the ``collectionsSQLite`` database.
+
+    Edge 149 removed the Collections panel but left the database in every
+    profile. Each file is copied first and only the copy is opened, read-only,
+    so Edge's file is never locked or changed. Every collection becomes a
+    category, its saved pages land there in their saved order, and the notes
+    typed under a page (the ``comments`` table) are carried into its notes.
+    Items marked for deletion are left out. A typed note or an image has no
+    page address, so it is counted as a loss with that reason.
+    """
+
+    FALLBACK_CATEGORY = "Edge Collection"
+
+    def __init__(self):
+        self.stats = SessionImportStats()
+
+    def from_path(self, path: str) -> List[Bookmark]:
+        return self.from_paths([path])
+
+    def from_paths(self, paths: Iterable[str]) -> List[Bookmark]:
+        self.stats = SessionImportStats()
+        out: List[Bookmark] = []
+        for value in paths:
+            out.extend(self._read_database(Path(value)))
+        if not out:
+            detail = next(iter(self.stats.causes), "the collections hold no saved pages")
+            raise ValueError(f"No saved pages were found in Edge Collections ({detail}); nothing was imported")
+        return out
+
+    def _read_database(self, path: Path) -> List[Bookmark]:
+        import shutil
+        import sqlite3
+        import tempfile
+
+        from bookmark_organizer_pro.constants import DATA_DIR
+        from bookmark_organizer_pro.importers import local_import_date
+
+        if not path.is_file():
+            raise ValueError(f"Edge Collections database was not found: {path}")
+        profile = path.parent.parent.name or "Edge"
+        with tempfile.TemporaryDirectory(prefix="edge_collections_", dir=DATA_DIR,
+                                         ignore_cleanup_errors=True) as folder:
+            copy = Path(folder) / "collectionsSQLite"
+            try:
+                shutil.copy2(path, copy)
+                for suffix in ("-wal", "-journal"):
+                    sidecar = path.with_name(path.name + suffix)
+                    if sidecar.is_file():
+                        shutil.copy2(sidecar, copy.with_name(copy.name + suffix))
+            except OSError as exc:
+                raise ValueError(f"Edge Collections database could not be copied from {path}: {exc}") from None
+            conn = None
+            try:
+                conn = sqlite3.connect(f"{copy.resolve().as_uri()}?mode=ro", uri=True)
+                tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+                missing = sorted(_EDGE_COLLECTIONS_TABLES - tables)
+                if missing:
+                    raise ValueError(
+                        f"{path.name} in {profile} is not an Edge Collections database "
+                        f"(missing tables: {', '.join(missing)})"
+                    )
+                comments: dict = {}
+                if "comments" in tables:
+                    for item_id, text in conn.execute("SELECT parent_id, text FROM comments"):
+                        if str(text or "").strip():
+                            comments.setdefault(item_id, []).append(str(text).strip())
+                rows = conn.execute(
+                    """
+                    SELECT c.title, i.id, i.title, i.source, i.remote_url, i.date_created, i.date_modified
+                    FROM collections c
+                    JOIN collections_items_relationship r ON r.parent_id = c.id
+                    JOIN items i ON i.id = r.item_id
+                    WHERE COALESCE(c.is_marked_for_deletion, 0) = 0
+                      AND COALESCE(i.is_marked_for_deletion, 0) = 0
+                    ORDER BY c.position, r.position
+                    """
+                ).fetchall()
+            except sqlite3.DatabaseError as exc:
+                raise ValueError(
+                    f"{path.name} in {profile} could not be read as an Edge Collections database: {exc}"
+                ) from None
+            finally:
+                if conn is not None:
+                    conn.close()
+
+        out: List[Bookmark] = []
+        for collection, item_id, title, source, remote_url, created, modified in rows:
+            url = _edge_item_url(source, remote_url)
+            if not url:
+                self.stats.record("Collections item with no web address (a typed note or an image)")
+                continue
+            bookmark = Bookmark(
+                id=None,
+                url=url,
+                title=str(title or "").strip() or url,
+                category=str(collection or "").strip() or self.FALLBACK_CATEGORY,
+                notes="\n\n".join(comments.get(item_id, [])),
+                source_file=f"edge-collections:{profile}",
+            )
+            created_at = local_import_date(created)
+            if created_at:
+                bookmark.created_at = created_at
+                bookmark.modified_at = local_import_date(modified) or created_at
+            out.append(bookmark)
+        return out
+
+
 def import_into(manager, importer, path: str) -> Tuple[int, int]:
     """Run an importer through a durable, resumable import session.
 

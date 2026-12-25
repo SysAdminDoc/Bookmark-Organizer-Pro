@@ -428,6 +428,17 @@ your disk is the last one. On Windows the Import Center finds it in Arc's
 package folder by itself, and every link keeps its space and folders as the
 category.
 
+Edge removed Collections in version 149 (June 2026), and its move to Favorites
+kept only the plain links. The data usually stays in each profile's
+`Collections\collectionsSQLite`. `bop import-browser edge-collections` and the
+**Edge Collections** card in the Import Center look in every Edge profile, copy
+the file and read only the copy. Each collection becomes a category, and the
+notes you typed under a page go into its notes. Typed notes and images that
+were saved on their own have no address, so the report lists them as losses.
+This reads the database layout Edge 149 leaves behind, with `collections`,
+`items`, `collections_items_relationship` and `comments` tables (checked
+against a real file in December 2026).
+
 Every path is the same three steps. Export from the old service, run the
 matching import, then check the reported counts against what you expected.
 Imports run as a durable session with a rollback safepoint, so a bad import can
@@ -437,6 +448,7 @@ be undone from **Tools > Import Sessions** or `bop imports`.
 |---|---|---|
 | Any browser | Bookmarks HTML | `bop import file.html`, or the Import Center browser cards |
 | Chrome, Firefox, Edge, Brave, Vivaldi, Opera, Zen | Nothing, the local profile is detected | Import Center browser cards |
+| Edge Collections | Nothing, every Edge profile is searched | `bop import-browser edge-collections` |
 | Firefox backups | `bookmarkbackups` .json or .jsonlz4 | `bop import-firefox-backup file.json` |
 | Pocket | HTML or JSON export | `bop import-pocket file.html` |
 | Pinboard | `format=json` export | `bop import-pinboard file.json` |
@@ -706,6 +718,7 @@ Bookmark Organizer Pro never starts pip or another installer at runtime.
 
 Supported paths:
 - Chrome/Firefox/Edge/Brave/Vivaldi/Opera/Zen: Detected local profiles when available, or bookmark HTML export
+- Edge Collections: the `collectionsSQLite` database in every Edge profile, one category per collection
 - Firefox bookmark backups: `bookmarkbackups/*.json` or `.jsonlz4`, preserving nested folders and Firefox tags
 - Safari: Bookmark HTML export from File menu
 - Pocket: HTML or JSON export

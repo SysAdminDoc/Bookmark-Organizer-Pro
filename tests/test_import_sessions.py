@@ -815,3 +815,144 @@ def test_text_import_trims_sentence_punctuation_but_keeps_balanced_brackets(tmp_
         "https://example.org/a",
         "https://example.net/q?x=1",
     ]
+
+
+# The tables of an Edge collectionsSQLite, as Edge 149 left it on disk (schema
+# read from a real file on 2026-12-25; the rows below are invented).
+_EDGE_COLLECTIONS_SCHEMA = (
+    "CREATE TABLE collections ( id LONGVARCHAR PRIMARY KEY, date_created REAL NOT NULL, "
+    "date_modified REAL NOT NULL, title LONGVARCHAR NOT NULL, position INTEGER NOT NULL, "
+    "is_syncable INTEGER DEFAULT 1, suggestion_url LONGVARCHAR, suggestion_dismissed INTEGER, "
+    "suggestion_type INTEGER, thumbnail BLOB, is_custom_thumbnail INTEGER NOT NULL DEFAULT 0, "
+    "tag LONGVARCHAR, thumbnail_url LONGVARCHAR, is_marked_for_deletion INTEGER)",
+    "CREATE TABLE collections_items_relationship ( item_id LONGVARCHAR NOT NULL REFERENCES items(id) "
+    "ON DELETE CASCADE, parent_id LONGVARCHAR NOT NULL REFERENCES collections(id) ON DELETE CASCADE, "
+    "position INTEGER NOT NULL)",
+    "CREATE TABLE comments ( id LONGVARCHAR PRIMARY KEY, parent_id LONGVARCHAR NOT NULL, "
+    "text LONGVARCHAR NOT NULL, properties BLOB, FOREIGN KEY (parent_id) REFERENCES items(id) "
+    "ON DELETE CASCADE)",
+    "CREATE TABLE favicons ( url LONGVARCHAR PRIMARY KEY, data BLOB)",
+    "CREATE TABLE items ( id LONGVARCHAR PRIMARY KEY, date_created REAL NOT NULL, "
+    "date_modified REAL NOT NULL, title LONGVARCHAR, source BLOB, entity_blob BLOB, "
+    "favicon_url LONGVARCHAR REFERENCES favicons(url) ON DELETE CASCADE, canonical_image_data BLOB, "
+    "canonical_image_url LONGVARCHAR, text_content LONGVARCHAR, html_content LONGVARCHAR, "
+    "type LONGVARCHAR, progressing INTEGER, is_syncable INTEGER DEFAULT 1, color LONGVARCHAR, "
+    "third_party_data BLOB, remote_url LONGVARCHAR, tag LONGVARCHAR, is_marked_for_deletion INTEGER)",
+    "CREATE TABLE meta(key LONGVARCHAR NOT NULL UNIQUE PRIMARY KEY, value LONGVARCHAR)",
+)
+
+
+def _edge_collections_db(profile_dir, collections, items, links, comments=()):
+    import sqlite3
+
+    folder = profile_dir / "Collections"
+    folder.mkdir(parents=True)
+    database = folder / "collectionsSQLite"
+    connection = sqlite3.connect(database)
+    for statement in _EDGE_COLLECTIONS_SCHEMA:
+        connection.execute(statement)
+    connection.executemany(
+        "INSERT INTO collections (id, date_created, date_modified, title, position, is_marked_for_deletion) "
+        "VALUES (?, 1.7e12, 1.7e12, ?, ?, ?)",
+        collections,
+    )
+    connection.executemany(
+        "INSERT INTO items (id, date_created, date_modified, title, source, text_content, type, "
+        "is_marked_for_deletion) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        items,
+    )
+    connection.executemany(
+        "INSERT INTO collections_items_relationship (item_id, parent_id, position) VALUES (?, ?, ?)", links,
+    )
+    connection.executemany("INSERT INTO comments (id, parent_id, text) VALUES (?, ?, ?)", comments)
+    connection.commit()
+    connection.close()
+    return database
+
+
+def _edge_page(item_id, url, title, created=1_700_000_000_000.0, deleted=None):
+    source = json.dumps({"url": url, "websiteName": "Example"}).encode("utf-8")
+    return (item_id, created, created, title, source, None, "website", deleted)
+
+
+def test_edge_collections_import_every_profile_from_a_copy(tmp_path, capsys):
+    import hashlib
+
+    from bookmark_organizer_pro import constants
+    from bookmark_organizer_pro.cli import BookmarkCLI
+    from bookmark_organizer_pro.importers import BrowserProfileImporter
+
+    user_data = tmp_path / "Edge" / "User Data"
+    first = _edge_collections_db(
+        user_data / "Default",
+        collections=[("c1", "Recipes", 1, None), ("c2", "Trip to Maine", 0, None), ("c3", "Old", 2, 1)],
+        items=[
+            _edge_page("i1", "https://edge-food.example/bread", "Bread"),
+            _edge_page("i2", "https://edge-maine.example/lighthouse", "Lighthouse"),
+            ("i3", 1.7e12, 1.7e12, "Packing", None, "pack boots", "note", None),
+            _edge_page("i4", "https://edge-food.example/deleted", "Deleted", deleted=1),
+            _edge_page("i5", "https://edge-old.example/", "In a deleted collection"),
+        ],
+        links=[("i1", "c1", 0), ("i4", "c1", 1), ("i2", "c2", 0), ("i3", "c2", 1), ("i5", "c3", 0)],
+        comments=[("k1", "i1", "Use the rye flour"), ("k2", "i1", "Bake at 450F")],
+    )
+    _edge_collections_db(
+        user_data / "Profile 2",
+        collections=[("c4", "Work", 0, None)],
+        items=[_edge_page("i6", "https://edge-work.example/wiki", "Wiki")],
+        links=[("i6", "c4", 0)],
+    )
+    before = hashlib.sha256(first.read_bytes()).hexdigest()
+    cli = BookmarkCLI()
+
+    with patch.dict(BrowserProfileImporter.BROWSER_PATHS,
+                    {"edge": {BrowserProfileImporter().os_name: user_data}}):
+        code = cli.run(["import-browser", "edge-collections"])
+
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "Edge Collections import (Default, Profile 2): 3 added" in out
+    assert "losses=1" in out
+    rows = {
+        url: cli.bookmark_manager.find_by_url(url)
+        for url in ("https://edge-food.example/bread", "https://edge-maine.example/lighthouse",
+                    "https://edge-work.example/wiki")
+    }
+    assert {url: row.category for url, row in rows.items()} == {
+        "https://edge-food.example/bread": "Recipes",
+        "https://edge-maine.example/lighthouse": "Trip to Maine",
+        "https://edge-work.example/wiki": "Work",
+    }
+    bread = rows["https://edge-food.example/bread"]
+    assert bread.notes == "Use the rye flour\n\nBake at 450F"
+    assert bread.created_at == datetime.fromtimestamp(1_700_000_000).isoformat()
+    for gone in ("https://edge-food.example/deleted", "https://edge-old.example/"):
+        assert cli.bookmark_manager.find_by_url(gone) is None
+    # Edge's file is untouched and the working copy is gone.
+    assert hashlib.sha256(first.read_bytes()).hexdigest() == before
+    assert not list(constants.DATA_DIR.glob("edge_collections_*"))
+
+
+def test_edge_collections_say_plainly_when_missing_or_unreadable(tmp_path, capsys):
+    from bookmark_organizer_pro.cli import BookmarkCLI
+    from bookmark_organizer_pro.importers import BrowserProfileImporter
+    from bookmark_organizer_pro.importers_extra import EdgeCollectionsImporter
+    from bookmark_organizer_pro.ui.import_center import build_import_sources
+
+    empty = tmp_path / "User Data"
+    (empty / "Default").mkdir(parents=True)
+    with patch.dict(BrowserProfileImporter.BROWSER_PATHS,
+                    {"edge": {BrowserProfileImporter().os_name: empty}}):
+        code = BookmarkCLI().run(["import-browser", "edge-collections"])
+    assert code == 1
+    assert "No Edge Collections database was found in any Edge profile" in capsys.readouterr().err
+
+    garbage = tmp_path / "Profile 3" / "Collections" / "collectionsSQLite"
+    garbage.parent.mkdir(parents=True)
+    garbage.write_bytes(b"not a database at all" * 64)
+    with pytest.raises(ValueError, match="could not be read as an Edge Collections database"):
+        EdgeCollectionsImporter().from_path(str(garbage))
+
+    cards = {source.key: source for source in build_import_sources([], edge_collections=["Default"])}
+    assert cards["edge-collections"].action_label == "Import Edge Collections"
+    assert "Default" in cards["edge-collections"].description
