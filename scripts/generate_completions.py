@@ -4,12 +4,23 @@
 from __future__ import annotations
 
 import argparse
+import atexit
+import os
 from pathlib import Path
+import shutil
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+# Importing the CLI fixes the data folder for the whole process. Use a throwaway
+# one so generating completions never opens the user's real data directory.
+if not os.environ.get("BOOKMARK_DATA_DIR"):
+    _completions_data_dir = tempfile.mkdtemp(prefix="bop_completions_")
+    os.environ["BOOKMARK_DATA_DIR"] = _completions_data_dir
+    atexit.register(shutil.rmtree, _completions_data_dir, ignore_errors=True)
 
 from bookmark_organizer_pro.cli_completions import (  # noqa: E402
     build_completion_model,

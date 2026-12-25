@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -18,6 +19,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+# The audit imports the application to count its commands and tools, and the
+# first import fixes the data folder. Without this it opened the user's real
+# log in ~/.bookmark_organizer on every run.
+if not os.environ.get("BOOKMARK_DATA_DIR"):
+    _audit_data_dir = tempfile.mkdtemp(prefix="bop_audit_")
+    os.environ["BOOKMARK_DATA_DIR"] = _audit_data_dir
+    import atexit
+
+    atexit.register(shutil.rmtree, _audit_data_dir, ignore_errors=True)
 
 PYPROJECT = ROOT / "pyproject.toml"
 REQUIREMENTS = ROOT / "requirements.txt"
