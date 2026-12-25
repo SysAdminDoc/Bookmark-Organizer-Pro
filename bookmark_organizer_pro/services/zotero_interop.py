@@ -23,6 +23,15 @@ def _esc(text: str) -> str:
     return html.escape(xml_safe_text(text), quote=True)
 
 
+def _first_text(item, ns: dict, *paths: str) -> str:
+    """Text of the first of ``paths`` present under ``item``, stripped."""
+    for path in paths:
+        element = item.find(path, ns)
+        if element is not None and element.text and element.text.strip():
+            return element.text.strip()
+    return ""
+
+
 def import_zotero_rdf(path: str) -> List[Bookmark]:
     """Import bookmarks from a Zotero RDF/XML export file."""
     try:
@@ -71,18 +80,18 @@ def import_zotero_rdf(path: str) -> List[Bookmark]:
 
         tags = []
         for subj in item.findall("dc:subject", ns):
-            if subj.text and subj.text.strip():
-                tags.append(subj.text.strip())
+            text = (subj.text or "").strip()
+            if not text:
+                # Zotero writes automatic tags as z:AutomaticTag/rdf:value.
+                value = subj.find(".//rdf:value", ns)
+                text = (value.text or "").strip() if value is not None else ""
+            if text:
+                tags.append(text)
 
-        desc = ""
-        desc_el = item.find("dcterms:abstract", ns) or item.find("dc:description", ns)
-        if desc_el is not None and desc_el.text:
-            desc = desc_el.text.strip()
-
-        date = ""
-        date_el = item.find("dc:date", ns) or item.find("dcterms:dateSubmitted", ns)
-        if date_el is not None and date_el.text:
-            date = date_el.text.strip()
+        # An element with no children tests false, so "find(a) or find(b)"
+        # would skip a found leaf element. Pick the first one that exists.
+        desc = _first_text(item, ns, "dcterms:abstract", "dc:description")
+        date = _first_text(item, ns, "dc:date", "dcterms:dateSubmitted")
 
         bm = Bookmark(
             id=None,

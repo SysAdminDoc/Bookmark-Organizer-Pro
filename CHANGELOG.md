@@ -315,6 +315,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Importing a Zotero RDF file keeps each item's abstract and date now, and
+  Zotero's automatic tags come in with the manual ones. The abstract and date
+  were dropped, so even a file the app exported lost them on the way back.
 - Two programs saving a new library or settings file at the same moment, say
   the desktop and a browser save, could make one of them fail with "Permission
   denied". The second one now waits its turn and saves.

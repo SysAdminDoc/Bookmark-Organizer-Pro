@@ -4124,6 +4124,80 @@ def test_highlight_workspace_filters_paginates_and_exports_without_source_reads(
     assert missing_export["records"][0]["document_title"] == "Missing bookmark 999"
 
 
+def test_zotero_rdf_round_trip_keeps_titles_tags_abstracts_and_dates(tmp_path):
+    from bookmark_organizer_pro.models import Bookmark
+    from bookmark_organizer_pro.services.zotero_interop import export_zotero_rdf, import_zotero_rdf
+
+    paper = Bookmark(
+        id=1,
+        url="https://journal.example/paper?a=1&b=2",
+        title='Fish & "chips"\x07 in <XML>',
+        tags=["Ocean", "Food"],
+        description="An abstract with < and > in it.",
+        created_at="2024-03-05",
+    )
+    plain = Bookmark(id=2, url="https://plain.example/", title="Plain", created_at="2023-01-01")
+    output = export_zotero_rdf([paper, plain], tmp_path / "out" / "library.rdf")
+
+    assert output == tmp_path / "out" / "library.rdf"
+    assert "\x07" not in output.read_text(encoding="utf-8")
+    imported = import_zotero_rdf(str(output))
+    assert [(item.url, item.title, item.tags, item.description, item.created_at) for item in imported] == [
+        (paper.url, 'Fish & "chips" in <XML>', ["Ocean", "Food"], paper.description, "2024-03-05"),
+        (plain.url, "Plain", [], "", "2023-01-01"),
+    ]
+    assert {item.source_file for item in imported} == {str(output)}
+
+
+def test_zotero_rdf_import_reads_automatic_tags_and_refuses_unsafe_or_broken_files(tmp_path):
+    from bookmark_organizer_pro.services.zotero_interop import export_zotero_rdf, import_zotero_rdf
+
+    zotero = tmp_path / "zotero.rdf"
+    zotero.write_text(
+        """<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:dc="http://purl.org/dc/elements/1.1/"
+         xmlns:dcterms="http://purl.org/dc/terms/"
+         xmlns:z="http://www.zotero.org/namespaces/export#"
+         xmlns:bib="http://purl.org/net/biblio#">
+  <bib:Document rdf:about="#item_7">
+    <dc:identifier>https://zotero.example/item</dc:identifier>
+    <dc:title>From Zotero</dc:title>
+    <dc:subject>Manual</dc:subject>
+    <dc:subject><z:AutomaticTag><rdf:value>Automatic</rdf:value></z:AutomaticTag></dc:subject>
+    <dcterms:dateSubmitted>2022-07-01 10:00:00</dcterms:dateSubmitted>
+  </bib:Document>
+  <bib:Document rdf:about="#item_8"><dc:title>No link</dc:title></bib:Document>
+</rdf:RDF>
+""",
+        encoding="utf-8",
+    )
+    [item] = import_zotero_rdf(str(zotero))
+    assert (item.url, item.title, item.tags, item.created_at) == (
+        "https://zotero.example/item", "From Zotero", ["Manual", "Automatic"], "2022-07-01 10:00:00",
+    )
+
+    entity = tmp_path / "entity.rdf"
+    entity.write_text(
+        '<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x "https://evil.example/">]>'
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        '<rdf:Description rdf:about="&x;"/></rdf:RDF>',
+        encoding="utf-8",
+    )
+    broken = tmp_path / "broken.rdf"
+    broken.write_text("<rdf:RDF", encoding="utf-8")
+    assert import_zotero_rdf(str(entity)) == []
+    assert import_zotero_rdf(str(broken)) == []
+    assert import_zotero_rdf(str(tmp_path / "missing.rdf")) == []
+
+    # With no path it writes a dated file under the exports folder.
+    exports = tmp_path / "exports"
+    with patch("bookmark_organizer_pro.services.zotero_interop.EXPORTS_DIR", exports):
+        default = export_zotero_rdf([item])
+    assert default.parent == exports
+    assert default.name.startswith("bookmarks_zotero_") and default.suffix == ".rdf"
+
+
 if __name__ == "__main__":
     unittest.main()
 
