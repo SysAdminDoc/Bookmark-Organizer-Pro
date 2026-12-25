@@ -149,5 +149,6 @@ def test_snapshot_archiver_records_success_backend_and_size(tmp_path: Path):
     record = ledger.list_records()[0]
     assert record.job_type == "snapshot"
     assert record.backend == "monolith"
-    assert record.bytes_processed == len("<html>ok</html>")
+    # The size of the copy as saved: cleaning can add a style that unlocks scrolling.
+    assert record.bytes_processed == Path(_path).stat().st_size
     assert "Not persisted" not in (tmp_path / "jobs.json").read_text(encoding="utf-8")
