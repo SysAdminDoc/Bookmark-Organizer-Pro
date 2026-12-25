@@ -1245,7 +1245,7 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
                 with self.assertRaises(urllib.error.HTTPError) as rejected_preflight:
                     urllib.request.urlopen(preflight, timeout=3)
                 self.assertEqual(rejected_preflight.exception.code, 403)
-                self.assertEqual(rejected_preflight.exception.headers["Access-Control-Allow-Origin"], "null")
+                self.assertNotIn("Access-Control-Allow-Origin", rejected_preflight.exception.headers)
 
                 status, body = self._post_json(
                     base_url,

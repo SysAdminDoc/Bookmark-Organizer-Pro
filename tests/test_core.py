@@ -2701,11 +2701,61 @@ class TestRESTAPIEndpoints(_LocalAPIServerMixin, unittest.TestCase):
                 )
                 with self._urlopen_with_retry(request) as response:
                     self.assertEqual(response.status, 204)
-                    self.assertIn("Access-Control-Allow-Origin", response.headers)
+                    self.assertNotIn("Access-Control-Allow-Origin", response.headers)
                     self.assertIn("Access-Control-Allow-Methods", response.headers)
                     self.assertIn("Access-Control-Allow-Headers", response.headers)
             finally:
                 api.stop()
+
+    def test_handler_failures_are_answered_and_logged_but_a_hangup_is_quiet(self):
+        import http.client
+
+        from bookmark_organizer_pro.core import StorageConflictError
+        from bookmark_organizer_pro.services.mcp_auth import (
+            REST_READ_SCOPE,
+            REST_WRITE_SCOPE,
+            MCPTokenManager,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            credentials = MCPTokenManager(Path(tmp) / "credentials.json")
+            token = credentials.create_credential(
+                "Writer", audience="rest", scopes=[REST_READ_SCOPE, REST_WRITE_SCOPE],
+            ).token
+            manager = self._make_manager(tmp)
+            api = self._start_api(
+                manager, tmp, credential_manager=credentials, bootstrap_legacy_token=False,
+            )
+
+            def send(method, path):
+                connection = http.client.HTTPConnection("127.0.0.1", api.port, timeout=30)
+                self.addCleanup(connection.close)
+                connection.request(method, path, headers={"Authorization": f"Bearer {token}"})
+                return connection.getresponse()
+
+            conflict = StorageConflictError("Stale library revision 3")
+            with patch.object(manager, "delete_bookmark", side_effect=conflict), \
+                    self.assertLogs("BookmarkOrganizer", level="ERROR") as logged:
+                response = send("DELETE", "/bookmarks/7")
+                self.assertEqual(response.status, 503)
+                self.assertIn("try again", json.loads(response.read())["error"])
+                self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+            self.assertIn("Traceback", logged.output[0])
+            self.assertIn("Stale library revision 3", logged.output[0])
+
+            with patch.object(manager, "get_statistics", side_effect=KeyError("broken")), \
+                    self.assertLogs("BookmarkOrganizer", level="ERROR") as logged:
+                response = send("GET", "/stats")
+                self.assertEqual(response.status, 500)
+                self.assertIn("error", json.loads(response.read()))
+            self.assertIn("Traceback", logged.output[0])
+
+            with patch.object(manager, "get_statistics", side_effect=ConnectionResetError()), \
+                    self.assertLogs("BookmarkOrganizer", level="DEBUG") as logged:
+                with self.assertRaises(http.client.RemoteDisconnected):
+                    send("GET", "/stats")
+            self.assertIn("client disconnected", logged.output[-1])
+            self.assertNotIn("ERROR", {record.levelname for record in logged.records})
 
     def test_one_bad_client_is_throttled_without_locking_out_the_extension(self):
         from bookmark_organizer_pro.services.mcp_auth import (

@@ -191,13 +191,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: A Settings switch, "Accept saves from the browser", runs the API inside the desktop process on the shared manager. With it on, an extension save appears in the open window with no terminal. A status line shows running, stopped or port in use. The switch is off by default and its state persists.
   Complexity: M
 
-- [ ] P1: R-222: Answer REST failures with JSON and log the cause
-  Why: Every handler exception is logged at debug level as a client disconnect, so a storage conflict or a bug just drops the connection.
-  Evidence: `handle_error` at `bookmark_organizer_pro/services/api.py:407-409`. `do_GET` (`:778`) and `do_DELETE` (`:1355`) have no outer handler. A BrokenPipe traceback was hidden this way during a test run on 2026-12-25. `:633` and `:1409` send `Access-Control-Allow-Origin: null`, which is the origin of a sandboxed frame.
-  Touches: `services/api.py`, `tests/test_core.py` REST cases
-  Acceptance: A forced `StorageConflictError` in DELETE returns JSON with status 503 and logs the traceback at error level. Any other handler exception returns 500. A real client disconnect is still logged quietly. No response carries `Access-Control-Allow-Origin: null`.
-  Complexity: S
-
 - [ ] P1: R-223: Bind the API port exclusively on Windows
   Why: Another local process can bind the same loopback port and receive the extension's bearer token.
   Evidence: `_BoundedThreadingHTTPServer` at `bookmark_organizer_pro/services/api.py:302` inherits `allow_reuse_address` from the standard library. A probe on Python 3.12 and 3.13 bound a second socket to the live port.

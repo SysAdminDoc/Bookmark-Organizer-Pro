@@ -8,6 +8,7 @@ Token is auto-generated on first start and stored in the data directory.
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import math
 import re
@@ -15,6 +16,7 @@ import secrets
 import socket
 import socketserver
 import sqlite3
+import sys
 import threading
 import time
 import urllib.parse
@@ -24,6 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from bookmark_organizer_pro.constants import APP_NAME, APP_VERSION, DATA_DIR
+from bookmark_organizer_pro.core import StorageConflictError
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.feed_export import render_opds, render_opds2
 from bookmark_organizer_pro.services.mcp_auth import (
@@ -409,7 +412,26 @@ class _BoundedThreadingHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
 
     def handle_error(self, request, client_address) -> None:
         _ = request, client_address
-        log.debug("Local API client disconnected before the request completed")
+        # Handlers answer their own failures, so an OSError that gets this far
+        # came from the socket: the client went away or ran out its deadline.
+        if isinstance(sys.exc_info()[1], OSError):
+            log.debug("Local API client disconnected before the request completed")
+        else:
+            log.exception("Local API connection failed outside a request handler")
+
+
+def _answers_failures(handle):
+    """Turn an unexpected failure in a request handler into a JSON reply."""
+    @functools.wraps(handle)
+    def handle_or_report(self) -> None:
+        try:
+            handle(self)
+        except ConnectionError:
+            # The client hung up. The server logs that quietly.
+            raise
+        except Exception as exc:
+            self._report_failure(exc)
+    return handle_or_report
 
 
 # =============================================================================
@@ -500,7 +522,35 @@ class BookmarkAPI:
                 except OSError:
                     pass
 
+            def end_headers(self) -> None:
+                self._reply_started = True
+                super().end_headers()
+
+            def _report_failure(self, exc: Exception) -> None:
+                """Log what broke a request, and answer it if nothing was sent."""
+                path_parts, _ = self._parse_path()
+                log.exception(
+                    "Local API request failed: %s %s",
+                    self.command, self._route_template(path_parts),
+                )
+                self.close_connection = True
+                if self._reply_started:
+                    return
+                self._headers_buffer = []
+                if isinstance(exc, StorageConflictError):
+                    self._send_json(
+                        {"error": "Another program changed the library first; try again"},
+                        503,
+                        {"Retry-After": 5},
+                    )
+                else:
+                    self._send_json(
+                        {"error": "The local API hit an unexpected error; its log has the details"},
+                        500,
+                    )
+
             def parse_request(self) -> bool:
+                self._reply_started = False
                 parsed = super().parse_request()
                 if parsed:
                     self._request_deadline = time.monotonic() + request_deadline_seconds
@@ -600,13 +650,26 @@ class BookmarkAPI:
             def _is_pairing_path(self) -> bool:
                 return urllib.parse.urlparse(self.path).path.rstrip('/') == '/extension/pair'
 
-            def _cors_origin(self) -> str:
+            def _send_cors_origin(self) -> None:
+                """Name the extension allowed to read this reply, if there is one.
+
+                Everyone else gets no header. Sending "null" would let a
+                sandboxed frame in, because that is the Origin it reports.
+                """
+                self.send_header('Vary', 'Origin')
                 origin = self.headers.get('Origin', '').strip()
-                if not _EXTENSION_ORIGIN_RE.fullmatch(origin):
-                    return 'null'
-                if self._is_pairing_path() or extension_origins.is_approved(origin):
-                    return origin
-                return 'null'
+                if _EXTENSION_ORIGIN_RE.fullmatch(origin) and (
+                    self._is_pairing_path() or extension_origins.is_approved(origin)
+                ):
+                    self.send_header('Access-Control-Allow-Origin', origin)
+
+            def _finish_reply(self, body: bytes) -> None:
+                """Send the buffered headers and the body, if anyone is there."""
+                try:
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:
+                    self.close_connection = True
 
             def _send_json(self, data, status=200, extra_headers=None):
                 body = json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
@@ -614,15 +677,10 @@ class BookmarkAPI:
                 self.send_header('Content-Type', 'application/json; charset=utf-8')
                 self.send_header('X-Content-Type-Options', 'nosniff')
                 self.send_header('Content-Length', str(len(body)))
-                self.send_header('Access-Control-Allow-Origin', self._cors_origin())
-                self.send_header('Vary', 'Origin')
+                self._send_cors_origin()
                 for name, value in (extra_headers or {}).items():
                     self.send_header(name, str(value))
-                self.end_headers()
-                try:
-                    self.wfile.write(body)
-                except OSError:
-                    self.close_connection = True
+                self._finish_reply(body)
 
             def _send_xml(self, xml: str, status=200):
                 body = xml.encode("utf-8")
@@ -633,12 +691,7 @@ class BookmarkAPI:
                 )
                 self.send_header('X-Content-Type-Options', 'nosniff')
                 self.send_header('Content-Length', str(len(body)))
-                self.send_header('Access-Control-Allow-Origin', 'null')
-                self.end_headers()
-                try:
-                    self.wfile.write(body)
-                except OSError:
-                    self.close_connection = True
+                self._finish_reply(body)
 
             def _check_auth(
                 self,
@@ -755,8 +808,11 @@ class BookmarkAPI:
                     return
                 if content_length <= 0:
                     return
-                self.rfile.read(min(content_length, 65_536))
-            
+                try:
+                    self.rfile.read(min(content_length, 65_536))
+                except OSError:
+                    self.close_connection = True
+
             def _parse_path(self):
                 """Parse URL path and query params"""
                 parsed = urllib.parse.urlparse(self.path)
@@ -778,6 +834,7 @@ class BookmarkAPI:
                     return f"/imports/:id{suffix}"
                 return "/" + "/".join(path_parts[:2])
             
+            @_answers_failures
             def do_GET(self):
                 path_parts, params = self._parse_path()
 
@@ -915,13 +972,14 @@ class BookmarkAPI:
                         # Get single bookmark
                         try:
                             bm_id = int(path_parts[1])
-                            bm = bookmark_manager.get_bookmark(bm_id)
-                            if bm:
-                                self._send_json(asdict(bm))
-                            else:
-                                self._send_json({"error": "Not found"}, 404)
-                        except Exception:
+                        except ValueError:
                             self._send_json({"error": "Invalid ID"}, 400)
+                            return
+                        bm = bookmark_manager.get_bookmark(bm_id)
+                        if bm:
+                            self._send_json(asdict(bm))
+                        else:
+                            self._send_json({"error": "Not found"}, 404)
                     else:
                         # List bookmarks
                         category = params.get('category', [None])[0]
@@ -1160,6 +1218,7 @@ class BookmarkAPI:
                     "anchor_status": highlight.anchor_status,
                 }
 
+            @_answers_failures
             def do_POST(self):
                 path_parts, _ = self._parse_path()
                 is_pairing = path_parts[:2] == ['extension', 'pair']
@@ -1411,6 +1470,7 @@ class BookmarkAPI:
                 else:
                     self._send_json({"error": "Not found"}, 404)
             
+            @_answers_failures
             def do_DELETE(self):
                 path_parts, _ = self._parse_path()
                 is_pairing = path_parts[:2] == ['extension', 'pair']
@@ -1434,16 +1494,17 @@ class BookmarkAPI:
                 if path_parts and path_parts[0] == 'bookmarks' and len(path_parts) > 1:
                     try:
                         bm_id = int(path_parts[1])
-                        if bookmark_manager.delete_bookmark(bm_id):
-                            self._send_json({
-                                "success": True,
-                                "deleted": bm_id,
-                                "moved_to_trash": True,
-                            })
-                        else:
-                            self._send_json({"error": "Not found"}, 404)
-                    except (TypeError, ValueError):
+                    except ValueError:
                         self._send_json({"error": "Invalid ID"}, 400)
+                        return
+                    if bookmark_manager.delete_bookmark(bm_id):
+                        self._send_json({
+                            "success": True,
+                            "deleted": bm_id,
+                            "moved_to_trash": True,
+                        })
+                    else:
+                        self._send_json({"error": "Not found"}, 404)
                 elif path_parts and path_parts[0] == 'trash' and len(path_parts) <= 2:
                     try:
                         bookmark_ids = None if len(path_parts) == 1 else [int(path_parts[1])]
@@ -1459,20 +1520,19 @@ class BookmarkAPI:
                 else:
                     self._send_json({"error": "Not found"}, 404)
             
+            @_answers_failures
             def do_OPTIONS(self):
                 origin = self.headers.get('Origin', '').strip()
                 pairing = self._is_pairing_path()
                 approved = extension_origins.is_approved(origin)
                 if origin and not ((pairing and _EXTENSION_ORIGIN_RE.fullmatch(origin)) or approved):
                     self.send_response(403)
-                    self.send_header('Access-Control-Allow-Origin', 'null')
-                    self.send_header('Vary', 'Origin')
+                    self._send_cors_origin()
                     self.send_header('X-Content-Type-Options', 'nosniff')
-                    self.end_headers()
+                    self._finish_reply(b"")
                     return
                 self.send_response(204)
-                self.send_header('Access-Control-Allow-Origin', self._cors_origin())
-                self.send_header('Vary', 'Origin')
+                self._send_cors_origin()
                 self.send_header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
                 self.send_header(
                     'Access-Control-Allow-Headers',
@@ -1480,7 +1540,7 @@ class BookmarkAPI:
                 )
                 self.send_header('Access-Control-Max-Age', '86400')
                 self.send_header('X-Content-Type-Options', 'nosniff')
-                self.end_headers()
+                self._finish_reply(b"")
             
             def log_message(self, format, *args):
                 pass  # Suppress logging

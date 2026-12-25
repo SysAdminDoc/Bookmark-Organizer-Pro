@@ -211,6 +211,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   usage reporting in the bundled AI libraries is off everywhere. The README's
   network list now names the one call an AI feature makes by itself, which is the
   search model download the first time you use it.
+- When something goes wrong inside the local API, the extension or script gets a
+  real error reply and the log records the cause. The connection used to drop
+  without a word. If another program changed the library first, the reply says to
+  try again and how long to wait. The API also stops sending a header that
+  named sandboxed web frames as allowed readers.
 - Someone guessing at the local API's credential is now slowed down, then refused
   with a wait time. Each client is counted on its own, so a broken script can't
   lock the browser extension out.
