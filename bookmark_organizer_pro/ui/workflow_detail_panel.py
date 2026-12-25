@@ -31,16 +31,9 @@ from .workspace_widgets import wrap_to_width
 
 
 def _rail_text(label: tk.Label) -> tk.Label:
-    """Wrap a label to the rail's width without ever asking for more.
-
-    The panel sits in a scrolled canvas, and while the rail is hidden nothing
-    pins the canvas's width, so a label that asked for its wrapped width fed
-    straight back into the panel's width and the layout never settled. One
-    character of requested width keeps the text out of that loop; its height
-    still follows the wrapped lines.
-    """
-    label.configure(width=1)
-    return wrap_to_width(label)
+    """Wrap a label to the rail's width without ever asking for more. The rail
+    is packed away at laptop widths before its canvas is laid out."""
+    return wrap_to_width(label, scrolled=True)
 
 
 def _bookmark_type(url: str) -> str:
@@ -521,8 +514,10 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
                 fg=theme.text_muted, font=FONTS.tiny(), width=5, anchor="e",
             ).pack(side=tk.RIGHT)
             title = display_or_fallback(item.get("title"), _("Untitled bookmark"))
+            if len(title) > 90:
+                title = title[:89] + "…"
             button = ModernButton(
-                row, text=title if len(title) <= 90 else title[:89] + "…",
+                row, text=title,
                 padx=6, pady=3, font=FONTS.tiny(),
                 command=lambda bookmark_id=int(item["bookmark_id"]): self._select_similar(bookmark_id),
                 tooltip=format_message(

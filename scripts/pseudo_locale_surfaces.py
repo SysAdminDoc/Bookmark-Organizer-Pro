@@ -48,7 +48,9 @@ from bookmark_organizer_pro.ui.widget_bookmark_editor import BookmarkEditorDialo
 from bookmark_organizer_pro.ui.widget_theme_dialogs import ThemeCreatorDialog, ThemeSelectorDialog
 from bookmark_organizer_pro.ui.workflow_bulk_tags import BulkTagEditorDialog
 from bookmark_organizer_pro.ui.workflow_emoji_picker import EmojiPicker
-from bookmark_organizer_pro.ui.workflow_selective_export import SelectiveExportDialog
+from bookmark_organizer_pro.services.recovery_bundle import BundleReport, RestoreAction, RestoreResult
+from bookmark_organizer_pro.ui.full_backup import FullRestoreDialog
+from bookmark_organizer_pro.ui.workflow_selective_export import RecoveryKeyWindow, SelectiveExportDialog
 
 
 @dataclass(frozen=True)
@@ -159,6 +161,29 @@ def _smart_collections(fixtures: SurfaceFixtures) -> None:
         apply=_ignore,
         on_change=_ignore,
     )
+
+
+def _restore_everything(fixtures: SurfaceFixtures) -> None:
+    # A dry run's result, shown at once on this thread. The dialog's own
+    # preview thread hands the same result back later through post_to_ui.
+    result = RestoreResult(BundleReport(
+        valid=True, file_count=14, total_bytes=845_000, storage_backend="json",
+        warnings=("Two saved page copies are missing from the backup.",),
+        actions=(
+            RestoreAction("update", "master_bookmarks.json"),
+            RestoreAction("create", "reader_annotations.json"),
+            RestoreAction("delete", "patterns.json"),
+        ),
+        rebuild={"embeddings": True},
+    ))
+    dialog = FullRestoreDialog(
+        fixtures.root,
+        "bookmark-organizer-backup-20261225-1700.zip",
+        preview=lambda _path: result,
+        apply=lambda _path: result,
+        post_to_ui=fixtures.app._post_to_ui,
+    )
+    dialog._show_preview(result)
 
 
 def _title_preview(fixtures: SurfaceFixtures) -> None:
@@ -285,6 +310,12 @@ SURFACES = (
         "export", "ui/workflow_selective_export.py:SelectiveExportDialog",
         lambda f: SelectiveExportDialog(f.root, f.app.bookmark_manager),
     ),
+    Surface(
+        "recovery-key", "ui/workflow_selective_export.py:RecoveryKeyWindow",
+        lambda f: RecoveryKeyWindow(
+            f.root, "K7QX-2MRD-9VTA-4HWE-PZ3N-8CJB", "bookmarks-2026-12-25.bopenc"),
+    ),
+    Surface("restore-everything", "ui/full_backup.py:FullRestoreDialog", _restore_everything),
     Surface(
         "import-progress", "app_mixins/import_export.py:ImportProgressModal",
         lambda f: ImportProgressModal(f.root, source_label="bookmarks.html"),

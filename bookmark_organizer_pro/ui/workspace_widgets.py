@@ -60,12 +60,20 @@ def workspace_header(window, title: str, intro: str) -> tk.Frame:
     return header
 
 
-def wrap_to_width(label, *, centered: bool = False):
+def wrap_to_width(label, *, centered: bool = False, scrolled: bool = False):
     """Wrap a label at whatever width it is given, rather than a fixed one.
 
     The label must be stretched by its manager (``fill=tk.X`` or ``sticky="ew"``):
     one packed at its own width would keep shrinking its wrap. Returns the label.
+
+    Pass ``scrolled`` for a label inside a scrolled canvas or a fixed-width rail.
+    It then asks for one character of width, and its height still follows the
+    wrapped lines. Otherwise its wrapped width feeds the width of the frame it
+    wraps to, and where nothing pins that frame (a canvas packed away before
+    its first layout) the two never settle.
     """
+    if scrolled:
+        label.configure(width=1)
     if centered:
         label.configure(anchor="center", justify=tk.CENTER)
     else:

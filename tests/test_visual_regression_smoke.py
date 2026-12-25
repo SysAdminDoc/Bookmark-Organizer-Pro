@@ -1005,7 +1005,7 @@ def test_pseudo_locale_phase_opens_every_modal_dialog():
     } | {"app": app, "bookmarks": [types.SimpleNamespace(url="https://example.com", title="One")]})
     dialogs = {
         name: mock.create_autospec(value) for name, value in vars(catalog).items()
-        if isinstance(value, type) and name.endswith(("Dialog", "Modal", "Picker"))
+        if isinstance(value, type) and name.endswith(("Dialog", "Modal", "Picker", "Window"))
     }
     with mock.patch.multiple(catalog, DeadLinkScanner=mock.Mock(), **dialogs):
         for surface in catalog.SURFACES:

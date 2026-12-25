@@ -19,6 +19,7 @@ from .foundation import FONTS, format_size
 from .widget_controls import ModernButton
 from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
+from .workspace_widgets import wrap_to_width
 
 #: How many planned file changes are listed before the rest are counted.
 MAX_LISTED_ACTIONS = 60
@@ -111,23 +112,10 @@ class FullRestoreDialog(tk.Toplevel):
         self.transient(parent)
         apply_window_chrome(self)
 
-        tk.Label(
-            self, text=_("Restore everything from a backup"), bg=theme.bg_primary,
-            fg=theme.text_primary, font=FONTS.subtitle(bold=True), anchor="w",
-        ).pack(fill=tk.X, padx=18, pady=(16, 2))
-        tk.Label(
-            self, text=self.bundle_path.name, bg=theme.bg_primary,
-            fg=theme.text_muted, font=FONTS.small(), anchor="w",
-        ).pack(fill=tk.X, padx=18, pady=(0, 8))
-
+        # The footer goes in first so a short window squeezes the report, never
+        # the buttons.
         footer = tk.Frame(self, bg=theme.bg_primary)
         footer.pack(side=tk.BOTTOM, fill=tk.X, padx=18, pady=14)
-        self.status_label = tk.Label(
-            footer, text=_("Checking the backup…"), bg=theme.bg_primary,
-            fg=theme.text_secondary, font=FONTS.small(), anchor="w",
-            justify=tk.LEFT, wraplength=330,
-        )
-        self.status_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
         self.close_button = ModernButton(footer, text=_("Close"), command=self.destroy)
         self.close_button.pack(side=tk.RIGHT, padx=(10, 0))
         self.restore_button = ModernButton(
@@ -136,6 +124,20 @@ class FullRestoreDialog(tk.Toplevel):
             tooltip=_("Your library as it is now is saved to a restore checkpoint first"),
         )
         self.restore_button.pack(side=tk.RIGHT)
+        self.status_label = wrap_to_width(tk.Label(
+            footer, text=_("Checking the backup…"), bg=theme.bg_primary,
+            fg=theme.text_secondary, font=FONTS.small(),
+        ))
+        self.status_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        wrap_to_width(tk.Label(
+            self, text=_("Restore everything from a backup"), bg=theme.bg_primary,
+            fg=theme.text_primary, font=FONTS.subtitle(bold=True),
+        )).pack(fill=tk.X, padx=18, pady=(16, 2))
+        wrap_to_width(tk.Label(
+            self, text=self.bundle_path.name, bg=theme.bg_primary,
+            fg=theme.text_muted, font=FONTS.small(),
+        )).pack(fill=tk.X, padx=18, pady=(0, 8))
 
         self.report = ScrollableFrame(self, bg=theme.bg_secondary)
         self.report.pack(fill=tk.BOTH, expand=True, padx=18)
@@ -173,12 +175,11 @@ class FullRestoreDialog(tk.Toplevel):
         for widget in list(self.report.inner.children.values()):
             widget.destroy()
         for tone, text in restore_report_lines(result.report):
-            tk.Label(
+            wrap_to_width(tk.Label(
                 self.report.inner, text=text, bg=theme.bg_secondary,
                 fg=colors.get(tone, theme.text_secondary),
-                font=FONTS.small(bold=tone == "heading"), anchor="w",
-                justify=tk.LEFT, wraplength=560,
-            ).pack(fill=tk.X, padx=10, pady=(6 if tone == "heading" else 1, 1))
+                font=FONTS.small(bold=tone == "heading"),
+            ), scrolled=True).pack(fill=tk.X, padx=10, pady=(6 if tone == "heading" else 1, 1))
         if result.report.valid:
             self.status_label.configure(text=_(
                 "Nothing has changed yet. Restore now replaces your library with this backup."

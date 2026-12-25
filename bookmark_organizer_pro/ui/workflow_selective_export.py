@@ -92,6 +92,12 @@ class RecoveryKeyWindow(tk.Toplevel):
         apply_screen_aware_geometry(self, 520, 250)
         self.transient(parent)
         apply_window_chrome(self)
+        # The buttons go in first, so longer text squeezes the message and never
+        # pushes Done and Copy out of a 250-pixel window.
+        buttons = tk.Frame(self, bg=theme.bg_primary)
+        buttons.pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=14)
+        ModernButton(buttons, text=_("Done"), style="primary", command=self.destroy).pack(side=tk.RIGHT)
+        ModernButton(buttons, text=_("Copy"), command=self._copy).pack(side=tk.RIGHT, padx=(0, 10))
         wrap_to_width(tk.Label(
             self,
             text=format_message(
@@ -107,14 +113,10 @@ class RecoveryKeyWindow(tk.Toplevel):
             _("Recovery key"),
         )
         self.key_entry.pack(fill=tk.X, padx=20)
-        self.status = tk.Label(
-            self, text="", bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(), anchor="w",
-        )
+        self.status = wrap_to_width(tk.Label(
+            self, text="", bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(),
+        ))
         self.status.pack(fill=tk.X, padx=20, pady=(6, 0))
-        buttons = tk.Frame(self, bg=theme.bg_primary)
-        buttons.pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=14)
-        ModernButton(buttons, text=_("Done"), style="primary", command=self.destroy).pack(side=tk.RIGHT)
-        ModernButton(buttons, text=_("Copy"), command=self._copy).pack(side=tk.RIGHT, padx=(0, 10))
         self.bind("<Escape>", lambda _event: self.destroy())
         self.key_entry.focus_set()
 
