@@ -76,6 +76,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   toast, and `bop urls` does the same from the command line. Duplicate review
   can also group links by where they redirect (Tools > Find Duplicates by
   Final Address, or `bop dups --final-address`).
+- The Wayback Machine is wired into the app now. Right-click a bookmark and
+  pick Save to the Wayback Machine to ask archive.org to keep a copy. A toast
+  tells you whether it did. In the Dead links window, Read archived text pulls
+  the readable text out of the archived copy and saves it, and Reader View
+  says the text came from the Wayback Machine and when it was captured. Both
+  only run when you click them.
 - Quick Add takes several links at once. Paste a list, or a chat message with
   links in it, and every good link is added with one save. The dialog then
   lists each one as added, already saved or invalid, and leaves the invalid

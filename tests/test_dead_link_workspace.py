@@ -375,3 +375,112 @@ def test_the_link_check_schedule_is_off_until_set_and_its_verdicts_survive_a_res
     )
     assert reopened.get_bookmark(ids[GONE]).is_valid is False
     assert reopened.get_bookmark(ids[DOWN]).last_checked
+
+
+class _Inline:
+    """Runs a worker thread's target at once, so a test can read its outcome."""
+
+    def __init__(self, target, **_kwargs):
+        self._target = target
+
+    def start(self):
+        self._target()
+
+
+def test_archived_text_is_read_only_on_request_and_kept_labeled_as_wayback(tmp_path, monkeypatch):
+    from bookmark_organizer_pro.services.ingest import TEXT_SOURCE_KEY, ContentIngestor
+    from bookmark_organizer_pro.services.job_ledger import JobLedger
+    from bookmark_organizer_pro.services.reader_annotations import read_extracted_text
+    from bookmark_organizer_pro.ui import dead_links
+    from bookmark_organizer_pro.ui.reader_view import reader_subtitle
+
+    manager, ids = _library(tmp_path)
+    answers = {GONE: 404}
+    _failed_before(tmp_path, ids, answers)
+    scanner = _scanner(tmp_path, manager, answers)
+    scanner.scan_now()
+    snapshot = "http://web.archive.org/web/20200102030405/https://gone.example/page"
+    page = (
+        "<html><head><title>Gone</title></head><body><article><p>"
+        + "The archived words are still readable here. " * 80
+        + "</p></article></body></html>"
+    )
+    asked = []
+
+    def read(bookmark):
+        # Stand-ins for archive.org: the lookup and the page fetch.
+        return ContentIngestor(templates=[], job_ledger=JobLedger(tmp_path / "jobs.json")).ingest_archived_copy(
+            bookmark,
+            find_snapshot=lambda url: asked.append(("lookup", url)) or snapshot,
+            fetch=lambda url: asked.append(("fetch", url)) or page,
+        )
+
+    monkeypatch.setattr(dead_links.threading, "Thread", _Inline)
+    dialog = DeadLinksDialog(
+        FakeRoot(), manager, scanner=scanner, command_stack=CommandStack(),
+        review=lambda *_args: None, create_safepoint=lambda _label: "safepoint",
+        post_to_ui=lambda callback: callback(), on_change=lambda: None,
+        open_url=lambda _url: True, read_archive=read,
+    )
+    dialog.tree.selection_set([str(ids[GONE])])
+    dialog._selection_changed()
+    assert asked == []
+
+    dialog._read_archived_text()
+
+    # The toolbar-free copy is read, and the live page is never fetched.
+    assert asked == [
+        ("lookup", GONE),
+        ("fetch", "https://web.archive.org/web/20200102030405id_/https://gone.example/page"),
+    ]
+    assert "Wayback Machine" in dialog.status.cget("text")
+    reopened = BookmarkManager(
+        CategoryManager(filepath=tmp_path / "categories.json"),
+        TagManager(filepath=tmp_path / "tags.json"),
+        filepath=tmp_path / "bookmarks.json",
+    )
+    stored = reopened.get_bookmark(ids[GONE])
+    assert stored.custom_data[TEXT_SOURCE_KEY] == {
+        "kind": "wayback", "url": snapshot, "captured": "20200102030405",
+    }
+    assert "archived words are still readable" in read_extracted_text(stored)
+    assert "Wayback Machine" in reader_subtitle(stored)
+
+
+def test_the_row_menu_submits_a_page_to_the_wayback_machine_and_reports_back(tmp_path, monkeypatch):
+    from bookmark_organizer_pro.app_mixins import selection
+    from bookmark_organizer_pro.managers import bookmarks as bookmarks_module
+
+    manager, ids = _library(tmp_path)
+    submitted = []
+    archived = {GONE: "https://web.archive.org/web/20261225000000/https://gone.example/page"}
+    monkeypatch.setattr(
+        bookmarks_module, "wayback_save",
+        lambda url, **_kwargs: submitted.append(url) or archived.get(url),
+    )
+    monkeypatch.setattr(selection.threading, "Thread", _Inline)
+
+    class App(selection.SelectionActionsMixin):
+        bookmark_manager = manager
+
+        def __init__(self):
+            self.toasts = []
+
+        def _post_to_ui(self, callback):
+            callback()
+
+        def _set_status(self, message):
+            pass
+
+        def _toast(self, message, style="info"):
+            self.toasts.append((style, message))
+
+    app = App()
+    app._submit_to_wayback(manager.get_bookmark(ids[GONE]))
+    app._submit_to_wayback(manager.get_bookmark(ids[DOWN]))
+
+    assert submitted == [GONE, DOWN]
+    assert app.toasts[0][0] == "success"
+    assert archived[GONE] in app.toasts[0][1]
+    assert app.toasts[1][0] == "error"
+    assert "didn't save" in app.toasts[1][1]

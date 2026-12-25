@@ -232,7 +232,7 @@ def test_reader_says_what_it_has_and_extracting_again_can_change_it(tmp_path, mo
     dialog.notice = _Notice()
     for name in (
         "notice_title", "notice_detail", "extract_button", "open_original_button",
-        "open_snapshot_button", "status", "text",
+        "open_snapshot_button", "status", "text", "subtitle_label",
     ):
         setattr(dialog, name, _Control())
     dialog.progress_store = SimpleNamespace(restore=lambda *_a: None, apply_to_bookmark=lambda *_a: None)

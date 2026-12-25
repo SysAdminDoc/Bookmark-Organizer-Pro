@@ -3,6 +3,7 @@
 - fetch_page_metadata(): auto-fetches title, description, favicon from live URLs
 - wayback_check(): checks for existing archive.org snapshot
 - wayback_save(): submits URL to Wayback Machine for archival
+- wayback_original_url(): the toolbar-free address of a snapshot, for reading its text
 
 Inspired by Linkding, Shiori, Hoarder, Linkwarden, ArchiveBox.
 """
@@ -196,6 +197,26 @@ def wayback_check(url: str, timeout: int = 10) -> Optional[str]:
         if resp is not None:
             resp.close()
     return None
+
+
+_WAYBACK_SNAPSHOT = re.compile(
+    r'^https?://web\.archive\.org/web/(\d{4,14})(?:[a-z]{2}_)?/(.+)$', re.IGNORECASE,
+)
+
+
+def wayback_timestamp(snapshot_url: str) -> str:
+    """The capture time in a snapshot address (YYYYMMDDhhmmss), or ''."""
+    m = _WAYBACK_SNAPSHOT.match(str(snapshot_url or '').strip())
+    return m.group(1) if m else ''
+
+
+def wayback_original_url(snapshot_url: str) -> str:
+    """The address that serves the page as it was captured, without the archive's toolbar."""
+    text = str(snapshot_url or '').strip()
+    m = _WAYBACK_SNAPSHOT.match(text)
+    if not m:
+        return text
+    return f"https://web.archive.org/web/{m.group(1)}id_/{m.group(2)}"
 
 
 def wayback_save(url: str, timeout: int = 30) -> Optional[str]:

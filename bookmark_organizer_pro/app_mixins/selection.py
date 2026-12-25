@@ -10,6 +10,7 @@ from datetime import datetime
 
 from bookmark_organizer_pro.commands import FieldChangesCommand, MoveBookmarksCommand
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.snapshot import open_snapshot_file
 from bookmark_organizer_pro.ui.widgets import get_theme
@@ -126,6 +127,11 @@ class SelectionActionsMixin:
                 command=lambda: self._open_offline_copy(first_bookmark),
             )
         menu.add_command(label=_("Reader View"), command=self._open_reader_view)
+        if first_bookmark:
+            menu.add_command(
+                label=_("Save to the Wayback Machine"),
+                command=lambda: self._submit_to_wayback(first_bookmark),
+            )
         selected_bookmarks = [
             self.bookmark_manager.get_bookmark(bookmark_id)
             for bookmark_id in self.selected_bookmarks
@@ -217,6 +223,35 @@ class SelectionActionsMixin:
             y_root = self.tree.winfo_rooty() + 72
         menu.tk_popup(x_root, y_root)
         return "break"
+
+    def _submit_to_wayback(self, bookmark: Bookmark) -> None:
+        """Ask the Wayback Machine to archive one page, then say how it went."""
+        title = (bookmark.title or bookmark.url)[:60]
+        self._set_status(format_message("Asking the Wayback Machine to save {title}…", title=title))
+
+        def worker() -> None:
+            address = ""
+            try:
+                address = self.bookmark_manager.save_to_wayback(bookmark.id) or ""
+            except Exception:
+                log.warning("Wayback submission failed", exc_info=True)
+            self._post_to_ui(lambda: self._finish_wayback_submit(title, address))
+
+        threading.Thread(target=worker, name="wayback-save", daemon=True).start()
+
+    def _finish_wayback_submit(self, title: str, address: str) -> None:
+        if address:
+            message = format_message(
+                "The Wayback Machine saved {title}. Its copy is at {url}", title=title, url=address,
+            )
+        else:
+            message = format_message(
+                "The Wayback Machine didn't save {title}. It may be busy or may not archive "
+                "that site, so try again later.",
+                title=title,
+            )
+        self._set_status(message)
+        self._toast(message, "success" if address else "error")
 
     @staticmethod
     def _is_youtube_bookmark(bookmark: Bookmark) -> bool:

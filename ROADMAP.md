@@ -20,7 +20,7 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: Documentation names the 14-mixin coordinator, current storage and service boundaries, actual large-file seams, supported list view, six AI providers, and the real quick-add behavior; product counts come from existing contract sources; a stale-claim test covers view modes, provider names, mixin count, and command and tool counts.
   Complexity: S
   Note 2026-09-04: The README troubleshooting entry for high CPU on large imports is a symptom of R-179 and should be revisited once that lands rather than restated.
-  Note 2026-12-25: More claims to correct in the same pass. The README files Pinboard under services that shut down, and it is live and selling accounts (https://pinboard.in/). It says no host permission beyond `127.0.0.1` while both extension manifests also ask for `http://localhost/*`. Two more claims are fixed by their own items and need rewording only if those slip: Wayback submission (R-250) and exit code 1 on a failed import (R-225). The undo claim was reworded when the toast Undo landed. Sanitized page copies (R-216) is true now.
+  Note 2026-12-25: More claims to correct in the same pass. The README files Pinboard under services that shut down, and it is live and selling accounts (https://pinboard.in/). It says no host permission beyond `127.0.0.1` while both extension manifests also ask for `http://localhost/*`. One more claim is fixed by its own item and needs rewording only if that slips: exit code 1 on a failed import (R-225). The undo claim was reworded when the toast Undo landed. Sanitized page copies (R-216) and Wayback submission are true now.
 
 - [ ] P2: R-173: Extract named domain modules from CLI, MCP, and desktop tools
   Why: Three large dispatch files mix unrelated domains, making cross-surface outcome contracts hard to compare and test.
@@ -132,13 +132,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Evidence: https://github.com/karakeep-app/karakeep/issues/705 has 18 reactions. No reminder field exists in `bookmark_organizer_pro/models/bookmark.py`.
   Touches: `models/bookmark.py`, storage migrations, `services/digest.py`, `app_mixins/dashboard.py`, `search.py`, `cli.py`, `mcp_server.py`, `tests/test_core.py`
   Acceptance: A bookmark can carry a remind-on date set from the detail panel, the CLI and MCP. Due items appear on the dashboard, in the digest and in a `remind:due` search. Nothing depends on a background service or a network call. The field survives JSON, SQLite and native export round trips.
-  Complexity: M
-
-- [ ] P2: R-250: Read and request Wayback copies from the app
-  Why: When a page is gone people want the archived text in their library, and the README already claims pages can be submitted for archiving.
-  Evidence: https://github.com/karakeep-app/karakeep/issues/1652 has 19 reactions and https://github.com/karakeep-app/karakeep/issues/1522 has 15. `save_to_wayback` at `bookmark_organizer_pro/managers/bookmarks.py:1082` has no caller while `README.md:542` describes it. The dead-link workspace can already look a copy up.
-  Touches: `services/ingest.py`, `managers/bookmarks.py`, `ui/dead_links.py`, the row menu, the README network inventory, `tests/test_dead_link_workspace.py`
-  Acceptance: For a dead link the user can pull readable text from the archived copy on request, stored and labeled as coming from the Wayback Machine. A row action submits a page for archiving and reports the result. Both are user-started and both appear in the README network inventory.
   Complexity: M
 
 - [ ] P2: R-255: Add a library doctor

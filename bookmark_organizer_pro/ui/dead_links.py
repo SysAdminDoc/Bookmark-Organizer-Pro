@@ -43,6 +43,12 @@ from bookmark_organizer_pro.services.dead_link_scanner import (
     DeadLinkScanner,
     excluded_domain_for,
 )
+from bookmark_organizer_pro.services.ingest import (
+    ARCHIVE_NOT_FOUND,
+    ARCHIVE_UNAVAILABLE,
+    ContentIngestor,
+    IngestResult,
+)
 from bookmark_organizer_pro.services.snapshot import open_snapshot_file
 from bookmark_organizer_pro.utils.validators import validate_url
 
@@ -164,11 +170,15 @@ class DeadLinksDialog(tk.Toplevel):
         on_change: Callable[[], None],
         scanner: DeadLinkScanner | None = None,
         open_url: Callable[[str], bool] = _open_external_url,
+        read_archive: Callable[[Bookmark], IngestResult] | None = None,
     ) -> None:
         super().__init__(parent)
         self.bookmark_manager = bookmark_manager
         self.scanner = scanner or DeadLinkScanner(
             get_bookmarks=bookmark_manager.get_all_bookmarks,
+        )
+        self._read_archive = read_archive or (
+            lambda bookmark: ContentIngestor().ingest_archived_copy(bookmark)
         )
         self._command_stack = command_stack
         self._review = review
@@ -282,6 +292,10 @@ class DeadLinksDialog(tk.Toplevel):
             _("Open archived copy"), self._open_archived_copy,
             tooltip=_("Opens your saved copy, or asks the Wayback Machine for one"),
         )
+        self.archive_text_button = button(
+            _("Read archived text"), self._read_archived_text,
+            tooltip=_("Saves the readable text of the Wayback Machine's copy for Reader View"),
+        )
         self.replace_button = button(
             _("Use new addresses"), self._use_new_addresses,
             tooltip=_("Point the selected bookmarks at the address each one moved to"),
@@ -291,7 +305,8 @@ class DeadLinksDialog(tk.Toplevel):
         self.close_button = button(_("Close"), self.destroy)
         flow_buttons(actions, (
             self.retry_button, self.good_button, self.dismiss_button, self.put_back_button,
-            self.root_button, self.archive_button, self.replace_button, self.trash_button,
+            self.root_button, self.archive_button, self.archive_text_button,
+            self.replace_button, self.trash_button,
             self.undo_button, self.close_button,
         ), self._width - 2 * MARGIN)
 
@@ -415,6 +430,7 @@ class DeadLinksDialog(tk.Toplevel):
         enable(self.put_back_button, ready and states & {STATE_GOOD, STATE_DISMISSED, STATE_WAITING})
         enable(self.root_button, one and domain_root(records[0].url))
         enable(self.archive_button, one)
+        enable(self.archive_text_button, one)
         enable(self.save_url_button, one)
         enable(self.replace_button, ready and self._new_addresses(records))
         enable(self.trash_button, ready)
@@ -558,6 +574,58 @@ class DeadLinksDialog(tk.Toplevel):
             self.status.configure(text=_("Opened the Wayback Machine copy."))
         else:
             self.status.configure(text=_("The archived copy could not be opened."))
+
+    def _read_archived_text(self) -> None:
+        """Pull the readable text out of the Wayback Machine's copy, on request only."""
+        ids = self._selected_ids()
+        bookmark = self.bookmark_manager.get_bookmark(ids[0]) if len(ids) == 1 else None
+        if self._busy or bookmark is None:
+            return
+        self._busy = True
+        self._sync_actions()
+        self.status.configure(text=_("Reading the Wayback Machine's copy…"))
+
+        def worker() -> None:
+            result, error = None, ""
+            try:
+                result = self._read_archive(bookmark)
+            except Exception as exc:
+                log.warning("Reading the archived copy failed", exc_info=True)
+                error = str(exc) or type(exc).__name__
+            self._post_to_ui(lambda: self._finish_archived_text(bookmark.id, result, error))
+
+        threading.Thread(target=worker, name="dead-link-archive-text", daemon=True).start()
+
+    def _finish_archived_text(self, bookmark_id: int, result: IngestResult | None,
+                              error: str) -> None:
+        # The text is already on disk, so it is recorded even if the window closed.
+        current = self.bookmark_manager.get_bookmark(bookmark_id)
+        if not error and result is not None and current is not None:
+            try:
+                if result.apply_to(current):
+                    self.bookmark_manager.update_bookmark(current)
+            except (OSError, ValueError, AtomicDocumentError) as exc:
+                log.warning("Could not save the archived text", exc_info=True)
+                error = str(exc) or type(exc).__name__
+        self._busy = False
+        if not self._alive():
+            return
+        self._sync_actions()
+        if error:
+            message = format_message("The archived copy could not be read. {error}", error=error)
+        elif result is None or result.error == ARCHIVE_NOT_FOUND:
+            message = _("No archived copy was found for this address.")
+        elif result.error == ARCHIVE_UNAVAILABLE:
+            message = _("The Wayback Machine's copy could not be loaded. Try again later.")
+        elif not result.source:
+            message = _("The Wayback Machine's copy had no readable text, so nothing was saved.")
+        else:
+            self._on_change()
+            message = _(
+                "Saved the text of the Wayback Machine's copy. Reader View shows it, "
+                "labeled as an archived copy."
+            )
+        self.status.configure(text=message)
 
     # ---- changes to the library --------------------------------------------
     def _run(self, command: Command) -> str:

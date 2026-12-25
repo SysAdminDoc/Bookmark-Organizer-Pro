@@ -393,8 +393,11 @@ class ProcessingTimelineService:
                 path.unlink(missing_ok=True)
             except OSError as exc:
                 return False, sanitize_processing_error(exc)
+            from bookmark_organizer_pro.services.ingest import TEXT_SOURCE_KEY
+
             bookmark.extracted_text_path = ""
             bookmark.custom_data.pop(READER_SUITABILITY_KEY, None)
+            bookmark.custom_data.pop(TEXT_SOURCE_KEY, None)
             return True, "Extracted text removed"
 
         if operation == "embedding":

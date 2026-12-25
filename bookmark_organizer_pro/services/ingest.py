@@ -18,7 +18,7 @@ import re
 import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from bookmark_organizer_pro.constants import EXTRACTED_DIR
 from bookmark_organizer_pro.logging_config import log
@@ -44,6 +44,12 @@ from bookmark_organizer_pro.utils.charset import decode_page
 
 WORDS_PER_MINUTE = 230  # Adult silent-reading consensus
 MEDIA_CONTENT_TYPES = {"video", "image", "audio"}
+# Where the saved reader text came from when it wasn't the live page. Absent
+# means the page itself; {"kind": "wayback", ...} means an archived copy.
+TEXT_SOURCE_KEY = "reader_text_source"
+WAYBACK_SOURCE = "wayback"
+ARCHIVE_NOT_FOUND = "No archived copy was found"
+ARCHIVE_UNAVAILABLE = "The archived copy could not be loaded"
 
 CONTENT_TYPE_HINTS = {
     "video": ("youtube.com", "youtu.be", "vimeo.com", "twitch.tv", "tiktok.com"),
@@ -77,6 +83,8 @@ class IngestResult:
     structured_metadata: Dict[str, object] = field(default_factory=dict)
     repair_rule: str = ""
     suitability: Optional[ReaderSuitability] = None
+    # Set when the text came from somewhere other than the live page.
+    source: Dict[str, str] = field(default_factory=dict)
 
     def apply_to(self, bookmark: Bookmark) -> bool:
         """Apply the ingest result to a Bookmark in place. Returns True if
@@ -112,9 +120,20 @@ class IngestResult:
         if self.description and not bookmark.description:
             bookmark.description = self.description[:1000]
             changed = True
-        if self.extracted_path and not bookmark.extracted_text_path:
-            bookmark.extracted_text_path = self.extracted_path
-            changed = True
+        if self.extracted_path and (self.source or not bookmark.extracted_text_path):
+            # Archived text was asked for by name, so it replaces whatever
+            # path was on file instead of waiting behind it.
+            if bookmark.extracted_text_path != self.extracted_path:
+                bookmark.extracted_text_path = self.extracted_path
+                changed = True
+        if self.extracted_path:
+            # The label follows the text that is now on disk.
+            if self.source and bookmark.custom_data.get(TEXT_SOURCE_KEY) != self.source:
+                bookmark.custom_data[TEXT_SOURCE_KEY] = dict(self.source)
+                changed = True
+            elif not self.source and TEXT_SOURCE_KEY in bookmark.custom_data:
+                bookmark.custom_data.pop(TEXT_SOURCE_KEY, None)
+                changed = True
         if self.structured_metadata:
             existing = bookmark.custom_data.get(STRUCTURED_METADATA_KEY)
             if existing != self.structured_metadata:
@@ -442,3 +461,40 @@ class ContentIngestor:
 
     def ingest_bookmark(self, bookmark: Bookmark, store_text: bool = True) -> IngestResult:
         return self.ingest_url(bookmark.url, bookmark.id, store_text=store_text)
+
+    def ingest_archived_copy(
+        self,
+        bookmark: Bookmark,
+        *,
+        find_snapshot: Optional[Callable[[str], Optional[str]]] = None,
+        fetch: Optional[Callable[[str], Optional[str]]] = None,
+        store_text: bool = True,
+    ) -> IngestResult:
+        """Read the Wayback Machine's copy of a page the live site no longer serves.
+
+        Only ever called from an action the user takes. The page itself is
+        never fetched here: the text comes from the archived copy alone and
+        the result carries a source label saying so.
+        """
+        from bookmark_organizer_pro.utils.metadata import (
+            wayback_check,
+            wayback_original_url,
+            wayback_timestamp,
+        )
+
+        find_snapshot = find_snapshot or wayback_check
+        fetch = fetch or _fetch_html
+        snapshot = str(find_snapshot(bookmark.url) or "").strip()
+        if not snapshot:
+            return IngestResult(error=ARCHIVE_NOT_FOUND)
+        html = fetch(wayback_original_url(snapshot))
+        if not html:
+            return IngestResult(error=ARCHIVE_UNAVAILABLE)
+        result = self.ingest_url(bookmark.url, bookmark.id, html=html, store_text=store_text)
+        if result.extracted_path:
+            result.source = {
+                "kind": WAYBACK_SOURCE,
+                "url": snapshot,
+                "captured": wayback_timestamp(snapshot),
+            }
+        return result

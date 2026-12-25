@@ -671,7 +671,7 @@ default extraction untouched.
 ### Bookmark Intelligence
 - **Health Scoring**: 0-100 health score per bookmark based on 7 factors (validity, title, tags, recency, categorization)
 - **Page Metadata Fetch**: Auto-fetch title, description, and favicon from live URLs, following redirects to the real page. An error page gives no title, and a refresh only fills fields that are empty, so a title or description you wrote stays
-- **Wayback Machine Integration**: Check archive.org for snapshots, submit pages for archival
+- **Wayback Machine Integration**: Right-click a bookmark and pick Save to the Wayback Machine to ask archive.org for a copy, and you'll see whether it worked. For a dead link, the Dead links window opens the archived copy or saves its readable text, which Reader View labels as coming from the Wayback Machine. Nothing reaches archive.org until you ask
 - **URL Normalization**: RFC 3986 canonicalization for precise deduplication
 - **7,791 Categorization Patterns**: 48 categories with curated domain, keyword, and regex rules
 - **Redirect Detection**: The link checker spots a page that moved for good (every hop a 301 or 308) and offers the new address, for one bookmark or a whole selection you've looked over first. A temporary redirect, such as a sign-in page for signed-out visitors, is never offered, and each hop's status is kept with the link's record
@@ -942,7 +942,8 @@ That download is the only call an AI feature makes by itself. Usage reporting in
 - **Quick Add preview** reaches the URL and custom icon you paste into Quick Add. Control: the Quick Add dialog.
 - **HTTPS check** sends one HEAD request to the https form of each plain http bookmark. Control: it runs only when you pick Tools > Move Links to HTTPS or run `bop urls https`.
 - **URL checks and upgrades** reaches the site being checked, to follow redirects and test HTTPS. Control: the action that triggered it, such as adding or checking a link.
-- **Title and description lookup** reaches the bookmarked page, and the Wayback Machine when you ask for an archived copy. Control: Library tools, Refresh metadata, and the archive action.
+- **Title and description lookup** reaches the bookmarked page. Control: Library tools, Refresh metadata.
+- **Wayback Machine copies** reaches the Wayback Machine at archive.org, to find, read or save an archived copy. Control: Dead links, Open archived copy and Read archived text, and the row menu's Save to the Wayback Machine.
 
 **Off until you turn it on:**
 

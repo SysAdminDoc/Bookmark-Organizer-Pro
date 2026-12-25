@@ -155,8 +155,16 @@ EGRESS_INVENTORY = (
         key="metadata",
         name="Title and description lookup",
         trigger="user",
-        destination="the bookmarked page, and the Wayback Machine when you ask for an archived copy",
-        control="Library tools, Refresh metadata, and the archive action",
+        destination="the bookmarked page",
+        control="Library tools, Refresh metadata",
+        module="bookmark_organizer_pro.utils.metadata",
+    ),
+    EgressFeature(
+        key="wayback",
+        name="Wayback Machine copies",
+        trigger="user",
+        destination="the Wayback Machine at archive.org, to find, read or save an archived copy",
+        control="Dead links, Open archived copy and Read archived text, and the row menu's Save to the Wayback Machine",
         module="bookmark_organizer_pro.utils.metadata",
     ),
     EgressFeature(

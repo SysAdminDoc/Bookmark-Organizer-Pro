@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import threading
 import tkinter as tk
+from datetime import datetime
 from tkinter import filedialog, ttk
 from typing import Callable, List
 
-from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.i18n import _, format_date, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
-from bookmark_organizer_pro.services.ingest import ContentIngestor, IngestResult
+from bookmark_organizer_pro.services.ingest import (
+    TEXT_SOURCE_KEY,
+    WAYBACK_SOURCE,
+    ContentIngestor,
+    IngestResult,
+)
 from bookmark_organizer_pro.services.reader_annotations import (
     HIGHLIGHT_COLORS,
     ReaderAnnotationStore,
@@ -97,6 +103,21 @@ def reader_notice(verdict: ReaderSuitability | None) -> tuple[str, str] | None:
     return headline, reason
 
 
+def reader_subtitle(bookmark: Bookmark) -> str:
+    """The line under the title, which says so when the text is an archived copy."""
+    source = (bookmark.custom_data or {}).get(TEXT_SOURCE_KEY)
+    if not isinstance(source, dict) or source.get("kind") != WAYBACK_SOURCE:
+        return _("Highlight important passages and save notes for later review.")
+    try:
+        captured = datetime.strptime(str(source.get("captured") or "")[:8], "%Y%m%d").date()
+    except ValueError:
+        return _("This text comes from the Wayback Machine's copy of the page, not the live site.")
+    return format_message(
+        "This text comes from the Wayback Machine's copy of the page from {date}, not the live site.",
+        date=format_date(captured),
+    )
+
+
 def suitability_message(verdict: ReaderSuitability) -> str:
     """Describe a verdict in one line for the status bar and the timeline."""
     notice = reader_notice(verdict)
@@ -177,14 +198,15 @@ class ReaderViewDialog(tk.Toplevel):
             font=FONTS.header(bold=True),
             anchor="w",
         ).pack(fill=tk.X)
-        tk.Label(
+        self.subtitle_label = tk.Label(
             title_stack,
-            text=_("Highlight important passages and save notes for later review."),
+            text=reader_subtitle(self.bookmark),
             bg=theme.bg_secondary,
             fg=theme.text_secondary,
             font=FONTS.small(),
             anchor="w",
-        ).pack(fill=tk.X, pady=(3, 0))
+        )
+        self.subtitle_label.pack(fill=tk.X, pady=(3, 0))
         self.export_button = ModernButton(
             header,
             text=_("Export highlights"),
@@ -528,6 +550,7 @@ class ReaderViewDialog(tk.Toplevel):
     def _show_text(self, text: str) -> None:
         """Swap in newly extracted text, keeping highlights and reading position."""
         self.suitability = bookmark_suitability(self.bookmark, text)
+        self.subtitle_label.configure(text=reader_subtitle(self.bookmark))
         self._show_notice()
         if text == self.text_content:
             return
