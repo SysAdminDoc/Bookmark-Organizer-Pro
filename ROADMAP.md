@@ -150,13 +150,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Settings offers "Back up everything" and "Restore" on a worker thread, with the dry-run report shown first. A bundle made and restored from the desktop matches the CLI result. The export dialog lists every format the CLI can write.
   Complexity: M
 
-- [ ] P2: R-237: Tighten the MCP tool surface
-  Why: Write tools truncate silently, several carry no destructive hint, page text goes to a client unmarked, and tools have no titles.
-  Evidence: `t_update_bookmark` (`bookmark_organizer_pro/mcp_server.py:1570-1585`) cuts notes to 5,000 and descriptions to 2,000 characters without saying so, cannot clear a field and does not set `modified_at`. `export_to_obsidian` (`:1403`), `export_zip`, `create_flow`, `append_to_flow` and `relink` are missing from the hint list at `:268`. `get_extracted_text` returns page text with no untrusted-content marking. Karakeep added titles and complete annotations to every tool (https://github.com/karakeep-app/karakeep/pull/3650), and a Linkwarden server offers allow and deny lists (https://github.com/ni-c/linkwarden-mcp). A 1.6 KB search string cost another project tens of seconds (GHSA-pm58-g35h-w85q).
-  Touches: `mcp_server.py`, `services/mcp_auth.py`, `search.py`, `services/api.py`, `tests/test_mcp_tools.py`
-  Acceptance: Over-long input is rejected with the limit named. An explicit null clears a field. Every tool has a title and every writer a hint, checked by a test that lists the tools that write. Page text returned to a client is wrapped the way the AI prompts already wrap it. A setting exposes only named tools. Search input over REST and MCP is capped in length and term count.
-  Complexity: M
-
 - [ ] P2: R-238: Replace blocking success boxes with toasts
   Why: The interface rule is immediate action with toast feedback, and success still opens a modal box in many places.
   Evidence: 18 `messagebox.showinfo` calls under `bookmark_organizer_pro/` on 2026-12-25, among them `app_mixins/ai_menu_data.py:111`, `:172`, `:336`, `:393`, `app_mixins/ai_titles.py:146`, `:260` and `ui/workflow_selective_export.py:467`. The favicon proxy consent at `app_mixins/tools.py:198` is a confirmation dialog.

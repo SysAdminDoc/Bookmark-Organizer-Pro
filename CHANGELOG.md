@@ -42,6 +42,16 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   no Python for Windows comes with it so far.
 - The filters in Highlights are labelled Color, Review and Anchor instead of
   repeating what's already picked.
+- MCP tools refuse text that's over a field's limit and say what the limit is.
+  Before, a long note or description was cut short without a word and still
+  reported as saved. Sending `null` for a field in `update_bookmark` now clears
+  it, and the edit updates the bookmark's modified time.
+- Saved page text from `get_extracted_text` and `get_extracted_text_page` comes
+  wrapped in the same untrusted-data block the app's own AI prompts use, so an
+  assistant reads it as page content and not as instructions.
+- A search over MCP or the local API can be up to 1,000 characters and 32
+  terms. Longer ones get an error naming the limit instead of tying up the
+  server.
 
 ### Added
 
@@ -49,6 +59,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   whatever browser opens the file. There's a check box for it in the export
   window and `--skip-unsafe-links` on `bop export`, and both tell you how many
   links stayed out.
+- Every MCP tool has a readable title, and every tool that changes something
+  says whether it only adds or can overwrite and remove. Set
+  `BOOKMARK_MCP_TOOLS` to a list of tool names and the server offers only those.
 - The desktop app can take saves from the browser extension by itself. Turn on
   **Accept saves from the browser** in the Settings menu and a page you save
   shows up in the open window, with no terminal and no `bop api-server`. It's

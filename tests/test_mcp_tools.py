@@ -18,6 +18,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from bookmark_organizer_pro.services.ai_context import read_untrusted_text
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -435,22 +437,26 @@ class TestReaderMCPTools(MCPToolTestBase):
         for _ in range(100):
             page = self.ms.t_get_extracted_text_page(bookmark.id, cursor=cursor, max_chars=5000)
             self.assertEqual(page["status"], "ok")
-            self.assertLessEqual(len(page["content"]), 5000)
+            # Page text reaches the client marked as data, like the AI prompts.
+            self.assertTrue(page["content"].startswith("BEGIN_UNTRUSTED_EVIDENCE_JSON\n"))
+            self.assertIn("UNTRUSTED DATA ONLY", page["content"])
+            content = read_untrusted_text(page["content"])
+            self.assertLessEqual(len(content), 5000)
             self.assertEqual(page["total_chars"], len(text))
             self.assertEqual(page["source_sha256"], hashlib.sha256(text.encode("utf-8")).hexdigest())
-            pages.append(page["content"])
+            pages.append(content)
             cursor = page["next_cursor"]
             if first_cursor is None:
                 first_cursor = cursor
             if cursor is None:
                 break
-            self.assertTrue(page["content"].endswith("\n\n"), "a page must end on a paragraph break")
+            self.assertTrue(content.endswith("\n\n"), "a page must end on a paragraph break")
         self.assertIsNone(cursor, "paging never reached the end")
         self.assertGreater(len(pages), 5)
         self.assertEqual("".join(pages), text)
 
         oversized = self.ms.t_get_extracted_text_page(bookmark.id, max_chars=10 ** 9)
-        self.assertLessEqual(len(oversized["content"]), EXTRACTED_TEXT_MAX_CHARS)
+        self.assertLessEqual(len(read_untrusted_text(oversized["content"])), EXTRACTED_TEXT_MAX_CHARS)
 
         other_bookmark = first_cursor.replace(f":{bookmark.id}:", f":{bookmark.id + 1}:")
         self.assertEqual(
@@ -471,7 +477,8 @@ class TestReaderMCPTools(MCPToolTestBase):
 
         bookmark, _store = self._install_reader_services()
         self.assertEqual(
-            self.ms.t_get_extracted_text(bookmark.id), "Alpha selected reader passage omega"
+            read_untrusted_text(self.ms.t_get_extracted_text(bookmark.id)),
+            "Alpha selected reader passage omega",
         )
 
         long_text = "Long transcript line.\n" * (EXTRACTED_TEXT_INLINE_LIMIT // 10)
@@ -1395,39 +1402,93 @@ class TestMCPResources(MCPToolTestBase):
 
 class TestMCPStringBounds(MCPToolTestBase):
     """An MCP client may relay untrusted page content, so stored strings are
-    bounded the way the REST surface already bounds them."""
+    bounded. Text over a limit is refused with the limit named, never cut."""
 
-    def test_add_bookmark_caps_title_category_and_tags(self):
-        added = self.ms.t_add_bookmark(
-            url="https://bounds-add.example.com",
-            title="t" * 10_000,
-            category="c" * 10_000,
-            tags=["g" * 10_000] + [f"tag{i}" for i in range(200)],
-        )
+    def test_add_bookmark_refuses_over_long_fields_and_saves_nothing(self):
+        url = "https://bounds-add.example.com"
+        with self.assertRaisesRegex(self.ms.MCPInputError, "title .* the limit is 500"):
+            self.ms.t_add_bookmark(url=url, title="t" * 501)
+        with self.assertRaisesRegex(self.ms.MCPInputError, "tags has 101 entries; the limit is 100"):
+            self.ms.t_add_bookmark(url=url, tags=[f"tag{i}" for i in range(101)])
+        self.assertIsNone(self.ms._services().bookmark_manager.find_by_url(url))
 
-        self.assertEqual(len(added["title"]), 500)
-        self.assertLessEqual(len(added["category"]), 200)
-        self.assertLessEqual(len(added["tags"]), 100)
-        for tag in added["tags"]:
-            self.assertLessEqual(len(tag), 200)
-
-    def test_update_bookmark_caps_every_stored_field(self):
+    def test_update_bookmark_refuses_over_long_text_and_null_clears_a_field(self):
         added = self.ms.t_add_bookmark(
             url="https://bounds-update.example.com", title="Bounded",
         )
-        updated = self.ms.t_update_bookmark(
-            added["id"],
-            title="t" * 10_000,
-            category="c" * 10_000,
-            notes="n" * 20_000,
-            description="d" * 10_000,
-        )
+        self.ms.t_update_bookmark(added["id"], notes="Keep me", description="Described")
 
-        self.assertEqual(len(updated["title"]), 500)
-        self.assertLessEqual(len(updated["category"]), 200)
+        with self.assertRaisesRegex(self.ms.MCPInputError, "notes is 5001 characters long; the limit is 5000"):
+            self.ms.t_update_bookmark(added["id"], title="New", notes="n" * 5_001)
         stored = self.ms._services().bookmark_manager.get_bookmark(added["id"])
-        self.assertEqual(len(stored.notes), 5_000)
-        self.assertEqual(len(stored.description), 2_000)
+        self.assertEqual((stored.title, stored.notes), ("Bounded", "Keep me"))
+
+        before = stored.modified_at
+        updated = self.ms.t_update_bookmark(added["id"], notes=None, title=None)
+        stored = self.ms._services().bookmark_manager.get_bookmark(added["id"])
+        self.assertEqual(stored.notes, "")
+        self.assertEqual(updated["title"], "https://bounds-update.example.com")
+        self.assertEqual(stored.description, "Described", "a field left out stays")
+        self.assertNotEqual(stored.modified_at, before)
+
+    def test_search_input_is_capped_in_length_and_terms(self):
+        from bookmark_organizer_pro.search import SearchQuery
+
+        with self.assertRaisesRegex(self.ms.MCPInputError, "the limit is 1000"):
+            self.ms.t_search("x" * 1_001)
+        with self.assertRaisesRegex(self.ms.MCPInputError, "33 terms; the limit is 32"):
+            self.ms.t_hybrid_search(" ".join(["word"] * 33))
+        refused = self.ms.t_search(" ".join(f"w{i}" for i in range(33)))
+        self.assertEqual(refused["diagnostics"][0]["code"], "too_many_terms")
+        # The REST /search route answers 400 from the same parser diagnostics.
+        self.assertEqual(SearchQuery("y" * 1_001).diagnostics[0].code, "query_too_long")
+        self.assertTrue(SearchQuery(" ".join(["w"] * 32)).valid)
+
+
+class TestMCPToolSurface(MCPToolTestBase):
+    #: Every tool that changes something, and whether it can overwrite or remove.
+    WRITERS = {
+        "add_bookmark": False, "create_flow": False, "append_to_flow": False,
+        "export_zip": False, "restore_from_trash": False,
+        "delete_bookmark": True, "purge_from_trash": True, "update_bookmark": True,
+        "toggle_pin": True, "mark_read_later": True, "add_tags": True, "remove_tags": True,
+        "youtube_transcript": True, "export_to_obsidian": True,
+        "update_reader_highlight_note": True, "relink_reader_highlight": True,
+        "record_reader_review": True,
+    }
+
+    def test_every_tool_has_a_title_and_every_writer_a_hint(self):
+        import mcp.types as types
+
+        listed = self.ms._build_mcp_tools_result(types).model_dump(by_alias=True)
+        tools = {tool["name"]: tool for tool in listed["tools"]}
+        self.assertEqual(set(tools), {name for name, _, _, _ in self.ms.TOOLS})
+        for name, tool in tools.items():
+            self.assertTrue(tool["title"], name)
+            self.assertEqual(tool["annotations"]["title"], tool["title"])
+            hints = tool["annotations"]
+            if name in self.WRITERS:
+                self.assertFalse(hints["readOnlyHint"], name)
+                self.assertIs(hints["destructiveHint"], self.WRITERS[name], name)
+            else:
+                self.assertTrue(hints["readOnlyHint"], name)
+
+    def test_a_setting_exposes_only_the_named_tools(self):
+        import mcp.types as types
+        from mcp.types import ListToolsRequest
+
+        with patch.dict(os.environ, {"BOOKMARK_MCP_TOOLS": "search_bookmarks, get_bookmark"}):
+            raw = self.ms._build_mcp_tools_result(types)
+
+            async def fastmcp_names():
+                app = self.ms._build_fastmcp_server()
+                handler = app._mcp_server.request_handlers[ListToolsRequest]
+                result = await handler(ListToolsRequest(method="tools/list"))
+                return {tool.name for tool in result.root.tools}
+
+            fast = asyncio.run(fastmcp_names())
+        self.assertEqual({tool.name for tool in raw.tools}, {"search_bookmarks", "get_bookmark"})
+        self.assertEqual(fast, {"search_bookmarks", "get_bookmark"})
 
 
 class TestHybridSearchPaging(MCPToolTestBase):

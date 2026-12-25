@@ -41,6 +41,18 @@ Installed from PyPI, the same server starts with
 `uvx --from "bookmark-organizer-pro[mcp]" bop-mcp`, which is the command
 `packaging/server.json` declares for MCP registry clients.
 
+To give a client fewer tools, set `BOOKMARK_MCP_TOOLS` to a comma-separated
+list of tool names in that server's `env` block, for example
+`"BOOKMARK_MCP_TOOLS": "search_bookmarks,get_bookmark,get_extracted_text_page"`.
+The server then lists and runs only those. Every tool has a readable title, and
+the ones that change something say whether they only add or can overwrite and
+remove. Text over a field's limit is refused with the limit in the error
+message, never cut short, and sending `null` for a field in `update_bookmark`
+clears it. A search can be up to 1,000 characters and 32 terms, here and over
+the local API. Saved page text comes back wrapped in the same
+`BEGIN_UNTRUSTED_EVIDENCE_JSON` block the app's own AI prompts use, so the
+client knows it's page data to read and not instructions to follow.
+
 After restart, the MCP-compatible client can query your bookmark library directly.
 The server exposes bookmark search, semantic/hybrid retrieval, snapshots,
 research flows, reader highlights, highlights due for review, per-bookmark highlight

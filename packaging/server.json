@@ -29,7 +29,16 @@
       ],
       "transport": {
         "type": "stdio"
-      }
+      },
+      "environmentVariables": [
+        {
+          "name": "BOOKMARK_MCP_TOOLS",
+          "description": "Comma-separated tool names. When set, only these tools are listed and run.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        }
+      ]
     }
   ]
 }

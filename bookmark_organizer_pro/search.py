@@ -16,6 +16,24 @@ MAX_REGEX_PATTERN_LENGTH = 250
 MAX_REGEX_SEARCH_TEXT = 20_000
 REGEX_MATCH_TIMEOUT_SECONDS = 0.02
 REGEX_QUERY_BUDGET_SECONDS = 0.5
+# Every clause is checked against every bookmark, so a long query from a
+# server client costs the whole library many times over. Refuse it up front.
+MAX_SEARCH_QUERY_CHARS = 1_000
+MAX_SEARCH_QUERY_TERMS = 32
+
+
+def search_input_problem(query: str) -> str:
+    """Why a search string is refused before any matching runs, or ''."""
+    text = str(query or "")
+    if len(text) > MAX_SEARCH_QUERY_CHARS:
+        return (
+            f"The search is {len(text)} characters long; the limit is "
+            f"{MAX_SEARCH_QUERY_CHARS}."
+        )
+    terms = len(text.split())
+    if terms > MAX_SEARCH_QUERY_TERMS:
+        return f"The search has {terms} terms; the limit is {MAX_SEARCH_QUERY_TERMS}."
+    return ""
 
 
 @dataclass(frozen=True)
@@ -235,6 +253,14 @@ class SearchQuery:
         return tokens
 
     def _parse(self, query: str) -> None:
+        if len(query) > MAX_SEARCH_QUERY_CHARS:
+            self._diagnose(
+                "query_too_long",
+                f"Searches are limited to {MAX_SEARCH_QUERY_CHARS} characters.",
+                MAX_SEARCH_QUERY_CHARS,
+                len(query),
+            )
+            return
         stripped = query.strip()
         if len(stripped) >= 2 and stripped.startswith("/") and stripped.endswith("/"):
             start = query.find("/")
@@ -247,6 +273,19 @@ class SearchQuery:
             return
 
         tokens = self._tokenize(query)
+        terms = [
+            token for token in tokens
+            if token.quoted or token.value.upper() not in {"AND", "OR"}
+        ]
+        if len(terms) > MAX_SEARCH_QUERY_TERMS:
+            extra = terms[MAX_SEARCH_QUERY_TERMS]
+            self._diagnose(
+                "too_many_terms",
+                f"Searches are limited to {MAX_SEARCH_QUERY_TERMS} terms.",
+                extra.start,
+                len(query),
+            )
+            return
         groups: List[List[SearchClause]] = [[]]
         expecting_clause = True
         previous_operator = ""
