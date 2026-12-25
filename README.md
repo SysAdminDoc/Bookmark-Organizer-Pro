@@ -1032,7 +1032,11 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
   bookmarks you deleted or rolled back since. A category or tag you've already
   customized keeps your settings, and the most recent reading position wins.
 - Saved pages and extracted text aren't in the file. Use a recovery bundle when
-  you want those too.
+  you want those too. File paths written in an imported file are dropped, and
+  ZIP exports, duplicate checks and AI summaries only read files inside the data
+  folder.
+- A file that isn't valid JSON stops `bop import` with exit code `1` and the
+  reason on stderr. A file saved with a byte order mark imports normally.
 
 **Portable recovery bundles:**
 - Include the library, categories/tags, settings, annotations/reviews, flows,

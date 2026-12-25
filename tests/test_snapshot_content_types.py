@@ -233,7 +233,7 @@ def test_binary_export_preserves_extension_bytes_and_portable_manifest(tmp_path)
         snapshot_mime_type="application/pdf",
     )
     ensure_snapshot_manifest(bookmark)
-    exporter = ZipExporter(tmp_path / "exports")
+    exporter = ZipExporter(tmp_path / "exports", data_dir=tmp_path)
 
     ok, path_text = exporter.export_one(bookmark)
 

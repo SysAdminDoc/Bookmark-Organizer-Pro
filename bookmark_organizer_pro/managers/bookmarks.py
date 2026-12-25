@@ -54,6 +54,7 @@ from bookmark_organizer_pro.utils import (
     wayback_save,
 )
 from bookmark_organizer_pro.utils.runtime import csv_safe_cell as _csv_safe_cell
+from bookmark_organizer_pro.utils.safe import drop_artifact_paths
 from bookmark_organizer_pro.utils.url import strip_tracking_params
 
 from .tags import TagManager
@@ -874,15 +875,22 @@ class BookmarkManager:
         return added, duplicates
     
     def import_json_file(self, filepath: str) -> Tuple[int, int]:
-        """Import bookmarks from JSON file"""
+        """Import bookmarks from a JSON file.
+
+        Raises ValueError with the reason when the file can't be read as a
+        bookmark list, so a damaged file never reads as an import of nothing.
+        File paths in the records are cleared, since they point at files on
+        the machine the export came from, or anywhere on this one.
+        """
         from bookmark_organizer_pro.importers import native_library_extras
 
         try:
-            with open(filepath, 'r', encoding='utf-8') as f:
+            # utf-8-sig: Windows tools often save JSON with a byte order mark.
+            with open(filepath, 'r', encoding='utf-8-sig') as f:
                 data = json.load(f)
-        except Exception as e:
+        except (OSError, UnicodeDecodeError, ValueError) as e:
             log.error(f"Error reading JSON file {filepath}: {e}")
-            return 0, 0
+            raise ValueError(f"{filepath} could not be read as JSON: {e}") from e
 
         added = duplicates = 0
         existing_urls = {normalize_url(bm.url) for bm in self._iter_snapshot()}
@@ -890,7 +898,7 @@ class BookmarkManager:
         bookmarks_data = data.get("bookmarks", data.get("data", [])) if isinstance(data, dict) else data
         if not isinstance(bookmarks_data, list):
             log.error(f"Invalid JSON structure in {filepath}")
-            return 0, 0
+            raise ValueError(f"{filepath} holds no list of bookmarks")
 
         for item in bookmarks_data:
             if not isinstance(item, dict):
@@ -909,6 +917,7 @@ class BookmarkManager:
 
             try:
                 bm = Bookmark.from_dict(item)
+                drop_artifact_paths(bm)
                 self.add_bookmark(bm, save=False)
                 existing_urls.add(normalized)
                 added += 1

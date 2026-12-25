@@ -170,13 +170,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Each context-menu outcome changes the action badge or title, and an unpaired browser opens Options. A saved link never carries the tab's title. A save whose page copy fails is stored without the copy and says so. On 409 the popup offers to add the typed tags and notes to the existing bookmark. One test per case checks the stored record and the message.
   Complexity: M
 
-- [ ] P1: R-225: Fail `bop import` loudly and drop foreign file paths
-  Why: The CLI prints a check mark and exits 0 for a file it could not read, and a shared JSON file can point a bookmark at any text file on the PC, which export and AI summaries then read.
-  Evidence: `import_json_file` returns `(0, 0)` on a parse error, a UTF-8 BOM included (`bookmark_organizer_pro/managers/bookmarks.py:754-759`), and `cli.py:1236` prints "Imported 0 bookmarks" while `README.md:283` promises exit code 1. The same function keeps `snapshot_path`, `extracted_text_path`, `screenshot_path` and `youtube_transcript_path` (`:785`), and `services/zip_export.py:37`, `services/dup_hybrid.py:75` and `services/citation_summarizer.py:128` follow them without confining them to the data folder.
-  Touches: `managers/bookmarks.py`, `cli.py`, one `resolve_owned_artifact()` used by the three readers, `tests/test_cli.py`
-  Acceptance: A truncated JSON file exits 1 with the reason on stderr. A file with a BOM imports. Importing a record whose `extracted_text_path` names any existing file leaves the field empty. `zip-export` contains only files under the data folder.
-  Complexity: S
-
 - [ ] P1: R-226: Make purge safe and keep the window responsive
   Why: Emptying Trash freezes every screen that reads the library, can leave rows whose files are already gone, and keeps a full-library archive each time with nothing pruning them.
   Evidence: `bookmark_organizer_pro/managers/bookmarks.py:1197` holds the manager lock while the bundle is built and verified (`:1281`). Files are unlinked at `:1332` before the record save at `:1350`. One artifact path outside the data folder makes `_owned_artifact_paths` (`:1178`) raise and blocks "Purge all". Nothing prunes `backups/trash/trash_purge_*.zip`.

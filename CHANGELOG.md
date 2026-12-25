@@ -148,6 +148,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   off at both ends anymore, and the line under it shows in full. The settings
   button at the bottom of the sidebar used to vanish at that size too. It stays
   put now, and the file name next to it gets shortened instead.
+- `bop import` with a damaged JSON file used to print a check mark, say it
+  imported 0 bookmarks and exit 0. Now it exits 1 and says what was wrong on
+  stderr. A JSON file saved with a byte order mark, which some Windows tools
+  add, imports instead of failing. A shared JSON file can't point a bookmark at
+  a file on your PC anymore either. File paths in imported records are dropped,
+  and ZIP exports, duplicate checks and AI summaries read only files inside the
+  data folder.
 - Renaming a category no longer flattens it. Renaming "Work" used to pull every
   bookmark from its subcategories into the renamed parent. Now subcategories keep
   their names and simply move with it, in one save. Renaming onto a name that's

@@ -1217,7 +1217,10 @@ Examples:
                     f"{importer.stats.skipped} invalid/missing URL skipped)"
                 )
                 return 0
-            added, dupes = self.bookmark_manager.import_json_file(filepath)
+            try:
+                added, dupes = self.bookmark_manager.import_json_file(filepath)
+            except ValueError as exc:
+                return self._failure(f"Import failed: {exc}")
         elif lower_path.endswith(".jsonlz4"):
             from bookmark_organizer_pro.importers import FirefoxBookmarkBackupImporter
             from bookmark_organizer_pro.importers_extra import import_into

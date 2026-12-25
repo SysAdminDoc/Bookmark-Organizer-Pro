@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import html
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Dict, List, Optional
 
 from bookmark_organizer_pro.ai import AIConfigManager, create_ai_client
@@ -30,6 +29,7 @@ from bookmark_organizer_pro.services.ai_operation import (
     operation_scope,
 )
 from bookmark_organizer_pro.services.embeddings import EmbeddingService
+from bookmark_organizer_pro.utils.safe import resolve_owned_artifact
 
 
 NO_CITED_SUMMARY = "No cited summary could be generated from the supplied evidence."
@@ -124,9 +124,13 @@ class CitationSummarizer:
         operation.check()
         text = extracted_text
         if text is None and bookmark.extracted_text_path:
+            source = resolve_owned_artifact(bookmark.extracted_text_path)
+            if source is None:
+                log.warning("Extracted text is missing or outside the data folder; it was not read")
+                return CitedSummary(summary="", citations=[])
             try:
-                text = Path(bookmark.extracted_text_path).read_text(encoding="utf-8")
-            except OSError as exc:
+                text = source.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
                 log.warning(f"Could not read extracted text: {exc}")
                 return CitedSummary(summary="", citations=[])
         if not text:

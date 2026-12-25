@@ -205,6 +205,77 @@ class TestCLIAdd(CLITestBase):
         self.assertIn("\u2713", raw.getvalue().decode("utf-8"))
 
 
+class TestCLIImportSafety(CLITestBase):
+    """R-225: a bad file fails loudly and file paths from outside stay out."""
+
+    def _main(self, args):
+        from bookmark_organizer_pro import cli
+
+        out, err = StringIO(), StringIO()
+        with patch.object(sys, "stdout", out), patch.object(sys, "stderr", err):
+            code = cli.main(args)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_truncated_json_file_fails_with_the_reason(self):
+        path = Path(self._tmp) / "truncated.json"
+        path.write_text('{"bookmarks": [{"url": "https://cut.example/"', encoding="utf-8")
+
+        code, out, err = self._main(["import", str(path)])
+
+        self.assertEqual(code, 1)
+        self.assertIn("could not be read as JSON", err)
+        self.assertNotIn("Imported", out)
+
+    def test_a_file_with_a_bom_imports_without_its_file_paths(self):
+        import json
+        from bookmark_organizer_pro.cli import BookmarkCLI
+
+        with tempfile.TemporaryDirectory() as elsewhere:
+            private = Path(elsewhere) / "private.txt"
+            private.write_text("not for export", encoding="utf-8")
+            record = {
+                "url": "https://bom-import.example/page", "title": "BOM",
+                "extracted_text_path": str(private), "snapshot_path": str(private),
+            }
+            path = Path(self._tmp) / "shared.json"
+            path.write_bytes(b"\xef\xbb\xbf" + json.dumps({"bookmarks": [record]}).encode("utf-8"))
+
+            code, out, _err = self._main(["import", str(path)])
+
+        self.assertEqual(code, 0)
+        self.assertIn("Imported 1 bookmarks", out)
+        imported = BookmarkCLI().bookmark_manager.find_by_url("https://bom-import.example/page")
+        self.assertEqual((imported.extracted_text_path, imported.snapshot_path), ("", ""))
+
+    def test_zip_export_takes_files_only_from_the_data_folder(self):
+        import zipfile
+        from bookmark_organizer_pro import constants
+        from bookmark_organizer_pro.cli import BookmarkCLI
+
+        inside = Path(constants.DATA_DIR) / "extracted" / "zip-confine.txt"
+        inside.parent.mkdir(parents=True, exist_ok=True)
+        inside.write_text("library text", encoding="utf-8")
+        with tempfile.TemporaryDirectory() as elsewhere:
+            outside = Path(elsewhere) / "elsewhere.txt"
+            outside.write_text("not library data", encoding="utf-8")
+            manager = BookmarkCLI().bookmark_manager
+            bookmark = manager.add_bookmark_clean(url="https://zip-confine.example/", title="Zip")
+            manager.update_bookmark(
+                bookmark.id, extracted_text_path=str(inside),
+                youtube_transcript_path=str(outside), snapshot_path=str(outside),
+            )
+
+            code, out, _err = self._main(["zip-export", str(bookmark.id)])
+
+        self.assertEqual(code, 0)
+        written = out.split("wrote:", 1)[1].strip()
+        with zipfile.ZipFile(written) as archive:
+            names = archive.namelist()
+            self.assertEqual(archive.read("extracted.txt"), b"library text")
+        self.assertNotIn("youtube-transcript.txt", names)
+        self.assertFalse([name for name in names if name.startswith("snapshot")])
+
+
 class TestCLICategories(CLITestBase):
     def test_categories(self):
         out = self._run(["categories"])

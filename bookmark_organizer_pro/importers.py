@@ -741,12 +741,16 @@ class GenericFileSessionImporter:
             extras = native_library_extras(data)
             if extras and stats is not None:
                 stats.library_extras.append(extras)
+            from bookmark_organizer_pro.utils.safe import drop_artifact_paths
+
             output = []
             for item in items:
                 try:
-                    output.append(Bookmark.from_dict(item))
+                    bookmark = Bookmark.from_dict(item)
                 except (TypeError, ValueError):
                     continue
+                drop_artifact_paths(bookmark)
+                output.append(bookmark)
             return output
         if suffix == ".csv":
             return RaindropImporter.import_from_csv(str(path))

@@ -16,12 +16,12 @@ import hashlib
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.embeddings import EmbeddingService
 from bookmark_organizer_pro.utils import normalize_url
+from bookmark_organizer_pro.utils.safe import resolve_owned_artifact
 
 
 WORD_RE = re.compile(r"\w{3,}")
@@ -62,10 +62,11 @@ def _cosine(a: List[float], b: List[float]) -> float:
 def _read_text(bm: Bookmark) -> str:
     """Best-available text representation for fingerprinting."""
     parts = [bm.title or "", bm.description or ""]
-    if bm.extracted_text_path:
+    source = resolve_owned_artifact(bm.extracted_text_path)
+    if source is not None:
         try:
-            parts.append(Path(bm.extracted_text_path).read_text(encoding="utf-8")[:8000])
-        except OSError:
+            parts.append(source.read_text(encoding="utf-8")[:8000])
+        except (OSError, UnicodeDecodeError):
             pass
     return "\n".join(parts)
 

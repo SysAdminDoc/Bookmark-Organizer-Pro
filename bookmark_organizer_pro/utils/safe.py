@@ -2,6 +2,8 @@
 
 import json
 import re
+from pathlib import Path
+from typing import Optional
 from urllib.parse import urlparse
 
 from ..logging_config import log
@@ -235,3 +237,47 @@ def sanitize_for_prompt(text: str, max_len: int = 2000) -> str:
     text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', str(text))
     text = text.replace('</system>', '').replace('<|', '').replace('|>', '')
     return text[:max_len]
+
+
+#: Bookmark fields naming a local file the app reads back.
+ARTIFACT_PATH_FIELDS = (
+    "snapshot_path",
+    "extracted_text_path",
+    "screenshot_path",
+    "youtube_transcript_path",
+)
+
+
+def resolve_owned_artifact(value, root=None) -> Optional[Path]:
+    """The file an artifact field names, only when it sits in the data folder.
+
+    A record can come from a shared file, so a path in it is followed only to
+    an existing file under ``root`` (the data folder unless one is given).
+    Anything else, any other file on the PC included, counts as no artifact.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if root is None:
+        from bookmark_organizer_pro import constants
+
+        root = constants.DATA_DIR
+    try:
+        base = Path(root).expanduser().resolve()
+        path = Path(text).expanduser().resolve(strict=False)
+        if path.is_relative_to(base) and path.is_file():
+            return path
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return None
+
+
+def drop_artifact_paths(bookmark) -> None:
+    """Clear the file paths on a record read from an import file.
+
+    They name files on the machine the export came from, or anywhere on this
+    one, and never the copies in this library's data folder.
+    """
+    for field_name in ARTIFACT_PATH_FIELDS:
+        if getattr(bookmark, field_name, ""):
+            setattr(bookmark, field_name, "")
