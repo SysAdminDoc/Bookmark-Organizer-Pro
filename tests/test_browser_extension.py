@@ -982,7 +982,61 @@ process.stdout.write(JSON.stringify(context.result));
 
 
 class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.TestCase):
-    def _wait_for(self, predicate, timeout=5.0, message=""):
+    # Outer bound for anything these tests wait on. Each wait ends on an event,
+    # so a fast run never sits it out; a slow PC only needs it to be generous.
+    EVENT_BOUND = 30.0
+
+    def _hold_deadlines(self):
+        """Hand the server's request deadlines to the test to expire.
+
+        A real 0.2 second deadline races the assertions on a busy PC: it can
+        expire before the test looks, or cut off the health check itself.
+        Returns the list of deadline timers the server has armed.
+        """
+        from bookmark_organizer_pro.services import api as api_module
+
+        real_timer = api_module.threading.Timer
+        armed = []
+
+        class HeldTimer:
+            def __init__(self, interval, function, args=None, kwargs=None):
+                self.interval = interval
+                self.function = function
+                self.args = tuple(args or ())
+                self.kwargs = dict(kwargs or {})
+                self.cancelled = False
+                self.daemon = True
+
+            def start(self):
+                armed.append(self)
+
+            def cancel(self):
+                self.cancelled = True
+
+        def make_timer(interval, function, args=None, kwargs=None):
+            if getattr(function, "__name__", "") != "_expire_deadline":
+                return real_timer(interval, function, args=args, kwargs=kwargs)
+            return HeldTimer(interval, function, args, kwargs)
+
+        patcher = mock.patch.object(api_module.threading, "Timer", make_timer)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return armed
+
+    def _expire_deadline(self, armed, interval: float, message: str):
+        """Wait for the one live deadline of this length, then let it pass."""
+        def live():
+            return [
+                timer for timer in list(armed)
+                if not timer.cancelled and timer.interval == interval
+            ]
+
+        self._wait_for(lambda: len(live()) == 1, timeout=self.EVENT_BOUND, message=message)
+        timer = live()[0]
+        timer.cancelled = True
+        timer.function(*timer.args, **timer.kwargs)
+
+    def _wait_for(self, predicate, timeout=EVENT_BOUND, message=""):
         """Poll until predicate() is true. A fixed sleep assumes the server's
         deadline timer has already run, which is exactly what fails under load."""
         deadline = time.monotonic() + timeout
@@ -1026,6 +1080,7 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
         token: str = "",
         extra_headers=None,
         path: str = "/bookmarks",
+        timeout: float = 10.0,
     ):
         headers = {"Content-Type": "application/json"}
         if token:
@@ -1038,7 +1093,7 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=3) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.status, json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read().decode("utf-8"))
@@ -1052,10 +1107,10 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
             path="/extension/pair",
         )
 
-    def _get_json(self, base_url: str, path: str, token: str = ""):
+    def _get_json(self, base_url: str, path: str, token: str = "", timeout: float = 10.0):
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         request = urllib.request.Request(f"{base_url}{path}", headers=headers)
-        with urllib.request.urlopen(request, timeout=3) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
 
     def test_bounded_server_keeps_health_and_save_responsive_during_snapshot(self):
@@ -1078,7 +1133,7 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
 
             def delayed_import(archiver, *args, **kwargs):
                 snapshot_entered.set()
-                if not release_snapshot.wait(2):
+                if not release_snapshot.wait(self.EVENT_BOUND * 2):
                     raise RuntimeError("test snapshot release timed out")
                 return original_import(archiver, *args, **kwargs)
 
@@ -1105,7 +1160,7 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
                         snapshot_future = executor.submit(
                             self._post_json, base_url, capture, token, headers,
                         )
-                        self.assertTrue(snapshot_entered.wait(1))
+                        self.assertTrue(snapshot_entered.wait(self.EVENT_BOUND))
                         health_future = executor.submit(self._get_json, base_url, "/health")
                         save_future = executor.submit(
                             self._post_json,
@@ -1113,10 +1168,12 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
                             {"url": "https://example.com/concurrent-save"},
                             token,
                         )
-                        self.assertEqual(health_future.result(timeout=1)[1]["status"], "ok")
-                        self.assertEqual(save_future.result(timeout=1)[0], 201)
+                        # The snapshot is held for longer than these waits, so
+                        # a health check or save queued behind it times out.
+                        self.assertEqual(health_future.result(timeout=self.EVENT_BOUND)[1]["status"], "ok")
+                        self.assertEqual(save_future.result(timeout=self.EVENT_BOUND)[0], 201)
                         release_snapshot.set()
-                        snapshot_status, snapshot_body = snapshot_future.result(timeout=2)
+                        snapshot_status, snapshot_body = snapshot_future.result(timeout=self.EVENT_BOUND)
                 self.assertEqual(snapshot_status, 201, snapshot_body)
                 self.assertTrue(snapshot_body["browser_snapshot"]["stored"])
                 self.assertEqual(len(manager.get_all_bookmarks()), 2)
@@ -1128,6 +1185,9 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
     def test_slow_headers_and_bodies_expire_and_release_the_worker(self):
         import main
 
+        header_deadline = self.EVENT_BOUND + 1
+        request_deadline = self.EVENT_BOUND + 2
+        armed = self._hold_deadlines()
         with tempfile.TemporaryDirectory() as tmp:
             manager = self._make_manager(tmp)
             api = main.BookmarkAPI(
@@ -1135,9 +1195,11 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
                 extension_origins_file=Path(tmp) / "approved-origins.json",
                 port=0,
                 max_workers=1,
-                header_deadline_seconds=0.2,
-                request_deadline_seconds=0.2,
-                io_timeout_seconds=0.2,
+                header_deadline_seconds=header_deadline,
+                request_deadline_seconds=request_deadline,
+                # Longer than any wait here, so only an expired deadline frees
+                # the worker.
+                io_timeout_seconds=self.EVENT_BOUND * 3,
             )
             header_client = socket.socket()
             body_client = socket.socket()
@@ -1148,20 +1210,26 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
 
                 header_client.connect(("127.0.0.1", api.port))
                 header_client.sendall(b"GET /health HTTP/1.1\r\nHost: 127.0.0.1")
-                saturation_deadline = time.monotonic() + 1
-                while (
-                    time.monotonic() < saturation_deadline
-                    and not api._server.at_capacity
-                ):
-                    time.sleep(0.005)
-                self.assertTrue(api._server.at_capacity)
+                self._wait_for(
+                    lambda: api._server.at_capacity,
+                    message="the slow client never took the only worker",
+                )
                 with self.assertRaises(urllib.error.HTTPError) as busy:
                     self._get_json(base_url, "/health")
                 self.assertEqual(busy.exception.code, 503)
                 # The header deadline must release the admission slot.
+                self._expire_deadline(
+                    armed, header_deadline, "the slow client's header deadline was never armed",
+                )
                 self._wait_for(
                     lambda: self._get_json(base_url, "/health")[0] == 200,
                     message="the header deadline never released the worker",
+                )
+                # Let the health checks finish, so the only deadline left to
+                # expire below is the slow body's.
+                self._wait_for(
+                    lambda: not [timer for timer in list(armed) if not timer.cancelled],
+                    message="a finished request kept its deadline armed",
                 )
 
                 body_client.connect(("127.0.0.1", api.port))
@@ -1173,6 +1241,9 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
                     "Content-Length: 100\r\n\r\n"
                 ).encode("ascii")
                 body_client.sendall(request_headers + b"{")
+                self._expire_deadline(
+                    armed, request_deadline, "the slow body's request deadline was never armed",
+                )
                 self._wait_for(
                     lambda: self._get_json(base_url, "/health")[1]["status"] == "ok",
                     message="the body deadline never released the worker",
@@ -1186,6 +1257,8 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
     def test_handler_deadline_disconnects_a_stalled_request_without_blocking_health(self):
         import main
 
+        request_deadline = self.EVENT_BOUND + 2
+        armed = self._hold_deadlines()
         with tempfile.TemporaryDirectory() as tmp:
             manager = self._make_manager(tmp)
             api = main.BookmarkAPI(
@@ -1193,8 +1266,8 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
                 extension_origins_file=Path(tmp) / "approved-origins.json",
                 port=0,
                 max_workers=2,
-                request_deadline_seconds=0.2,
-                io_timeout_seconds=0.2,
+                request_deadline_seconds=request_deadline,
+                io_timeout_seconds=self.EVENT_BOUND * 3,
             )
             release_handler = threading.Event()
             handler_entered = threading.Event()
@@ -1202,7 +1275,7 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
 
             def delayed_stats():
                 handler_entered.set()
-                release_handler.wait(2)
+                release_handler.wait(self.EVENT_BOUND * 3)
                 return original_stats()
 
             try:
@@ -1211,11 +1284,20 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
                 base_url = f"http://127.0.0.1:{api.port}"
                 with mock.patch.object(manager, "get_statistics", delayed_stats):
                     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                        stalled = executor.submit(self._get_json, base_url, "/stats", token)
-                        self.assertTrue(handler_entered.wait(1))
+                        stalled = executor.submit(
+                            self._get_json, base_url, "/stats", token, self.EVENT_BOUND,
+                        )
+                        self.assertTrue(handler_entered.wait(self.EVENT_BOUND))
                         self.assertEqual(self._get_json(base_url, "/health")[1]["status"], "ok")
-                        with self.assertRaises((OSError, urllib.error.URLError)):
-                            stalled.result(timeout=1)
+                        self._expire_deadline(
+                            armed, request_deadline, "the stalled request's deadline was never armed",
+                        )
+                        with self.assertRaises((OSError, urllib.error.URLError)) as cut_off:
+                            stalled.result(timeout=self.EVENT_BOUND * 2)
+                        # The server hung up on it. A client that gave up on its
+                        # own would show a timeout instead.
+                        self.assertNotIsInstance(cut_off.exception, TimeoutError)
+                        self.assertNotIsInstance(getattr(cut_off.exception, "reason", None), TimeoutError)
                         release_handler.set()
             finally:
                 release_handler.set()

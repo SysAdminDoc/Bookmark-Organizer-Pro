@@ -59,6 +59,44 @@ def _install_isolated_data_dir() -> str:
 SESSION_DATA_DIR = _install_isolated_data_dir()
 
 
+# The API token and the AI keys live in the OS keyring (Windows Credential
+# Manager here), which BOOKMARK_DATA_DIR does not redirect. Child processes get
+# keyring's always-failing backend through the environment, so they fall back
+# to the token file inside the isolated data directory. This process gets a
+# backend that keeps everything in a dict for the length of the run.
+_CHILD_KEYRING_BACKEND = "keyring.backends.fail.Keyring"
+os.environ["PYTHON_KEYRING_BACKEND"] = _CHILD_KEYRING_BACKEND
+
+try:
+    import keyring
+    from keyring.backend import KeyringBackend
+    from keyring.errors import PasswordDeleteError
+except ImportError:  # keyring is a runtime dependency, but tests run without it
+    keyring = None
+else:
+
+    class MemoryKeyring(KeyringBackend):
+        """A keyring that lives and dies with the test session."""
+
+        priority = 1
+
+        def __init__(self):
+            super().__init__()
+            self.passwords: dict[tuple[str, str], str] = {}
+
+        def get_password(self, service, username):
+            return self.passwords.get((service, username))
+
+        def set_password(self, service, username, password):
+            self.passwords[(service, username)] = password
+
+        def delete_password(self, service, username):
+            if self.passwords.pop((service, username), None) is None:
+                raise PasswordDeleteError(username)
+
+    keyring.set_keyring(MemoryKeyring())
+
+
 def _protected_state() -> dict:
     """Fingerprint every protected real path without creating any of them."""
     state = {}

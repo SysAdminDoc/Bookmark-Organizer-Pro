@@ -780,6 +780,69 @@ class TestPrivateCredentialPersistence(unittest.TestCase):
         self.assertIn("file on this PC", api_key_store_text("file", "win32"))
         self.assertEqual(api_key_store_text("", "win32"), "No key saved")
 
+    def test_the_suite_keeps_credentials_off_the_real_keyring(self):
+        import contextlib
+        import subprocess
+
+        import keyring
+        import keyring.backends.Windows  # noqa: F401  registers the store this PC uses
+        from keyring.backend import KeyringBackend
+
+        import bookmark_organizer_pro.services.api as api
+        from bookmark_organizer_pro.ai import AIConfigManager
+
+        backend = keyring.get_keyring()
+        self.assertEqual(type(backend).__name__, "MemoryKeyring")
+        reached = []
+
+        def refuse(name):
+            def call(*_args, **_kwargs):
+                reached.append(name)
+                raise AssertionError(f"a test reached the real keyring through {name}")
+            return call
+
+        saved = dict(backend.passwords)
+        self.addCleanup(lambda: (backend.passwords.clear(), backend.passwords.update(saved)))
+        acl_ok = mock.patch(
+            "bookmark_organizer_pro.services.private_files.subprocess.run",
+            return_value=mock.Mock(returncode=0),
+        )
+        with contextlib.ExitStack() as stack, tempfile.TemporaryDirectory() as tmp:
+            for cls in list(KeyringBackend._classes):
+                if cls is type(backend):
+                    continue
+                for method in ("get_password", "set_password", "delete_password"):
+                    stack.enter_context(mock.patch.object(
+                        cls, method, refuse(f"{cls.__module__}.{cls.__name__}.{method}"),
+                    ))
+            stack.enter_context(acl_ok)
+            stack.enter_context(mock.patch.object(api, "_TOKEN_FILE", Path(tmp) / "api_token.txt"))
+            stack.enter_context(mock.patch.dict(os.environ, {"OPENAI_API_KEY": ""}))
+
+            api._forget_token()
+            token = api._load_or_create_token()
+            self.assertEqual(backend.get_password(api._KEYRING_SERVICE, api._KEYRING_KEY), token)
+            self.assertEqual(api._load_or_create_token(), token)
+            api._forget_token()
+            self.assertIsNone(backend.get_password(api._KEYRING_SERVICE, api._KEYRING_KEY))
+
+            manager = AIConfigManager(filepath=Path(tmp) / "ai_config.json")
+            self.assertEqual(manager.set_api_key("openai", "suite-only-key"), "keyring")
+            self.assertEqual(manager.get_api_key("openai"), "suite-only-key")
+            self.assertEqual(manager.set_api_key("openai", ""), "")
+        self.assertEqual(reached, [])
+
+        # A child process can't share this dict, so it gets the backend that
+        # refuses everything and falls back to the isolated token file.
+        child = subprocess.run(
+            [sys.executable, "-c", "import keyring; b = keyring.get_keyring(); "
+             "print(type(b).__module__ + '.' + type(b).__name__)"],
+            capture_output=True, text=True, timeout=60, check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        self.assertEqual(child.returncode, 0, child.stderr)
+        self.assertEqual(child.stdout.strip(), "keyring.backends.fail.Keyring")
+
     def test_mcp_verifier_windows_acl_success_and_failure(self):
         from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager
         from bookmark_organizer_pro.services.private_files import PrivateFilePermissionError

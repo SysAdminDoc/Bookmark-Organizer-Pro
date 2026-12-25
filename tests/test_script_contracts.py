@@ -85,12 +85,15 @@ def test_terminate_process_tree_reaps_child() -> None:
 
 
 def test_benchmark_report_has_bounded_named_workloads() -> None:
+    # Each worker is a fresh interpreter that imports the app, which takes
+    # several seconds on a busy PC. The watchdog is an outer bound, not a speed
+    # check: the per-case budgets below judge speed.
     report = run_benchmark(
         sizes=(8,),
-        case_timeout_seconds=5.0,
+        case_timeout_seconds=60.0,
         # Every case gets its own watchdog in full. A fixed total starved
         # whichever case ran last once the list grew.
-        total_timeout_seconds=5.0 * len(CASE_ORDER),
+        total_timeout_seconds=60.0 * len(CASE_ORDER),
     )
 
     assert report["schema_version"] == 1
@@ -98,7 +101,7 @@ def test_benchmark_report_has_bounded_named_workloads() -> None:
     assert report["case_order"] == list(CASE_ORDER)
     assert [case["name"] for case in report["cases"]] == list(CASE_ORDER)
     assert all(case["status"] == "completed" for case in report["cases"])
-    assert all(case["watchdog_ms"] == 5000.0 for case in report["cases"])
+    assert all(case["watchdog_ms"] == 60000.0 for case in report["cases"])
     dedupe = next(case for case in report["cases"] if case["name"] == "dedupe")
     assert dedupe["duplicates"] >= 1
     # The whole page reaches the native table in one call, not one per row.

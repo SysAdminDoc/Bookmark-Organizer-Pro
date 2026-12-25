@@ -99,13 +99,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: The detail panel lists the nearest saved items and the top three category suggestions with scores, from local embeddings. `bop similar <id>` and one read-only MCP tool return the same list. With no vector index it says how to build one. Nothing leaves the PC.
   Complexity: M
 
-- [ ] P2: R-257: Keep the test suite off the real credential store and off wall-clock races
-  Why: A test run reads, and can create, the real API token in Windows Credential Manager, and several tests fail only when the PC is busy.
-  Evidence: `_api_token` at `tests/test_browser_extension.py:975-987` falls back to `keyring.get_password`, and `bookmark_organizer_pro/services/api.py:211-245` reads and may write the `bookmark-organizer-pro` entry during a run, because `conftest.py` isolates only the data folder. `tests/test_browser_extension.py:1182` waits one second for a handler. It failed three of four runs on a loaded machine and then passed six of six.
-  Touches: `conftest.py`, `tests/test_browser_extension.py`, `tests/test_core.py`, the benchmark contract test
-  Acceptance: `conftest.py` installs an in-memory keyring backend before collection, and a test proves the real store is untouched. Deadline tests assert on events with generous outer bounds, never on a sub-second wall-clock wait.
-  Complexity: S
-
 - [ ] P2: R-258: Check extension saves under Chrome's Local Network Access prompts
   Why: Chrome now asks before a page reaches the local network, and nothing confirms an extension fetch to the local API is exempt.
   Evidence: https://developer.chrome.com/blog/local-network-access describes the prompts. The extension posts to `127.0.0.1` under a host permission (`browser-extension/manifest.json`). Needs live validation.
