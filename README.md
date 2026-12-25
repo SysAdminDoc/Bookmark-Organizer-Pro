@@ -1084,7 +1084,13 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
 
 **Portable recovery bundles:**
 - Include the library, categories/tags, settings, annotations/reviews, flows,
-  feeds, snapshots, and extracted text with a SHA-256 manifest.
+  feeds, organization rules, extraction repairs, custom themes, snapshots, and
+  extracted text with a SHA-256 manifest. AI keys, API tokens, browser pairing,
+  caches, logs and search indexes stay out. A SQLite library is copied through
+  SQLite's own backup, so changes still in its write-ahead log aren't lost.
+- A restore replaces only the files the bundle covers. Restoring an older
+  bundle leaves anything it didn't know about, such as rules saved later, in
+  place.
 - Validation and restore dry runs do not mutate the library; they list every
   create, update, delete, and JSON/SQLite backend-switch action. Applied restores
   validate in staging, create a verified exact-state rollback checkpoint, replace

@@ -161,6 +161,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   page gives no title at all. Refreshing metadata from the processing timeline
   or with `bop jobs retry` also replaced titles and descriptions you had typed.
   It only fills empty fields now, the way the batch refresh already did.
+- A full-library recovery bundle now brings back your organization rules,
+  extraction repairs, custom themes and deleted-category recovery data. Before,
+  restoring one quietly lost them. A SQLite library is copied through SQLite's
+  own backup, so recent changes still in its write-ahead log make it in, and
+  restoring a bundle from before this change leaves files it never covered
+  where they are.
 - A page or feed sent without a character set in its headers came out garbled,
   so "Café Zürich" was saved as "CafÃ© ZÃ¼rich" in titles, reader text, offline
   copies and feed imports, and search and AI features read the garbled text.

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+import sqlite3
 import zipfile
 from pathlib import Path
 
@@ -242,6 +244,103 @@ def test_sqlite_bundle_rewrites_capture_paths(tmp_path):
     bookmarks = SQLiteStorageManager(restored / "master_bookmarks.sqlite").load()
     assert bookmarks[0].snapshot_path == str((restored / "snapshots" / "1.html").resolve())
     assert bookmarks[0].extracted_text_path == str((restored / "extracted" / "1.txt").resolve())
+
+
+_NEWER_DATA = {
+    "organization_rules.json": {"version": 1, "rules": [{"name": "Docs"}]},
+    "extraction_repairs.json": {"version": 1, "repairs": [{"bookmark_id": 1}]},
+    "category_delete_recovery.json": {"version": 1, "entries": []},
+    "themes/mine.json": {"name": "Mine"},
+}
+
+
+def _write_newer_data(root: Path) -> None:
+    for name, payload in _NEWER_DATA.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_round_trip_brings_back_rules_repairs_and_themes_from_a_live_sqlite_library(tmp_path):
+    source = tmp_path / "source"
+    restored = tmp_path / "restored"
+    source.mkdir()
+    _write_library(source)
+    raw = json.loads((source / "master_bookmarks.json").read_text(encoding="utf-8"))
+    database = source / "master_bookmarks.sqlite"
+    SQLiteStorageManager(database).save(raw["data"])
+    (source / "master_bookmarks.json").unlink()
+    _write_newer_data(source)
+    # A writer whose last change is still only in the write-ahead log.
+    writer = sqlite3.connect(database)
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        row = json.loads(writer.execute("SELECT payload_json FROM bookmarks WHERE id = 1").fetchone()[0])
+        row["title"] = "Edited after the last checkpoint"
+        writer.execute(
+            "UPDATE bookmarks SET title = ?, payload_json = ? WHERE id = 1",
+            (row["title"], json.dumps(row)),
+        )
+        writer.commit()
+        bundle = create_recovery_bundle(tmp_path / "library.zip", data_dir=source)
+    finally:
+        writer.close()
+
+    result = restore_recovery_bundle(bundle, data_dir=restored, dry_run=False)
+
+    assert result.applied
+    for name, payload in _NEWER_DATA.items():
+        assert json.loads((restored / name).read_text(encoding="utf-8")) == payload
+    bookmarks = SQLiteStorageManager(restored / "master_bookmarks.sqlite").load()
+    assert bookmarks[0].title == "Edited after the last checkpoint"
+
+
+def test_restoring_an_older_bundle_keeps_files_it_never_covered(tmp_path):
+    source = tmp_path / "source"
+    target = tmp_path / "target"
+    source.mkdir()
+    target.mkdir()
+    _write_library(source, title="Bundle")
+    _write_library(target, title="Current")
+    _write_newer_data(target)
+    current = create_recovery_bundle(tmp_path / "current.zip", data_dir=source)
+    older = tmp_path / "older.zip"
+    with zipfile.ZipFile(current) as archive, zipfile.ZipFile(older, "w") as output:
+        for info in archive.infolist():
+            data = archive.read(info)
+            if info.filename == MANIFEST_NAME:
+                manifest = json.loads(data)
+                del manifest["managed_roots"]
+                data = json.dumps(manifest).encode("utf-8")
+            output.writestr(info.filename, data)
+
+    result = restore_recovery_bundle(older, data_dir=target, dry_run=False)
+
+    assert result.applied
+    payload = json.loads((target / "master_bookmarks.json").read_text(encoding="utf-8"))
+    assert payload["data"][0]["title"] == "Bundle"
+    for name, payload in _NEWER_DATA.items():
+        assert json.loads((target / name).read_text(encoding="utf-8")) == payload
+
+
+def test_every_data_file_the_code_writes_is_placed_in_or_out_of_the_bundle():
+    package = Path(recovery_bundle_module.__file__).resolve().parents[1]
+    joined = re.compile(
+        r'\b(?:DATA_DIR|APP_DIR|data_dir|app_dir)\s*/\s*"([^"/]+)"'
+        r'|(?<!__file__\))\.with_name\(\s*"([^"/]+)"\s*\)'
+    )
+    registered = set(recovery_bundle_module.DATA_FILES) | set(recovery_bundle_module.DATA_DIRS)
+    unregistered = set()
+    for source in package.rglob("*.py"):
+        for match in joined.finditer(source.read_text(encoding="utf-8")):
+            name = match.group(1) or match.group(2)
+            if name not in registered:
+                unregistered.add(f"{name} ({source.relative_to(package).as_posix()})")
+
+    assert not unregistered, (
+        "Add these to DATA_FILES or DATA_DIRS in services/recovery_bundle.py, "
+        f"with a reason if a bundle should leave them out: {sorted(unregistered)}"
+    )
 
 
 def test_validation_rejects_tampered_payload(tmp_path):

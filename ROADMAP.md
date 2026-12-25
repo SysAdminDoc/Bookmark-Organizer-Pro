@@ -106,13 +106,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: With focus in the search box, Ctrl+A and Delete change only the text. No root-level key binding remains apart from Escape and the navigation keys. Every action those keys reached is still reachable by Tab and Enter through a menu or a button. The manifests carry no suggested key. A source test fails on a new root-level accelerator.
   Complexity: S
 
-- [ ] P1: R-219: Put every user data file in the recovery bundle
-  Why: The "full-library" bundle leaves out the user's organization rules and extraction repairs.
-  Evidence: `LIBRARY_FILES` in `bookmark_organizer_pro/services/recovery_bundle.py` lists the retired `smart_tag_rules.json` and omits `organization_rules.json` (`services/organization_rules.py:409`) and `extraction_repairs.json` (`services/extraction_repairs.py:42`).
-  Touches: `services/recovery_bundle.py`, a data-file registry beside it, `tests/test_recovery_bundle.py`
-  Acceptance: A create and restore round trip into an empty folder brings back rules and repairs. The list comes from one registry in which every data file is marked included or excluded with a reason, and a new unregistered data file fails a test. A SQLite library is captured through `sqlite3.Connection.backup()` so a live write-ahead log cannot be left behind.
-  Complexity: S
-
 - [ ] P1: R-220: Keep the MCP and REST servers on the current library
   Why: The servers answer from a stale copy until they write, some of their edits raise a conflict, and the desktop drops a conflicting edit behind a generic crash toast.
   Evidence: Only the desktop starts the file watcher (`bookmark_organizer_pro/app.py:188`). Six MCP tools change a live object and call `save_bookmarks()` with no sync (`mcp_server.py:812`, `:1570`, `:1588`, `:1598`, `:1608`, `:1621`). `add_bookmark_result` checks duplicates before the sync (`managers/bookmarks.py:1502-1516`), so two processes can store one URL twice. No desktop code catches `StorageConflictError`.
@@ -182,7 +175,7 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Why: A full backup and six export formats exist only on the command line, and "an easy way to export everything manually to a file" is what users ask of any bookmark tool (https://news.ycombinator.com/item?id=49630480).
   Evidence: No screen under `bookmark_organizer_pro/app_mixins/` or `ui/` creates or restores a recovery bundle. The desktop restore dialog lists only library-file backups. Atom, JSON Feed, OPDS, graph, Obsidian and ZIP export and `encrypt` have no desktop caller.
   Touches: `services/recovery_bundle.py`, the restore dialog, `ui/workflow_selective_export.py`, Settings, `tests/test_recovery_workflows.py`
-  Acceptance: Settings offers "Back up everything" and "Restore" on a worker thread, with the dry-run report shown first. A bundle made and restored from the desktop matches the CLI result. The export dialog lists every format the CLI can write. Follows R-219.
+  Acceptance: Settings offers "Back up everything" and "Restore" on a worker thread, with the dry-run report shown first. A bundle made and restored from the desktop matches the CLI result. The export dialog lists every format the CLI can write.
   Complexity: M
 
 - [ ] P2: R-237: Tighten the MCP tool surface

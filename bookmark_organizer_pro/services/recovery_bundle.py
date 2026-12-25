@@ -31,34 +31,80 @@ ROLLBACK_MANIFEST_NAME = "rollback-manifest.json"
 MAX_MEMBERS = 100_000
 MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024 * 1024
 
-# Explicitly omit credentials (ai_config/api_token/mcp_tokens), logs, caches,
-# exports and rolling backups. Rebuildable vector indexes are described by the
-# generated library index instead of being copied.
-LIBRARY_FILES = (
-    "master_bookmarks.json",
-    "master_bookmarks.sqlite",
-    "categories.json",
-    "tags.json",
-    "settings.json",
-    "patterns.json",
-    "reader_annotations.json",
-    "flows.json",
-    "feeds.json",
-    "smart_collections.json",
-    "saved_searches.json",
-    "collections.json",
-    "smart_tag_rules.json",
-    "settings_profiles.json",
-    "category_colors.json",
-    "snapshot_schedule.json",
-    "extraction_templates.json",
-    "dead_links.json",
-    "snapshot_failures.json",
-    "snapshot_history.json",
-    "import_sessions.json",
-    "reader_progress.json",
+# Every file and folder the app keeps in its data folder, and whether a
+# full-library bundle carries it. An empty reason means it goes in the bundle.
+# tests/test_recovery_bundle.py fails when the code writes a data file that
+# isn't listed here, so a new one has to be placed on one side or the other.
+DATA_FILES: dict[str, str] = {
+    "master_bookmarks.json": "",
+    "master_bookmarks.sqlite": "",
+    "categories.json": "",
+    "category_delete_recovery.json": "",
+    "tags.json": "",
+    "settings.json": "",
+    "patterns.json": "",
+    "reader_annotations.json": "",
+    "reader_progress.json": "",
+    "flows.json": "",
+    "feeds.json": "",
+    "smart_collections.json": "",
+    "saved_searches.json": "",
+    "organization_rules.json": "",
+    # Rules from before organization_rules.json, read once to carry them over.
+    "smart_tag_rules.json": "",
+    "extraction_repairs.json": "",
+    "extraction_templates.json": "",
+    "snapshot_schedule.json": "",
+    "dead_links.json": "",
+    "snapshot_failures.json": "",
+    "snapshot_history.json": "",
+    "import_sessions.json": "",
+    "job_ledger.json": "",
+    "update_config.json": "",
+    # Written by older versions. Nothing writes them now, but a library that
+    # still has them keeps them.
+    "collections.json": "",
+    "settings_profiles.json": "",
+    "category_colors.json": "",
+    "ai_config.json": "holds AI provider keys",
+    "api_token.txt": "the local API's secret token",
+    "mcp_tokens.json": "MCP client tokens",
+    "approved_extension_origins.json": "browser pairing belongs to this PC, so pair again after a restore",
+    "failed_favicons.json": "a cache of favicon misses, which are retried anyway",
+    "bookmark_organizer.ico": "the window icon, written again at start",
+    "bookmark_organizer.png": "the window icon, written again at start",
+    ".write_test": "a probe that checks the folder is writable",
+}
+DATA_DIRS: dict[str, str] = {
+    "snapshots": "",
+    "extracted": "",
+    "transcripts": "",
+    "screenshots": "",
+    "ai_snapshots": "",
+    "themes": "",
+    "embeddings": "search indexes, rebuilt after a restore",
+    "favicons": "a cache of site icons",
+    "favicon_wrappers": "a cache of site icons",
+    "cache": "a cache",
+    "updates": "downloaded update files",
+    "backups": "rolling backups and restore checkpoints",
+    "exports": "files the user exported on purpose",
+    "logs": "logs",
+}
+LIBRARY_FILES = tuple(name for name, reason in DATA_FILES.items() if not reason)
+LIBRARY_DIRS = tuple(name for name, reason in DATA_DIRS.items() if not reason)
+# What a bundle covered before it listed its own files. Restoring one of those
+# leaves everything outside this list alone, so rules or themes saved since are
+# not removed for being absent from a bundle that never knew about them.
+LEGACY_MANAGED_ROOTS = (
+    "master_bookmarks.json", "master_bookmarks.sqlite", "categories.json", "tags.json",
+    "settings.json", "patterns.json", "reader_annotations.json", "flows.json", "feeds.json",
+    "smart_collections.json", "saved_searches.json", "collections.json", "smart_tag_rules.json",
+    "settings_profiles.json", "category_colors.json", "snapshot_schedule.json",
+    "extraction_templates.json", "dead_links.json", "snapshot_failures.json",
+    "snapshot_history.json", "import_sessions.json", "reader_progress.json",
+    "snapshots", "extracted", "transcripts", "screenshots", "ai_snapshots",
 )
-LIBRARY_DIRS = ("snapshots", "extracted", "transcripts", "screenshots", "ai_snapshots")
 
 
 @dataclass(frozen=True)
@@ -75,6 +121,7 @@ class BundleReport:
     rebuild: dict[str, Any] = field(default_factory=dict)
     storage_backend: str = ""
     actions: tuple["RestoreAction", ...] = ()
+    managed_roots: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -163,20 +210,21 @@ def _payload_files(data_dir: Path) -> list[tuple[Path, str]]:
     return sorted(files, key=lambda item: item[1])
 
 
-def _managed_files(data_dir: Path) -> list[tuple[Path, str]]:
-    """Return every current file governed by an exact-state restore."""
+def _managed_files(
+    data_dir: Path,
+    roots: Iterable[str] = (*LIBRARY_FILES, *LIBRARY_DIRS),
+) -> list[tuple[Path, str]]:
+    """Return every current file under ``roots`` that an exact-state restore governs."""
 
     files: list[tuple[Path, str]] = []
-    for name in LIBRARY_FILES:
-        path = data_dir / name
-        if path.is_symlink():
-            raise ValueError(f"Managed library path may not be a symbolic link: {path}")
-        if path.is_file():
-            files.append((path, name))
-    for dirname in LIBRARY_DIRS:
-        root = data_dir / dirname
+    for name in roots:
+        root = data_dir / name
         if root.is_symlink():
             raise ValueError(f"Managed library path may not be a symbolic link: {root}")
+        if name not in DATA_DIRS:
+            if root.is_file():
+                files.append((root, name))
+            continue
         if not root.is_dir():
             continue
         for path in sorted(root.rglob("*")):
@@ -185,6 +233,19 @@ def _managed_files(data_dir: Path) -> list[tuple[Path, str]]:
             if path.is_file():
                 files.append((path, path.relative_to(data_dir).as_posix()))
     return sorted(files, key=lambda item: item[1])
+
+
+def _sqlite_snapshot(source: Path, scratch: Path) -> Path:
+    """Copy a live SQLite library through SQLite's own backup.
+
+    A plain file copy can miss pages that are still in the write-ahead log, or
+    catch the file halfway through a write.
+    """
+
+    copy = scratch / source.name
+    with closing(sqlite3.connect(source)) as live, closing(sqlite3.connect(copy)) as target:
+        live.backup(target)
+    return copy
 
 
 def _portable_path_index(data_dir: Path) -> list[dict[str, str]]:
@@ -259,7 +320,12 @@ def create_recovery_bundle(
     entries: list[dict[str, Any]] = []
     fd, temp_name = tempfile.mkstemp(prefix=destination.name + ".", suffix=".tmp", dir=destination.parent)
     os.close(fd)
+    scratch = Path(tempfile.mkdtemp(prefix=destination.name + ".", dir=destination.parent))
     try:
+        payloads = [
+            (_sqlite_snapshot(source, scratch) if relative == "master_bookmarks.sqlite" else source, relative)
+            for source, relative in payloads
+        ]
         with zipfile.ZipFile(temp_name, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
             for source, relative in payloads:
                 archive_name = f"{PAYLOAD_PREFIX}/{relative}"
@@ -284,6 +350,9 @@ def create_recovery_bundle(
                 "version": BUNDLE_VERSION,
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "storage_backend": storage_backend,
+                # The files and folders this bundle speaks for. A restore
+                # replaces these and leaves everything else in place.
+                "managed_roots": [*LIBRARY_FILES, *LIBRARY_DIRS],
                 "entries": entries,
             }
             archive.writestr(MANIFEST_NAME, json.dumps(manifest, indent=2, ensure_ascii=False))
@@ -296,6 +365,7 @@ def create_recovery_bundle(
             Path(temp_name).unlink(missing_ok=True)
         except OSError:
             pass
+        shutil.rmtree(scratch, ignore_errors=True)
     return destination
 
 
@@ -309,6 +379,7 @@ def validate_recovery_bundle(bundle_path: str | Path) -> BundleReport:
     storage_backend = ""
     total = 0
     rebuild: dict[str, Any] = {}
+    managed_roots: tuple[str, ...] = ()
     try:
         with zipfile.ZipFile(Path(bundle_path).expanduser(), "r") as archive:
             infos = archive.infolist()
@@ -379,6 +450,21 @@ def validate_recovery_bundle(bundle_path: str | Path) -> BundleReport:
             extras = sorted(set(names) - expected_names)
             if extras:
                 errors.append("Unmanifested archive members: " + ", ".join(extras[:5]))
+            declared_roots = manifest.get("managed_roots")
+            if declared_roots is None:
+                managed_roots = LEGACY_MANAGED_ROOTS
+            elif not isinstance(declared_roots, list) or not all(isinstance(item, str) for item in declared_roots):
+                errors.append("Manifest managed_roots must be an array of names")
+            else:
+                managed_roots = tuple(dict.fromkeys(declared_roots))
+                unknown = sorted(set(managed_roots) - set(LIBRARY_FILES) - set(LIBRARY_DIRS))
+                if unknown:
+                    errors.append("Bundle covers files this version doesn't know: " + ", ".join(unknown[:5]))
+            outside = sorted(
+                relative for relative in contents if PurePosixPath(relative).parts[0] not in managed_roots
+            )
+            if outside:
+                errors.append("Bundle members outside the files it covers: " + ", ".join(outside[:5]))
             if not library_backends:
                 errors.append("Bundle does not contain a bookmark library")
             elif len(library_backends) != 1:
@@ -422,6 +508,7 @@ def validate_recovery_bundle(bundle_path: str | Path) -> BundleReport:
         contents=tuple(sorted(contents)),
         rebuild=rebuild,
         storage_backend=storage_backend,
+        managed_roots=managed_roots,
     )
 
 
@@ -571,10 +658,10 @@ def _plan_restore_actions(
             actions.append(RestoreAction("create", relative, "install bundle member"))
         elif _hash_file(path) != entry.get("sha256"):
             actions.append(RestoreAction("update", relative, "replace with bundle member"))
-    current = {relative for _, relative in _managed_files(target)}
+    current = {relative for _, relative in _managed_files(target, report.managed_roots)}
     for relative in sorted(current - expected):
         actions.append(RestoreAction("delete", relative, "absent from exact recovery state"))
-    for dirname in LIBRARY_DIRS:
+    for dirname in (name for name in report.managed_roots if name in DATA_DIRS):
         path = target / dirname
         if path.is_dir() and not any(item == dirname or item.startswith(dirname + "/") for item in expected):
             if not any(action.kind == "delete" and action.path.startswith(dirname + "/") for action in actions):
@@ -583,12 +670,13 @@ def _plan_restore_actions(
     return tuple(sorted(actions, key=lambda action: (order[action.kind], action.path)))
 
 
-def _create_restore_checkpoint(target: Path, destination: Path) -> Path:
-    """Write and re-read an exact snapshot of current managed state."""
+def _create_restore_checkpoint(target: Path, destination: Path, managed_roots: Iterable[str]) -> Path:
+    """Write and re-read an exact snapshot of the managed state a restore replaces."""
 
-    payloads = _managed_files(target)
+    managed_roots = tuple(managed_roots)
+    payloads = _managed_files(target, managed_roots)
     roots = [
-        name for name in (*LIBRARY_FILES, *LIBRARY_DIRS)
+        name for name in managed_roots
         if (target / name).exists() or (target / name).is_symlink()
     ]
     entries: list[dict[str, Any]] = []
@@ -635,6 +723,7 @@ def _validate_restored_state(
     root: Path,
     backend: str,
     expected_paths: set[str],
+    managed_roots: Iterable[str],
 ) -> tuple[tuple[int, ...], dict[str, str]]:
     """Open the selected backend and fingerprint the exact managed fixture."""
 
@@ -657,7 +746,7 @@ def _validate_restored_state(
         raise ValueError(
             f"Restored backend count mismatch: storage={expected_count}, loaded={len(bookmarks)}"
         )
-    actual_files = {relative for _, relative in _managed_files(root)}
+    actual_files = {relative for _, relative in _managed_files(root, managed_roots)}
     if actual_files != expected_paths:
         missing = sorted(expected_paths - actual_files)
         extra = sorted(actual_files - expected_paths)
@@ -718,14 +807,15 @@ def restore_recovery_bundle(
         if extracted != expected_paths:
             raise ValueError("Extracted bundle members do not match validated recovery contents")
         _rewrite_portable_paths(staging, target, index)
+        managed_roots = report.managed_roots
         staged_ids, staged_checksums = _validate_restored_state(
             staging,
             report.storage_backend,
             expected_paths,
+            managed_roots,
         )
-        _create_restore_checkpoint(target, rollback)
+        _create_restore_checkpoint(target, rollback, managed_roots)
 
-        managed_roots = tuple(dict.fromkeys((*LIBRARY_FILES, *LIBRARY_DIRS)))
         candidate_roots = tuple(sorted({PurePosixPath(path).parts[0] for path in expected_paths}))
         moved_prior: list[str] = []
         installed: list[str] = []
@@ -747,6 +837,7 @@ def restore_recovery_bundle(
                 target,
                 report.storage_backend,
                 expected_paths,
+                managed_roots,
             )
             if installed_ids != staged_ids or installed_checksums != staged_checksums:
                 raise ValueError("Installed recovery state differs from its validated staging fixture")
