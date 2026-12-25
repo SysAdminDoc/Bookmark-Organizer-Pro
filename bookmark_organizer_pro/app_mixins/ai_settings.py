@@ -7,7 +7,13 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from bookmark_organizer_pro.ai import AI_PROVIDERS, TAG_VOCABULARY_MODES, create_ai_client
+from bookmark_organizer_pro.ai import (
+    AI_PROVIDERS,
+    KEY_STORE_KEYRING,
+    TAG_VOCABULARY_MODES,
+    api_key_store_text,
+    create_ai_client,
+)
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.model_catalog import ModelChoice
 from bookmark_organizer_pro.services.ollama_manager import (
@@ -237,6 +243,12 @@ class AiSettingsMixin:
 
             get_key_btn = ModernButton(key_row, text=_("Get API key"), command=_open_key_url, padx=8, pady=3, font=FONTS.small())
             get_key_btn.pack(side=tk.LEFT)
+
+        key_store_var = tk.StringVar()
+        tk.Label(
+            api_key_frame, textvariable=key_store_var, bg=theme.bg_primary,
+            fg=theme.text_muted, font=FONTS.small(), wraplength=590, justify=tk.LEFT,
+        ).pack(anchor="w", pady=(4, 0))
 
         # ── Ollama management panel ──
         ollama_panel = tk.Frame(body, bg=theme.bg_secondary, padx=16, pady=14,
@@ -649,6 +661,7 @@ class AiSettingsMixin:
                 if model_choice.provider != provider:
                     model_choice.set_provider(provider, info.display_name, info.default_model)
                 api_key_var.set(self.ai_config.get_api_key(provider))
+                key_store_var.set(api_key_store_text(self.ai_config.get_api_key_store(provider)))
             model_picker.refresh()
 
             if provider == "ollama":
@@ -732,7 +745,7 @@ class AiSettingsMixin:
         def save():
             self.ai_config.set_provider(provider_var.get())
             self.ai_config.set_model(model_choice.model)
-            self.ai_config.set_api_key(provider_var.get(), api_key_var.get())
+            key_store = self.ai_config.set_api_key(provider_var.get(), api_key_var.get())
             self.ai_config.set_batch_size(batch_var.get())
             self.ai_config.set_rate_limit(rate_var.get())
             selected_label = vocabulary_var.get()
@@ -752,7 +765,13 @@ class AiSettingsMixin:
             self.ai_config._config["failover_confidence_threshold"] = fo_thresh_var.get()
             self.ai_config.save_config()
             dialog.destroy()
-            self._show_toast(_("Assistant settings saved"), "success")
+            if key_store and provider_var.get() != "ollama":
+                self._show_toast(
+                    _("Assistant settings saved. {where}.").format(where=api_key_store_text(key_store)),
+                    "success" if key_store == KEY_STORE_KEYRING else "warning",
+                )
+            else:
+                self._show_toast(_("Assistant settings saved"), "success")
 
         ModernButton(footer, text=_("Save Settings"), command=save, style="success", padx=20, pady=7).pack(side=tk.RIGHT)
         ModernButton(footer, text=_("Cancel"), command=dialog.destroy, padx=16, pady=7).pack(side=tk.RIGHT, padx=(0, 8))

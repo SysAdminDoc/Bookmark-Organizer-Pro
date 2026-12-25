@@ -26,6 +26,9 @@ dependencies = [
     "lz4>=4.4.5,<5",
     "regex>=2026.8.31",
     "ijson>=3.5.1,<4",
+    # AI keys and the API token go to the OS credential store through keyring.
+    # Without it they fall back to a permission-protected file (R-230).
+    "keyring>=25.7",
 ]
 
 [project.optional-dependencies]

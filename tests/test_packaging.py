@@ -274,12 +274,12 @@ class TestNuitkaBuildHelper(unittest.TestCase):
         project_data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
         self.assertEqual(checked_in, module.bootstrap_manifest_document())
-        self.assertEqual(module.validate_bootstrap_manifest(), 13)
+        self.assertEqual(module.validate_bootstrap_manifest(), 14)
         self.assertEqual(
             {entry["import_name"] for entry in checked_in["dependencies"]},
             {
                 "bs4", "soupsieve", "requests", "certifi", "idna", "PIL", "defusedxml",
-                "tksheet", "urllib3", "lxml", "lz4", "regex", "ijson",
+                "tksheet", "urllib3", "lxml", "lz4", "regex", "ijson", "keyring",
             },
         )
         self.assertEqual(project_data["tool"]["setuptools"]["py-modules"], ["bootstrap_dependencies"])

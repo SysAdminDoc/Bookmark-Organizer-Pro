@@ -67,6 +67,11 @@
       "distribution": "ijson",
       "import_name": "ijson",
       "requirement": "ijson>=3.5.1,<4"
+    },
+    {
+      "distribution": "keyring",
+      "import_name": "keyring",
+      "requirement": "keyring>=25.7"
     }
   ]
 }

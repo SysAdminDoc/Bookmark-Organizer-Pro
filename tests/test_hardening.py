@@ -735,6 +735,51 @@ class TestPrivateCredentialPersistence(unittest.TestCase):
             self.assertEqual(path.read_bytes(), prior)
             self.assertEqual(list(path.parent.glob(f".{path.name}.*.tmp")), [])
 
+    def test_ai_key_reports_the_store_it_really_used(self):
+        import types
+
+        from bookmark_organizer_pro.ai import AIConfigManager, api_key_store_text
+
+        errors = types.ModuleType("keyring.errors")
+        errors.PasswordDeleteError = type("PasswordDeleteError", (Exception,), {})
+        vault = {}
+        working = types.ModuleType("keyring")
+        working.errors = errors
+        working.get_password = lambda service, name: vault.get((service, name))
+        working.set_password = lambda service, name, value: vault.__setitem__((service, name), value)
+
+        def delete_password(service, name):
+            if (service, name) not in vault:
+                raise errors.PasswordDeleteError(name)
+            del vault[(service, name)]
+
+        working.delete_password = delete_password
+        acl_ok = mock.patch(
+            "bookmark_organizer_pro.services.private_files.subprocess.run",
+            return_value=mock.Mock(returncode=0),
+        )
+
+        with tempfile.TemporaryDirectory() as tmp, acl_ok, mock.patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
+            path = Path(tmp) / "ai_config.json"
+            manager = AIConfigManager(filepath=path)
+
+            with mock.patch.dict(sys.modules, {"keyring": working, "keyring.errors": errors}):
+                self.assertEqual(manager.set_api_key("openai", "kept-in-vault"), "keyring")
+                self.assertEqual(manager.get_api_key_store("openai"), "keyring")
+                self.assertNotIn("kept-in-vault", path.read_text(encoding="utf-8"))
+                self.assertEqual(manager.set_api_key("openai", ""), "")
+                self.assertEqual(manager.set_api_key("openai", ""), "")  # nothing left to delete
+                self.assertEqual(manager.get_api_key_store("openai"), "")
+
+            with mock.patch.dict(sys.modules, {"keyring": self._UnavailableKeyring()}):
+                self.assertEqual(manager.set_api_key("openai", "kept-in-file"), "file")
+                self.assertEqual(manager.get_api_key_store("openai"), "file")
+                self.assertIn("kept-in-file", path.read_text(encoding="utf-8"))
+
+        self.assertEqual(api_key_store_text("keyring", "win32"), "Stored in Windows Credential Manager")
+        self.assertIn("file on this PC", api_key_store_text("file", "win32"))
+        self.assertEqual(api_key_store_text("", "win32"), "No key saved")
+
     def test_mcp_verifier_windows_acl_success_and_failure(self):
         from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager
         from bookmark_organizer_pro.services.private_files import PrivateFilePermissionError

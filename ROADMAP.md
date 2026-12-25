@@ -75,13 +75,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P1
 
-- [ ] P1: R-230: Declare keyring and show where keys are stored
-  Why: A plain install has no keyring package, so AI keys fall back to a file protected by permissions alone, and nothing on screen says so.
-  Evidence: `bookmark_organizer_pro/ai.py:399` and `services/api.py:210` import `keyring`, which `pyproject.toml` never declares. It arrives only through FastMCP. Any keyring failure returns `False` silently (`ai.py:406-416`) and the key goes to `ai_config.json`.
-  Touches: `pyproject.toml`, `packaging/` dependency manifests, `ai.py`, Assistant Settings, `tests/test_packaging.py`
-  Acceptance: A plain `pip install .` stores an AI key in Windows Credential Manager. Assistant Settings shows "Stored in Windows Credential Manager" or "Stored in a file on this PC" from the real outcome. A forced keyring failure shows the file message.
-  Complexity: S
-
 ### P2
 
 - [ ] P2: R-236: Back up and restore everything from the desktop

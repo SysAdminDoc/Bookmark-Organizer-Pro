@@ -8,6 +8,7 @@ import inspect
 import json
 import os
 import re
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -244,6 +245,27 @@ def _listed_only_elsewhere(provider: str, model: str) -> bool:
 # Unconstrained generation is what produces thousands of single-use tags.
 TAG_VOCABULARY_MODES = ("existing-only", "prefer-existing", "free")
 
+# Where an AI key lives, as AIConfigManager.get_api_key_store reports it.
+KEY_STORE_KEYRING = "keyring"
+KEY_STORE_FILE = "file"
+KEY_STORE_ENVIRONMENT = "environment"
+
+
+def api_key_store_text(store: str, platform: str = None) -> str:
+    """One line for the settings window that says where a key is kept."""
+    platform = platform or sys.platform
+    if store == KEY_STORE_KEYRING:
+        if platform == "win32":
+            return _("Stored in Windows Credential Manager")
+        if platform == "darwin":
+            return _("Stored in the macOS Keychain")
+        return _("Stored in the system keyring")
+    if store == KEY_STORE_FILE:
+        return _("Stored in a file on this PC (the system keyring wasn't available)")
+    if store == KEY_STORE_ENVIRONMENT:
+        return _("Read from an environment variable")
+    return _("No key saved")
+
 
 class AIConfigManager:
     """Manages AI provider configuration."""
@@ -471,25 +493,49 @@ class AIConfigManager:
                 key = os.environ.get(info.api_key_env, "")
         return key
 
+    def get_api_key_store(self, provider: str = None) -> str:
+        """Where the provider's key is read from: keyring, file, environment or ''."""
+        provider = provider or self.get_provider()
+        if self._get_key_from_keyring(provider):
+            return KEY_STORE_KEYRING
+        if self._config.get("api_keys", {}).get(provider, ""):
+            return KEY_STORE_FILE
+        info = AI_PROVIDERS.get(provider)
+        if info and info.api_key_env and os.environ.get(info.api_key_env, ""):
+            return KEY_STORE_ENVIRONMENT
+        return ""
+
     @staticmethod
     def _get_key_from_keyring(provider: str) -> str:
         try:
             import keyring
             val = keyring.get_password("bookmark-organizer-pro", f"api_key_{provider}")
             return val or ""
-        except Exception:
+        except Exception as exc:
+            log.debug(f"OS keyring read failed for {provider}: {type(exc).__name__}")
             return ""
 
     @staticmethod
     def _set_key_in_keyring(provider: str, key: str) -> bool:
         try:
             import keyring
+            from keyring.errors import PasswordDeleteError
+        except Exception as exc:
+            log.warning(f"OS keyring unavailable ({type(exc).__name__}); "
+                        f"the {provider} key is kept in ai_config.json")
+            return False
+        try:
             if key:
                 keyring.set_password("bookmark-organizer-pro", f"api_key_{provider}", key)
             else:
-                keyring.delete_password("bookmark-organizer-pro", f"api_key_{provider}")
+                try:
+                    keyring.delete_password("bookmark-organizer-pro", f"api_key_{provider}")
+                except PasswordDeleteError:
+                    pass  # nothing was stored there, which is what clearing wants
             return True
-        except Exception:
+        except Exception as exc:
+            log.warning(f"OS keyring refused the {provider} key ({type(exc).__name__}); "
+                        f"it is kept in ai_config.json")
             return False
 
     def set_provider(self, v):
@@ -501,21 +547,26 @@ class AIConfigManager:
         self._config["model"] = str(v or "").strip()
         self.save_config()
 
-    def set_api_key(self, provider: str, key: str):
+    def set_api_key(self, provider: str, key: str) -> str:
+        """Save or clear a key and return where it went (keyring, file or '')."""
         provider = str(provider or "").strip().lower()
         if provider not in AI_PROVIDERS:
-            return
+            return ""
         key = str(key or "").strip()
         if self._set_key_in_keyring(provider, key):
             self._config.get("api_keys", {}).pop(provider, None)
-            log.info(f"API key for {provider} stored in OS keyring")
+            store = KEY_STORE_KEYRING if key else ""
+            if key:
+                log.info(f"API key for {provider} stored in OS keyring")
         else:
             keys = self._config.setdefault("api_keys", {})
             if key:
                 keys[provider] = key
             else:
                 keys.pop(provider, None)
+            store = KEY_STORE_FILE if key else ""
         self.save_config()
+        return store
 
     # Failover settings
     def get_failover_enabled(self) -> bool:

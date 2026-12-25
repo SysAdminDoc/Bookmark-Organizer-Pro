@@ -6,6 +6,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- AI keys go to Windows Credential Manager (or the macOS Keychain, or the
+  system keyring) on every install now. A plain install used to leave the
+  keyring package out, so keys quietly landed in a settings file. Assistant
+  Settings shows where the selected provider's key is kept, and saving warns
+  you when the keyring wasn't available and a file was used.
 - Finished exports, accepted tags, new titles, imported themes and patterns,
   and a passed connection test now say so in a toast. They used to stop you
   with a box you had to click away. Picking a fallback icon proxy takes effect

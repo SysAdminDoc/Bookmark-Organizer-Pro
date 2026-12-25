@@ -962,7 +962,7 @@ That download is the only call an AI feature makes by itself. Usage reporting in
 ### Safety Notes
 
 - Network tools skip private, localhost, and unsupported URL schemes to avoid leaking or fetching internal resources.
-- API and AI keys are stored in the OS keyring when available. Fallback API-token,
+- API and AI keys are stored in the OS keyring (Windows Credential Manager on Windows), which every install now includes. Assistant Settings says where each AI key actually went, and the save message warns when it had to use a file instead. Fallback API-token,
   AI-config, and named-credential verifier files are published atomically only
   after owner-only permissions succeed; a missing or failing Windows `icacls`
   preserves the prior credential and reports keyring/permission recovery

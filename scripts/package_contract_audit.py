@@ -44,6 +44,7 @@ BOOTSTRAP_IMPORT_NAMES = {
     "lz4": "lz4",
     "regex": "regex",
     "ijson": "ijson",
+    "keyring": "keyring",
 }
 
 
