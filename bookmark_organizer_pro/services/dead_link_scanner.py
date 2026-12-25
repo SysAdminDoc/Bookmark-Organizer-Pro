@@ -64,6 +64,33 @@ LINK_FAILED_SINCE_KEY = "link_failed_since"
 OFFLINE_HOST_LIMIT = 10
 # Settings key holding the sites a scan never contacts.
 EXCLUDED_DOMAINS_SETTING = "link_check_excluded_domains"
+# Settings key for the scheduled link check, in hours. 0, the default, is off.
+SCHEDULE_HOURS_SETTING = "dead_link_scan_interval_hours"
+MAX_SCHEDULE_HOURS = 24 * 30
+# Seconds a scheduled scanner waits before its first pass, so starting the app
+# isn't slowed by a burst of checks.
+FIRST_SCHEDULED_SCAN_DELAY = 120
+
+
+def link_check_schedule_hours() -> int:
+    """Hours between scheduled link checks, or 0 when the schedule is off."""
+    from bookmark_organizer_pro.services.settings_store import load_settings
+
+    try:
+        hours = int(load_settings().get(SCHEDULE_HOURS_SETTING, 0) or 0)
+    except (OSError, TypeError, ValueError, AtomicDocumentError) as exc:
+        log.warning("Could not read the link check schedule: %s", exc)
+        return 0
+    return max(0, min(MAX_SCHEDULE_HOURS, hours))
+
+
+def save_link_check_schedule(hours: int) -> int:
+    """Store the scheduled link check interval (0 turns it off) and return it."""
+    from bookmark_organizer_pro.services.settings_store import update_settings
+
+    clean = max(0, min(MAX_SCHEDULE_HOURS, int(hours)))
+    update_settings({SCHEDULE_HOURS_SETTING: clean})
+    return clean
 
 # Answers that say "try again later" rather than "this page is gone", along
 # with every 5xx. 0 is no answer at all, which covers a dropped connection and
@@ -738,32 +765,48 @@ class DeadLinkScanner:
         return self._progress
 
     # ---- background loop ---------------------------------------------------
-    def start(self, interval_hours: int = 24):
+    def start(self, interval_hours: int = 24,
+              on_finished: Optional[Callable[[ScanProgress], None]] = None):
+        """Scan on a schedule from a background thread.
+
+        Verdicts land on the bookmarks ``get_bookmarks`` returns, and nothing
+        here saves the library: ``on_finished`` gets the progress after each
+        completed pass so the owner can save it.
+        """
         if self._thread is not None and self._thread.is_alive():
             return
         self._stop.clear()
         self._thread = threading.Thread(
-            target=self._loop, args=(interval_hours,),
+            target=self._loop, args=(interval_hours, on_finished),
             name="DeadLinkScanner", daemon=True,
         )
         self._thread.start()
 
-    def stop(self):
+    def stop(self, wait: bool = True):
+        """Stop the schedule. ``wait=False`` returns at once while a check winds down."""
         self._stop.set()
         if self._thread is not None:
-            self._thread.join(timeout=5)
+            if wait:
+                self._thread.join(timeout=5)
             self._thread = None
 
-    def _loop(self, interval_hours: int):
+    def _loop(self, interval_hours: int,
+              on_finished: Optional[Callable[[ScanProgress], None]] = None):
         wait_seconds = max(60, interval_hours * 3600)
-        # First-pass after a short delay so app startup isn't slammed
-        if self._stop.wait(timeout=120):
+        # First pass after a short delay so app startup isn't slammed.
+        if self._stop.wait(timeout=FIRST_SCHEDULED_SCAN_DELAY):
             return
         while not self._stop.is_set():
             try:
                 self.scan_now(only_unchecked_for_hours=interval_hours)
             except Exception as exc:
                 log.warning(f"Dead-link scan failed: {exc}")
+            else:
+                if on_finished is not None and not self._stop.is_set():
+                    try:
+                        on_finished(self._progress)
+                    except Exception:
+                        log.warning("Could not hand off a scheduled link check", exc_info=True)
             if self._stop.wait(timeout=wait_seconds):
                 break
 

@@ -235,22 +235,75 @@ class LifecycleActionsMixin:
         return "break"
 
     def _start_dead_link_scheduler(self):
-        """Start periodic dead-link scanning if enabled in settings."""
-        try:
-            interval = int(load_settings().get("dead_link_scan_interval_hours", 0))
-        except (OSError, TypeError, ValueError):
-            interval = 0
+        """Start the scheduled link check if the user turned it on in Settings.
+
+        It is off by default, so no site is contacted until then. Checks run
+        on the scanner's thread and each finished pass is saved on the UI
+        thread through the bookmark manager.
+        """
+        from bookmark_organizer_pro.services.dead_link_scanner import (
+            DeadLinkScanner,
+            link_check_schedule_hours,
+        )
+
+        previous = getattr(self, "_dead_link_scanner", None)
+        if previous is not None:
+            previous.stop(wait=False)
+            self._dead_link_scanner = None
+        interval = link_check_schedule_hours()
         if interval <= 0:
+            return None
+        try:
+            scanner = DeadLinkScanner(get_bookmarks=self.bookmark_manager.get_all_bookmarks)
+            scanner.start(interval_hours=interval, on_finished=self._on_scheduled_link_check)
+        except (OSError, RuntimeError, ValueError):
+            log.warning("Failed to start the scheduled link check", exc_info=True)
+            self._set_status(_("The scheduled link check could not start. See the log for details."))
+            return None
+        self._dead_link_scanner = scanner
+        log.info(f"Scheduled link check started (every {interval}h)")
+        return scanner
+
+    def _set_link_check_schedule(self, interval_hours: int) -> bool:
+        """Save the scheduled link check interval (0 is off) and apply it now."""
+        from bookmark_organizer_pro.services.dead_link_scanner import save_link_check_schedule
+
+        try:
+            save_link_check_schedule(interval_hours)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            log.warning("Could not save the link check schedule: %s", exc)
+            self._show_toast(_("The link check schedule could not be saved"), "error")
+            return False
+        self._start_dead_link_scheduler()
+        return True
+
+    def _on_scheduled_link_check(self, progress):
+        """Runs on the scanner's thread, so the save is handed to the UI thread."""
+        offline, broken = bool(progress.offline), int(progress.broken)
+        self._post_to_ui(lambda: self._finish_scheduled_link_check(offline, broken))
+
+    def _finish_scheduled_link_check(self, offline: bool, broken: int):
+        if offline:
+            self._set_status(_(
+                "The scheduled link check stopped because this PC looks offline. "
+                "No links were changed."
+            ))
             return
         try:
-            from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
-            self._dead_link_scanner = DeadLinkScanner(
-                get_bookmarks=self.bookmark_manager.get_all_bookmarks,
-            )
-            self._dead_link_scanner.start(interval_hours=interval)
-            log.info(f"Dead-link scanner started (interval: {interval}h)")
-        except Exception:
-            log.debug("Failed to start dead-link scanner", exc_info=True)
+            self.bookmark_manager.save_bookmarks()
+        except Exception as exc:  # storage errors vary by backend; all are shown
+            log.warning("Could not save the scheduled link check", exc_info=True)
+            self._set_status(format_message(
+                "The scheduled link check could not be saved: {error}", error=str(exc)[:160],
+            ))
+            self._show_toast(_("The scheduled link check could not be saved"), "error")
+            return
+        self._refresh_all()
+        self._set_status(format_plural(
+            "Scheduled link check done: {count} broken link",
+            "Scheduled link check done: {count} broken links",
+            broken, count=broken,
+        ))
 
     def _start_snapshot_scheduler(self):
         """Restore scheduled snapshots once, after bookmarks are loaded."""

@@ -200,13 +200,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Note (2026-12-25): the `DesignTokens` sizes in `ui/foundation.py` (`SIDEBAR_WIDTH` 256, `RIGHT_SIDEBAR_WIDTH` 336, `HEADER_HEIGHT` 70) are pixels while fonts are points, so larger text overflows fixed-size containers. The main header and the sidebar footer now grow with their content, but the sidebars keep a fixed pixel width. Moving scaling to `dpi / 72` makes text larger still, so the 150% capture must also show no clipped label in the header, both sidebars and the dialog headers.
   Complexity: S
 
-- [ ] P2: R-240: Make the scheduled link check reachable and keep its verdicts
-  Why: The setting that turns the schedule on is read and never written, and a scheduled scan changes rows in memory without saving them.
-  Evidence: `dead_link_scan_interval_hours` is read at `bookmark_organizer_pro/app_mixins/lifecycle.py:262` and written nowhere. The scan it starts changes `is_valid` on live rows from a worker and never saves the library.
-  Touches: `app_mixins/lifecycle.py`, Settings, `services/dead_link_scanner.py`, `tests/test_dead_link_workspace.py`
-  Acceptance: Settings holds the interval beside the page-copy schedule. A scan started by it saves through the manager and its results survive a restart. Follows R-213.
-  Complexity: S
-
 - [ ] P2: R-241: Close the remaining races and unsafe writes
   Why: Four small defects can hand one client another's warnings, kill the reload thread for good, hold a worker past its deadline and leave a half-written export.
   Evidence: `last_diagnostics` is shared state on the search engine, read after the search in threaded servers (`bookmark_organizer_pro/mcp_server.py:684`, `services/api.py:1017`). The file watcher parses the whole library every five seconds, and an exception in `_load_bookmarks` ends its thread (`managers/bookmarks.py:465-479`). The 120-second deadline is not checked while a body streams (`services/egress.py:228-238`). CSV, Markdown, TXT and URL exports write in place (`managers/bookmarks.py:1764`, `:1788`, `:1831`, `:1845`) and the Markdown total counts trashed rows (`:1791`).

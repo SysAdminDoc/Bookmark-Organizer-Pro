@@ -309,3 +309,69 @@ def test_private_and_excluded_sites_are_skipped_with_a_reason(tmp_path):
         (ids[url], url, STATUS_EXCLUDED) for url in (DOWN, MOVED)
     )
     assert manager.get_bookmark(ids[DOWN]).last_checked in ("", None)
+
+
+def test_the_link_check_schedule_is_off_until_set_and_its_verdicts_survive_a_restart(
+        tmp_path, monkeypatch):
+    import threading
+
+    from bookmark_organizer_pro.app_mixins.lifecycle import LifecycleActionsMixin
+    from bookmark_organizer_pro.services import dead_link_scanner
+    from bookmark_organizer_pro.services.dead_link_scanner import (
+        LINK_FAILED_SINCE_KEY,
+        link_check_schedule_hours,
+    )
+
+    manager, ids = _library(tmp_path)
+    gone = manager.get_bookmark(ids[GONE])
+    gone.custom_data[LINK_FAILED_SINCE_KEY] = (datetime.now() - timedelta(hours=13)).isoformat()
+    manager.save_bookmarks()
+    contacted = []
+
+    def check(_checker, bookmark):
+        contacted.append(bookmark.url)
+        return (False, 404) if bookmark.url == GONE else (True, 200)
+
+    monkeypatch.setattr(LinkChecker, "_check_url", check)
+    monkeypatch.setattr(dead_link_scanner, "FIRST_SCHEDULED_SCAN_DELAY", 0)
+    saved = threading.Event()
+
+    class App(LifecycleActionsMixin):
+        def __init__(self):
+            self.bookmark_manager = manager
+            self.statuses = []
+
+        def _post_to_ui(self, callback):
+            callback()
+            saved.set()
+
+        def _refresh_all(self):
+            pass
+
+        def _set_status(self, message):
+            self.statuses.append(message)
+
+        def _show_toast(self, message, style="info"):
+            self.statuses.append(message)
+
+    app = App()
+    assert link_check_schedule_hours() == 0
+    app._start_dead_link_scheduler()
+    assert getattr(app, "_dead_link_scanner", None) is None
+    try:
+        assert app._set_link_check_schedule(6)
+        assert link_check_schedule_hours() == 6
+        assert saved.wait(30), "the scheduled pass never finished"
+    finally:
+        assert app._set_link_check_schedule(0)
+    assert app._dead_link_scanner is None
+    assert sorted(contacted) == sorted((GONE, DOWN, MOVED))
+    assert app.statuses[-1] == "Scheduled link check done: 1 broken link"
+
+    reopened = BookmarkManager(
+        CategoryManager(filepath=tmp_path / "categories.json"),
+        TagManager(filepath=tmp_path / "tags.json"),
+        filepath=tmp_path / "bookmarks.json",
+    )
+    assert reopened.get_bookmark(ids[GONE]).is_valid is False
+    assert reopened.get_bookmark(ids[DOWN]).last_checked

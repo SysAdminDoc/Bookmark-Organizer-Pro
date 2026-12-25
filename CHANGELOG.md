@@ -32,6 +32,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   it says whether it's running, stopped, or blocked because another program
   has the port. The extension's "can't reach the app" messages now point to
   the switch.
+- Links can be checked on a schedule while the app is open. Turn it on in
+  **Settings > Link Checks** and pick how many hours apart. It's off until you
+  do. Each pass checks links that weren't checked within that time and saves
+  what it finds, so the results are still there after a restart. The old
+  setting for this could never be turned on, and a scheduled pass never saved.
 - The visual smoke opens the main window and every dialog with stretched text,
   the way a longer language would fill them, and again from right to left. It
   lists each place where text is cut off or a button is pushed out of view.

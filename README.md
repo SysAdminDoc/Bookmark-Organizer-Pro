@@ -576,7 +576,7 @@ default extraction untouched.
 - **Exports That Come Back**: A JSON export holds every bookmark field plus categories, tags, highlights, and reading positions, and importing it into an empty library puts all of it back. An HTML export nests folders the way your categories nest and carries notes and dates, so other browsers show the same tree
 - **Structured Metadata Templates**: Safe JSON/YAML extraction templates capture fields for GitHub, docs, papers, videos, and store pages into bookmark metadata
 - **Persistent Trash**: Desktop, CLI, REST, and MCP deletions record a separate deletion time while saved pages, extracted text, highlights, progress, and archive state stay intact. Restore is immediate. Purge removes records and owned artifacts only after a complete recovery bundle has been created and verified.
-- **URL Validation**: Check for broken links with concurrent checking. A link counts as broken only after two failed checks at least 12 hours apart, and a site that doesn't answer never marks one broken. When the first 10 sites all stay silent the check stops and says the PC looks offline. Private, local and intranet addresses are skipped, along with any site you list in Settings > Link Checks
+- **URL Validation**: Check for broken links with concurrent checking. A link counts as broken only after two failed checks at least 12 hours apart, and a site that doesn't answer never marks one broken. When the first 10 sites all stay silent the check stops and says the PC looks offline. Private, local and intranet addresses are skipped, along with any site you list in Settings > Link Checks. The same dialog can run the check on a schedule while the app is open. It's off until you turn it on
 - **Dead Link Workspace**: Links that fail a check stay on a list with their recent check history until you retry them, mark them good, dismiss them, change the address or move them to Trash. A site that just didn't answer is left alone for a while before it's listed, and a page behind a sign-in or bot check sits under Needs sign-in instead
 - **Snapshot Failure Recovery**: Backend attempt reports with retry and clear actions for failed preservation runs
 - **Content-Aware Offline Copies**: Verified HTML, PDF, and raster-image artifacts with digest-bound manifests, format-preserving export, and safe local opening
@@ -863,6 +863,7 @@ That download is the only call an AI feature makes by itself. Usage reporting in
 - **Site icons** reaches the bookmarked site, or the icon proxy you choose. Control: Settings, Appearance, Show site icons.
 - **Feed ingestion** reaches the feeds you subscribe to. Control: bop feed, and the feeds you register.
 - **YouTube transcripts** reaches YouTube. Control: Library tools, Fetch YouTube Transcript.
+- **Scheduled link check** reaches the same sites as the broken link check, every few hours while the app is open, and saves what it finds to your library. Control: Settings, Link Checks, Check links on a schedule.
 
 **Goes to a service you configure:**
 

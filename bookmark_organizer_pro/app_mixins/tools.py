@@ -365,18 +365,23 @@ class ToolsActionsMixin:
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
     def _show_link_check_settings(self):
-        """Edit the sites a link check never contacts."""
+        """Edit the link check schedule and the sites a link check never contacts."""
         from bookmark_organizer_pro.services.dead_link_scanner import (
+            MAX_SCHEDULE_HOURS,
             excluded_link_domains,
+            link_check_schedule_hours,
             save_excluded_link_domains,
         )
 
         theme = get_theme()
+        scheduled_hours = link_check_schedule_hours()
+        schedule_var = tk.BooleanVar(value=scheduled_hours > 0)
+        hours_var = tk.IntVar(value=scheduled_hours or 24)
         dialog = tk.Toplevel(self.root)
         dialog.title(_("Link Checks"))
         dialog.configure(bg=theme.bg_primary)
-        dialog.geometry("620x460")
-        dialog.minsize(520, 380)
+        dialog.geometry("620x560")
+        dialog.minsize(520, 460)
         dialog.transient(self.root)
         dialog.grab_set()
         apply_window_chrome(dialog)
@@ -400,6 +405,27 @@ class ToolsActionsMixin:
         footer.pack(fill=tk.X, side=tk.BOTTOM)
         body = tk.Frame(dialog, bg=theme.bg_primary, padx=20, pady=18)
         body.pack(fill=tk.BOTH, expand=True)
+        accessible(ttk.Checkbutton(
+            body, text=_("Check links on a schedule while the app is open"),
+            variable=schedule_var,
+        )).pack(anchor="w")
+        hours_row = tk.Frame(body, bg=theme.bg_primary)
+        hours_row.pack(fill=tk.X, anchor="w", pady=(8, 0))
+        tk.Label(
+            hours_row, text=_("Check every (hours)"),
+            bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.body(),
+        ).pack(side=tk.LEFT)
+        accessible(ttk.Spinbox(
+            hours_row, from_=1, to=MAX_SCHEDULE_HOURS, textvariable=hours_var,
+            width=8, wrap=False,
+        ), _("Check every (hours)")).pack(side=tk.LEFT, padx=(12, 0))
+        tk.Label(
+            body,
+            text=_("Off until you turn it on. Each pass checks the links that weren't "
+                   "checked within that many hours, and its results are saved to your library."),
+            bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.tiny(),
+            wraplength=560, justify=tk.LEFT, anchor="w",
+        ).pack(fill=tk.X, pady=(6, 16))
         tk.Label(
             body, text=_("Sites to skip, one per line. Each one covers its subdomains too."),
             bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.body(),
@@ -415,6 +441,11 @@ class ToolsActionsMixin:
 
         def save():
             try:
+                hours = int(hours_var.get()) if schedule_var.get() else 0
+            except (TypeError, ValueError, tk.TclError):
+                self._show_toast(_("Enter how many hours apart link checks run."), "error")
+                return
+            try:
                 saved = save_excluded_link_domains(sites.get("1.0", tk.END).splitlines())
             except (OSError, ValueError, RuntimeError) as exc:
                 log.warning("Could not save the sites link checks skip", exc_info=True)
@@ -422,12 +453,24 @@ class ToolsActionsMixin:
                     "The list could not be saved. {error}", error=exc,
                 ), "error")
                 return
+            if not self._set_link_check_schedule(hours):
+                return
             dialog.destroy()
-            self._show_toast(format_plural(
+            skipped = format_plural(
                 "Link checks skip {count} site",
                 "Link checks skip {count} sites",
                 len(saved), count=len(saved),
-            ), "success")
+            )
+            hours = max(0, min(MAX_SCHEDULE_HOURS, hours))
+            schedule = (
+                format_plural(
+                    "Links are checked every {hours} hour",
+                    "Links are checked every {hours} hours",
+                    hours, hours=hours,
+                )
+                if hours else _("Scheduled link checks are off")
+            )
+            self._show_toast(f"{skipped}. {schedule}.", "success")
 
         ModernButton(
             footer, text=_("Cancel"), command=dialog.destroy,
