@@ -80,6 +80,7 @@ DESKTOP_SURFACES = (
     "desktop-cleanup-review",
     "desktop-read-later-queue",
     "desktop-trash-workspace-1280x720",
+    "desktop-dead-links-1280x720",
     "desktop-snapshot-failures-sidebar",
     "desktop-export-dialog",
     "desktop-reader-view",
@@ -1039,6 +1040,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
     from bookmark_organizer_pro.core import CategoryManager
     from bookmark_organizer_pro.managers import BookmarkManager, TagManager
     from bookmark_organizer_pro.models import Bookmark
+    from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
     from bookmark_organizer_pro.services.mcp_auth import (
         MCP_READ_SCOPE,
         MCPTokenManager,
@@ -1051,6 +1053,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
     from bookmark_organizer_pro.ui.about import AboutDialog
     from bookmark_organizer_pro.ui.cleanup_review import CleanupReviewDialog, CleanupReviewGroup
     from bookmark_organizer_pro.ui.components import ScrollableFrame
+    from bookmark_organizer_pro.ui.dead_links import DeadLinksDialog
     from bookmark_organizer_pro.ui.dependencies import DependencyCheckDialog
     from bookmark_organizer_pro.ui.read_later_queue import ReadLaterQueueDialog
     from bookmark_organizer_pro.ui.reader_view import ReaderViewDialog
@@ -1655,6 +1658,60 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             )
         )
         destroy_window(trash_dialog)
+
+        dead_link = trash_manager.add_bookmark(
+            Bookmark(
+                id=703,
+                url="https://example.com/moved-link-fixture",
+                title="Moved reference fixture",
+                category="Research",
+            )
+        )
+        dead_link_results = trash_root / "dead_links.json"
+        dead_link_results.write_text(
+            json.dumps([{
+                "bookmark_id": dead_link.id,
+                "url": dead_link.url,
+                "status": 200,
+                "error": "redirect",
+                "redirect_to": "https://example.com/new-home-fixture",
+                "detected_at": "2026-01-02T09:30:00",
+            }]),
+            encoding="utf-8",
+        )
+        dead_links_dialog = DeadLinksDialog(
+            root,
+            trash_manager,
+            scanner=DeadLinkScanner(
+                get_bookmarks=trash_manager.get_all_bookmarks,
+                results_file=dead_link_results,
+            ),
+            command_stack=app.command_stack,
+            review=lambda *_args: None,
+            create_safepoint=lambda _label: None,
+            post_to_ui=lambda callback: callback(),
+            on_change=lambda: None,
+        )
+        apply_screen_aware_geometry(
+            dead_links_dialog, 1040, 700, screen_width=1280, screen_height=720,
+        )
+        dead_links_dialog.update()
+        _prepare_background_window(dead_links_dialog)
+        assert_actionable_controls_inside(dead_links_dialog)
+        dead_link_actions = (
+            "Retry", "Mark good", "Open domain root", "Open archived copy",
+            "Use new addresses", "Move to Trash", "Save URL", "Close",
+        )
+        assert_named_controls_visible(dead_links_dialog, dead_link_actions)
+        results.append(
+            capture_tk_window(
+                dead_links_dialog,
+                output_dir,
+                "desktop-dead-links-1280x720",
+                ("Dead links", "Moved reference fixture", "Moved", *dead_link_actions),
+            )
+        )
+        destroy_window(dead_links_dialog)
 
         export_dialog = SelectiveExportDialog(root, app.bookmark_manager)
         results.append(

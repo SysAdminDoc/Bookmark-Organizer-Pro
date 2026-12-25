@@ -10,30 +10,196 @@ this module brings BOP up to parity.
 
 from __future__ import annotations
 
-import json
 import threading
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional
+from typing import Callable, Collection, Dict, Iterable, List, Optional
 
 from bookmark_organizer_pro.constants import DEAD_LINKS_FILE
 from bookmark_organizer_pro.link_checker import LinkChecker
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.services.atomic_document_store import (
+    AtomicDocumentError,
+    AtomicDocumentStatus,
+    AtomicDocumentStore,
+    require_list_document,
+)
+
+VERDICT_BROKEN = "broken"
+VERDICT_UNREACHABLE = "unreachable"
+VERDICT_RATE_LIMITED = "rate_limited"
+VERDICT_REDIRECTED = "redirected"
+VERDICT_OK = "ok"
+VERDICTS = frozenset({
+    VERDICT_BROKEN, VERDICT_UNREACHABLE, VERDICT_RATE_LIMITED,
+    VERDICT_REDIRECTED, VERDICT_OK,
+})
+
+STATE_ATTENTION = "attention"
+STATE_WAITING = "waiting"
+STATE_DISMISSED = "dismissed"
+STATE_GOOD = "good"
+STATE_RESOLVED = "resolved"
+
+# Answers that say "try again later" rather than "this page is gone", along
+# with every 5xx. 0 is no answer at all, which covers a dropped connection and
+# a failed DNS lookup.
+TRANSIENT_STATUSES = frozenset({0, 408, 425})
+# How long each failure in a row stays out of the list. One that has used up
+# every delay is treated as broken and listed from then on.
+TRANSIENT_RETRY_HOURS = (1, 6, 24)
+
+MAX_HISTORY = 20
+DISMISS_DAYS = 30
+
+# Set on the bookmark itself so every path that applies a verdict honours it,
+# not just the scanner. Holds the address it was given for, so a bookmark whose
+# address changes is judged again.
+LINK_GOOD_KEY = "link_marked_good"
 
 
 @dataclass
 class DeadLinkRecord:
+    """What is known about one bookmark whose link check has failed before."""
+
     bookmark_id: int
     url: str
     status: int
     error: str
     redirect_to: str = ""
     detected_at: str = ""
+    last_verdict: str = ""
+    history: List[dict] = field(default_factory=list)
+    manual_good: bool = False
+    dismissed_until: str = ""
+    next_retry_at: str = ""
+    replacement_url: str = ""
+
+    def __post_init__(self) -> None:
+        if self.last_verdict not in VERDICTS:
+            self.last_verdict = _verdict_for(self.status, self.error)
+
+    def state(self, now: Optional[datetime] = None) -> str:
+        """Where this record belongs in the review list right now."""
+        moment = now or datetime.now()
+        if self.last_verdict == VERDICT_OK:
+            return STATE_RESOLVED
+        if self.manual_good:
+            return STATE_GOOD
+        if self.dismissed_until and _isoparse(self.dismissed_until) > moment:
+            return STATE_DISMISSED
+        if self.next_retry_at and _isoparse(self.next_retry_at) > moment:
+            return STATE_WAITING
+        return STATE_ATTENTION
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+    def describe(self, now: Optional[datetime] = None) -> dict:
+        """The stored fields plus the state derived from them."""
+        return {**self.to_dict(), "state": self.state(now)}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "DeadLinkRecord":
+        """Read a stored record, filling in what older versions did not keep."""
+        if not isinstance(data, dict):
+            raise ValueError("dead-link record must be an object")
+        url = data.get("url")
+        if not isinstance(url, str) or not url:
+            raise ValueError("dead-link record has no address")
+        record = cls(
+            bookmark_id=int(data["bookmark_id"]),
+            url=url,
+            status=int(data.get("status") or 0),
+            error=str(data.get("error") or ""),
+            redirect_to=str(data.get("redirect_to") or ""),
+            detected_at=str(data.get("detected_at") or data.get("checked_at") or ""),
+            last_verdict=str(data.get("last_verdict") or ""),
+            manual_good=data.get("manual_good") is True,
+            dismissed_until=str(data.get("dismissed_until") or ""),
+            next_retry_at=str(data.get("next_retry_at") or ""),
+            replacement_url=str(data.get("replacement_url") or ""),
+        )
+        history = data.get("history")
+        if isinstance(history, list):
+            record.history = [
+                dict(entry) for entry in history if isinstance(entry, dict)
+            ][-MAX_HISTORY:]
+        else:
+            record.history = [record._history_entry()]
+            if record.last_verdict == VERDICT_REDIRECTED:
+                record.replacement_url = record.redirect_to
+        return record
+
+    def _history_entry(self) -> dict:
+        return {
+            "checked_at": self.detected_at,
+            "status": self.status,
+            "verdict": self.last_verdict,
+        }
+
+    def after_check(self, observed: "DeadLinkRecord") -> "DeadLinkRecord":
+        """This record brought up to date with a newer check of the same bookmark.
+
+        A changed address starts over: a decision made about the old one says
+        nothing about the new one.
+        """
+        if observed.url != self.url:
+            return observed._with_retry()
+        return replace(
+            observed,
+            history=[*self.history, *observed.history][-MAX_HISTORY:],
+            manual_good=self.manual_good,
+            dismissed_until="" if observed.last_verdict == VERDICT_OK else self.dismissed_until,
+            replacement_url=observed.replacement_url or self.replacement_url,
+        )._with_retry()
+
+    def _with_retry(self) -> "DeadLinkRecord":
+        """Set the time a temporary failure may be listed again."""
+        self.next_retry_at = ""
+        if self.last_verdict not in {VERDICT_UNREACHABLE, VERDICT_RATE_LIMITED}:
+            return self
+        failures = 0
+        for entry in reversed(self.history):
+            if entry.get("verdict") != self.last_verdict:
+                break
+            failures += 1
+        failures = max(1, failures)
+        if failures > len(TRANSIENT_RETRY_HOURS) and self.last_verdict == VERDICT_UNREACHABLE:
+            return self
+        hours = TRANSIENT_RETRY_HOURS[min(failures, len(TRANSIENT_RETRY_HOURS)) - 1]
+        checked_at = _isoparse(self.detected_at)
+        if checked_at != datetime.min:
+            self.next_retry_at = (checked_at + timedelta(hours=hours)).isoformat()
+        return self
+
+
+def _verdict_for(status: int, error: str) -> str:
+    if error == "rate-limited" or status in RATE_LIMIT_STATUSES:
+        return VERDICT_RATE_LIMITED
+    if error == "redirect":
+        return VERDICT_REDIRECTED
+    if status in TRANSIENT_STATUSES or 500 <= status < 600:
+        return VERDICT_UNREACHABLE
+    return VERDICT_BROKEN
+
+
+def _records_from(document) -> List[DeadLinkRecord]:
+    records = []
+    for entry in document if isinstance(document, list) else []:
+        try:
+            records.append(DeadLinkRecord.from_dict(entry))
+        except (KeyError, TypeError, ValueError) as exc:
+            log.warning("Skipped an unreadable dead-link record: %s", exc)
+    return records
+
+
+def _upgrade_legacy_records(document) -> list:
+    """Schema 0 was a bare array of the first six fields."""
+    require_list_document(document)
+    return [record.to_dict() for record in _records_from(document)]
 
 
 @dataclass
@@ -64,7 +230,8 @@ def apply_check_verdict(bookmark: Bookmark, is_valid: bool, status_code: int, *,
     A host answering 429/503, or one that never answered at all, has not told
     us the link is dead. Writing `is_valid=False` there marks the bookmark
     broken in `find_broken_links`, `is:broken`, the broken quick filter, and
-    the dashboard badge. Returns True when a real verdict was recorded.
+    the dashboard badge. An address the user has marked good stays good whatever
+    the server answers. Returns True when a real verdict was recorded.
     """
     stamp = (now or datetime.now()).isoformat()
     if rate_limited is None:
@@ -74,7 +241,8 @@ def apply_check_verdict(bookmark: Bookmark, is_valid: bool, status_code: int, *,
     if rate_limited:
         bookmark.custom_data["rate_limited_at"] = stamp
         return False
-    bookmark.is_valid = is_valid
+    marked_good = bookmark.custom_data.get(LINK_GOOD_KEY) == bookmark.url
+    bookmark.is_valid = bool(is_valid or marked_good)
     bookmark.custom_data.pop("rate_limited_at", None)
     return True
 
@@ -177,6 +345,13 @@ class DeadLinkScanner:
         # Injectable so tests exercise backoff without real delays.
         self._sleep = sleep or _default_sleep
         self._verdicts: Dict[str, dict] = {}
+        self._store = AtomicDocumentStore(
+            self.results_file,
+            schema="bookmark-organizer-pro/dead-links",
+            default_factory=list,
+            migrations={0: _upgrade_legacy_records},
+            validator=require_list_document,
+        )
         self._results: Dict[str, dict] = {
             record.url: record.to_dict() for record in self._load_records()
         }
@@ -224,17 +399,23 @@ class DeadLinkScanner:
     def scan_now(self, progress_callback: Optional[Callable[[ScanProgress], None]] = None,
                  only_unchecked_for_hours: int = 0,
                  cache_ttl_hours: float = 0,
-                 should_cancel: Optional[Callable[[], bool]] = None) -> List[DeadLinkRecord]:
+                 should_cancel: Optional[Callable[[], bool]] = None,
+                 bookmark_ids: Optional[Collection[int]] = None) -> List[DeadLinkRecord]:
         """Scan every bookmark once, honouring per-host politeness.
 
         ``should_cancel`` is polled between completed checks and inside the
         per-host backoff, so an interactive caller can stop a long scan without
         waiting out a Retry-After. Bookmarks already checked keep their
         verdicts, the partial results are persisted, and the scan is not
-        recorded as a completed pass.
+        recorded as a completed pass. ``bookmark_ids`` limits the check to a
+        few bookmarks, which is never recorded as a completed pass either.
         """
         from concurrent.futures import ThreadPoolExecutor, as_completed
         bookmarks = list(self.get_bookmarks())
+        whole_library = bookmark_ids is None
+        if bookmark_ids is not None:
+            wanted = set(bookmark_ids)
+            bookmarks = [b for b in bookmarks if b.id in wanted]
         if only_unchecked_for_hours > 0:
             cutoff = datetime.now() - timedelta(hours=only_unchecked_for_hours)
             bookmarks = [
@@ -256,6 +437,7 @@ class DeadLinkScanner:
                 pending.append(bookmark)
             bookmarks = pending
         records: List[DeadLinkRecord] = []
+        observed: List[DeadLinkRecord] = []
         progress = ScanProgress(total=len(bookmarks), cached=cached_hits)
         with self._lock:
             self._progress = progress
@@ -263,9 +445,10 @@ class DeadLinkScanner:
         if not bookmarks:
             # A fully cached rescan is still a scan; leaving _last_scan behind
             # makes the library look permanently unchecked.
-            with self._lock:
-                self._last_scan = datetime.now()
-            self._persist(records)
+            if whole_library:
+                with self._lock:
+                    self._last_scan = datetime.now()
+            self._persist(observed)
             if progress_callback:
                 try:
                     progress_callback(progress)
@@ -303,31 +486,35 @@ class DeadLinkScanner:
                     redirect = str(bm.custom_data.get("redirect_url", "") or "")
                     if recorded:
                         self._verdicts[bm.url] = {
-                            "is_valid": is_valid, "status": status_code, "checked_at": now,
+                            "is_valid": bm.is_valid, "status": status_code, "checked_at": now,
                         }
                 progress.done += 1
+                error = ""
                 if rate_limited:
                     # Unknown, not dead: the host never gave us an answer.
-                    progress.rate_limited += 1
-                    records.append(DeadLinkRecord(
-                        bookmark_id=bm.id, url=bm.url, status=status_code,
-                        error="rate-limited", redirect_to=redirect,
-                        detected_at=now,
-                    ))
+                    error = "rate-limited"
                 elif not is_valid:
-                    progress.broken += 1
-                    records.append(DeadLinkRecord(
-                        bookmark_id=bm.id, url=bm.url, status=status_code,
-                        error=f"HTTP {status_code}", redirect_to=redirect,
-                        detected_at=now,
-                    ))
+                    error = f"HTTP {status_code}"
                 elif redirect and redirect != bm.url:
+                    error = "redirect"
+                record = DeadLinkRecord(
+                    bookmark_id=bm.id, url=bm.url, status=status_code,
+                    error=error, redirect_to=redirect, detected_at=now,
+                    last_verdict="" if error else VERDICT_OK,
+                    replacement_url=redirect if error == "redirect" else "",
+                )
+                observed.append(record)
+                # The check is still kept in the link's history, but a link the
+                # user has marked good is not reported as a problem again.
+                if rate_limited:
+                    progress.rate_limited += 1
+                    records.append(record)
+                elif not is_valid and not bm.is_valid:
+                    progress.broken += 1
+                    records.append(record)
+                elif error == "redirect":
                     progress.redirected += 1
-                    records.append(DeadLinkRecord(
-                        bookmark_id=bm.id, url=bm.url, status=status_code,
-                        error="redirect", redirect_to=redirect,
-                        detected_at=now,
-                    ))
+                    records.append(record)
                 if progress_callback:
                     try:
                         progress_callback(progress)
@@ -341,12 +528,12 @@ class DeadLinkScanner:
                     ex.shutdown(wait=False, cancel_futures=True)
                     break
 
-        if not cancelled:
+        if whole_library and not cancelled:
             # A cancelled scan is partial, so recording it as the last full
             # scan would let `only_unchecked_for_hours` skip the rest.
             with self._lock:
                 self._last_scan = datetime.now()
-        self._persist(records)
+        self._persist(observed)
         if progress_callback:
             try:
                 progress_callback(progress)
@@ -385,69 +572,155 @@ class DeadLinkScanner:
                 break
 
     # ---- persistence -------------------------------------------------------
-    def _persist(self, records: Iterable[DeadLinkRecord]):
-        existing = self._load_records()
-        # Merge by bookmark_id (latest wins)
-        merged = {r.bookmark_id: r for r in existing}
-        for r in records:
-            merged[r.bookmark_id] = r
-        merged_records = list(merged.values())
-        import tempfile, os
+    @property
+    def storage_status(self) -> AtomicDocumentStatus:
+        """Integrity of the saved results as of the last read."""
+        return self._store.status
+
+    def _persist(self, observed: Iterable[DeadLinkRecord]) -> bool:
+        """Merge the latest checks into the saved records.
+
+        A healthy result only matters for a link that has failed before, so a
+        clean library does not grow a record for every bookmark in it.
+        """
+        fresh = list(observed)
+        for record in fresh:
+            if not record.history:
+                record.history = [record._history_entry()]
+        flagged = [record for record in fresh if record.last_verdict != VERDICT_OK]
+        if not flagged and not self.results_file.exists():
+            return True
+
+        def merge(document):
+            merged = {record.bookmark_id: record for record in _records_from(document)}
+            for record in fresh:
+                known = merged.get(record.bookmark_id)
+                if known is not None:
+                    merged[record.bookmark_id] = known.after_check(record)
+                elif record.last_verdict != VERDICT_OK:
+                    merged[record.bookmark_id] = record._with_retry()
+            return [record.to_dict() for record in merged.values()]
+
         try:
-            fd, tmp = tempfile.mkstemp(
-                dir=self.results_file.parent, suffix=".tmp", text=True,
-            )
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump([r.to_dict() for r in merged_records], f, indent=2)
-                os.replace(tmp, self.results_file)
-                self._results = {r.url: r.to_dict() for r in merged_records}
-            except Exception:
-                if os.path.exists(tmp):
-                    os.remove(tmp)
-                raise
-        except OSError as exc:
+            self._store.load()
+            damaged = self._store.status
+            if damaged.state == "corrupt" and damaged.quarantine_path is not None:
+                # The damaged file has already been copied to the recovery
+                # folder and no backup could replace it. Every later scan would
+                # be thrown away if this one did not start a new file.
+                log.warning(
+                    "Dead-link results were unreadable and have been started again; "
+                    "the damaged file is at %s", damaged.quarantine_path,
+                )
+                self.clear()
+            document = self._store.update(merge)
+        except (OSError, ValueError, AtomicDocumentError) as exc:
             log.warning(f"Could not persist dead-link records: {exc}")
+            return False
+        self._results = {entry["url"]: entry for entry in document}
+        return True
 
     def _save_results(self):
         """Compatibility persistence for callers that still populate _results."""
-        records: List[DeadLinkRecord] = []
-        for value in self._results.values():
-            if isinstance(value, DeadLinkRecord):
-                records.append(value)
-                continue
-            if not isinstance(value, dict) or "bookmark_id" not in value:
-                continue
-            try:
-                records.append(DeadLinkRecord(
-                    bookmark_id=int(value.get("bookmark_id")),
-                    url=str(value.get("url", "")),
-                    status=int(value.get("status", 0) or 0),
-                    error=str(value.get("error", "")),
-                    redirect_to=str(value.get("redirect_to", "")),
-                    detected_at=str(value.get("detected_at") or value.get("checked_at") or ""),
-                ))
-            except (TypeError, ValueError):
-                continue
-        self._persist(records)
+        self._persist(_records_from([
+            value.to_dict() if isinstance(value, DeadLinkRecord) else value
+            for value in self._results.values()
+        ]))
 
     def _load_records(self) -> List[DeadLinkRecord]:
         if not self.results_file.exists():
             return []
         try:
-            data = json.loads(self.results_file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            return _records_from(self._store.load())
+        except OSError as exc:
+            log.warning(f"Could not read dead-link records: {exc}")
             return []
-        out = []
-        for d in data if isinstance(data, list) else []:
-            try:
-                out.append(DeadLinkRecord(**d))
-            except TypeError:
-                continue
-        return out
 
-    def list_dead_links(self) -> List[DeadLinkRecord]:
-        return self._load_records()
+    def list_dead_links(self, include_hidden: bool = False) -> List[DeadLinkRecord]:
+        """Records for bookmarks still in the library at the address checked.
+
+        Only the ones that need a decision unless ``include_hidden`` is set.
+        That leaves out links that work again, ones marked good or dismissed,
+        and temporary failures whose retry time has not come.
+        """
+        addresses = {bookmark.id: bookmark.url for bookmark in self.get_bookmarks()}
+        now = datetime.now()
+        return [
+            record for record in self._load_records()
+            if addresses.get(record.bookmark_id) == record.url
+            and (include_hidden or record.state(now) == STATE_ATTENTION)
+        ]
+
+    # ---- decisions ---------------------------------------------------------
+    # Each returns how many records changed, and raises with nothing changed
+    # when the saved results cannot be written. `mark_good` and `put_back` also
+    # change the bookmarks, which the caller then saves.
+    def mark_good(self, bookmark_ids: Collection[int]) -> int:
+        """Accept links whatever the server answers."""
+        def accept(record: DeadLinkRecord) -> None:
+            record.manual_good = True
+            record.dismissed_until = ""
+
+        def accept_bookmark(_record: DeadLinkRecord, bookmark: Bookmark) -> None:
+            bookmark.custom_data[LINK_GOOD_KEY] = bookmark.url
+            bookmark.is_valid = True
+
+        return self._decide(bookmark_ids, accept, accept_bookmark)
+
+    def dismiss(self, bookmark_ids: Collection[int], days: int = DISMISS_DAYS) -> int:
+        """Leave links out of the list for a while without calling them good."""
+        until = (datetime.now() + timedelta(days=max(1, int(days)))).isoformat()
+
+        def hide(record: DeadLinkRecord) -> None:
+            record.dismissed_until = until
+
+        return self._decide(bookmark_ids, hide)
+
+    def put_back(self, bookmark_ids: Collection[int]) -> int:
+        """Return dismissed, waiting or accepted links to the list."""
+        def restore(record: DeadLinkRecord) -> None:
+            record.manual_good = False
+            record.dismissed_until = ""
+            record.next_retry_at = ""
+
+        def restore_bookmark(record: DeadLinkRecord, bookmark: Bookmark) -> None:
+            bookmark.custom_data.pop(LINK_GOOD_KEY, None)
+            if record.last_verdict in {VERDICT_BROKEN, VERDICT_UNREACHABLE}:
+                bookmark.is_valid = False
+
+        return self._decide(bookmark_ids, restore, restore_bookmark)
+
+    def set_replacement(self, bookmark_id: int, url: str) -> bool:
+        """Keep the address meant to replace a dead one with its record."""
+        def suggest(record: DeadLinkRecord) -> None:
+            record.replacement_url = str(url or "").strip()
+
+        return bool(self._decide([bookmark_id], suggest))
+
+    def _decide(self, bookmark_ids: Collection[int],
+                change_record: Callable[[DeadLinkRecord], None],
+                change_bookmark: Optional[Callable[[DeadLinkRecord, Bookmark], None]] = None,
+                ) -> int:
+        wanted = set(bookmark_ids)
+        live = {b.id: b for b in self.get_bookmarks() if b.id in wanted}
+        if not live or not self.results_file.exists():
+            return 0
+        changed: List[tuple[DeadLinkRecord, Bookmark]] = []
+
+        def decide(document):
+            records = _records_from(document)
+            for record in records:
+                bookmark = live.get(record.bookmark_id)
+                if bookmark is not None and bookmark.url == record.url:
+                    change_record(record)
+                    changed.append((record, bookmark))
+            return [record.to_dict() for record in records]
+
+        self._store.update(decide)
+        if change_bookmark is not None:
+            for record, bookmark in changed:
+                change_bookmark(record, bookmark)
+        return len(changed)
 
     def clear(self):
         try:

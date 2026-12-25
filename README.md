@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 45 UI modules, and 53 test files.
+Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 47 UI modules, and 54 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -525,6 +525,7 @@ default extraction untouched.
 - **Structured Metadata Templates**: Safe JSON/YAML extraction templates capture fields for GitHub, docs, papers, videos, and store pages into bookmark metadata
 - **Persistent Trash**: Desktop, CLI, REST, and MCP deletions record a separate deletion time while saved pages, extracted text, highlights, progress, and archive state stay intact. Restore is immediate. Purge removes records and owned artifacts only after a complete recovery bundle has been created and verified.
 - **URL Validation**: Check for broken links with concurrent checking
+- **Dead Link Workspace**: Links that fail a check stay on a list with their recent check history until you retry them, mark them good, dismiss them, change the address or move them to Trash. A site that just didn't answer is left alone for a while before it's listed
 - **Snapshot Failure Recovery**: Backend attempt reports with retry and clear actions for failed preservation runs
 - **Content-Aware Offline Copies**: Verified HTML, PDF, and raster-image artifacts with digest-bound manifests, format-preserving export, and safe local opening
 - **Smart Duplicate Detection**: Academic-grade URL normalization (strips 60+ tracking params, normalizes scheme/host/port/path, sorts query params)
@@ -541,7 +542,7 @@ default extraction untouched.
 - **Wayback Machine Integration**: Check archive.org for snapshots, submit pages for archival
 - **URL Normalization**: RFC 3986 canonicalization for precise deduplication
 - **7,791 Categorization Patterns**: 48 categories with curated domain, keyword, and regex rules
-- **Redirect Detection**: Link checker detects and offers to fix redirected URLs
+- **Redirect Detection**: The link checker spots a page that moved and offers the new address, for one bookmark or a whole selection you've looked over first
 - **Batch Metadata Refresh**: Multi-threaded re-fetch of all bookmark titles/descriptions
 - **Random Bookmark**: Rediscover forgotten bookmarks
 - **Auto-Clean URLs**: Strip tracking params transparently on add

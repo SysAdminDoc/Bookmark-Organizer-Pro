@@ -556,6 +556,8 @@ _bop_completions() {
                 -h
                 --help
                 --hours
+                --list
+                --all
             )
             case "$prev" in
                 --hours)

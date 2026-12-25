@@ -42,6 +42,7 @@ class CommandStack:
         Supported Commands:
             - MoveBookmarksCommand
             - DeleteBookmarksCommand
+            - ChangeUrlsCommand
             - AddBookmarksCommand
             - BulkCategorizeCommand
             - TagBookmarksCommand
@@ -100,6 +101,11 @@ class CommandStack:
     
     def can_redo(self) -> bool:
         return len(self._redo_stack) > 0
+
+    @property
+    def last_command(self) -> Optional[Command]:
+        """The command the next undo would reverse."""
+        return self._undo_stack[-1] if self._undo_stack else None
     
     def clear(self):
         self._undo_stack.clear()
@@ -185,6 +191,52 @@ class DeleteBookmarksCommand(Command):
         return format_plural(
             "Move {count} bookmark to Trash", "Move {count} bookmarks to Trash",
             len(self.ids), count=len(self.ids),
+        )
+
+
+class ChangeUrlsCommand(Command):
+    """Command to point bookmarks at new addresses."""
+
+    # What a link check wrote about the old address, which says nothing about
+    # the new one.
+    _CHECK_KEYS = ("redirect_url", "redirect_count", "redirect_chain", "rate_limited_at")
+
+    def __init__(self, manager, urls: Dict[int, str]):
+        self.manager = manager
+        self.urls = {int(bid): str(url) for bid, url in (urls or {}).items()}
+        self.previous: Dict[int, dict] = {}
+
+    def execute(self):
+        self.previous = {}
+        with self.manager.batch():
+            for bid, url in self.urls.items():
+                bm = self.manager.get_bookmark(bid)
+                if bm is None:
+                    continue
+                self.previous[bid] = {
+                    "url": bm.url,
+                    "is_valid": bm.is_valid,
+                    "http_status": bm.http_status,
+                    "last_checked": bm.last_checked,
+                    "custom_data": dict(bm.custom_data),
+                }
+                self.manager.update_bookmark(
+                    bid, url=url, is_valid=True, http_status=0, last_checked="",
+                    custom_data={
+                        key: value for key, value in bm.custom_data.items()
+                        if key not in self._CHECK_KEYS
+                    },
+                )
+
+    def undo(self):
+        with self.manager.batch():
+            for bid, fields in self.previous.items():
+                self.manager.update_bookmark(bid, **fields)
+
+    def description(self) -> str:
+        return format_plural(
+            "Change the address of {count} bookmark", "Change the address of {count} bookmarks",
+            len(self.urls), count=len(self.urls),
         )
 
 

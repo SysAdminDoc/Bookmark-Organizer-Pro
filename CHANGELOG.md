@@ -13,6 +13,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Dead links have a real workspace now. View Dead Links in the Tools menu used to
+  print a short report. It lists every link that failed a check, with its recent
+  results, and lets you retry it, mark it good, dismiss it for 30 days, fix the
+  address, open the site's front page or an archived copy, or move the bookmark
+  to Trash. Pick several and you get a preview first. Every address change and
+  move can be undone. Links that only timed out wait 1, 6 and then 24 hours
+  before they're listed, and `bop scan --list` prints the same list in a terminal.
 - XBEL works from the places you'd look for it. `bop import file.xbel` and
   `bop export file.xbel` read and write it, the desktop import area and folder
   import accept `.xbel` files, and the export dialog lists XBEL beside OPML.

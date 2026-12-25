@@ -37,6 +37,7 @@ from bookmark_organizer_pro.ui.cleanup_review import (
 )
 from bookmark_organizer_pro.ui.foundation import FONTS, readable_text_on
 from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
+from bookmark_organizer_pro.ui.dead_links import DeadLinksDialog
 from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
 from bookmark_organizer_pro.ui.organization_rules import OrganizationRulesDialog
 from bookmark_organizer_pro.ui.management_dialogs import (
@@ -522,9 +523,9 @@ class ToolsActionsMixin:
         self._toast("Maintenance safepoint restore failed; see logs", "error")
         return False
 
-    def _show_cleanup_review_dialog(self, title: str, intro: str, groups, on_apply) -> None:
+    def _show_cleanup_review_dialog(self, title: str, intro: str, groups, on_apply):
         self._begin_maintenance_workflow()
-        CleanupReviewDialog(
+        return CleanupReviewDialog(
             self.root,
             title=title,
             intro=intro,
@@ -1359,53 +1360,15 @@ class ToolsActionsMixin:
         )
 
     def _view_dead_links(self):
-        """Show dead-link scan results from the persistent queue."""
-        try:
-            from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
-            scanner = DeadLinkScanner(
-                get_bookmarks=lambda: self.bookmark_manager.get_all_bookmarks(),
-            )
-            records = scanner.list_dead_links()
-        except Exception:
-            records = []
-
-        if not records:
-            self._show_toast("No dead links on file. Run Check All Links first.", "info")
-            return
-
-        broken = [r for r in records if r.status >= 400 or r.status == 0]
-        redirected = [r for r in records if 300 <= r.status < 400]
-
-        lines = [format_plural(
-            "{count} dead/redirected link on file:", "{count} dead/redirected links on file:",
-            len(records), count=len(records),
-        ) + "\n"]
-        if broken:
-            lines.append(f"  Broken ({len(broken)}):")
-            for r in broken[:15]:
-                lines.append(f"    [{r.status}] {r.url[:60]}")
-            if len(broken) > 15:
-                lines.append(f"    ... and {len(broken) - 15} more")
-        if redirected:
-            lines.append(f"\n  Redirected ({len(redirected)}):")
-            for r in redirected[:10]:
-                lines.append(f"    [{r.status}] {r.url[:50]} -> {r.redirect_to[:50]}")
-            if len(redirected) > 10:
-                lines.append(f"    ... and {len(redirected) - 10} more")
-        lines.append("\nUse 'bop scan' from the CLI to refresh.")
-        self._show_nonblocking_report(
-            "Dead Link Scan Results",
-            lines,
-            format_plural(
-                "Dead link results: {count} saved record",
-                "Dead link results: {count} saved records",
-                len(records), count=len(records),
-            ),
-            format_plural(
-                "Loaded {count} saved dead-link result",
-                "Loaded {count} saved dead-link results",
-                len(records), count=len(records),
-            ),
+        """Open the workspace for links that failed a check."""
+        DeadLinksDialog(
+            self.root,
+            self.bookmark_manager,
+            command_stack=self.command_stack,
+            review=self._show_cleanup_review_dialog,
+            create_safepoint=self._create_maintenance_safepoint,
+            post_to_ui=self._post_to_ui,
+            on_change=self._refresh_all,
         )
 
     def _view_snapshot_failures(self):

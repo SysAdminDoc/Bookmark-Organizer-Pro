@@ -1344,9 +1344,9 @@ def t_daily_digest() -> Dict:
     }
 
 
-def t_dead_links() -> List[Dict]:
+def t_dead_links(include_hidden: bool = False) -> List[Dict]:
     s = _services()
-    return [r.to_dict() for r in s.dead_links.list_dead_links()]
+    return [r.describe() for r in s.dead_links.list_dead_links(include_hidden=bool(include_hidden))]
 
 
 def t_list_flows() -> List[Dict]:
@@ -1864,8 +1864,16 @@ TOOLS = [
      "Generate a daily digest with sections: on-this-day, this-week-last-year, rediscover (random older saves), read-later queue, and stale-but-loved.",
      {"type": "object", "properties": {}}),
     ("list_dead_links", t_dead_links,
-     "List bookmarks the scheduled dead-link scanner has flagged as broken or redirected.",
-     {"type": "object", "properties": {}}),
+     "List bookmarks the dead-link scanner has flagged as broken or redirected, each with its check history and review state.",
+     {
+         "type": "object",
+         "properties": {
+             "include_hidden": {
+                 "type": "boolean", "default": False,
+                 "description": "Also return links marked good, dismissed, waiting for a retry, or working again",
+             },
+         },
+     }),
     ("list_flows", t_list_flows,
      "List all research flows (ordered, annotated bookmark sequences for research trails).",
      {"type": "object", "properties": {}}),
@@ -2367,8 +2375,8 @@ def _build_fastmcp_server():
         return t_daily_digest()
 
     @tool("list_dead_links", "List bookmarks flagged as broken/redirected by the dead-link scanner.")
-    def list_dead_links() -> list[dict]:
-        return t_dead_links()
+    def list_dead_links(include_hidden: bool = False) -> list[dict]:
+        return t_dead_links(include_hidden)
 
     @tool("list_flows", "List all research flows.")
     def list_flows() -> list[dict]:

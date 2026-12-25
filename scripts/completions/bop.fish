@@ -236,6 +236,8 @@ complete -c bop -n "__fish_seen_subcommand_from dups" -l json -d "Emit the repor
 complete -c bop -n "__fish_seen_subcommand_from scan" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from scan" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from scan" -l hours -d "Only scan unchecked for N hours" -r
+complete -c bop -n "__fish_seen_subcommand_from scan" -l list -d "List saved results without checking anything"
+complete -c bop -n "__fish_seen_subcommand_from scan" -l all -d "With --list, include links marked good, dismissed, waiting or working again"
 complete -c bop -n "__fish_seen_subcommand_from digest" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from digest" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from flow" -s h -d "show this help message and exit"

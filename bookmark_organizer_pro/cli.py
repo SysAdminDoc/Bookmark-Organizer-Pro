@@ -251,6 +251,9 @@ class BookmarkCLI:
 
         p = sub.add_parser("scan", help="Dead-link scan")
         p.add_argument("--hours", type=int, default=0, help="Only scan unchecked for N hours")
+        p.add_argument("--list", action="store_true", help="List saved results without checking anything")
+        p.add_argument("--all", action="store_true",
+                       help="With --list, include links marked good, dismissed, waiting or working again")
         p.set_defaults(func=self._cmd_scan)
 
         p = sub.add_parser("digest", help="On-this-day + rediscover + read-later view")
@@ -661,6 +664,7 @@ v6.0.0 commands:
   lint-tags [--apply]           Detect tag duplicates / casing drift; --apply merges
   dups                          Layered duplicate detector (URL + SimHash + embedding)
   scan [--hours N]              Dead-link scan (default: full library)
+  scan --list [--all]           Show saved dead-link results and their review state
   digest                        On-this-day + rediscover + read-later view
   flow {{list|new|add|show}}    Manage research-trail flows
   feed {{list|add|fetch|remove}} Manage RSS/Atom feeds
@@ -1728,14 +1732,52 @@ Top Domains:
     def _cmd_scan(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
         hours = ns.hours
+        if ns.all and not ns.list:
+            return self._usage_error("scan --all only applies to scan --list")
         scanner = DeadLinkScanner(
             get_bookmarks=lambda: self.bookmark_manager.get_all_bookmarks()
         )
+        if ns.list:
+            return self._list_dead_links(scanner, include_hidden=ns.all)
         records = scanner.scan_now(only_unchecked_for_hours=hours)
         self.bookmark_manager.save_bookmarks()
         print(f"Scan complete. {len(records)} dead/redirected links recorded.")
         for r in records[:20]:
             print(f"  {r.status} {r.url}  ({r.error})")
+
+    def _list_dead_links(self, scanner, *, include_hidden: bool):
+        """Print the saved results the desktop dead-link review works from."""
+        records = scanner.list_dead_links(include_hidden=include_hidden)
+        if scanner.storage_status.recovery_required:
+            return self._failure(
+                f"Saved dead-link results could not be read: {scanner.storage_status.error}"
+            )
+        if not records:
+            print("No dead links on file.")
+            return 0
+        print(format_plural(
+            "{count} saved dead-link result:", "{count} saved dead-link results:",
+            len(records), count=len(records),
+        ))
+        for record in records:
+            print(
+                f"  [{record.bookmark_id}] {record.state()}  {record.last_verdict} "
+                f"{record.status}  {record.url}"
+            )
+            detail = format_plural(
+                "checked {count} time", "checked {count} times",
+                len(record.history), count=len(record.history),
+            )
+            if record.detected_at:
+                detail += f", last {record.detected_at[:16].replace('T', ' ')}"
+            if record.next_retry_at:
+                detail += f", retry after {record.next_retry_at[:16].replace('T', ' ')}"
+            if record.dismissed_until:
+                detail += f", dismissed until {record.dismissed_until[:10]}"
+            print(f"       {detail}")
+            if record.replacement_url:
+                print(f"       new address: {record.replacement_url}")
+        return 0
 
     def _cmd_digest(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.digest import DailyDigestService

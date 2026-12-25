@@ -20,13 +20,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: Selection capture records exact text plus available prefix, suffix, position, and page URL; the API creates or reuses the bookmark and adds one idempotent highlight without overwriting notes or tags; queue replay cannot duplicate it; captures without offsets remain re-anchorable `unverified` highlights; popup and context-menu paths behave consistently.
   Complexity: M
 
-- [ ] P1: R-165: Turn dead-link results into a persistent remediation workspace after trash lands
-  Why: The desktop only prints a bounded report, so users cannot dismiss false positives, replace URLs, retry selected items, or review an archived copy before removal. R-152 must land first.
-  Evidence: `bookmark_organizer_pro/app_mixins/tools.py:1267`; `bookmark_organizer_pro/services/dead_link_scanner.py:449`; https://support.start.me/en/articles/9182823-broken-link-checker-pro; https://github.com/sissbruecker/linkding/issues/68
-  Touches: dead-link record schema and migration, scanner, desktop workspace, bookmark edit and trash commands, CLI and MCP list output, tests
-  Acceptance: Each record keeps check history, last verdict, manual-good state, dismissal deadline, and optional replacement URL; the workspace supports Retry, Mark good, Edit URL, Open domain root, Open archived copy, and Move to trash without adding a new egress provider; transient failures do not reappear before their retry policy; batch changes are previewed and recoverable through R-152; 200% scaling, theme, focus-order, and localization checks pass.
-  Complexity: M
-
 ### P2
 
 - [ ] P2: R-166: Add archive storage observability and recovery-backed cleanup

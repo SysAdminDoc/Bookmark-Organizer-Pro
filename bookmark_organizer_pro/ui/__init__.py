@@ -40,6 +40,7 @@ from .components import (
     ScrollableFrame,
     ThemeDropdown,
 )
+from .dead_links import DeadLinkRow, DeadLinksDialog, build_dead_link_rows
 from .density import DENSITY_SETTINGS, DensityManager, DisplayDensity
 from .dependencies import DependencyCheckDialog, check_and_install_dependencies
 from .feedback import EmptyState, FilteredEmptyState, HoverPreview, ToastNotification
@@ -132,6 +133,9 @@ __all__ = [
     "pluralize",
     "readable_text_on",
     "truncate_middle",
+    "DeadLinkRow",
+    "DeadLinksDialog",
+    "build_dead_link_rows",
     "DENSITY_SETTINGS",
     "DensityManager",
     "DisplayDensity",

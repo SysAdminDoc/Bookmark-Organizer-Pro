@@ -325,7 +325,9 @@ _bop() {
             _arguments -s \
                 '-h[show this help message and exit]' \
                 '--help[show this help message and exit]' \
-                '--hours[Only scan unchecked for N hours]:hours:'
+                '--hours[Only scan unchecked for N hours]:hours:' \
+                '--list[List saved results without checking anything]' \
+                '--all[With --list, include links marked good, dismissed, waiting or working again]'
             return
             ;;
         digest)
