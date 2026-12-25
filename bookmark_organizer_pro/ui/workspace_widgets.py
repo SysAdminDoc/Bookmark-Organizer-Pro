@@ -197,12 +197,15 @@ def wrap_lines(widths: Sequence[int], available_width: int, *, gap: int = 6) -> 
     return lines
 
 
-def flow_wrap(frame, widgets: Sequence, available_width: int, *, gap: int = 6) -> None:
+def flow_wrap(frame, widgets: Sequence, available_width: int, *, gap: int = 6,
+              line_gap: int | None = None) -> None:
     """Lay controls out left to right at their own widths, like words in a line.
 
     Unlike ``flow_buttons`` the columns are not shared, so one long control
-    doesn't push every other one onto a line of its own.
+    doesn't push every other one onto a line of its own. ``line_gap`` spaces
+    the lines (``gap`` by default).
     """
+    line_gap = gap if line_gap is None else line_gap
     layout = {"lines": None, "frames": []}
 
     def arrange(width: int) -> None:
@@ -218,7 +221,7 @@ def flow_wrap(frame, widgets: Sequence, available_width: int, *, gap: int = 6) -
         remaining = list(widgets)
         for count in lines:
             line_frame = tk.Frame(frame, bg=frame.cget("bg"))
-            line_frame.pack(fill=tk.X, pady=(0, gap))
+            line_frame.pack(fill=tk.X, pady=(0, line_gap))
             layout["frames"].append(line_frame)
             for index, widget in enumerate(remaining[:count]):
                 widget.pack(in_=line_frame, side=tk.LEFT, padx=(0 if index == 0 else gap, 0))

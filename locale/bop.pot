@@ -125,7 +125,7 @@ msgstr ""
 msgid "2 and 3 character pieces, finds parts of words and identifiers"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:218
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:240
 msgid "2. Choose categories"
 msgstr ""
 
@@ -1242,7 +1242,7 @@ msgstr ""
 msgid "Choose"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:387
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:418
 msgid "Choose Categories"
 msgstr ""
 
@@ -1258,11 +1258,11 @@ msgstr ""
 msgid "Choose a built-in theme or create a custom look that fits your workspace."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:626
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:657
 msgid "Choose a category"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:610
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:641
 msgid "Choose a folder to export into"
 msgstr ""
 
@@ -1294,7 +1294,7 @@ msgstr ""
 msgid "Choose an orphaned highlight before relinking it."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:386
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:417
 msgid "Choose at least one category before exporting."
 msgstr ""
 
@@ -1380,7 +1380,7 @@ msgstr ""
 msgid "Clear Tags"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:279
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:298
 msgid "Clear category selection"
 msgstr ""
 
@@ -1657,11 +1657,11 @@ msgstr ""
 msgid "Could not create this theme:\n\n{error}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:726
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:757
 msgid "Could not export bookmarks:\n\n{value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:720
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:751
 msgid "Could not export bookmarks: {error}"
 msgstr ""
 
@@ -2190,7 +2190,7 @@ msgstr ""
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:144
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:166
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:183
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:614
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:645
 msgid "Export Bookmarks"
 msgstr ""
 
@@ -2221,7 +2221,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/highlights_workspace.py:496
 #: bookmark_organizer_pro/ui/organization_rules.py:655
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:725
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:756
 msgid "Export failed"
 msgstr ""
 
@@ -2246,7 +2246,7 @@ msgstr ""
 msgid "Export selected"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:409
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:440
 msgid "Export {count}"
 msgstr ""
 
@@ -2265,7 +2265,7 @@ msgstr ""
 msgid "Exported {name}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:656
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:687
 msgid "Exporting…"
 msgstr ""
 
@@ -2972,15 +2972,15 @@ msgstr ""
 msgid "In use: {model}."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:328
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:346
 msgid "Include metadata (dates, visit count)"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:323
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:342
 msgid "Include notes"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:318
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:339
 msgid "Include tags"
 msgstr ""
 
@@ -2988,7 +2988,7 @@ msgstr ""
 msgid "Include website hostnames (paths, queries, and fragments stay excluded)"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:312
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:334
 msgid "Included Data"
 msgstr ""
 
@@ -3180,7 +3180,7 @@ msgstr ""
 msgid "Leave as it is"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:334
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:350
 msgid "Leave out javascript: and data: links (HTML)"
 msgstr ""
 
@@ -3798,7 +3798,7 @@ msgstr ""
 msgid "No bookmarks to graph"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:293
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:312
 msgid "No categories yet. Add or import bookmarks first."
 msgstr ""
 
@@ -4066,11 +4066,11 @@ msgstr ""
 msgid "Nothing this import added is still in the library."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:395
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:426
 msgid "Nothing to Export"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:636
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:667
 msgid "Nothing to export"
 msgstr ""
 
@@ -4439,11 +4439,11 @@ msgstr ""
 msgid "Parentheses group OR and exclusion"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:342
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:354
 msgid "Passphrase (Encrypted JSON)"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:348
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:361
 msgid "Passphrase for the encrypted export"
 msgstr ""
 
@@ -5810,7 +5810,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:80
 #: bookmark_organizer_pro/app_mixins/app_shell.py:751
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:263
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:282
 msgid "Select All"
 msgstr ""
 
@@ -5832,7 +5832,7 @@ msgstr ""
 msgid "Select Favicon Image"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:270
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:289
 msgid "Select None"
 msgstr ""
 
@@ -5878,7 +5878,7 @@ msgstr ""
 msgid "Select at least one bookmark to restore."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:627
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:658
 msgid "Select at least one category to export."
 msgstr ""
 
@@ -5890,7 +5890,7 @@ msgstr ""
 msgid "Select copies to see what a cleanup would free."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:278
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:297
 msgid "Select every category"
 msgstr ""
 
@@ -6833,7 +6833,7 @@ msgstr ""
 msgid "The secret is shown once. Bookmark Organizer Pro stores only a salted verifier and cannot reveal it later."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:637
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:668
 msgid "The selected categories do not contain any bookmarks."
 msgstr ""
 
@@ -7184,7 +7184,7 @@ msgstr ""
 msgid "Type a new name with at least one visible character."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:414
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:445
 msgid "Type a passphrase to lock the encrypted export with."
 msgstr ""
 
@@ -7304,7 +7304,7 @@ msgstr ""
 msgid "Unknown credential"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:604
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:635
 msgid "Unknown export format: {fmt}"
 msgstr ""
 
@@ -7766,7 +7766,7 @@ msgstr ""
 msgid "{bookmarks} organized across {categories}."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:398
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:429
 msgid "{bookmarks} selected across {categories} as {format}."
 msgstr ""
 
@@ -7975,7 +7975,7 @@ msgstr ""
 msgid "{value_0} ({value_1:.1f}%)"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:305
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:324
 msgid "{value_0} ({value_1})"
 msgstr ""
 
@@ -8484,7 +8484,7 @@ msgid_plural "Exported assistant data for {count} bookmarks to {path}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:691
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:722
 #, python-brace-format
 msgid "Exported {count} bookmark to {name}."
 msgid_plural "Exported {count} bookmarks to {name}."
@@ -8582,7 +8582,7 @@ msgid_plural "Importing {count} bookmarks from {source}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:699
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:730
 #, python-brace-format
 msgid "Left out {count} javascript: or data: link."
 msgid_plural "Left out {count} javascript: or data: links."
@@ -9176,7 +9176,7 @@ msgstr[1] ""
 #: bookmark_organizer_pro/ui/management_dialogs.py:233
 #: bookmark_organizer_pro/ui/shell_widgets.py:325
 #: bookmark_organizer_pro/ui/view_models.py:233
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:400
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:431
 #, python-brace-format
 msgid "{count} bookmark"
 msgid_plural "{count} bookmarks"
@@ -9270,14 +9270,14 @@ msgstr[1] ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:409
 #: bookmark_organizer_pro/ui/view_models.py:236
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:403
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:434
 #, python-brace-format
 msgid "{count} category"
 msgid_plural "{count} categories"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:390
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:421
 #, python-brace-format
 msgid "{count} category selected, but no bookmarks match."
 msgid_plural "{count} categories selected, but no bookmarks match."

@@ -27,7 +27,7 @@ from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_a
 from .widget_controls import ModernButton, ThemedWidget, Tooltip
 from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
-from .workspace_widgets import wrap_to_width
+from .workspace_widgets import flow_wrap, workspace_checkbutton, wrap_to_width
 
 
 class ExportFormat(NamedTuple):
@@ -145,7 +145,7 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         # Fit within the screen so the bottom action buttons are never pushed
         # off-screen on smaller displays.
         _h = min(680, max(480, self.winfo_screenheight() - 96))
-        apply_screen_aware_geometry(self, 640, _h)
+        content_width = apply_screen_aware_geometry(self, 640, _h).width - scaled_px(self, 40)
         self.minsize(520, min(560, _h))
         self.configure(bg=theme.bg_primary)
         self.transient(parent)
@@ -203,36 +203,53 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
 
         self.format_var = tk.StringVar(self, value="html")
         formats_frame = tk.Frame(content, bg=theme.bg_primary)
-        formats_frame.pack(fill=tk.X, pady=(5, 15))
+        formats_frame.pack(fill=tk.X, pady=(5, 8))
         self.format_buttons: Dict[str, ttk.Radiobutton] = {}
-        columns = 4
-        for index, spec in enumerate(EXPORT_FORMATS):
-            button = accessible(ttk.Radiobutton(
+        for spec in EXPORT_FORMATS:
+            self.format_buttons[spec.key] = accessible(ttk.Radiobutton(
                 formats_frame, text=spec.label, variable=self.format_var, value=spec.key
             ))
-            button.grid(row=index // columns, column=index % columns, sticky="w", padx=(0, 15), pady=1)
-            self.format_buttons[spec.key] = button
-        
-        # Category selection
-        wrap_to_width(tk.Label(
-            content, text=_("2. Choose categories"), bg=theme.bg_primary,
-            fg=theme.text_primary, font=FONTS.body(bold=True)
-        )).pack(fill=tk.X, pady=(10, 5))
+        # At their own widths the sixteen formats take three lines, not four.
+        flow_wrap(formats_frame, list(self.format_buttons.values()), content_width,
+                  gap=scaled_px(self, 12), line_gap=scaled_px(self, 2))
 
-        self.export_summary_label = wrap_to_width(tk.Label(
-            content, text="", bg=theme.bg_primary,
+        # The categories and the options sit side by side, in columns that
+        # keep an even split whatever the text length, so longer languages
+        # wrap the text instead of pushing the options (and the list) off a
+        # short window.
+        middle = tk.Frame(content, bg=theme.bg_primary)
+        middle.pack(fill=tk.BOTH, expand=True)
+        middle.grid_columnconfigure(0, weight=1, uniform="export_middle")
+        middle.grid_columnconfigure(1, weight=1, uniform="export_middle")
+        middle.grid_rowconfigure(0, weight=1)
+        categories_column = tk.Frame(middle, bg=theme.bg_primary)
+        categories_column.grid(row=0, column=0, sticky="nsew")
+        opts_frame = tk.Frame(middle, bg=theme.bg_primary)
+        opts_frame.grid(row=0, column=1, sticky="new", padx=(15, 0))
+
+        def column_text(widget):
+            """Wrap in a column: a narrow first wrap lets the column's share,
+            not the longest caption, set its width, and wrap_to_width then
+            widens the wrap to whatever the column gets."""
+            widget.configure(wraplength=scaled_px(self, 120))
+            wrap_to_width(widget).pack(fill=tk.X)
+            return widget
+
+        # Category selection
+        column_text(tk.Label(
+            categories_column, text=_("2. Choose categories"), bg=theme.bg_primary,
+            fg=theme.text_primary, font=FONTS.body(bold=True)
+        )).pack_configure(pady=(4, 4))
+
+        self.export_summary_label = column_text(tk.Label(
+            categories_column, text="", bg=theme.bg_primary,
             fg=theme.text_secondary, font=FONTS.small(),
         ))
-        self.export_summary_label.pack(fill=tk.X, pady=(0, 6))
-
-        # The options go in ahead of the category list, so on a short window
-        # the list scrolls in what is left instead of pushing them off.
-        opts_frame = tk.Frame(content, bg=theme.bg_primary)
-        opts_frame.pack(side=tk.BOTTOM, fill=tk.X, pady=(15, 0))
+        self.export_summary_label.pack_configure(pady=(0, 6))
 
         # Category checkboxes with scroll
         cat_frame = tk.Frame(
-            content, bg=theme.bg_secondary,
+            categories_column, bg=theme.bg_secondary,
             highlightbackground=theme.border_muted, highlightthickness=1,
         )
         cat_frame.pack(fill=tk.BOTH, expand=True)
@@ -246,7 +263,9 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         cat_inner = tk.Frame(canvas, bg=theme.bg_secondary)
 
         cat_inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=cat_inner, anchor="nw")
+        cat_window = canvas.create_window((0, 0), window=cat_inner, anchor="nw")
+        # The list is as wide as its column, and long category names wrap.
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(cat_window, width=e.width))
         canvas.configure(yscrollcommand=scrollbar.set)
 
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
@@ -288,66 +307,69 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         counts = bookmark_manager.get_category_counts()
 
         if not categories:
-            tk.Label(
+            column_text(tk.Label(
                 cat_inner,
                 text=_("No categories yet. Add or import bookmarks first."),
                 bg=theme.bg_secondary, fg=theme.text_secondary,
                 font=FONTS.body(), padx=10, pady=20,
-                justify=tk.LEFT
-            ).pack(anchor="w", fill=tk.X)
-        
+            ))
+
         for cat in categories:
             count = counts.get(cat, 0)
             var = tk.BooleanVar(self, value=True)
             self.cat_vars[cat] = var
-            
-            cb = accessible(ttk.Checkbutton(
-                cat_inner, text=format_message('{value_0} ({value_1})', value_0=cat, value_1=format_compact_count(count)),
-                variable=var, command=self._update_export_summary
-            ))
-            cb.pack(anchor="w", padx=10, pady=2)
+
+            cb = workspace_checkbutton(
+                cat_inner,
+                format_message('{value_0} ({value_1})', value_0=cat, value_1=format_compact_count(count)),
+                var, command=self._update_export_summary,
+            )
+            cb.configure(bg=theme.bg_secondary, activebackground=theme.bg_secondary,
+                         highlightbackground=theme.bg_secondary)
+            column_text(cb).pack_configure(padx=10, pady=2)
         
         # Options
-        tk.Label(
+
+        column_text(tk.Label(
             opts_frame, text=_("Included Data"), bg=theme.bg_primary,
             fg=theme.text_primary, font=FONTS.small(bold=True)
-        ).pack(anchor="w", pady=(0, 4))
-        
+        )).pack_configure(pady=(0, 4))
+
         self.include_tags_var = tk.BooleanVar(self, value=True)
-        accessible(ttk.Checkbutton(
-            opts_frame, text=_("Include tags"), variable=self.include_tags_var
-        )).pack(anchor="w")
-        
+        column_text(workspace_checkbutton(opts_frame, _("Include tags"), self.include_tags_var))
+
         self.include_notes_var = tk.BooleanVar(self, value=True)
-        accessible(ttk.Checkbutton(
-            opts_frame, text=_("Include notes"), variable=self.include_notes_var
-        )).pack(anchor="w")
-        
+        column_text(workspace_checkbutton(opts_frame, _("Include notes"), self.include_notes_var))
+
         self.include_metadata_var = tk.BooleanVar(self, value=False)
-        accessible(ttk.Checkbutton(
-            opts_frame, text=_("Include metadata (dates, visit count)"),
-            variable=self.include_metadata_var
-        )).pack(anchor="w")
+        column_text(workspace_checkbutton(
+            opts_frame, _("Include metadata (dates, visit count)"), self.include_metadata_var))
 
         self.skip_unsafe_links_var = tk.BooleanVar(self, value=False)
-        accessible(ttk.Checkbutton(
-            opts_frame, text=_("Leave out javascript: and data: links (HTML)"),
-            variable=self.skip_unsafe_links_var
-        )).pack(anchor="w")
+        self.skip_unsafe_links_check = column_text(workspace_checkbutton(
+            opts_frame, _("Leave out javascript: and data: links (HTML)"), self.skip_unsafe_links_var))
         self.left_out_links = 0
 
-        passphrase_row = tk.Frame(opts_frame, bg=theme.bg_primary)
-        passphrase_row.pack(fill=tk.X, pady=(6, 0))
-        tk.Label(
-            passphrase_row, text=_("Passphrase (Encrypted JSON)"), bg=theme.bg_primary,
+        self.passphrase_label = column_text(tk.Label(
+            opts_frame, text=_("Passphrase (Encrypted JSON)"), bg=theme.bg_primary,
             fg=theme.text_secondary, font=FONTS.small(),
-        ).pack(side=tk.LEFT)
+        ))
+        self.passphrase_label.pack_configure(pady=(8, 2))
         self.passphrase_var = tk.StringVar(self, value="")
         self.passphrase_entry = accessible(
-            ttk.Entry(passphrase_row, textvariable=self.passphrase_var, show="•", width=28),
+            ttk.Entry(opts_frame, textvariable=self.passphrase_var, show="•", width=1),
             _("Passphrase for the encrypted export"),
         )
-        self.passphrase_entry.pack(side=tk.LEFT, padx=(8, 0), fill=tk.X, expand=True)
+        self.passphrase_entry.pack(fill=tk.X)
+        # Options that apply to one format show only while it's chosen.
+        self._format_options = {
+            widget: (key, widget.pack_info())
+            for widget, key in (
+                (self.skip_unsafe_links_check, "html"),
+                (self.passphrase_label, "encrypted"),
+                (self.passphrase_entry, "encrypted"),
+            )
+        }
 
         self.format_var.trace_add('write', lambda *args: self._update_export_summary())
         self.passphrase_var.trace_add('write', lambda *args: self._update_export_summary())
@@ -373,6 +395,15 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
                 bookmarks[bm.id] = bm
         return list(bookmarks.values())
 
+    def _show_format_options(self, key: str) -> None:
+        """Show the HTML-only and encryption-only options for their own format only."""
+        for widget, (wanted_key, packing) in self._format_options.items():
+            shown = bool(widget.winfo_manager())
+            if wanted_key == key and not shown:
+                widget.pack(**packing)
+            elif wanted_key != key and shown:
+                widget.pack_forget()
+
     def _update_export_summary(self):
         """Keep export scope visible before the user writes a file."""
         selected_cats = [cat for cat, var in self.cat_vars.items() if var.get()]
@@ -381,7 +412,7 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         fmt = spec.label
         self.format_hint_label.configure(text=_(spec.hint))
         encrypting = spec.key == "encrypted"
-        self.passphrase_entry.configure(state="normal" if encrypting else "disabled")
+        self._show_format_options(spec.key)
         if not selected_cats:
             summary = _("Choose at least one category before exporting.")
             button_text = _("Choose Categories")

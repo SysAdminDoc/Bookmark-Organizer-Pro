@@ -6,6 +6,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- The Export dialog puts the category list and the included-data options side
+  by side, and shows each format's own option only when that format is
+  picked: the passphrase box for Encrypted JSON, and leaving out javascript:
+  and data: links for HTML. Everything fits on a 720-pixel-tall screen at
+  125% scaling now, in longer languages too.
 - Assistant categorize, tag and summary runs on a handful of bookmarks write
   the library once instead of twice. The save after the last batch was
   followed straight away by the final one.
