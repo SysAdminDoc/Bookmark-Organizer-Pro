@@ -784,6 +784,8 @@ _bop() {
                             due
                             review
                             export
+                            import
+                            link
                         )
                         _describe 'argument' values
                         return
@@ -804,7 +806,7 @@ _bop() {
                 '--limit[Global workspace page size]:limit:' \
                 '--offset[Global workspace page offset]:offset:' \
                 '--output[Export output directory]:output:_files' \
-                '--format[Reader export format (default: markdown)]:format:(markdown csv json)' \
+                '--format[Reader export format; jsonld is W3C Web Annotation (default: markdown)]:format:(markdown csv json jsonld)' \
                 '--template[JSON annotation export template]:template:_files' \
                 '--changed-since[Only export highlights modified at/after ISO timestamp]:changed_since:'
             return

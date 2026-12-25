@@ -405,8 +405,9 @@ class BookmarkCLI:
         # ── Reader ─────────────────────────────────────────────────
         p = sub.add_parser("reader", help="Manage reader highlights/notes")
         p.add_argument("action", nargs="?", default=None,
-                        choices=["list", "add", "note", "delete", "due", "review", "export"],
-                        help="Action: list, add, note, delete, due, review, export")
+                        choices=["list", "add", "note", "delete", "due", "review", "export",
+                                 "import", "link"],
+                        help="Action: list, add, note, delete, due, review, export, import, link")
         p.add_argument("reader_args", nargs="*", help="Action-specific arguments")
         p.add_argument("--color", default="",
                         choices=["yellow", "green", "blue", "pink"],
@@ -429,8 +430,8 @@ class BookmarkCLI:
         p.add_argument("--limit", type=int, default=50, help="Global workspace page size")
         p.add_argument("--offset", type=int, default=0, help="Global workspace page offset")
         p.add_argument("--output", help="Export output directory")
-        p.add_argument("--format", choices=["markdown", "csv", "json"], default="markdown",
-                        help="Reader export format (default: markdown)")
+        p.add_argument("--format", choices=["markdown", "csv", "json", "jsonld"], default="markdown",
+                        help="Reader export format; jsonld is W3C Web Annotation (default: markdown)")
         p.add_argument("--template", help="JSON annotation export template")
         p.add_argument("--changed-since", help="Only export highlights modified at/after ISO timestamp")
         p.set_defaults(func=self._cmd_reader)
@@ -2266,6 +2267,7 @@ Top Domains:
 
     def _cmd_reader(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.reader_annotations import (
+            ANNOTATION_EXPORT_FORMATS,
             HIGHLIGHT_COLORS,
             ReaderAnnotationStore,
             export_annotations,
@@ -2278,8 +2280,9 @@ Top Domains:
         usage = (
             "usage: reader {list <bookmark-id>|add <bookmark-id> <start> <end> "
             "[--color yellow|green|blue|pink] [--note TEXT]|note <highlight-id> "
-            "<text>|delete <highlight-id>|export <bookmark-id|all> [--format markdown|csv|json] "
-            "[--template FILE] [--changed-since ISO] [--output PATH]}"
+            "<text>|delete <highlight-id>|export <bookmark-id|all> "
+            "[--format markdown|csv|json|jsonld] [--template FILE] [--changed-since ISO] "
+            "[--output PATH]|import <file.json|file.jsonld>|link <highlight-id>}"
         )
         sub = ns.action
         reader_args = ns.reader_args or []
@@ -2428,7 +2431,7 @@ Top Domains:
 
             advanced = ns.format != "markdown" or ns.template or ns.changed_since
             if export_all:
-                suffix = {"markdown": ".md", "csv": ".csv", "json": ".json"}[ns.format]
+                suffix = ANNOTATION_EXPORT_FORMATS[ns.format]
                 output = Path(ns.output) if ns.output else (
                     Path.cwd() / f"reader-annotations{suffix}"
                 )
@@ -2462,7 +2465,7 @@ Top Domains:
                     output_dir=Path(ns.output) if ns.output else None,
                 )
             else:
-                suffix = {"markdown": ".md", "csv": ".csv", "json": ".json"}[ns.format]
+                suffix = ANNOTATION_EXPORT_FORMATS[ns.format]
                 output = Path(ns.output) if ns.output else (
                     Path.cwd() / f"reader-annotations{suffix}"
                 )
@@ -2482,6 +2485,44 @@ Top Domains:
                 except (OSError, ValueError, json.JSONDecodeError) as exc:
                     return self._failure(f"Reader export failed: {exc}")
             print(f"reader highlights exported: {path}")
+            return 0
+
+        if sub == "import" and reader_args:
+            workspace = HighlightWorkspaceService(
+                store=store, bookmark_manager=self.bookmark_manager,
+            )
+            try:
+                result = workspace.import_file(reader_args[0])
+            except (OSError, ValueError, RuntimeError) as exc:
+                return self._failure(f"Reader import failed: {exc}")
+            print(
+                f"{pluralize(result.imported, 'highlight')} imported, "
+                f"{result.already_present} already in the library"
+            )
+            if result.kept_extra_fields:
+                print(
+                    f"{pluralize(result.kept_extra_fields, 'highlight')} kept extra fields "
+                    "that will be written back on a JSON-LD export"
+                )
+            for url in result.unmatched_urls:
+                print(f"no bookmark for this page, so its highlights were left out: {url}")
+            for issue in result.issues:
+                print(issue)
+            return 0
+
+        if sub == "link" and reader_args:
+            workspace = HighlightWorkspaceService(
+                store=store, bookmark_manager=self.bookmark_manager,
+            )
+            record = workspace.get(reader_args[0])
+            if record is None:
+                return self._failure("Highlight not found")
+            link = record.public_link
+            if not link:
+                return self._failure(
+                    "Only highlights on HTTP and HTTPS pages have a public link"
+                )
+            print(link)
             return 0
 
         return self._usage_error(usage)

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import filedialog, ttk
-from pathlib import Path
 from typing import Callable, List
 
 from bookmark_organizer_pro.i18n import _, format_plural
@@ -13,6 +12,7 @@ from bookmark_organizer_pro.services.reader_annotations import (
     HIGHLIGHT_COLORS,
     ReaderAnnotationStore,
     ReaderHighlight,
+    annotation_format_for_path,
     export_annotations,
     read_extracted_text,
 )
@@ -744,16 +744,15 @@ class ReaderViewDialog(tk.Toplevel):
                 (_("Markdown"), "*.md"),
                 (_("CSV"), "*.csv"),
                 (_("JSON"), "*.json"),
+                (_("W3C Web Annotation (JSON-LD)"), "*.jsonld"),
             ],
         )
         if not output_path:
             return
-        suffix = Path(output_path).suffix.lower()
-        export_format = {".csv": "csv", ".json": "json"}.get(suffix, "markdown")
         path = export_annotations(
             [self.bookmark],
             self.store.list_for_bookmark(int(self.bookmark.id)),
             output_path,
-            output_format=export_format,
+            output_format=annotation_format_for_path(output_path),
         )
         self.status.configure(text=_("Exported {name}").format(name=path.name))

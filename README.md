@@ -201,6 +201,13 @@ python -m bookmark_organizer_pro.cli recovery-bundle restore library-recovery.zi
 python -m bookmark_organizer_pro.cli reader export all --format json --changed-since 2026-07-01T00:00:00Z
 python -m bookmark_organizer_pro.cli migration preflight linkwarden linkwarden-export.json --report fidelity.json
 
+# Trade highlights with other annotation tools (W3C Web Annotation JSON-LD)
+python -m bookmark_organizer_pro.cli reader export all --format jsonld --output highlights.jsonld
+python -m bookmark_organizer_pro.cli reader import highlights.jsonld
+
+# Print a link that opens the live page at a highlighted passage
+python -m bookmark_organizer_pro.cli reader link <highlight-id>
+
 # Inspect bounded, local-only capture and indexing health
 python -m bookmark_organizer_pro.cli jobs health
 python -m bookmark_organizer_pro.cli jobs list --outcome failure --retryable
@@ -459,6 +466,7 @@ default extraction untouched.
 - **Tag Cleanup Review**: Tag-lint suggestions can be selected, applied, skipped, and restored from the GUI
 - **Read Later Queue**: Dedicated desktop queue for opening, reordering, completing, and removing saved read-later items
 - **Resilient Reader Highlights**: Source digests plus exact quote and bounded context selectors keep highlights attached across deterministic re-extraction changes; ambiguous or missing passages remain visible as repairable orphans without losing notes, tags, or review history
+- **Portable Highlights**: Import and export W3C Web Annotation JSON-LD as well as the app's own lossless JSON. Repeat imports add no duplicates, and fields from another tool are kept for the next export. Copy link gives you a text-fragment URL that opens the live page at the passage
 - **Favicon Caching**: Fast, cached favicon display with multi-size support
 
 ### Bookmark Intelligence

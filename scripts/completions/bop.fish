@@ -368,16 +368,18 @@ complete -c bop -n "__fish_seen_subcommand_from reader" -l anchor -d "Filter anc
 complete -c bop -n "__fish_seen_subcommand_from reader" -l limit -d "Global workspace page size" -r
 complete -c bop -n "__fish_seen_subcommand_from reader" -l offset -d "Global workspace page offset" -r
 complete -c bop -n "__fish_seen_subcommand_from reader" -l output -d "Export output directory" -r
-complete -c bop -n "__fish_seen_subcommand_from reader" -l format -d "Reader export format (default: markdown)" -r -a "markdown" -a "csv" -a "json"
+complete -c bop -n "__fish_seen_subcommand_from reader" -l format -d "Reader export format; jsonld is W3C Web Annotation (default: markdown)" -r -a "markdown" -a "csv" -a "json" -a "jsonld"
 complete -c bop -n "__fish_seen_subcommand_from reader" -l template -d "JSON annotation export template" -r
 complete -c bop -n "__fish_seen_subcommand_from reader" -l changed-since -d "Only export highlights modified at/after ISO timestamp" -r
-complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "list" -d "Action: list, add, note, delete, due, review, export"
-complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "add" -d "Action: list, add, note, delete, due, review, export"
-complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "note" -d "Action: list, add, note, delete, due, review, export"
-complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "delete" -d "Action: list, add, note, delete, due, review, export"
-complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "due" -d "Action: list, add, note, delete, due, review, export"
-complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "review" -d "Action: list, add, note, delete, due, review, export"
-complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "export" -d "Action: list, add, note, delete, due, review, export"
+complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "list" -d "Action: list, add, note, delete, due, review, export, import, link"
+complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "add" -d "Action: list, add, note, delete, due, review, export, import, link"
+complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "note" -d "Action: list, add, note, delete, due, review, export, import, link"
+complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "delete" -d "Action: list, add, note, delete, due, review, export, import, link"
+complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "due" -d "Action: list, add, note, delete, due, review, export, import, link"
+complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "review" -d "Action: list, add, note, delete, due, review, export, import, link"
+complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "export" -d "Action: list, add, note, delete, due, review, export, import, link"
+complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "import" -d "Action: list, add, note, delete, due, review, export, import, link"
+complete -c bop -f -n "__fish_seen_subcommand_from reader" -a "link" -d "Action: list, add, note, delete, due, review, export, import, link"
 complete -c bop -n "__fish_seen_subcommand_from api-server" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from api-server" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from api-server" -l port -d "Port number (default 8765)" -r

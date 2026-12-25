@@ -376,6 +376,7 @@ class TestCLIReader(CLITestBase):
     def test_reader_add_list_and_export(self):
         from bookmark_organizer_pro.cli import BookmarkCLI
         from bookmark_organizer_pro.constants import EXTRACTED_DIR, READER_ANNOTATIONS_FILE
+        from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
 
         if READER_ANNOTATIONS_FILE.exists():
             READER_ANNOTATIONS_FILE.unlink()
@@ -412,6 +413,17 @@ class TestCLIReader(CLITestBase):
 
         self.assertIn("exported", out)
         self.assertTrue(list(output_dir.glob("*.md")))
+
+        highlight_id = ReaderAnnotationStore().list_for_bookmark(bookmark.id)[0].id
+        self.assertEqual(
+            self._run(["reader", "link", highlight_id]).strip(),
+            "https://reader-cli.example.com#:~:text=Useful-,reader,-passage%20for%20clipping.",
+        )
+        web_file = Path(self._tmp) / "highlights.jsonld"
+        self._run(["reader", "export", "all", "--format", "jsonld", "--output", str(web_file)])
+        self._run(["reader", "delete", highlight_id])
+        self.assertIn("1 highlight imported, 0 already", self._run(["reader", "import", str(web_file)]))
+        self.assertIn("0 highlights imported, 1 already", self._run(["reader", "import", str(web_file)]))
 
 
 class TestCLIStructuredMetadata(CLITestBase):

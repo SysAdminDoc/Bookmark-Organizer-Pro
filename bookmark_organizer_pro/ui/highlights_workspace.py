@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
+import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.highlight_workspace import (
     HighlightWorkspacePage,
     HighlightWorkspaceQuery,
     HighlightWorkspaceRecord,
     HighlightWorkspaceService,
 )
-from bookmark_organizer_pro.services.reader_annotations import HIGHLIGHT_COLORS, ReaderAnnotationStore
+from bookmark_organizer_pro.services.reader_annotations import (
+    HIGHLIGHT_COLORS,
+    AnnotationImportResult,
+    ReaderAnnotationStore,
+    annotation_format_for_path,
+)
 
 from .foundation import FONTS
 from .reader_view import ReaderViewDialog
@@ -165,21 +172,33 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
 
         footer = tk.Frame(self, bg=theme.bg_secondary, padx=18, pady=10)
         footer.grid(row=3, column=0, sticky="ew")
+        paging = tk.Frame(footer, bg=theme.bg_secondary)
+        paging.pack(fill=tk.X, pady=(0, 8))
         self.prev_button = ModernButton(
-            footer, text=_("Previous"), command=self._previous_page,
+            paging, text=_("Previous"), command=self._previous_page,
             padx=10, pady=6,
         )
         self.prev_button.pack(side=tk.LEFT)
         self.page_label = tk.Label(
-            footer, text="", bg=theme.bg_secondary,
+            paging, text="", bg=theme.bg_secondary,
             fg=theme.text_secondary, font=FONTS.small(),
         )
         self.page_label.pack(side=tk.LEFT, padx=12)
         self.next_button = ModernButton(
-            footer, text=_("Next"), command=self._next_page,
+            paging, text=_("Next"), command=self._next_page,
             padx=10, pady=6,
         )
         self.next_button.pack(side=tk.LEFT)
+        ModernButton(
+            paging, text=_("Export filtered"), command=self._export_filtered,
+            padx=10, pady=6,
+        ).pack(side=tk.RIGHT)
+        self.import_button = ModernButton(
+            paging, text=_("Import highlights"), command=self._import,
+            padx=10, pady=6,
+            tooltip=_("Add highlights from a JSON or W3C Web Annotation file"),
+        )
+        self.import_button.pack(side=tk.RIGHT, padx=(0, 6))
         actions = tk.Frame(footer, bg=theme.bg_secondary)
         actions.pack(side=tk.RIGHT)
         self.open_button = ModernButton(
@@ -187,15 +206,17 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
             command=self._open_selected, style="primary", padx=10, pady=6,
         )
         self.open_button.pack(side=tk.LEFT, padx=(0, 6))
+        self.copy_link_button = ModernButton(
+            actions, text=_("Copy link"), command=self._copy_link,
+            padx=10, pady=6,
+            tooltip=_("Copy a link that opens the live page at this passage"),
+        )
+        self.copy_link_button.pack(side=tk.LEFT, padx=(0, 6))
         self.export_selected_button = ModernButton(
             actions, text=_("Export selected"), command=self._export_selected,
             padx=10, pady=6,
         )
         self.export_selected_button.pack(side=tk.LEFT, padx=(0, 6))
-        ModernButton(
-            actions, text=_("Export filtered"), command=self._export_filtered,
-            padx=10, pady=6,
-        ).pack(side=tk.LEFT, padx=(0, 6))
         self.delete_button = ModernButton(
             actions, text=_("Delete selected"), icon="×",
             command=self._delete_selected, style="danger", padx=10, pady=6,
@@ -340,7 +361,11 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
 
     def _sync_actions(self) -> None:
         selected = bool(self.tree.selection())
+        records = self._selected_records()
         self.open_button.set_state("normal" if len(self.tree.selection()) == 1 else "disabled")
+        self.copy_link_button.set_state(
+            "normal" if len(records) == 1 and records[0].public_link else "disabled"
+        )
         self.export_selected_button.set_state("normal" if selected else "disabled")
         self.delete_button.set_state("normal" if selected else "disabled")
         self.undo_button.set_state("normal" if self._deleted_batches else "disabled")
@@ -379,6 +404,18 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
             store=self.workspace.store,
             highlight_id=item.id,
         )
+
+    def _copy_link(self) -> None:
+        selected = self._selected_records()
+        link = selected[0].public_link if len(selected) == 1 else ""
+        if not link:
+            self.status.configure(
+                text=_("Select one highlight on a web page to copy its link."),
+            )
+            return
+        self.clipboard_clear()
+        self.clipboard_append(link)
+        self.status.configure(text=_("Copied a link that opens the page at this passage."))
 
     def _delete_selected(self):
         selected = self._selected_records()
@@ -435,23 +472,100 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
             title=_("Export highlights"),
             initialfile="highlights.md",
             defaultextension=".md",
-            filetypes=[(_("Markdown"), "*.md"), (_("CSV"), "*.csv"), (_("JSON"), "*.json")],
+            filetypes=[
+                (_("Markdown"), "*.md"),
+                (_("CSV"), "*.csv"),
+                (_("JSON"), "*.json"),
+                (_("W3C Web Annotation (JSON-LD)"), "*.jsonld"),
+            ],
         )
         if not output:
             return
-        suffix = str(output).lower().rsplit(".", 1)[-1] if "." in str(output) else "md"
-        output_format = {"csv": "csv", "json": "json"}.get(suffix, "markdown")
         try:
             path = self.workspace.export(
                 output,
                 query=query,
                 highlight_ids=highlight_ids,
-                output_format=output_format,
+                output_format=annotation_format_for_path(output),
             )
         except (OSError, ValueError) as exc:
             messagebox.showerror(_("Export failed"), str(exc), parent=self)
             return
         self.status.configure(text=format_message("Exported {name}", name=path.name))
+
+    def _import(self) -> None:
+        source = filedialog.askopenfilename(
+            parent=self,
+            title=_("Import highlights"),
+            filetypes=[
+                (_("Highlight files"), "*.jsonld *.json"),
+                (_("All files"), "*.*"),
+            ],
+        )
+        if not source:
+            return
+        self.import_button.set_state("disabled")
+        self.status.configure(text=_("Importing highlights…"))
+
+        def worker() -> None:
+            result = None
+            error = ""
+            try:
+                result = self.workspace.import_file(source)
+            except Exception as exc:  # last-resort GUI boundary
+                log.warning(f"Highlight import failed: {exc}")
+                error = str(exc)
+
+            def deliver() -> None:
+                try:
+                    if self.winfo_exists():
+                        self._finish_import(result, error)
+                except tk.TclError:
+                    return
+
+            try:
+                self.after(0, deliver)
+            except (RuntimeError, tk.TclError):
+                return
+
+        threading.Thread(target=worker, name="highlight-import", daemon=True).start()
+
+    def _finish_import(self, result: AnnotationImportResult | None, error: str) -> None:
+        self.import_button.set_state("normal")
+        if result is None:
+            self.status.configure(text=format_message("Import failed: {error}", error=error))
+            return
+        self._refresh(offset=0)
+        parts = [
+            format_plural(
+                "Imported {count} highlight.", "Imported {count} highlights.",
+                result.imported, count=result.imported,
+            )
+        ]
+        if result.already_present:
+            parts.append(
+                format_plural(
+                    "{count} was already here.", "{count} were already here.",
+                    result.already_present, count=result.already_present,
+                )
+            )
+        if result.unmatched_urls:
+            parts.append(
+                format_plural(
+                    "{count} page is not in your library.",
+                    "{count} pages are not in your library.",
+                    len(result.unmatched_urls), count=len(result.unmatched_urls),
+                )
+            )
+        if result.issues:
+            parts.append(_("Some entries could not be used."))
+        if result.unmatched_urls or result.issues:
+            parts.append(_("The log has the list."))
+            for url in result.unmatched_urls[:100]:
+                log.warning(f"Highlight import: no bookmark for {url}")
+            for issue in result.issues[:100]:
+                log.warning(f"Highlight import: {issue}")
+        self.status.configure(text=" ".join(parts))
 
 
 __all__ = ["HighlightsWorkspaceDialog"]

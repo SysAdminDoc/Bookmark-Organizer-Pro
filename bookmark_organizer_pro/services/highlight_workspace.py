@@ -12,11 +12,15 @@ from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.reader_annotations import (
     ANCHOR_STATUSES,
     HIGHLIGHT_COLORS,
+    AnnotationImportResult,
     ReaderAnnotationStore,
     ReaderHighlight,
     export_annotations,
+    import_annotations,
     normalize_highlight_color,
+    text_fragment_link,
 )
+from bookmark_organizer_pro.utils.url import normalize_url
 
 
 MAX_PAGE_SIZE = 200
@@ -170,6 +174,11 @@ class HighlightWorkspaceRecord:
     @property
     def is_due(self) -> bool:
         return self.review_status in {"new", "due"}
+
+    @property
+    def public_link(self) -> str:
+        """A link to this passage on the live page, or "" when it has no web page."""
+        return text_fragment_link(self.bookmark_url, self.highlight)
 
     @property
     def preview(self) -> str:
@@ -427,6 +436,15 @@ class HighlightWorkspaceService:
             output_format=output_format,
             template_path=template_path,
             changed_since=changed_since,
+        )
+
+    def import_file(self, path: str | Path) -> AnnotationImportResult:
+        """Add highlights from a native JSON or W3C JSON-LD export."""
+        by_url: dict[str, Bookmark] = {}
+        for bookmark in self._bookmark_map().values():
+            by_url.setdefault(normalize_url(bookmark.url), bookmark)
+        return import_annotations(
+            path, self.store, lambda url: by_url.get(normalize_url(url)),
         )
 
 

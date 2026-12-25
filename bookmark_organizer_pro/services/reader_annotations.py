@@ -16,8 +16,8 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
-from urllib.parse import urlsplit, urlunsplit
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence
+from urllib.parse import quote, urlsplit, urlunsplit
 
 from bookmark_organizer_pro import constants as app_constants
 from bookmark_organizer_pro.logging_config import log
@@ -40,6 +40,7 @@ DEFAULT_HIGHLIGHT_COLOR = "yellow"
 SELECTOR_CONTEXT_CHARS = 64
 MAX_ANCHOR_HISTORY = 50
 ANCHOR_STATUSES = {"unverified", "anchored", "reanchored", "orphaned"}
+MAX_PROVENANCE_CHARS = 20_000
 
 
 def _migrate_reader_annotations_v0(document):
@@ -136,6 +137,17 @@ def _clean_anchor_history(value: object) -> List[dict]:
     return cleaned
 
 
+def _clean_provenance(value: object) -> dict:
+    """Return the bounded record of where an imported highlight came from."""
+    if not isinstance(value, dict) or not value:
+        return {}
+    try:
+        encoded = json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return {}
+    return deepcopy(value) if len(encoded) <= MAX_PROVENANCE_CHARS else {}
+
+
 def _validate_reader_annotations(document) -> None:
     require_list_document(document)
     for raw in document:
@@ -153,6 +165,8 @@ def _validate_reader_annotations(document) -> None:
         history = raw.get("anchor_history", [])
         if not isinstance(history, list) or len(history) > MAX_ANCHOR_HISTORY:
             raise ValueError("reader annotation anchor history is invalid")
+        if not isinstance(raw.get("provenance", {}), dict):
+            raise ValueError("reader annotation provenance is invalid")
 
 
 def normalize_highlight_color(value: str) -> str:
@@ -413,6 +427,8 @@ class ReaderHighlight:
     sr_half_life: float = 0.0
     sr_last_seen: str = ""
     sr_weight: float = 1.0
+    # What an import carried that this record has no field of its own for.
+    provenance: dict = field(default_factory=dict)
 
     @property
     def color_hex(self) -> str:
@@ -438,6 +454,9 @@ class ReaderHighlight:
         payload["anchor_history"] = _clean_anchor_history(
             payload.get("anchor_history")
         )
+        provenance = _clean_provenance(payload.pop("provenance", None))
+        if provenance:
+            payload["provenance"] = provenance
         return payload
 
     @classmethod
@@ -481,6 +500,7 @@ class ReaderHighlight:
             sr_half_life=_clean_half_life(data.get("sr_half_life")),
             sr_last_seen=str(data.get("sr_last_seen") or ""),
             sr_weight=_clean_weight(data.get("sr_weight")),
+            provenance=_clean_provenance(data.get("provenance")),
         )
 
 
@@ -928,6 +948,19 @@ class ReaderAnnotationStore:
             self._save()
             return True
 
+    def add_many(self, highlights: Iterable[ReaderHighlight]) -> int:
+        """Add imported highlights in one save, never replacing an existing ID."""
+        with self._lock:
+            added = 0
+            for highlight in highlights:
+                if highlight.id in self._highlights:
+                    continue
+                self._highlights[highlight.id] = deepcopy(highlight)
+                added += 1
+            if added:
+                self._save()
+            return added
+
     def set_note(self, highlight_id: str, note: str) -> bool:
         with self._lock:
             highlight = self._highlights.get(str(highlight_id))
@@ -1095,6 +1128,8 @@ DEFAULT_ANNOTATION_FIELDS = (
     "document_created_at",
     "document_modified_at",
     "highlight_id",
+    "highlight_start",
+    "highlight_end",
     "highlight_text",
     "highlight_color",
     "highlight_tags",
@@ -1108,12 +1143,33 @@ DEFAULT_ANNOTATION_FIELDS = (
     "highlight_quote_prefix",
     "highlight_quote_suffix",
     "highlight_anchor_history",
+    "highlight_provenance",
     "review_interval",
     "review_repetitions",
     "review_ease",
     "review_next",
+    "review_half_life",
+    "review_last_seen",
+    "review_weight",
     "source_link",
 )
+
+# Format name to file extension, shared by the CLI and the export dialogs.
+ANNOTATION_EXPORT_FORMATS = {
+    "markdown": ".md",
+    "csv": ".csv",
+    "json": ".json",
+    "jsonld": ".jsonld",
+}
+
+
+def annotation_format_for_path(path: str | Path) -> str:
+    """Pick the export format a file name asks for; Markdown when it names none."""
+    suffix = Path(path).suffix.lower()
+    for name, extension in ANNOTATION_EXPORT_FORMATS.items():
+        if suffix == extension:
+            return name
+    return "markdown"
 
 
 @dataclass(frozen=True)
@@ -1147,8 +1203,12 @@ class AnnotationExportTemplate:
                 raise ValueError("annotation export template must be a JSON object")
             payload = raw
         fmt = str(output_format or payload.get("format") or "markdown").strip().lower()
-        if fmt not in {"markdown", "csv", "json"}:
-            raise ValueError("annotation export format must be markdown, csv, or json")
+        if fmt not in ANNOTATION_EXPORT_FORMATS:
+            raise ValueError(
+                "annotation export format must be markdown, csv, json, or jsonld"
+            )
+        if fmt == "jsonld" and path is not None:
+            raise ValueError("JSON-LD exports have a fixed layout and take no template")
         raw_fields = payload.get("fields", DEFAULT_ANNOTATION_FIELDS)
         if not isinstance(raw_fields, list) and raw_fields is not DEFAULT_ANNOTATION_FIELDS:
             raise ValueError("annotation export template fields must be a list")
@@ -1237,6 +1297,8 @@ def annotation_export_records(
                 "document_created_at": bookmark.created_at,
                 "document_modified_at": bookmark.modified_at,
                 "highlight_id": item.id,
+                "highlight_start": item.char_start,
+                "highlight_end": item.char_end,
                 "highlight_text": item.text,
                 "highlight_color": item.color,
                 "highlight_tags": list(item.tags),
@@ -1250,10 +1312,14 @@ def annotation_export_records(
                 "highlight_quote_prefix": item.quote_prefix,
                 "highlight_quote_suffix": item.quote_suffix,
                 "highlight_anchor_history": deepcopy(item.anchor_history),
+                "highlight_provenance": deepcopy(item.provenance),
                 "review_interval": item.sr_interval,
                 "review_repetitions": item.sr_repetitions,
                 "review_ease": item.sr_ease,
                 "review_next": item.sr_next_review,
+                "review_half_life": item.sr_half_life,
+                "review_last_seen": item.sr_last_seen,
+                "review_weight": item.sr_weight,
                 "source_link": source_link,
             }
         )
@@ -1262,6 +1328,11 @@ def annotation_export_records(
 
 def render_annotation_export(records: Sequence[Mapping], template: AnnotationExportTemplate) -> str:
     """Render records using a validated template, deterministically."""
+    if template.format == "jsonld":
+        return (
+            json.dumps(web_annotation_collection(records), indent=2, ensure_ascii=False)
+            + "\n"
+        )
     if template.format == "json":
         selected = [{field: record.get(field, "") for field in template.fields} for record in records]
         return (
@@ -1275,7 +1346,12 @@ def render_annotation_export(records: Sequence[Mapping], template: AnnotationExp
             row = {}
             for field_name in template.fields:
                 value = record.get(field_name, "")
-                rendered = ", ".join(map(str, value)) if isinstance(value, list) else value
+                if isinstance(value, list):
+                    rendered = ", ".join(map(str, value))
+                elif isinstance(value, dict):
+                    rendered = json.dumps(value, ensure_ascii=False) if value else ""
+                else:
+                    rendered = value
                 row[field_name] = csv_safe_cell(rendered)
             writer.writerow(row)
         return stream.getvalue()
@@ -1320,11 +1396,26 @@ def export_annotations(
     return destination
 
 
-def parse_annotation_export(path: str | Path) -> List[dict]:
-    """Read CSV/JSON annotation exports for round-trip validation/migration."""
+def parse_annotation_export(
+    path: str | Path,
+    issues: List[str] | None = None,
+) -> List[dict]:
+    """Read a CSV, native JSON, or W3C JSON-LD annotation file into flat records.
+
+    ``issues`` collects a readable line for each part of a JSON-LD file that has
+    no equivalent here, so a caller can say what was left out.
+    """
     source = Path(path)
-    if source.suffix.lower() == ".json":
-        payload = json.loads(source.read_text(encoding="utf-8"))
+    suffix = source.suffix.lower()
+    if suffix in {".json", ".jsonld"}:
+        if source.stat().st_size > MAX_ANNOTATION_IMPORT_BYTES:
+            raise ValueError("annotation file is too large to import")
+        try:
+            payload = json.loads(source.read_text(encoding="utf-8-sig"))
+        except RecursionError as exc:
+            raise ValueError("annotation file is nested too deeply") from exc
+        if _is_web_annotation_document(payload):
+            return web_annotation_records(payload, issues)
         if (
             not isinstance(payload, dict)
             or payload.get("schema")
@@ -1335,7 +1426,652 @@ def parse_annotation_export(path: str | Path) -> List[dict]:
         if not isinstance(records, list) or any(not isinstance(item, dict) for item in records):
             raise ValueError("annotation export records must be objects")
         return records
-    if source.suffix.lower() == ".csv":
+    if suffix == ".csv":
         with source.open("r", encoding="utf-8", newline="") as handle:
             return list(csv.DictReader(handle))
-    raise ValueError("round-trip parsing supports CSV and JSON annotation exports")
+    raise ValueError("round-trip parsing supports CSV, JSON, and JSON-LD annotation exports")
+
+
+# ── W3C Web Annotation interchange ───────────────────────────────────────────
+#
+# https://www.w3.org/TR/annotation-model/. The native v2 JSON stays the lossless
+# format. JSON-LD carries what the standard has a place for: the quote and
+# position selectors, the note and tags as textual bodies, the color as a style
+# class. Whatever an imported annotation holds beyond that goes into the
+# highlight's ``provenance`` and is written back out on the next export.
+
+WEB_ANNOTATION_CONTEXT = "http://www.w3.org/ns/anno.jsonld"
+MAX_ANNOTATION_IMPORT_BYTES = 64 * 1024 * 1024
+MAX_ANNOTATION_IMPORT_RECORDS = 10_000
+
+_WEB_STYLE_PREFIX = "bop-highlight-"
+_WEB_NOTE_PURPOSES = {
+    "commenting",
+    "describing",
+    "editing",
+    "questioning",
+    "replying",
+    "assessing",
+}
+_WEB_ANNOTATION_KEYS = {
+    "@context",
+    "id",
+    "@id",
+    "type",
+    "@type",
+    "body",
+    "bodyValue",
+    "target",
+    "created",
+    "modified",
+    "motivation",
+    "stylesheet",
+}
+
+
+def _as_list(value: object) -> list:
+    if value is None:
+        return []
+    return list(value) if isinstance(value, list) else [value]
+
+
+def _node_types(node: Mapping) -> List[str]:
+    return [str(item) for item in _as_list(node.get("type", node.get("@type")))]
+
+
+def _node_id(node: object) -> str:
+    if isinstance(node, str):
+        return node.strip()
+    if isinstance(node, dict):
+        return str(node.get("id") or node.get("@id") or "").strip()
+    return ""
+
+
+def _is_web_annotation_document(payload: object) -> bool:
+    if isinstance(payload, list):
+        return bool(payload) and all(isinstance(item, dict) for item in payload)
+    return isinstance(payload, dict) and bool(
+        {"Annotation", "AnnotationPage", "AnnotationCollection"} & set(_node_types(payload))
+    )
+
+
+def _utc_timestamp(value: object) -> str:
+    """Return a stored timestamp as the UTC "Z" form the standard requires."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    try:
+        parsed = parsed.astimezone(timezone.utc)
+    except (OSError, OverflowError, ValueError):
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.isoformat().replace("+00:00", "Z")
+
+
+def _local_timestamp(value: object) -> str:
+    """Return an imported timestamp in the local form this store writes."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if parsed.tzinfo is None:
+        return parsed.isoformat()
+    try:
+        return parsed.astimezone().replace(tzinfo=None).isoformat()
+    except (OSError, OverflowError, ValueError):
+        return parsed.replace(tzinfo=None).isoformat()
+
+
+def web_annotation_iri(highlight_id: str, provenance: Mapping | None = None) -> str:
+    """Return the one IRI a highlight is known by outside this library.
+
+    An imported annotation keeps the IRI it arrived with. That is what lets the
+    same annotation be recognized when it comes back.
+    """
+    original = str((provenance or {}).get("id") or "")
+    if original:
+        return original
+    try:
+        return uuid.UUID(hex=str(highlight_id)).urn
+    except ValueError:
+        return uuid.uuid5(
+            uuid.NAMESPACE_URL, f"bookmark-organizer-pro:highlight:{highlight_id}"
+        ).urn
+
+
+def _highlight_id_for_iri(iri: str) -> str:
+    if iri.lower().startswith("urn:uuid:"):
+        try:
+            return uuid.UUID(iri).hex
+        except ValueError:
+            pass
+    return uuid.uuid5(uuid.NAMESPACE_URL, iri).hex
+
+
+def _web_bodies(record: Mapping, provenance: Mapping) -> list:
+    """Build textual bodies, reusing an imported body while its text still matches."""
+    bodies: list = []
+    note = str(record.get("highlight_note") or "")
+    original_notes = [item for item in _as_list(provenance.get("notes")) if isinstance(item, dict)]
+    if note:
+        if original_notes and _joined_note(original_notes) == note:
+            bodies.extend(deepcopy(original_notes))
+        else:
+            bodies.append(
+                {
+                    "type": "TextualBody",
+                    "purpose": "commenting",
+                    "value": note,
+                    "format": "text/plain",
+                }
+            )
+    original_tags = {
+        str(item.get("value")).strip(): item
+        for item in _as_list(provenance.get("tags"))
+        if isinstance(item, dict)
+    }
+    for tag in record.get("highlight_tags") or []:
+        bodies.append(
+            deepcopy(original_tags[tag])
+            if tag in original_tags
+            else {"type": "TextualBody", "purpose": "tagging", "value": str(tag)}
+        )
+    bodies.extend(deepcopy(_as_list(provenance.get("body"))))
+    return bodies
+
+
+def _joined_note(bodies: Iterable[Mapping]) -> str:
+    return "\n\n".join(str(item.get("value") or "") for item in bodies)
+
+
+def web_annotation(record: Mapping) -> dict:
+    """Render one flat export record as a W3C Annotation."""
+    provenance = record.get("highlight_provenance") or {}
+    exact = str(record.get("highlight_quote_exact") or record.get("highlight_text") or "")
+    quote_selector = {"type": "TextQuoteSelector", "exact": exact}
+    for key in ("prefix", "suffix"):
+        context = str(record.get(f"highlight_quote_{key}") or "")
+        if context:
+            quote_selector[key] = context
+    selectors: list = [quote_selector]
+    start = _clean_int(record.get("highlight_start"))
+    end = _clean_int(record.get("highlight_end"))
+    # An orphan's offsets point at text that is no longer there.
+    if end > start and record.get("highlight_anchor_status") != "orphaned":
+        selectors.append({"type": "TextPositionSelector", "start": start, "end": end})
+    selectors.extend(deepcopy(_as_list(provenance.get("selector"))))
+
+    annotation: dict = deepcopy(provenance.get("annotation") or {})
+    target: dict = deepcopy(provenance.get("target") or {})
+    url = str(record.get("document_url") or "")
+    source = target.pop("source", None)
+    target = {
+        "type": "SpecificResource",
+        "source": {**source, "id": url} if isinstance(source, dict) else url,
+        "selector": selectors,
+        **target,
+    }
+    if "stylesheet" not in annotation and "styleClass" not in target:
+        color = normalize_highlight_color(str(record.get("highlight_color") or ""))
+        style = f"{_WEB_STYLE_PREFIX}{color}"
+        target["styleClass"] = style
+        annotation["stylesheet"] = {
+            "type": "CssStylesheet",
+            "value": f".{style} {{ background-color: {HIGHLIGHT_COLORS[color]}; }}",
+        }
+
+    bodies = _web_bodies(record, provenance)
+    result: dict = {
+        "id": web_annotation_iri(str(record.get("highlight_id") or ""), provenance),
+        "type": "Annotation",
+        "motivation": "commenting" if record.get("highlight_note") else "highlighting",
+    }
+    for key in ("created", "modified"):
+        stamp = _utc_timestamp(record.get(f"highlight_{key}_at"))
+        if stamp:
+            result[key] = stamp
+    if bodies:
+        result["body"] = bodies
+    extra_targets = deepcopy(_as_list(provenance.get("targets")))
+    result["target"] = [target, *extra_targets] if extra_targets else target
+    result.update(annotation)
+    return result
+
+
+def web_annotation_collection(records: Sequence[Mapping]) -> dict:
+    """Render records as an AnnotationCollection holding one embedded page."""
+    items = [web_annotation(record) for record in records]
+    identity = hashlib.sha256("\n".join(item["id"] for item in items).encode("utf-8")).hexdigest()
+    collection: dict = {
+        "@context": WEB_ANNOTATION_CONTEXT,
+        "id": uuid.uuid5(uuid.NAMESPACE_URL, f"bookmark-organizer-pro:collection:{identity}").urn,
+        "type": "AnnotationCollection",
+        "label": "Bookmark Organizer Pro highlights",
+        "total": len(items),
+    }
+    if items:  # A page must hold at least one annotation, so an empty export has none.
+        collection["first"] = {
+            "id": uuid.uuid5(uuid.NAMESPACE_URL, f"bookmark-organizer-pro:page:{identity}").urn,
+            "type": "AnnotationPage",
+            "startIndex": 0,
+            "items": items,
+        }
+    return collection
+
+
+def _iter_web_annotations(payload: object, issues: List[str]):
+    """Yield (annotation, context) pairs from any container found in the file."""
+    pending: list = [(payload, None)]
+    while pending:
+        node, context = pending.pop()
+        if isinstance(node, list):
+            pending.extend((item, context) for item in reversed(node))
+            continue
+        if not isinstance(node, dict):
+            issues.append("An entry that is not an annotation object was skipped.")
+            continue
+        context = node.get("@context", context)
+        types = _node_types(node)
+        if "Annotation" in types:
+            yield node, context
+        elif "AnnotationCollection" in types or "AnnotationPage" in types:
+            follow = "first" if "AnnotationCollection" in types else "next"
+            linked = node.get(follow)
+            if isinstance(linked, dict):
+                pending.append((linked, context))
+            elif linked:
+                issues.append(
+                    f"The file continues at {linked}. Only the annotations inside this file were read."
+                )
+            if "AnnotationPage" in types:
+                pending.append((_as_list(node.get("items")), context))
+        else:
+            issues.append("An entry that is not an annotation object was skipped.")
+
+
+def _split_web_bodies(annotation: Mapping, provenance: dict) -> tuple[str, List[str]]:
+    """Return the note and tags, keeping every body they cannot represent."""
+    motivations = [str(item) for item in _as_list(annotation.get("motivation"))]
+    notes: list = []
+    tags: List[str] = []
+    detailed_tags: list = []
+    other: list = []
+    if isinstance(annotation.get("bodyValue"), str):
+        notes.append({"value": annotation["bodyValue"]})
+    for body in _as_list(annotation.get("body")):
+        value = body.get("value") if isinstance(body, dict) else None
+        types = _node_types(body) if isinstance(body, dict) else []
+        if not isinstance(value, str) or not value.strip() or (types and "TextualBody" not in types):
+            other.append(body)
+            continue
+        purposes = {str(item) for item in _as_list(body.get("purpose"))}
+        details = set(body) - {"type", "@type", "value", "purpose"}
+        if body.get("format") == "text/plain":
+            details.discard("format")
+        if "tagging" in purposes or (not purposes and motivations == ["tagging"]):
+            tag = value.strip()
+            if tag not in tags:
+                tags.append(tag)
+                if details:
+                    detailed_tags.append(body)
+        elif not purposes or purposes & _WEB_NOTE_PURPOSES:
+            notes.append(body)
+        else:
+            other.append(body)
+    if len(notes) > 1 or any(
+        set(item) - {"type", "@type", "value", "purpose", "format"}
+        or item.get("format") not in {None, "text/plain"}
+        for item in notes
+    ):
+        provenance["notes"] = [{"type": "TextualBody", **item} for item in notes]
+    if detailed_tags:
+        provenance["tags"] = detailed_tags
+    if other:
+        provenance["body"] = other
+    return _joined_note(notes), tags
+
+
+def _split_web_target(target: object) -> dict | None:
+    """Read one target's page and quoted text, or None when it quotes nothing."""
+    if not isinstance(target, dict):
+        return None
+    quote_selector: dict | None = None
+    position: dict | None = None
+    others: list = []
+    for selector in _as_list(target.get("selector")):
+        types = _node_types(selector) if isinstance(selector, dict) else []
+        if (
+            quote_selector is None
+            and "TextQuoteSelector" in types
+            and str(selector.get("exact") or "").strip()
+        ):
+            quote_selector = selector
+            if set(selector) - {"type", "@type", "exact", "prefix", "suffix"}:
+                others.append(selector)
+        elif (
+            position is None
+            and "TextPositionSelector" in types
+            and not set(selector) - {"type", "@type", "start", "end"}
+        ):
+            position = selector
+        else:
+            others.append(selector)
+    url = _node_id(target.get("source")) or _node_id(target)
+    if quote_selector is None or not url:
+        return None
+    extras = {
+        key: value
+        for key, value in target.items()
+        if key not in {"type", "@type", "source", "selector", "styleClass"}
+        and not (key in {"id", "@id"} and not target.get("source"))
+    }
+    if isinstance(target.get("source"), dict) and set(target["source"]) - {"id", "@id"}:
+        extras["source"] = target["source"]
+    color = ""
+    for style in _as_list(target.get("styleClass")):
+        name = str(style).removeprefix(_WEB_STYLE_PREFIX)
+        if str(style).startswith(_WEB_STYLE_PREFIX) and name in HIGHLIGHT_COLORS:
+            color = name
+    if target.get("styleClass") and not color:
+        extras["styleClass"] = target["styleClass"]
+    return {
+        "url": url,
+        "quote": quote_selector,
+        "start": max(0, _clean_int((position or {}).get("start"))),
+        "end": max(0, _clean_int((position or {}).get("end"))),
+        "selectors": others,
+        "extras": extras,
+        "color": color,
+    }
+
+
+def _web_annotation_record(
+    annotation: Mapping,
+    context: object,
+    issues: List[str],
+) -> dict | None:
+    iri = _node_id(annotation)
+    label = iri or "An annotation with no ID"
+    targets = _as_list(annotation.get("target"))
+    parsed = None
+    chosen = -1
+    for index, target in enumerate(targets):
+        parsed = _split_web_target(target)
+        if parsed is not None:
+            chosen = index
+            break
+    if parsed is None:
+        issues.append(f"{label}: skipped because it quotes no text to highlight.")
+        return None
+
+    provenance: dict = {"format": "w3c-web-annotation"}
+    note, tags = _split_web_bodies(annotation, provenance)
+    if parsed["selectors"]:
+        provenance["selector"] = parsed["selectors"]
+    if parsed["extras"]:
+        provenance["target"] = parsed["extras"]
+    other_targets = [item for index, item in enumerate(targets) if index != chosen]
+    if other_targets:
+        provenance["targets"] = other_targets
+
+    extras = {
+        key: value for key, value in annotation.items() if key not in _WEB_ANNOTATION_KEYS
+    }
+    if _as_list(context) not in ([], [WEB_ANNOTATION_CONTEXT]):
+        extras["@context"] = context
+    types = _node_types(annotation)
+    if types != ["Annotation"]:
+        extras["type"] = types
+    motivations = _as_list(annotation.get("motivation"))
+    if motivations and motivations not in (["commenting"], ["highlighting"]):
+        extras["motivation"] = annotation["motivation"]
+    stylesheet = annotation.get("stylesheet")
+    if stylesheet and not parsed["color"]:
+        extras["stylesheet"] = stylesheet
+    if extras:
+        provenance["annotation"] = extras
+
+    if not iri:
+        content = json.dumps(annotation, sort_keys=True, ensure_ascii=False)
+        iri = uuid.uuid5(
+            uuid.NAMESPACE_URL, f"bookmark-organizer-pro:annotation:{source_text_sha256(content)}"
+        ).urn
+    highlight_id = _highlight_id_for_iri(iri)
+    if web_annotation_iri(highlight_id) != iri:
+        provenance["id"] = iri
+    if provenance != _clean_provenance(provenance):
+        issues.append(f"{label}: its extra fields were too large to keep.")
+        provenance = {key: provenance[key] for key in ("format", "id") if key in provenance}
+
+    created = _local_timestamp(annotation.get("created"))
+    for key in ("created", "modified"):
+        if annotation.get(key) and not _local_timestamp(annotation[key]):
+            issues.append(f"{label}: its {key} date could not be read.")
+    exact = str(parsed["quote"]["exact"])
+    return {
+        "document_url": parsed["url"],
+        "highlight_id": highlight_id,
+        "highlight_start": parsed["start"],
+        "highlight_end": parsed["end"],
+        "highlight_text": exact,
+        "highlight_color": parsed["color"],
+        "highlight_tags": tags,
+        "highlight_note": note,
+        "highlight_created_at": created,
+        "highlight_modified_at": _local_timestamp(annotation.get("modified")) or created,
+        "highlight_anchor_status": "unverified",
+        "highlight_quote_exact": exact,
+        "highlight_quote_prefix": str(parsed["quote"].get("prefix") or ""),
+        "highlight_quote_suffix": str(parsed["quote"].get("suffix") or ""),
+        "highlight_provenance": provenance if len(provenance) > 1 else {},
+    }
+
+
+def web_annotation_records(payload: object, issues: List[str] | None = None) -> List[dict]:
+    """Convert W3C annotations to the flat records the native export uses."""
+    found = issues if issues is not None else []
+    records = []
+    for annotation, context in _iter_web_annotations(payload, found):
+        record = _web_annotation_record(annotation, context, found)
+        if record is not None:
+            records.append(record)
+    return records
+
+
+@dataclass(frozen=True)
+class AnnotationImportResult:
+    """What one annotation import did, and what it could not use."""
+
+    total: int = 0
+    imported: int = 0
+    already_present: int = 0
+    kept_extra_fields: int = 0
+    unmatched_urls: tuple[str, ...] = ()
+    issues: tuple[str, ...] = ()
+
+
+def _highlight_from_record(record: Mapping, bookmark_id: int) -> ReaderHighlight | None:
+    exact = str(record.get("highlight_quote_exact") or record.get("highlight_text") or "")
+    if not exact.strip():
+        return None
+    start = max(0, _clean_int(record.get("highlight_start")))
+    end = max(0, _clean_int(record.get("highlight_end")))
+    digest = record.get("highlight_source_sha256")
+    if end <= start:
+        # Without offsets the digest cannot be checked, so the quote is found
+        # again the next time the page text is opened.
+        start = end = 0
+        digest = ""
+    highlight_id = str(record.get("highlight_id") or "").strip()
+    if not highlight_id:
+        identity = json.dumps(
+            [record.get("document_url"), exact, start, end, record.get("highlight_note")]
+        )
+        highlight_id = uuid.uuid5(
+            uuid.NAMESPACE_URL, f"bookmark-organizer-pro:record:{identity}"
+        ).hex
+    return ReaderHighlight.from_dict(
+        {
+            "id": highlight_id,
+            "bookmark_id": bookmark_id,
+            "char_start": start,
+            "char_end": end,
+            "text": exact,
+            "source_sha256": digest,
+            "quote_exact": exact,
+            "quote_prefix": record.get("highlight_quote_prefix"),
+            "quote_suffix": record.get("highlight_quote_suffix"),
+            "anchor_status": record.get("highlight_anchor_status"),
+            "orphan_reason": record.get("highlight_orphan_reason"),
+            "anchor_history": record.get("highlight_anchor_history"),
+            "color": record.get("highlight_color"),
+            "note": record.get("highlight_note"),
+            "tags": record.get("highlight_tags") or [],
+            "created_at": record.get("highlight_created_at"),
+            "modified_at": record.get("highlight_modified_at"),
+            "sr_interval": record.get("review_interval"),
+            "sr_repetitions": record.get("review_repetitions"),
+            "sr_ease": record.get("review_ease") or 2.5,
+            "sr_next_review": record.get("review_next"),
+            "sr_half_life": record.get("review_half_life"),
+            "sr_last_seen": record.get("review_last_seen"),
+            "sr_weight": record.get("review_weight"),
+            "provenance": record.get("highlight_provenance"),
+        }
+    )
+
+
+def import_annotations(
+    path: str | Path,
+    store: ReaderAnnotationStore,
+    find_bookmark: Callable[[str], Optional[Bookmark]],
+) -> AnnotationImportResult:
+    """Add the highlights in a native JSON or W3C JSON-LD file to the library.
+
+    Nothing already in the library is changed. A highlight is recognized by its
+    annotation IRI, so the same file can be imported twice without a duplicate.
+    Annotations on pages with no bookmark are reported, not imported.
+    """
+    if Path(path).suffix.lower() == ".csv":
+        raise ValueError(
+            "CSV exports are made for spreadsheets and cannot be imported. "
+            "Use a JSON or JSON-LD export."
+        )
+    issues: List[str] = []
+    records = parse_annotation_export(path, issues)
+    if len(records) > MAX_ANNOTATION_IMPORT_RECORDS:
+        raise ValueError(
+            f"annotation import is limited to {MAX_ANNOTATION_IMPORT_RECORDS} highlights"
+        )
+    known = {web_annotation_iri(item.id, item.provenance) for item in store.list_all()}
+    additions: List[ReaderHighlight] = []
+    unmatched: Dict[str, None] = {}
+    already_present = 0
+    for index, record in enumerate(records, start=1):
+        url = str(record.get("document_url") or "").strip()
+        bookmark = find_bookmark(url) if url else None
+        if bookmark is None or bookmark.id is None:
+            if url:
+                unmatched[url] = None
+            else:
+                issues.append(f"Record {index}: skipped because it names no page.")
+            continue
+        try:
+            highlight = _highlight_from_record(record, int(bookmark.id))
+        except (TypeError, ValueError) as exc:
+            issues.append(f"Record {index}: skipped because a value is unusable ({exc}).")
+            continue
+        if highlight is None:
+            issues.append(f"Record {index}: skipped because it has no highlighted text.")
+            continue
+        iri = web_annotation_iri(highlight.id, highlight.provenance)
+        if iri in known:
+            already_present += 1
+            continue
+        known.add(iri)
+        additions.append(highlight)
+    imported = store.add_many(additions)
+    return AnnotationImportResult(
+        total=len(records),
+        imported=imported,
+        already_present=already_present + len(additions) - imported,
+        kept_extra_fields=sum(
+            1 for item in additions if set(item.provenance) - {"format", "id"}
+        ),
+        unmatched_urls=tuple(unmatched),
+        issues=tuple(issues),
+    )
+
+
+# ── Public links to a passage ────────────────────────────────────────────────
+
+_FRAGMENT_MAX_CHARS = 300
+_FRAGMENT_EDGE_WORDS = 6
+_FRAGMENT_CONTEXT_WORDS = 4
+_LIST_MARKER = re.compile(r"^\s*[-*•]\s+")
+
+
+def _fragment_term(words: Sequence[str]) -> str:
+    # The dash separates parts of a text directive, and quote() leaves it alone.
+    return quote(" ".join(words), safe="").replace("-", "%2D")
+
+
+def text_fragment_link(url: str, highlight: ReaderHighlight) -> str:
+    """Return a link that opens the live page scrolled to a highlighted passage.
+
+    Follows https://wicg.github.io/scroll-to-text-fragment/. A long or
+    multi-paragraph passage is named by its first and last words. The saved
+    context is added when the passage is short or starts or ends inside a word,
+    which is when a browser could not find the right spot without it. Returns an
+    empty string for anything that is not an HTTP or HTTPS page.
+    """
+    parsed = urlsplit(str(url or "").strip())
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        return ""
+    exact = str(highlight.quote_exact or highlight.text or "")
+    before = str(highlight.quote_prefix or "")
+    after = str(highlight.quote_suffix or "")
+    raw_lines = [line for line in exact.splitlines() if line.strip()]
+    # Extracted text marks list items with a dash the page itself does not have.
+    lines = [
+        (_LIST_MARKER.sub("", line) if index or not before or before.endswith("\n") else line).split()
+        for index, line in enumerate(raw_lines)
+    ]
+    lines = [line for line in lines if line]
+    if not lines:
+        return ""
+    words = [word for line in lines for word in line]
+    if len(lines) == 1 and (
+        len(" ".join(words)) <= _FRAGMENT_MAX_CHARS or len(words) <= 2 * _FRAGMENT_EDGE_WORDS
+    ):
+        parts = [_fragment_term(words)]
+    else:
+        parts = [
+            _fragment_term(lines[0][:_FRAGMENT_EDGE_WORDS]),
+            _fragment_term(lines[-1][-_FRAGMENT_EDGE_WORDS:]),
+        ]
+
+    cut_start = bool(before) and before[-1].isalnum() and exact[0].isalnum()
+    cut_end = bool(after) and after[0].isalnum() and exact[-1].isalnum()
+    if cut_start or cut_end or len(words) < _FRAGMENT_EDGE_WORDS:
+        # Context only counts inside the same paragraph, and stored context can
+        # itself begin or end partway through a word.
+        lead = before.rsplit("\n", 1)[-1].split()
+        if len(before) >= SELECTOR_CONTEXT_CHARS and "\n" not in before:
+            lead = lead[1:]
+        trail = after.split("\n", 1)[0].split()
+        if len(after) >= SELECTOR_CONTEXT_CHARS and "\n" not in after:
+            trail = trail[:-1]
+        if lead:
+            parts.insert(0, _fragment_term(lead[-_FRAGMENT_CONTEXT_WORDS:]) + "-")
+        if trail:
+            parts.append("-" + _fragment_term(trail[:_FRAGMENT_CONTEXT_WORDS]))
+    page_fragment = parsed.fragment.split(":~:", 1)[0]
+    base = urlunsplit(parsed._replace(fragment=""))
+    return f"{base}#{page_fragment}:~:text={','.join(parts)}"

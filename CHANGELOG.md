@@ -29,6 +29,17 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   it shows the file. Hard interpreter faults get their own file. Crash files are
   never rotated away with the log, and a support bundle carries them in full
   with the same redaction the log gets.
+- Highlights can now move between this app and other annotation tools. Export
+  them as W3C Web Annotation JSON-LD, or import a file another tool wrote, from
+  the Highlights workspace or with `reader import`. Notes, tags, and quoted
+  text carry over. Anything the app has no field for is kept and written back
+  on the next JSON-LD export. Importing the same file twice adds nothing, and
+  annotations on pages you haven't bookmarked are listed instead of guessed at.
+- Any highlight on a web page has a link you can share. It opens the live page
+  scrolled to the passage in browsers that support text fragments. Use Copy
+  link in the Highlights workspace, or `reader link`.
+- The app's own annotation JSON now includes each highlight's position and full
+  review schedule, and it can be imported again. It used to be export only.
 
 ### Fixed
 

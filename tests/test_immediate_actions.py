@@ -328,5 +328,39 @@ def test_highlight_deletes_stack_so_a_second_one_keeps_the_first():
     assert dialog._deleted_batches == []
 
 
+def test_highlights_workspace_copies_a_public_link_and_reports_an_import():
+    from bookmark_organizer_pro.services.reader_annotations import AnnotationImportResult
+    from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
+
+    dialog = HighlightsWorkspaceDialog.__new__(HighlightsWorkspaceDialog)
+    dialog.status = _StubLabel()
+    dialog.import_button = _StubButton()
+    clipboard = []
+    dialog.clipboard_clear = clipboard.clear
+    dialog.clipboard_append = clipboard.append
+    dialog._refresh = lambda **kwargs: None
+
+    class _Record:
+        public_link = "https://example.com/#:~:text=passage"
+
+    dialog._selected_records = lambda: [_Record()]
+    dialog._copy_link()
+    assert clipboard == [_Record.public_link]
+
+    dialog._finish_import(
+        AnnotationImportResult(
+            total=3, imported=1, already_present=1,
+            unmatched_urls=("https://example.net/",),
+        ),
+        "",
+    )
+    assert dialog.status.text == (
+        "Imported 1 highlight. 1 was already here. "
+        "1 page is not in your library. The log has the list."
+    )
+    dialog._finish_import(None, "unsupported annotation export schema")
+    assert "unsupported annotation export schema" in dialog.status.text
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__]))

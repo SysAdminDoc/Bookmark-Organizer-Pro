@@ -13,6 +13,7 @@ import pytest
 from bookmark_organizer_pro.services import migration
 
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.services.highlight_workspace import HighlightWorkspaceService
 from bookmark_organizer_pro.services.migration import apply_migration, preflight_migration
 from bookmark_organizer_pro.services.reader_annotations import (
     ANNOTATION_EXPORT_SCHEMA,
@@ -27,6 +28,7 @@ from bookmark_organizer_pro.services.reader_annotations import (
     reconcile_highlight_anchor,
     render_annotation_export,
     source_text_sha256,
+    text_fragment_link,
 )
 
 
@@ -879,3 +881,172 @@ def test_the_candidate_records_are_dropped_before_the_plan_is_returned(tmp_path:
         with preflight_migration("linkwarden", path) as plan:
             assert plan.report.importable == 5
             assert spools[0].raw_prefixes() == {}
+
+
+# ── W3C Web Annotation interchange ───────────────────────────────────────────
+
+_FOREIGN_ANNOTATIONS = {
+    "@context": "http://www.w3.org/ns/anno.jsonld",
+    "id": "https://notes.example.org/collection",
+    "type": "AnnotationCollection",
+    "total": 3,
+    "first": {
+        "id": "https://notes.example.org/page1",
+        "type": "AnnotationPage",
+        "items": [
+            {
+                "id": "https://notes.example.org/a/1",
+                "type": "Annotation",
+                "creator": "acct:reader@notes.example.org",
+                "created": "2026-02-01T10:00:00Z",
+                "modified": "2026-02-02T10:00:00Z",
+                "body": [
+                    {"type": "TextualBody", "value": "A *careful* claim", "format": "text/markdown"},
+                    {"type": "TextualBody", "purpose": "tagging", "value": "claim"},
+                    {"type": "TextualBody", "purpose": "tagging", "value": "methods"},
+                    "https://notes.example.org/reply/9",
+                ],
+                "target": [
+                    {
+                        "source": "http://www.example.com/paper?utm_source=mail",
+                        "selector": [
+                            {
+                                "type": "RangeSelector",
+                                "startSelector": {"type": "XPathSelector", "value": "/p[1]"},
+                                "endSelector": {"type": "XPathSelector", "value": "/p[1]"},
+                            },
+                            {"type": "TextPositionSelector", "start": 900, "end": 916},
+                            {
+                                "type": "TextQuoteSelector",
+                                "exact": "Evidence matters",
+                                "prefix": "Intro. ",
+                                "suffix": " a lot.",
+                            },
+                        ],
+                    }
+                ],
+            },
+            {
+                "id": "https://notes.example.org/a/2",
+                "type": "Annotation",
+                "bodyValue": "A note on the page as a whole",
+                "target": "https://example.com/paper",
+            },
+            {
+                "id": "https://notes.example.org/a/3",
+                "type": "Annotation",
+                "target": {
+                    "source": "https://elsewhere.example.net/post",
+                    "selector": {"type": "TextQuoteSelector", "exact": "Not bookmarked"},
+                },
+            },
+        ],
+    },
+}
+
+
+def test_foreign_web_annotations_round_trip_without_duplicates_or_lost_fields(tmp_path: Path):
+    source = tmp_path / "foreign.jsonld"
+    source.write_text(json.dumps(_FOREIGN_ANNOTATIONS), encoding="utf-8")
+    store = ReaderAnnotationStore(tmp_path / "reader-annotations.json")
+    workspace = HighlightWorkspaceService(store=store, bookmarks=[_bookmark()])
+
+    first = workspace.import_file(source)
+    assert (first.total, first.imported, first.kept_extra_fields) == (2, 1, 1)
+    assert first.unmatched_urls == ("https://elsewhere.example.net/post",)
+    assert any("https://notes.example.org/a/2" in issue for issue in first.issues)
+    highlight = store.list_for_bookmark(7)[0]
+    assert highlight.note == "A *careful* claim"
+    assert highlight.tags == ["claim", "methods"]
+    assert highlight.anchor_status == "unverified"
+    # The foreign offsets are only hints: the quote decides where it lands.
+    page = "Intro. Evidence matters a lot."
+    assert store.reconcile_for_bookmark(7, page)[0].char_start == page.index("Evidence")
+
+    exported = workspace.export(tmp_path / "out.jsonld", output_format="jsonld")
+    payload = json.loads(exported.read_text(encoding="utf-8"))
+    annotation = payload["first"]["items"][0]
+    original = _FOREIGN_ANNOTATIONS["first"]["items"][0]
+    assert annotation["id"] == original["id"]
+    assert annotation["creator"] == original["creator"]
+    assert (annotation["created"], annotation["body"]) == (original["created"], original["body"])
+    assert original["target"][0]["selector"][0] in annotation["target"]["selector"]
+
+    for again in (source, exported):
+        result = workspace.import_file(again)
+        assert (result.imported, result.already_present) == (0, 1)
+    assert len(store.list_all()) == 1
+
+
+@pytest.mark.parametrize("output_format", ["json", "jsonld"])
+def test_own_highlights_survive_export_and_import_into_a_fresh_library(
+    tmp_path: Path, output_format: str
+):
+    text = "Intro. Evidence matters a lot.\nMore."
+    store = ReaderAnnotationStore(tmp_path / "reader-annotations.json")
+    saved = store.add_from_text(7, text, 7, 23, color="green", note="Check this")
+    legacy = _highlight("h1", "2026-03-01T00:00:00+00:00")
+    assert store.add_many([legacy]) == 1
+    workspace = HighlightWorkspaceService(store=store, bookmarks=[_bookmark()])
+    exported = workspace.export(tmp_path / f"out.{output_format}", output_format=output_format)
+
+    if output_format == "jsonld":
+        payload = json.loads(exported.read_text(encoding="utf-8"))
+        assert payload["@context"] == "http://www.w3.org/ns/anno.jsonld"
+        assert payload["total"] == len(payload["first"]["items"]) == 2
+        tagged, noted = payload["first"]["items"]
+        assert {"type": "TextualBody", "purpose": "tagging", "value": "claim"} in tagged["body"]
+        assert tagged["modified"] == "2026-03-01T00:00:00Z"
+        assert noted["id"].startswith("urn:uuid:")
+        assert noted["target"]["source"] == "https://example.com/paper"
+        assert noted["target"]["selector"] == [
+            {
+                "type": "TextQuoteSelector",
+                "exact": "Evidence matters",
+                "prefix": "Intro. ",
+                "suffix": " a lot.\nMore.",
+            },
+            {"type": "TextPositionSelector", "start": 7, "end": 23},
+        ]
+
+    # Back into the same library: nothing new. Into a fresh one: everything.
+    assert workspace.import_file(exported).already_present == 2
+    fresh = ReaderAnnotationStore(tmp_path / "fresh.json")
+    moved = HighlightWorkspaceService(store=fresh, bookmarks=[_bookmark(41)])
+    assert moved.import_file(exported).imported == 2
+    if output_format == "json":
+        assert fresh.get("h1").to_dict() == {**legacy.to_dict(), "bookmark_id": 41}
+    copy = fresh.get(saved.id)
+    assert (copy.bookmark_id, copy.note, copy.color) == (41, "Check this", "green")
+    assert (copy.created_at, copy.char_start, copy.char_end) == (saved.created_at, 7, 23)
+    fresh.reconcile_for_bookmark(41, text)
+    assert fresh.get(saved.id).anchor_status == "anchored"
+
+
+def _quoted(exact: str, prefix: str = "", suffix: str = "") -> ReaderHighlight:
+    return ReaderHighlight(
+        id="q", bookmark_id=7, char_start=0, char_end=0, text=exact,
+        quote_prefix=prefix, quote_suffix=suffix,
+    )
+
+
+@pytest.mark.parametrize("url,highlight,expected", [
+    (
+        "https://example.com/paper",
+        _quoted("one two, three-four & five six seven"),
+        "https://example.com/paper#:~:text=one%20two%2C%20three%2Dfour%20%26%20five%20six%20seven",
+    ),
+    (
+        "https://example.com/p?q=1#methods",
+        _quoted("café", "Meet me at the ", " on Main.\nNext paragraph"),
+        "https://example.com/p?q=1#methods:~:text=Meet%20me%20at%20the-,caf%C3%A9,-on%20Main.",
+    ),
+    (
+        "http://example.com/list#a:~:text=old",
+        _quoted("- First item of the list goes here\n- Last item"),
+        "http://example.com/list#a:~:text=First%20item%20of%20the%20list%20goes,Last%20item",
+    ),
+    ("file:///C:/page.html", _quoted("Evidence matters"), ""),
+])
+def test_text_fragment_links_are_encoded_for_the_browser(url, highlight, expected):
+    assert text_fragment_link(url, highlight) == expected

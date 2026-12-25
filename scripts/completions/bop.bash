@@ -1330,6 +1330,7 @@ _bop_completions() {
                         markdown
                         csv
                         json
+                        jsonld
                     )
                     _bop_complete_array "$cur" "${values[@]}"
                     return 0
@@ -1357,6 +1358,8 @@ _bop_completions() {
                     due
                     review
                     export
+                    import
+                    link
                 )
                 _bop_complete_array "$cur" "${values[@]}"
                 return 0
