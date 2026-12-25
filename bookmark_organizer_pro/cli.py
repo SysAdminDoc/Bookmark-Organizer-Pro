@@ -1337,9 +1337,11 @@ Examples:
             left_out = self.bookmark_manager.export_html(filepath, skip_unsafe_links=skip_unsafe)
 
         count = len(self.bookmark_manager.get_all_bookmarks()) - left_out
-        print(f"✓ Exported {count} bookmarks to {filepath}")
+        print(format_plural("✓ Exported {count} bookmark to {path}", "✓ Exported {count} bookmarks to {path}",
+                            count, count=count, path=filepath))
         if left_out:
-            print(f"  left out {left_out} javascript: or data: link(s)")
+            print(format_plural("  left out {count} javascript: or data: link",
+                                "  left out {count} javascript: or data: links", left_out, count=left_out))
         return 0
 
     def _cmd_migration(self, ns: argparse.Namespace):

@@ -7138,6 +7138,13 @@ msgctxt "read-later"
 msgid "Open"
 msgstr ""
 
+#: bookmark_organizer_pro/cli.py:1341
+#, python-brace-format
+msgid "  left out {count} javascript: or data: link"
+msgid_plural "  left out {count} javascript: or data: links"
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/app_mixins/tools.py:1536
 #, python-brace-format
 msgid "... and {count} more failure"
@@ -8469,5 +8476,12 @@ msgstr[1] ""
 #, python-brace-format
 msgid "{visible} of {total} bookmark"
 msgid_plural "{visible} of {total} bookmarks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/cli.py:1338
+#, python-brace-format
+msgid "✓ Exported {count} bookmark to {path}"
+msgid_plural "✓ Exported {count} bookmarks to {path}"
 msgstr[0] ""
 msgstr[1] ""
