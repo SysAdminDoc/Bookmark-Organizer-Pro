@@ -374,6 +374,36 @@ class TestOllamaSetupGuidance(unittest.TestCase):
         self.assertNotIn("OllamaManager(ollama_url_var.get()", source)
         self.assertIn("before=reliability_separator", source)
 
+    def test_a_lan_ollama_address_is_kept_and_named_as_leaving_this_pc(self):
+        from bookmark_organizer_pro.ai import (
+            AIConfigManager, create_ai_client, ollama_address_note,
+        )
+
+        lan = "http://192.168.1.20:11434"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ai.json"
+            config = AIConfigManager(path)
+            config.set_provider("ollama")
+            # What Assistant Settings stores when the Server field is saved.
+            config._config["ollama_url"] = lan + "/"
+            config.save_config()
+            reloaded = AIConfigManager(path)
+            self.assertEqual(reloaded.get_ollama_url(), lan)
+            self.assertEqual(create_ai_client(reloaded).base_url, lan)
+
+        self.assertIn("leave this PC", ollama_address_note(lan))
+        for here in ("", "http://localhost:11434", "http://127.0.0.1:11434", "http://[::1]:11434"):
+            self.assertEqual(ollama_address_note(here), "", here)
+        self.assertIn("http://", ollama_address_note("192.168.1.20:11434"))
+
+        source = (
+            Path(__file__).resolve().parents[1]
+            / "bookmark_organizer_pro" / "app_mixins" / "ai_settings.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("ollama_address_note(ollama_url_var.get())", source)
+        self.assertIn("after=url_row", source)
+
+
 class TestDefaultCategoriesAsset(unittest.TestCase):
     def test_default_categories_load_from_json(self):
         from bookmark_organizer_pro.core.default_categories import DEFAULT_CATEGORIES

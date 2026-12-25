@@ -918,6 +918,9 @@ New settings start each provider on a current model: `gemini-3.6-flash` for Goog
 The Ollama setup action opens Ollama's official download page in your browser.
 Bookmark Organizer Pro does not download or launch the provider's installer.
 After Ollama is installed, return to Assistant Settings and select **Refresh**.
+An Ollama server on another machine works too. Put its address in the
+**Server** field, and a line under it reminds you that the bookmarks and
+prompts sent there leave this PC.
 
 ### What connects to the internet
 

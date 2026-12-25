@@ -13,6 +13,7 @@ from bookmark_organizer_pro.ai import (
     TAG_VOCABULARY_MODES,
     api_key_store_text,
     create_ai_client,
+    ollama_address_note,
 )
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.model_catalog import ModelChoice
@@ -300,10 +301,27 @@ class AiSettingsMixin:
         ), _("Server"))
         ollama_url_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=3)
 
+        server_note_var = tk.StringVar(value="")
+        server_note = tk.Label(
+            ollama_panel, textvariable=server_note_var, bg=theme.bg_secondary,
+            fg=theme.accent_warning, font=FONTS.small(), wraplength=540,
+            justify=tk.LEFT, anchor="w",
+        )
+
+        def _show_server_note():
+            note = ollama_address_note(ollama_url_var.get())
+            server_note_var.set(note)
+            if note:
+                server_note.pack(fill=tk.X, pady=(0, 8), after=url_row)
+            else:
+                server_note.pack_forget()
+
         def _on_server_change(*_args):
             model_choice.server_url = ollama_url_var.get().strip()
             model_picker.refresh(keep_typed=True)
+            _show_server_note()
 
+        _show_server_note()
         ollama_url_var.trace_add("write", _on_server_change)
 
         # Action buttons row

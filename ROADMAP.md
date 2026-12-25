@@ -92,13 +92,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Note (2026-12-25): the `DesignTokens` sizes in `ui/foundation.py` (`SIDEBAR_WIDTH` 256, `RIGHT_SIDEBAR_WIDTH` 336, `HEADER_HEIGHT` 70) are pixels while fonts are points, so larger text overflows fixed-size containers. The main header and the sidebar footer now grow with their content, but the sidebars keep a fixed pixel width. Moving scaling to `dpi / 72` makes text larger still, so the 150% capture must also show no clipped label in the header, both sidebars and the dialog headers.
   Complexity: S
 
-- [ ] P2: R-243: Honor or refuse a remote Ollama address in plain sight
-  Why: Assistant Settings offers a Server field, and any address that is not local is silently replaced with localhost.
-  Evidence: `bookmark_organizer_pro/ai.py:326-328` rewrites a non-local URL and only logs it.
-  Touches: `ai.py`, Assistant Settings, `tests/test_ai_settings.py`
-  Acceptance: Entering `http://192.168.1.20:11434` either works after one plain line saying traffic leaves this PC, or the field refuses it with the reason. Nothing is rewritten silently.
-  Complexity: S
-
 - [ ] P2: R-247: Find similar bookmarks and suggest where to file
   Why: Raindrop charges for Find similar, DEVONthink is known for it, and this product already has local embeddings to do it with.
   Evidence: Raindrop's 7.0 beta of 2026-12-03 adds Find similar (https://blog.raindrop.io/v7/). DEVONthink lists suggested groups with a relevance score beside similar documents (https://download.devontechnologies.com/download/devonthink/3.8.2/DEVONthink.help/Contents/Resources/pgs/inspectors-seealso.html). Nothing in the app lists the nearest saved items for a bookmark. The hybrid matcher in `bookmark_organizer_pro/services/dup_hybrid.py` only pairs duplicates.

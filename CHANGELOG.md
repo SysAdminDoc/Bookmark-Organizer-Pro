@@ -271,6 +271,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- An Ollama server on another machine now works. Typing an address like
+  `http://192.168.1.20:11434` in Assistant Settings used to be swapped for
+  localhost without a word, so requests went to a server you didn't pick.
+  The app now sends to the address as typed, and a line under the Server
+  field says the bookmarks and prompts sent to it leave this PC. An address
+  without `http://` or `https://` gets a line asking for one.
 - Tracking cleanup no longer merges different pages. Names like `ref`,
   `source`, `feature` and `si` are real parameters on plenty of sites (on
   GitHub, `?ref=` picks a branch), and they used to come off everywhere. Now

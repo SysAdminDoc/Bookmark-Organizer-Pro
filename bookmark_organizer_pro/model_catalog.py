@@ -113,7 +113,8 @@ def context_label(tokens: int) -> str:
     return f"{tokens // 1024 if tokens % 1024 == 0 else tokens // 1000}K"
 
 
-def _is_this_pc(server_url: str) -> bool:
+def is_this_pc(server_url: str) -> bool:
+    """True when an Ollama address names this PC (blank, localhost or loopback)."""
     try:
         parts = urlsplit(server_url if "//" in server_url else f"//{server_url}")
     except ValueError:
@@ -197,7 +198,7 @@ class ModelChoice:
     def _where(self, model_id: str) -> str:
         if self.provider != LOCAL_PROVIDER:
             return _("sends data to provider")
-        if _is_this_pc(self.server_url) and not _runs_in_ollama_cloud(model_id):
+        if is_this_pc(self.server_url) and not _runs_in_ollama_cloud(model_id):
             return _("runs locally")
         return _("sends data to server")
 
@@ -206,7 +207,7 @@ class ModelChoice:
             return format_message("Sends bookmark data to {provider}.", provider=self.provider_name)
         if _runs_in_ollama_cloud(self.model):
             return _("Ollama runs this model in its cloud, so bookmark data leaves this machine.")
-        if not _is_this_pc(self.server_url):
+        if not is_this_pc(self.server_url):
             return format_message(
                 "Sends bookmark data to the Ollama server at {server}.", server=self.server_url)
         return _("Runs on this machine. Bookmark data stays here.")

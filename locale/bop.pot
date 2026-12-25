@@ -18,7 +18,7 @@ msgstr ""
 msgid "  {value_0}  {value_1}{value_2}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:153
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:154
 msgid "  {value_0}{value_1}"
 msgstr ""
 
@@ -227,12 +227,12 @@ msgstr ""
 msgid "AI title suggestions could not be completed.\n\n{value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:695
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:713
 msgid "API Key Required"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:208
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:219
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:209
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:220
 msgid "API key"
 msgstr ""
 
@@ -676,9 +676,9 @@ msgid "Assistant Provider Settings"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:50
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:85
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:91
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:110
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:86
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:92
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:111
 #: bookmark_organizer_pro/app_mixins/command_palette.py:49
 msgid "Assistant Settings"
 msgstr ""
@@ -695,11 +695,11 @@ msgstr ""
 msgid "Assistant settings need attention"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:774
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:792
 msgid "Assistant settings saved"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:770
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:788
 msgid "Assistant settings saved. {where}."
 msgstr ""
 
@@ -784,8 +784,8 @@ msgstr ""
 msgid "Basic Search:"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:609
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:614
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:627
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:632
 msgid "Batch size"
 msgstr ""
 
@@ -948,7 +948,7 @@ msgstr ""
 msgid "CSV file"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:777
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:795
 #: bookmark_organizer_pro/app_mixins/ai_titles.py:278
 #: bookmark_organizer_pro/app_mixins/categories.py:219
 #: bookmark_organizer_pro/app_mixins/import_export.py:220
@@ -1094,7 +1094,7 @@ msgstr ""
 msgid "Checked {value_0}/{value_1} - {value_2} broken"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:260
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:261
 msgid "Checking Ollama…"
 msgstr ""
 
@@ -1111,7 +1111,7 @@ msgstr ""
 msgid "Checking the package and putting its files back..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:399
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:417
 msgid "Checking…"
 msgstr ""
 
@@ -1183,7 +1183,7 @@ msgstr ""
 msgid "Choose files"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:116
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:117
 msgid "Choose how bookmark categorization, tag suggestions, summaries, and library chat should run."
 msgstr ""
 
@@ -1400,7 +1400,7 @@ msgstr ""
 msgid "Conflicts"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:722
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:740
 msgid "Connection Failed"
 msgstr ""
 
@@ -1432,7 +1432,7 @@ msgstr ""
 msgid "Content-private support bundle preview"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:227
+#: bookmark_organizer_pro/model_catalog.py:228
 msgid "Context window: {tokens} tokens."
 msgstr ""
 
@@ -1522,7 +1522,7 @@ msgstr ""
 msgid "Could not export the highlights: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:422
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:440
 msgid "Could not open Ollama setup. Visit {url}"
 msgstr ""
 
@@ -1796,17 +1796,17 @@ msgstr ""
 msgid "Done: {tagged} tagged, {unchanged} unchanged"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:467
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:481
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:485
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:499
 msgid "Download"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:334
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:342
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:352
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:360
 msgid "Download model"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:456
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:474
 msgid "Downloading…"
 msgstr ""
 
@@ -1936,7 +1936,7 @@ msgstr ""
 msgid "Enter a valid snapshot interval."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:696
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:714
 msgid "Enter an API key for {provider} before testing."
 msgstr ""
 
@@ -2126,12 +2126,12 @@ msgstr ""
 msgid "Failed to import: {value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:543
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:561
 msgid "Failover model"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:524
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:531
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:542
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:549
 msgid "Failover provider:"
 msgstr ""
 
@@ -2334,7 +2334,7 @@ msgstr ""
 msgid "GIF image"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:244
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:245
 msgid "Get API key"
 msgstr ""
 
@@ -2420,7 +2420,7 @@ msgstr ""
 msgid "Help"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:228
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:229
 msgid "Hide"
 msgstr ""
 
@@ -2754,11 +2754,11 @@ msgstr ""
 msgid "Inspecting {source} before import…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:368
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:386
 msgid "Installed (v{version}), server stopped"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:390
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:408
 msgid "Installed models:"
 msgstr ""
 
@@ -2810,7 +2810,7 @@ msgstr ""
 msgid "Keep a search under a name and run it again from here, from Saved in the search box or from the command palette."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:600
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:618
 msgid "Keep batch size and request rate conservative for steadier long runs."
 msgstr ""
 
@@ -2885,7 +2885,7 @@ msgstr ""
 msgid "Less often"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:632
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:650
 msgid "Let the model invent tags"
 msgstr ""
 
@@ -3092,8 +3092,8 @@ msgstr ""
 msgid "Matched rules"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:641
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:646
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:659
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:664
 msgid "Max tags per bookmark"
 msgstr ""
 
@@ -3154,20 +3154,20 @@ msgstr ""
 msgid "Missing bookmark"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:163
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:171
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:164
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:172
 msgid "Model"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:260
+#: bookmark_organizer_pro/model_catalog.py:261
 msgid "Model list checked {date}."
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:256
+#: bookmark_organizer_pro/model_catalog.py:257
 msgid "Model list last checked {date}, so it may be out of date. Newer models can be missing and listed ones may have been retired."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:535
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:553
 msgid "Model:"
 msgstr ""
 
@@ -3648,7 +3648,7 @@ msgstr ""
 msgid "Not captured"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:363
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:381
 msgid "Not installed"
 msgstr ""
 
@@ -3769,15 +3769,15 @@ msgstr ""
 msgid "Offline snapshot failed"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:277
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:278
 msgid "Ollama Local"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:208
+#: bookmark_organizer_pro/model_catalog.py:209
 msgid "Ollama runs this model in its cloud, so bookmark data leaves this machine."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:415
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:433
 msgid "Ollama setup opened in your browser. Return here and select Refresh when installation is complete."
 msgstr ""
 
@@ -3801,7 +3801,7 @@ msgstr ""
 msgid "Only bookmarks from github.com"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:630
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:648
 msgid "Only tags already in my library"
 msgstr ""
 
@@ -3826,7 +3826,7 @@ msgstr ""
 msgid "Open Offline Copy"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:315
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:333
 msgid "Open Ollama Setup"
 msgstr ""
 
@@ -3983,8 +3983,8 @@ msgstr ""
 msgid "Optional: {value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:177
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:187
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:178
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:188
 msgid "Or type a model name (unverified)"
 msgstr ""
 
@@ -4104,7 +4104,7 @@ msgstr ""
 msgid "Point the selected bookmarks at the address each one moved to"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:631
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:649
 msgid "Prefer existing tags"
 msgstr ""
 
@@ -4157,7 +4157,7 @@ msgstr ""
 msgid "Previous"
 msgstr ""
 
-#: bookmark_organizer_pro/ai.py:334
+#: bookmark_organizer_pro/ai.py:350
 msgid "Prices can differ, and Assistant Settings lists the other models."
 msgstr ""
 
@@ -4189,7 +4189,7 @@ msgstr ""
 msgid "Processed {processed} of {total}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:595
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:613
 msgid "Processing Limits"
 msgstr ""
 
@@ -4218,11 +4218,11 @@ msgstr ""
 msgid "Processing {start}–{end} of {total}… ({provider}/{model})"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:129
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:130
 msgid "Provider"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:457
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:475
 msgid "Pulling {model}…"
 msgstr ""
 
@@ -4294,8 +4294,8 @@ msgstr ""
 msgid "Raindrop CSV"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:617
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:622
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:635
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:640
 msgid "Rate limit (req/min)"
 msgstr ""
 
@@ -4537,7 +4537,7 @@ msgstr ""
 msgid "Redownloading missing favicons..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:326
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:344
 #: bookmark_organizer_pro/app_mixins/app_shell.py:87
 #: bookmark_organizer_pro/app_mixins/app_shell.py:721
 #: bookmark_organizer_pro/app_mixins/command_palette.py:22
@@ -4560,7 +4560,7 @@ msgstr ""
 msgid "Rejected rows saved: {path}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:497
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:515
 msgid "Reliability"
 msgstr ""
 
@@ -4782,7 +4782,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:587
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:605
 msgid "Results below this confidence retry with the failover provider"
 msgstr ""
 
@@ -4823,7 +4823,7 @@ msgstr ""
 msgid "Retry this local processing step"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:513
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:531
 msgid "Retry uncertain results with a second provider"
 msgstr ""
 
@@ -4835,7 +4835,7 @@ msgstr ""
 msgid "Retrying {operation}…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:650
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:668
 msgid "Reusing existing tags keeps the library searchable. Unbounded tagging creates thousands of single-use tags."
 msgstr ""
 
@@ -4954,7 +4954,7 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:212
+#: bookmark_organizer_pro/model_catalog.py:213
 msgid "Runs on this machine. Bookmark data stays here."
 msgstr ""
 
@@ -4987,7 +4987,7 @@ msgstr ""
 msgid "Save Rejected Rows"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:776
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:794
 #: bookmark_organizer_pro/app_mixins/tools.py:362
 #: bookmark_organizer_pro/app_mixins/tools.py:480
 msgid "Save Settings"
@@ -5470,20 +5470,20 @@ msgstr ""
 msgid "Selection could not be used"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:210
+#: bookmark_organizer_pro/model_catalog.py:211
 msgid "Sends bookmark data to the Ollama server at {server}."
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:206
+#: bookmark_organizer_pro/model_catalog.py:207
 msgid "Sends bookmark data to {provider}."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:289
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:300
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:290
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:301
 msgid "Server"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:440
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:458
 msgid "Server is running!"
 msgstr ""
 
@@ -5516,8 +5516,8 @@ msgstr ""
 msgid "Short form"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:231
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:233
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:232
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:234
 #: bookmark_organizer_pro/ui/dead_links.py:212
 #: bookmark_organizer_pro/ui/dead_links.py:220
 msgid "Show"
@@ -5736,8 +5736,8 @@ msgstr ""
 msgid "Stale shopping bookmarks"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:323
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:438
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:341
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:456
 msgid "Start Server"
 msgstr ""
 
@@ -5750,16 +5750,20 @@ msgstr ""
 msgid "Start of the address"
 msgstr ""
 
+#: bookmark_organizer_pro/ai.py:280
+msgid "Start the address with http:// or https://."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/saved_searches.py:302
 #: bookmark_organizer_pro/ui/smart_collections.py:460
 msgid "Started a new list. The damaged file is kept at {path}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:431
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:449
 msgid "Starting Ollama server…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:430
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:448
 #: bookmark_organizer_pro/ui/live_workflow.py:189
 msgid "Starting…"
 msgstr ""
@@ -5901,8 +5905,8 @@ msgstr ""
 msgid "Tag suggestions"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:625
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:638
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:643
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:656
 msgid "Tag vocabulary"
 msgstr ""
 
@@ -5926,12 +5930,12 @@ msgstr ""
 msgid "Tertiary Background"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:717
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:736
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:735
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:754
 msgid "Test Provider"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:731
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:749
 msgid "Testing…"
 msgstr ""
 
@@ -6029,11 +6033,11 @@ msgstr ""
 msgid "The assistant had no better titles for the selected bookmarks"
 msgstr ""
 
-#: bookmark_organizer_pro/ai.py:323
+#: bookmark_organizer_pro/ai.py:339
 msgid "The assistant now uses {new}. The old default, {old}, is retired or retiring at {provider}."
 msgstr ""
 
-#: bookmark_organizer_pro/ai.py:329
+#: bookmark_organizer_pro/ai.py:345
 msgid "The backup assistant now uses {new}. The old default, {old}, is retired or retiring at {provider}."
 msgstr ""
 
@@ -6112,7 +6116,7 @@ msgstr ""
 msgid "The matches could not be counted. {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:253
+#: bookmark_organizer_pro/model_catalog.py:254
 msgid "The model list couldn't be read. Type a model name to use it."
 msgstr ""
 
@@ -6353,6 +6357,10 @@ msgstr ""
 msgid "This processing step cannot be retried"
 msgstr ""
 
+#: bookmark_organizer_pro/ai.py:283
+msgid "This server isn't on this PC, so the bookmarks and prompts sent to it leave this PC."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/reader_view.py:115
 msgid "This text comes from the Wayback Machine's copy of the page from {date}, not the live site."
 msgstr ""
@@ -6361,8 +6369,8 @@ msgstr ""
 msgid "This text comes from the Wayback Machine's copy of the page, not the live site."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:578
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:584
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:596
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:602
 msgid "Threshold:"
 msgstr ""
 
@@ -6632,7 +6640,7 @@ msgstr ""
 msgid "Use Preview in the workspace to inspect affected bookmarks and conflicts."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:502
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:520
 msgid "Use a second provider only when the first result has low confidence."
 msgstr ""
 
@@ -6903,7 +6911,7 @@ msgstr ""
 msgid "in progress"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:165
+#: bookmark_organizer_pro/model_catalog.py:166
 msgid "installed"
 msgstr ""
 
@@ -6920,11 +6928,11 @@ msgstr ""
 msgid "paused"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:167
+#: bookmark_organizer_pro/model_catalog.py:168
 msgid "retired"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:169
+#: bookmark_organizer_pro/model_catalog.py:170
 msgid "retires {date}"
 msgstr ""
 
@@ -6932,15 +6940,15 @@ msgstr ""
 msgid "row {position} of {total} selected"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:201
+#: bookmark_organizer_pro/model_catalog.py:202
 msgid "runs locally"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:199
+#: bookmark_organizer_pro/model_catalog.py:200
 msgid "sends data to provider"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:202
+#: bookmark_organizer_pro/model_catalog.py:203
 msgid "sends data to server"
 msgstr ""
 
@@ -7072,11 +7080,11 @@ msgstr ""
 msgid "{message}. Undo it from the toast, or restore the safepoint from this dialog or Tools."
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:221
+#: bookmark_organizer_pro/model_catalog.py:222
 msgid "{model} isn't in the model list, so it's unverified. Use Test Provider to see if it answers."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:470
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:488
 msgid "{model} ready!"
 msgstr ""
 
@@ -7084,7 +7092,7 @@ msgstr ""
 msgid "{nodes} nodes / {edges} edges"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:242
+#: bookmark_organizer_pro/model_catalog.py:243
 msgid "{provider} has retired {model}, so requests can fail. Pick {replacement} instead."
 msgstr ""
 
@@ -7092,11 +7100,11 @@ msgstr ""
 msgid "{provider} now gets the domain of each site whose own icon can't be found. Titles, paths and queries aren't sent."
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:245
+#: bookmark_organizer_pro/model_catalog.py:246
 msgid "{provider} retired {model} on {date}, so requests can fail. Pick {replacement} instead."
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:234
+#: bookmark_organizer_pro/model_catalog.py:235
 msgid "{provider} stops serving {model} on {date}. Switch to {replacement} before then."
 msgstr ""
 
@@ -7116,7 +7124,7 @@ msgstr ""
 msgid "{size} bytes"
 msgstr ""
 
-#: bookmark_organizer_pro/model_catalog.py:162
+#: bookmark_organizer_pro/model_catalog.py:163
 msgid "{size} context"
 msgstr ""
 
@@ -7303,7 +7311,7 @@ msgstr ""
 msgid "◇  Untagged"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:268
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:269
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:215
 msgid "●"
 msgstr ""
@@ -8025,7 +8033,7 @@ msgid_plural "Run {status}: {count} bookmarks changed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:374
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:392
 #, python-brace-format
 msgid "Running, {count} model available"
 msgid_plural "Running, {count} models available"

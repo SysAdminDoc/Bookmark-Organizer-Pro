@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from .constants import AI_CONFIG_FILE
 from .i18n import _, format_message
 from .logging_config import log
-from .model_catalog import MODEL_CATALOG
+from .model_catalog import MODEL_CATALOG, is_this_pc
 from .services.private_files import (
     PrivateFilePermissionError,
     atomic_write_private_text,
@@ -267,6 +267,22 @@ def api_key_store_text(store: str, platform: str = None) -> str:
     return _("No key saved")
 
 
+def ollama_address_note(url: str) -> str:
+    """The line Assistant Settings shows under the Ollama Server field.
+
+    Empty for an address on this PC. The client sends to the address as typed,
+    so a server elsewhere is named as such rather than replaced.
+    """
+    address = str(url or "").strip()
+    if not address:
+        return ""
+    if not address.lower().startswith(("http://", "https://")):
+        return _("Start the address with http:// or https://.")
+    if is_this_pc(address):
+        return ""
+    return _("This server isn't on this PC, so the bookmarks and prompts sent to it leave this PC.")
+
+
 class AIConfigManager:
     """Manages AI provider configuration."""
 
@@ -417,18 +433,12 @@ class AIConfigManager:
         self._config["auto_apply"] = bool(self._config.get("auto_apply", False))
         self._config["suggest_tags"] = bool(self._config.get("suggest_tags", True))
 
-        ollama_url = str(self._config.get("ollama_url") or "http://localhost:11434").strip().rstrip("/")
-        if not ollama_url.startswith(("http://", "https://")):
-            ollama_url = "http://localhost:11434"
-        try:
-            from urllib.parse import urlparse as _urlparse
-            host = _urlparse(ollama_url).hostname or ""
-            if host not in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
-                log.warning(f"Ollama URL '{ollama_url}' is not localhost — restricting to localhost for SSRF safety")
-                ollama_url = "http://localhost:11434"
-        except Exception:
-            ollama_url = "http://localhost:11434"
-        self._config["ollama_url"] = ollama_url
+        # The address is kept as typed. Assistant Settings says when it isn't
+        # on this PC (ollama_address_note) instead of swapping it for localhost.
+        self._config["ollama_url"] = (
+            str(self._config.get("ollama_url") or "").strip().rstrip("/")
+            or "http://localhost:11434"
+        )
 
     def save_config(self):
         """Save configuration to file"""
