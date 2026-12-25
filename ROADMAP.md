@@ -105,13 +105,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Adding a URL through each of the four surfaces stores it exactly as given, apart from known tracking parameters. The normalized form is used only as the duplicate key. Fragments beginning `#/` or `#!` stay in that key, so two routes on one host remain two bookmarks, and a plain in-page anchor still matches its page. Existing libraries are not rewritten.
   Complexity: M
 
-- [ ] P0: R-208: Reject MCP HTTP requests the token check cannot read
-  Why: The token check waves through any body it cannot decode as UTF-8, and the SDK then parses the same bytes, so a write tool can be called with no token.
-  Evidence: In `bookmark_organizer_pro/mcp_server.py` the request-auth helper returns `None`, meaning allow, from `except (UnicodeDecodeError, json.JSONDecodeError)` and from `if not isinstance(payload, dict)`. A function-level probe got 401 for a UTF-8 `delete_bookmark` call and a pass for the same call in UTF-16. Two other local MCP servers drew DNS rebinding advisories late in 2026 (GHSA-833v-v58w-294h in Todoist's server, GHSA-8wrm-97hg-3347 in FastMCP itself, whose 3.x range of 3.4.3 to 3.4.13 includes the 3.4.7 pinned here).
-  Touches: the HTTP auth path in `mcp_server.py`, `tests/test_mcp_tools.py`, `tests/test_hardening.py`
-  Acceptance: With a token configured, bodies in utf-16-le, utf-32-le and UTF-8 with a BOM, a batch list and a non-object body all get 400 or 401 and never reach a tool. A well-formed UTF-8 request with the token still works. One test per server, REST and MCP, sends a foreign Host and a foreign Origin and is refused.
-  Complexity: S
-
 - [ ] P0: R-209: Keep a category rename from flattening its subcategories
   Why: Renaming "Work" moves every bookmark in "Work / Python" into the renamed parent, and a rename onto an existing name merges two categories without a word.
   Evidence: `bookmark_organizer_pro/app_mixins/categories.py:244` and `ui/management_dialogs.py:308` loop over `get_bookmarks_by_category(old_name)`, which includes rows whose `parent_category` is the old name (`managers/bookmarks.py:857-866`), and set `category = new_name` on each. Both ignore the return value of `rename_category()`. The sidebar delete at `app_mixins/categories.py:265-293` moves nested bookmarks with no recovery, while the Categories dialog uses `services/category_delete_recovery.py`.

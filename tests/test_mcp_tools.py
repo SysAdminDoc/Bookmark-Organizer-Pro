@@ -1197,6 +1197,51 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
         self.assertIsNotNone(self.ms._check_mcp_auth(read_token, "delete_bookmark"))
         self.assertIsNone(self.ms._check_mcp_auth(write_token, "delete_bookmark"))
 
+    def test_http_bodies_the_token_check_cannot_read_never_reach_a_tool(self):
+        from starlette.testclient import TestClient
+
+        from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager
+
+        manager = MCPTokenManager(Path(self._tmp) / "mcp_http_body_tokens.json")
+        token = manager.create_token("writer", scope="read-write")
+        self.ms.AUTH = manager
+        bookmark_id = self.ms.t_add_bookmark(
+            url="https://unreadable-body.example.com", title="Still here",
+        )["id"]
+        call = {
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "delete_bookmark", "arguments": {"bookmark_id": bookmark_id}},
+        }
+        text = json.dumps(call)
+        app = self.ms._build_fastmcp_server().http_app(
+            path="/mcp", stateless_http=True, middleware=self.ms._mcp_http_middleware(),
+        )
+        headers = {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json",
+        }
+        with TestClient(app, base_url="http://127.0.0.1:8766") as client:
+            for label, body in {
+                "utf-16-le": text.encode("utf-16-le"),
+                "utf-32-le": text.encode("utf-32-le"),
+                "utf-8 with a byte order mark": text.encode("utf-8-sig"),
+                "batch list": json.dumps([call]).encode(),
+                "not an object": b'"delete_bookmark"',
+                "no method": json.dumps({"jsonrpc": "2.0", "id": 1}).encode(),
+                "plain utf-8 without the token": text.encode(),
+            }.items():
+                with self.subTest(body=label):
+                    response = client.post("/mcp", content=body, headers=headers)
+                    self.assertIn(response.status_code, (400, 401))
+                    self.assertIsNotNone(self.ms.t_get_bookmark(bookmark_id))
+
+            allowed = client.post(
+                "/mcp", content=text.encode(),
+                headers={**headers, "authorization": f"Bearer {token}"},
+            )
+            self.assertEqual(allowed.status_code, 200)
+            self.assertIsNone(self.ms.t_get_bookmark(bookmark_id))
+
     def test_http_boundary_rejects_untrusted_host_and_cross_origin(self):
         async def app(scope, receive, send):
             await send({"type": "http.response.start", "status": 200, "headers": []})

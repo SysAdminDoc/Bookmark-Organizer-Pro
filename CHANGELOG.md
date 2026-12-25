@@ -201,6 +201,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   ZIP bundles and cached favicons all name their files through one helper now.
   It puts an underscore in front of a device name, drops trailing dots and
   spaces, and falls back to a plain name when nothing usable is left.
+- The MCP HTTP server refuses any request it can't read as one plain UTF-8 JSON
+  message. A request in another text encoding used to skip the token check, so a
+  program on this computer could change bookmarks without a token.
+- `bop mcp-http-server` answers its clients again. The first call that got a streamed
+  reply sent the server into a loop, so it used a full processor core and stopped
+  answering anyone until you restarted it.
 - Someone guessing at the local API's credential is now slowed down, then refused
   with a wait time. Each client is counted on its own, so a broken script can't
   lock the browser extension out.

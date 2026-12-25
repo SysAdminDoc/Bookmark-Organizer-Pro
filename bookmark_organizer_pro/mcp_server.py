@@ -527,7 +527,10 @@ class MCPHTTPHeaderValidationMiddleware:
         async def replay_receive() -> Dict[str, Any]:
             nonlocal sent
             if sent:
-                return {"type": "http.request", "body": b"", "more_body": False}
+                # A streamed reply keeps listening for the client to hang up.
+                # Only the real channel waits; an answer made up here would
+                # spin that listener and freeze the whole server.
+                return await receive()
             sent = True
             return {"type": "http.request", "body": body, "more_body": False}
 
@@ -572,16 +575,19 @@ class MCPHTTPHeaderValidationMiddleware:
 
     def _validate(self, scope: Dict[str, Any], body: bytes,
                   headers: Optional[Dict[str, str]] = None) -> Optional[tuple[int, str]]:
+        # The SDK also accepts UTF-16, UTF-32 and a byte order mark, so a body
+        # this check cannot read must stop here instead of passing unchecked.
         try:
-            payload = json.loads(body.decode("utf-8") if body else "{}")
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return None
+            payload = json.loads(body.decode("utf-8"))
+        except (ValueError, RecursionError):
+            return 400, "Request body must be JSON encoded as UTF-8 without a byte order mark"
         if not isinstance(payload, dict):
-            return None
+            return 400, "Request body must be a single JSON-RPC object"
 
+        # Without a usable method there is still a token to check.
         method = payload.get("method")
-        if not isinstance(method, str) or not method:
-            return None
+        if not isinstance(method, str):
+            method = ""
 
         headers = headers or self._headers(scope)
         header_method = headers.get("mcp-method")

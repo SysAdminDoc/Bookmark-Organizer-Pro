@@ -2785,6 +2785,10 @@ class TestRESTAPIEndpoints(_LocalAPIServerMixin, unittest.TestCase):
                 base, "/bookmarks", token=writer.token,
                 headers={"Host": f"attacker.example:{api.port}"},
             )[0], 421)
+            self.assertEqual(self._request_json(
+                base, "/bookmarks", token=writer.token,
+                headers={"Origin": "https://attacker.example"},
+            )[0], 403)
             for browser_header in (
                 {"Referer": "https://attacker.example/"},
                 {"Sec-Fetch-Site": "same-origin"},
