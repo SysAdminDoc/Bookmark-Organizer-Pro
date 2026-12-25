@@ -320,7 +320,13 @@ class BookmarkManager:
                 return
             self._storage_revision = getattr(self.storage, "revision", 0)
             self.bookmarks.clear()
+            categories = self.category_manager.categories
+            nested = {item.full_path: name for name, item in categories.items() if item.parent}
             for bm in loaded:
+                # Automatic filing used to store a nested category as
+                # "Parent / Child", a name that no list or filter knows.
+                if bm.category not in categories:
+                    bm.category = nested.get(bm.category, bm.category)
                 self._assign_unique_id(bm)
                 self.bookmarks[bm.id] = bm
             self.reader_progress_store.apply_to_bookmarks(self.bookmarks.values())

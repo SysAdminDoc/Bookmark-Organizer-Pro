@@ -2199,6 +2199,18 @@ class TestMainAppManagers(_LocalAPIServerMixin, unittest.TestCase):
                     self.assertEqual(target.import_json_file(str(export)), (0, 3))
                     self.assertEqual(library(target), wanted)
 
+    def test_a_bookmark_filed_under_a_combined_name_moves_to_the_nested_category(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = self._make_manager(tmp)
+            manager.category_manager.add_category("Parent")
+            manager.category_manager.add_category("Child", parent="Parent")
+            manager.add_bookmark_clean(url="https://a.example", title="A", category="Parent / Child")
+            manager.add_bookmark_clean(url="https://b.example", title="B", category="Gone / Child")
+
+            reloaded = {item.title: item.category for item in self._make_manager(tmp).get_all_bookmarks()}
+
+        self.assertEqual(reloaded, {"A": "Child", "B": "Gone / Child"})
+
     def test_html_export_comes_back_with_folders_notes_and_dates(self):
         with tempfile.TemporaryDirectory() as source_dir, tempfile.TemporaryDirectory() as tmp:
             source = self._library_worth_backing_up(source_dir)

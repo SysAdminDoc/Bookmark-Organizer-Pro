@@ -125,6 +125,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   used to save the page the link points to.
 - Automatic filing puts a bookmark in the nested category you made. It used to
   file it under a combined "Parent / Child" name that no list or filter showed.
+  Bookmarks that were filed that way move to the right category on their own.
 - Exporting two categories where one sits inside the other no longer lists the
   same bookmark twice.
 - Exporting highlights from Reader View to a folder it can't write to, or over a
