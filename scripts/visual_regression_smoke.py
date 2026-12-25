@@ -81,6 +81,7 @@ DESKTOP_SURFACES = (
     "desktop-read-later-queue",
     "desktop-trash-workspace-1280x720",
     "desktop-dead-links-1280x720",
+    "desktop-saved-searches",
     "desktop-snapshot-failures-sidebar",
     "desktop-export-dialog",
     "desktop-reader-view",
@@ -1046,6 +1047,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
         MCPTokenManager,
     )
     from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
+    from bookmark_organizer_pro.services.saved_searches import SavedSearchStore
     from bookmark_organizer_pro.services.snapshot import SnapshotBackendAttempt, SnapshotFailureStore
     from bookmark_organizer_pro.theme_runtime import get_theme, get_theme_manager
     from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
@@ -1057,6 +1059,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
     from bookmark_organizer_pro.ui.dependencies import DependencyCheckDialog
     from bookmark_organizer_pro.ui.read_later_queue import ReadLaterQueueDialog
     from bookmark_organizer_pro.ui.reader_view import ReaderViewDialog
+    from bookmark_organizer_pro.ui.saved_searches import SavedSearchesDialog
     from bookmark_organizer_pro.ui.trash import TrashDialog
     from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
     from bookmark_organizer_pro.ui.organization_rules import OrganizationRulesDialog
@@ -1712,6 +1715,31 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             )
         )
         destroy_window(dead_links_dialog)
+
+        saved_searches = SavedSearchStore(trash_root / "saved_searches.json")
+        saved_searches.add("Python guides", "tag:python has:notes")
+        saved_searches.add("To read this week", "is:unread after:2026-01-01")
+        saved_searches.remember("domain:example.com")
+        saved_searches_dialog = SavedSearchesDialog(
+            root, saved_searches, run=lambda _query: None,
+        )
+        saved_searches_dialog.update()
+        _prepare_background_window(saved_searches_dialog)
+        assert_actionable_controls_inside(saved_searches_dialog)
+        saved_search_actions = (
+            "Run", "Save as new", "Save changes", "Move up", "Move down", "Delete",
+            "Undo delete", "Start a new list", "Clear recent searches", "Close",
+        )
+        assert_named_controls_visible(saved_searches_dialog, saved_search_actions)
+        results.append(
+            capture_tk_window(
+                saved_searches_dialog,
+                output_dir,
+                "desktop-saved-searches",
+                ("Saved searches", "Python guides", "2 saved searches.", *saved_search_actions),
+            )
+        )
+        destroy_window(saved_searches_dialog)
 
         export_dialog = SelectiveExportDialog(root, app.bookmark_manager)
         results.append(

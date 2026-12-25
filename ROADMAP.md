@@ -37,13 +37,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: Desktop users can create, edit, delete, preview result counts, and apply a saved collection to the main table; invalid filters fail before atomic persistence; empty, error, dark, light, 200% scaling, focus-order, and localized-copy states are tested.
   Complexity: M
 
-- [ ] P2: R-170: Persist saved searches and recent-query history
-  Why: `SearchEngine` implements CRUD and migration methods, but production callers never load, save, or manage them, so history disappears on restart.
-  Evidence: `bookmark_organizer_pro/search.py:656`; no production call sites found outside tests on 2026-08-23
-  Touches: search engine, atomic settings or dedicated store, search bar and command palette, saved-search management UI, recovery bundle, tests
-  Acceptance: Named searches and a bounded recent-history list survive restart through an atomic versioned store; users can run, rename, reorder, and delete saved searches; malformed or legacy data fails closed with recovery reporting; recovery bundles include the store; persistence never records private transient query text when history is disabled.
-  Complexity: M
-
 - [ ] P2: R-172: Correct architecture and product documentation against live composition
   Why: Architecture docs still call thin `main.py` the large legacy UI entry point, and several product counts and surface claims have drifted.
   Evidence: `docs/ARCHITECTURE.md:4`; `main.py:10`; live composition in `bookmark_organizer_pro/app.py`; current counts in `README.md` and `CLAUDE.md`

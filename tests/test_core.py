@@ -1209,12 +1209,6 @@ class TestSearchQuery(unittest.TestCase):
         from bookmark_organizer_pro.search import FuzzySearchEngine
 
         bm = Bookmark(id=1, url="https://example.com", title="Hello World", tags=["docs"])
-        engine = SearchEngine()
-        with self.assertRaises(ValueError):
-            engine.save_search("", "ignored")
-        engine.save_search(" Docs ", " tag:docs ")
-        self.assertEqual(engine.get_saved_searches(), {"Docs": "tag:docs"})
-
         self.assertEqual(fuzzy_match(None, None, threshold="bad"), (False, 0.0))
         suggestions = FuzzySearchEngine().get_suggestions(None, [bm], limit="bad")
         self.assertIn("Hello", suggestions)
@@ -1314,22 +1308,13 @@ class TestSearchQuery(unittest.TestCase):
             self.assertEqual(engine.search([bookmark], "regex:Python"), [])
         self.assertEqual(engine.last_diagnostics[-1].code, "regex_runtime_budget")
 
-    def test_saved_search_migration_and_validation(self):
+    def test_legacy_pattern_search_becomes_a_regex_clause(self):
         from bookmark_organizer_pro.search import migrate_legacy_search_query
 
         self.assertEqual(
             migrate_legacy_search_query("/github\\.com/"),
             'regex:"github\\\\.com"',
         )
-        engine = SearchEngine()
-        engine.load_saved_searches({"Legacy": "/github\\.com/"})
-        self.assertEqual(
-            engine.get_saved_searches(),
-            {"Legacy": 'regex:"github\\\\.com"'},
-        )
-        self.assertEqual(engine.export_saved_searches()["version"], 2)
-        with self.assertRaisesRegex(ValueError, "Column"):
-            engine.save_search("Broken", "unknown:value")
 
     def test_fuzzy_engine_fails_closed_before_fuzzy_matching(self):
         from bookmark_organizer_pro.search import FuzzySearchEngine

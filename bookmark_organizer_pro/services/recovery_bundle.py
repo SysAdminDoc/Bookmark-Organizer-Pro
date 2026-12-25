@@ -45,6 +45,7 @@ LIBRARY_FILES = (
     "flows.json",
     "feeds.json",
     "smart_collections.json",
+    "saved_searches.json",
     "collections.json",
     "smart_tag_rules.json",
     "settings_profiles.json",

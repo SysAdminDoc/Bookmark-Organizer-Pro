@@ -64,6 +64,19 @@ def wrap_to_width(label) -> None:
     label.bind("<Configure>", lambda event: label.configure(wraplength=max(120, event.width - 4)))
 
 
+def labelled_entry(form, row: int, label: str, variable) -> ttk.Entry:
+    """One row of a form: a label, then an entry that takes the rest of the width."""
+    theme = get_theme()
+    tk.Label(
+        form, text=label, bg=theme.bg_primary, fg=theme.text_secondary,
+        font=FONTS.small(), anchor="w",
+    ).grid(row=row, column=0, sticky="w", padx=(0, 10), pady=3)
+    entry = ttk.Entry(form, textvariable=variable)
+    entry.grid(row=row, column=1, sticky="ew", pady=3)
+    form.grid_columnconfigure(1, weight=1)
+    return entry
+
+
 def workspace_table(parent, style_name: str, columns: Sequence[tuple[str, str, int, bool]],
                     *, selectmode: str = "extended", height: int = 6) -> ttk.Treeview:
     """A themed, scrollable table. Columns are (id, heading, width, stretches)."""
@@ -143,6 +156,6 @@ def flow_buttons(frame, buttons: Sequence, available_width: int, *, gap: int = 6
 
 
 __all__ = [
-    "display_scale", "flow_buttons", "flow_columns", "prepare_workspace",
+    "display_scale", "flow_buttons", "flow_columns", "labelled_entry", "prepare_workspace",
     "workspace_header", "workspace_table", "wrap_to_width",
 ]

@@ -16,7 +16,6 @@ MAX_REGEX_PATTERN_LENGTH = 250
 MAX_REGEX_SEARCH_TEXT = 20_000
 REGEX_MATCH_TIMEOUT_SECONDS = 0.02
 REGEX_QUERY_BUDGET_SECONDS = 0.5
-SAVED_SEARCH_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -657,9 +656,6 @@ class SearchEngine:
     """Full-text search engine for bookmarks with relevance scoring."""
 
     def __init__(self):
-        self._search_history: List[str] = []
-        self._saved_searches: Dict[str, str] = {}
-        self._max_history = 50
         self.last_diagnostics: List[SearchDiagnostic] = []
         self.last_ast = SearchAST(())
 
@@ -678,7 +674,6 @@ class SearchEngine:
         if not parsed.valid:
             return []
 
-        self._add_to_history(query)
         parsed.begin_evaluation()
 
         results = []
@@ -717,64 +712,6 @@ class SearchEngine:
             score += 0.1
 
         return score
-
-    def _add_to_history(self, query: str):
-        """Add query to search history"""
-        query = query.strip()
-        if query and query not in self._search_history:
-            self._search_history.insert(0, query)
-            if len(self._search_history) > self._max_history:
-                self._search_history.pop()
-
-    def get_history(self) -> List[str]:
-        return self._search_history.copy()
-
-    def clear_history(self):
-        self._search_history.clear()
-
-    def save_search(self, name: str, query: str) -> None:
-        name = str(name or "").strip()
-        query = str(query or "").strip()
-        if not name or not query:
-            raise ValueError("Saved searches require both a name and a query.")
-        parsed = SearchQuery(query)
-        if not parsed.valid:
-            raise ValueError(parsed.diagnostics[0].display)
-        self._saved_searches[name] = query
-
-    def load_saved_searches(self, payload: Any) -> None:
-        """Load and migrate legacy saved-search dictionaries."""
-        if isinstance(payload, dict) and "searches" in payload:
-            searches = payload.get("searches", {})
-        else:
-            searches = payload
-        if not isinstance(searches, dict):
-            raise ValueError("Saved searches must be a mapping.")
-
-        loaded: Dict[str, str] = {}
-        for raw_name, raw_query in searches.items():
-            name = str(raw_name or "").strip()
-            query = migrate_legacy_search_query(str(raw_query or "").strip())
-            if not name or not query:
-                continue
-            parsed = SearchQuery(query)
-            if parsed.valid:
-                loaded[name] = query
-        self._saved_searches = loaded
-
-    def export_saved_searches(self) -> Dict[str, Any]:
-        """Return the current versioned saved-search payload."""
-        return {
-            "version": SAVED_SEARCH_SCHEMA_VERSION,
-            "searches": self.get_saved_searches(),
-        }
-
-    def get_saved_searches(self) -> Dict[str, str]:
-        return self._saved_searches.copy()
-
-    def delete_saved_search(self, name: str):
-        if name in self._saved_searches:
-            del self._saved_searches[name]
 
     @staticmethod
     def get_syntax_help() -> str:

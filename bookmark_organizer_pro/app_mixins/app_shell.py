@@ -228,6 +228,7 @@ class AppShellMixin:
         self._suppress_search_callback = False
         self.search_entry.bind("<FocusIn>", self._on_search_focus_in)
         self.search_entry.bind("<FocusOut>", self._on_search_focus_out)
+        self.search_entry.bind("<Return>", self._remember_search)
         
         self.clear_search_btn = tk.Label(
             search_frame, text=_("Clear"), bg=theme.bg_secondary,
@@ -253,6 +254,18 @@ class AppShellMixin:
         self._nl_toggle_btn.pack(side=tk.RIGHT, padx=(4, 4))
         make_keyboard_activatable(self._nl_toggle_btn, self._toggle_nl_search)
         Tooltip(self._nl_toggle_btn, _("Interpret the query as natural language"))
+
+        self.saved_search_btn = tk.Label(
+            search_frame, text=_("Saved"), bg=theme.bg_tertiary,
+            fg=theme.text_primary, font=FONTS.tiny(bold=True),
+            padx=7, pady=3, cursor="hand2",
+        )
+        self.saved_search_btn.pack(side=tk.RIGHT, padx=(4, 0))
+        make_keyboard_activatable(
+            self.saved_search_btn, self._show_saved_search_menu,
+            accessible_name=_("Saved and recent searches"),
+        )
+        Tooltip(self.saved_search_btn, _("Saved and recent searches"))
 
         search_shortcut = tk.Label(
             search_frame, text=_("Ctrl+K"), bg=theme.bg_secondary,

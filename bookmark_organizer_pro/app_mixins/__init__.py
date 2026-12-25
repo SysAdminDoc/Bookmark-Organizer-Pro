@@ -10,6 +10,7 @@ from .dashboard import DashboardActionsMixin
 from .filters import FilterActionsMixin
 from .import_export import ImportExportMixin
 from .lifecycle import LifecycleActionsMixin
+from .saved_searches import SavedSearchActionsMixin
 from .selection import SelectionActionsMixin
 from .themes import ThemeActionsMixin
 from .tools import ToolsActionsMixin
@@ -26,6 +27,7 @@ __all__ = [
     "FilterActionsMixin",
     "ImportExportMixin",
     "LifecycleActionsMixin",
+    "SavedSearchActionsMixin",
     "SelectionActionsMixin",
     "ThemeActionsMixin",
     "ToolsActionsMixin",

@@ -20,6 +20,7 @@ class CommandPaletteActionsMixin:
             (_("Refresh"), "F5", self._refresh_all),
             (_("Focus Search"), "Ctrl+F", self._focus_search),
             (_("Clear Search and Filters"), "Esc", self._clear_search),
+            *self._saved_search_commands(),
             (_("Select All Bookmarks"), "Ctrl+A", self._select_all_bookmarks),
             (_("Edit Selected Bookmark"), "Ctrl+E", self._edit_selected),
             (_("Open Selected Bookmark"), "Enter", self._open_selected),

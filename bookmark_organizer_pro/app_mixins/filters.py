@@ -63,6 +63,7 @@ class FilterActionsMixin:
             self.search_frame.configure(highlightbackground=border)
         if hasattr(self, '_search_icon_label') and self._search_icon_label:
             self._search_icon_label.configure(fg=theme.text_muted)
+        self._remember_search()
         if not self.search_entry.get():
             self._suppress_search_callback = True
             self.search_entry.insert(0, self._search_placeholder)

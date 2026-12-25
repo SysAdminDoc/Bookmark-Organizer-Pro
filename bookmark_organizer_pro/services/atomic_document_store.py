@@ -202,6 +202,23 @@ class AtomicDocumentStore:
             )
             return copy.deepcopy(working)
 
+    def start_over(self) -> None:
+        """Clear a damaged document out of the way so a new one can be written.
+
+        Only for a document that was unreadable and has already been copied to
+        the recovery folder. One written by a newer version is not damaged, and
+        is left alone.
+        """
+        with self._thread_lock, exclusive_document_lock(self.path):
+            if self.status.state != "corrupt" or self.status.quarantine_path is None:
+                raise AtomicDocumentRecoveryError(
+                    f"{self.path.name} has no recovery copy, so it was left in place"
+                )
+            self.path.unlink(missing_ok=True)
+            self.backup_path.unlink(missing_ok=True)
+            self.revision = 0
+            self.status = AtomicDocumentStatus("absent", self.path)
+
     def _load_locked(self) -> Any:
         if not self.path.exists():
             self.revision = 0

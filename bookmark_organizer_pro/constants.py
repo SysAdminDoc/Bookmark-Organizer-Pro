@@ -44,6 +44,7 @@ SUPPORT_BUNDLES_DIR = EXPORTS_DIR / "support_bundles"
 FLOWS_FILE = DATA_DIR / "flows.json"
 FEEDS_FILE = DATA_DIR / "feeds.json"
 DEAD_LINKS_FILE = DATA_DIR / "dead_links.json"
+SAVED_SEARCHES_FILE = DATA_DIR / "saved_searches.json"
 READER_ANNOTATIONS_FILE = DATA_DIR / "reader_annotations.json"
 READER_PROGRESS_FILE = DATA_DIR / "reader_progress.json"
 

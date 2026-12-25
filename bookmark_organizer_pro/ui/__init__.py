@@ -64,6 +64,7 @@ from .read_later_queue import ReadLaterQueueDialog, ReadLaterQueueRow, build_rea
 from .trash import TrashDialog, TrashRow, build_trash_rows
 from .graph_view import GraphViewDialog
 from .highlights_workspace import HighlightsWorkspaceDialog
+from .saved_searches import SavedSearchesDialog
 from .organization_rules import OrganizationRuleEditorDialog, OrganizationRulesDialog
 from .reader_view import ReaderViewDialog, text_index_offset
 from .reports import ReportGenerator
@@ -171,6 +172,7 @@ __all__ = [
     "build_trash_rows",
     "GraphViewDialog",
     "HighlightsWorkspaceDialog",
+    "SavedSearchesDialog",
     "OrganizationRuleEditorDialog",
     "OrganizationRulesDialog",
     "ReaderViewDialog",

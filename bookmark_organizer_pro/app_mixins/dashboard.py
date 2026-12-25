@@ -62,6 +62,8 @@ class DashboardActionsMixin:
             ),
         )
 
+        self.library_search_entry.bind("<Return>", self._remember_search)
+
         self.collection_filter_btn = ModernButton(
             query_row, text=_("All collections"), icon="⌄",
             command=self._show_library_collection_menu, padx=9, pady=7,

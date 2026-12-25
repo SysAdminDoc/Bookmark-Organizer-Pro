@@ -13,6 +13,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Searches can be saved. The search box has a Saved menu that runs a named search
+  or one of your recent ones, and a small workspace where you rename, reorder,
+  edit and delete them. Saved searches are in the command palette too. The list
+  survives a restart and goes into recovery bundles. Turn off recent searches and
+  the ones already kept are erased, backup copy included.
 - Dead links have a real workspace now. View Dead Links in the Tools menu used to
   print a short report. It lists every link that failed a check, with its recent
   results, and lets you retry it, mark it good, dismiss it for 30 days, fix the

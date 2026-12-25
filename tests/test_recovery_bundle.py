@@ -58,6 +58,7 @@ def _write_library(root: Path, *, title: str = "Original") -> None:
         "flows.json": {"version": 1, "flows": [{"name": "Investigation"}]},
         "feeds.json": {"version": 1, "feeds": [{"url": "https://example.com/feed"}]},
         "smart_collections.json": {"version": 1, "collections": [{"name": "Research"}]},
+        "saved_searches.json": {"version": 2, "searches": {"Docs": "tag:docs"}},
         "snapshot_history.json": {"versions": [{"bookmark_id": 1, "path": str(history_snapshot)}]},
     }
     for name, payload in fixtures.items():
@@ -88,6 +89,7 @@ def test_bundle_round_trip_restores_full_library_and_rewrites_portable_paths(tmp
         "flows.json",
         "feeds.json",
         "smart_collections.json",
+        "saved_searches.json",
         "snapshots/1.html",
         "snapshots/1/history/v1.html",
         "snapshot_history.json",

@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 47 UI modules, and 54 test files.
+Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 61 service modules, 48 UI modules, and 55 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -495,6 +495,7 @@ default extraction untouched.
 - **Advanced Tagging**: User tags + AI-suggested tags with color coding
 - **Premium Library Workspace**: Guided first-run capture, organization, and rediscovery actions; a dense searchable bookmark table; a contextual Focus inspector with one state-aware next action; and cohesive empty, multi-selection, and on-demand assistant states
 - **Full-text Search**: Advanced syntax with filters, boolean operators, and highlighting
+- **Saved Searches**: Name a search, put your list in order and run it from the search box or the command palette. Recent searches are listed there too, unless you switch that off
 - **Undo/Redo**: Full command history for all operations
 
 ### AI Features
@@ -655,6 +656,13 @@ or over-budget regular expressions fail closed with a one-based column
 diagnostic; they never broaden the result set. The same contract is used by the
 desktop, CLI, REST API, and MCP tool.
 
+Choose **Saved** in the search box to run a saved or recent search, save the one
+you're looking at, or open the list to rename, reorder and delete. The last 20
+searches you finished are kept on this computer in `saved_searches.json`. Clear
+Remember recent searches in the same menu and the list is emptied, along with its
+backup copy, and nothing more is written. Questions typed in AI mode are never
+kept.
+
 #### Structured Metadata Templates
 `bop ingest` applies built-in templates for common domains and can load custom
 JSON/YAML templates. Extracted fields are stored locally under bookmark
@@ -762,7 +770,7 @@ cannot reach the network without appearing here.
 - Imports, exports, settings, and category files are written defensively with atomic writes where supported.
 - Bookmark and annotation CSV exports prefix formula-like cells so opening an
   exported file in a spreadsheet cannot execute bookmark-controlled content.
-- Annotations, flows, feeds, smart collections, jobs, and MCP verifier records use checksummed, revisioned atomic documents with recovery backups and cross-process write coordination.
+- Annotations, flows, feeds, smart collections, saved searches, jobs, and MCP verifier records use checksummed, revisioned atomic documents with recovery backups and cross-process write coordination.
 - Site icons are disabled on fresh profiles. Enabling them uses cached icons and
   the bookmarked site’s own `/favicon.ico` or `/favicon.png` first; Google or
   DuckDuckGo fallback requires a separately named consent that discloses domain
