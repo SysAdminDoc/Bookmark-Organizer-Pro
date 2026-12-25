@@ -236,6 +236,21 @@ def classify_snapshot_payload(
     return None, "response content type is missing and byte signature is unsupported"
 
 
+_EMBEDDED_MEDIA_RE = re.compile(
+    rb"data:(?:image|audio|video|font|application/(?:x-)?font)[\w.+/-]*"
+    rb"(?:;[\w.=+-]+)*;base64,[A-Za-z0-9+/=]*",
+    re.IGNORECASE,
+)
+
+
+def strip_embedded_media(payload: bytes) -> bytes:
+    """Empty every picture, sound, video and font held inside a saved page.
+
+    The text, layout and links stay, and pictures fall back to their description.
+    """
+    return _EMBEDDED_MEDIA_RE.sub(b"data:,", payload)
+
+
 def snapshot_manifest_path(artifact_path: str | Path) -> Path:
     artifact = Path(artifact_path)
     return artifact.with_name(f"{artifact.stem}.snapshot.json")
@@ -852,7 +867,9 @@ class SnapshotArchiver:
         job_ledger: JobLedger | None = None,
         history_store: SnapshotHistoryStore | None = None,
         max_history_versions: int = 10,
+        include_media: bool = True,
     ):
+        self.include_media = include_media
         self.snapshots_dir = Path(snapshots_dir)
         self.snapshots_dir.mkdir(parents=True, exist_ok=True)
         self.failure_store = failure_store or SnapshotFailureStore()
@@ -908,6 +925,8 @@ class SnapshotArchiver:
                     attempts.append(SnapshotBackendAttempt(backend_name, False, refusal))
                     self._cleanup_staging(staging_path)
                     continue
+                if not self.include_media and artifact_path.suffix == ".html":
+                    artifact_path.write_bytes(strip_embedded_media(artifact_path.read_bytes()))
                 out_path, manifest = self._commit_capture(
                     bookmark,
                     artifact_path,
@@ -1263,6 +1282,7 @@ class SnapshotArchiver:
             subprocess.run(
                 ["monolith", "--isolate", "--silent",
                  "--no-audio", "--no-video",
+                 *(() if self.include_media else ("--no-images", "--no-fonts")),
                  "-o", str(out_path), "--", url],
                 check=True, timeout=self.egress_policy.backend_timeout_seconds,
                 stdout=subprocess.DEVNULL,
@@ -1325,6 +1345,9 @@ class SnapshotArchiver:
 
         def _route_request(route, request) -> None:
             nonlocal transferred_bytes
+            if not self.include_media and request.resource_type in {"image", "media", "font"}:
+                route.abort("blockedbyclient")
+                return
             allowed, reason = self.egress_policy.check_url(request.url)
             if not allowed:
                 violations.append(f"blocked {request.url}: {reason}")
@@ -1446,7 +1469,7 @@ class SnapshotArchiver:
             link.replace_with(style)
 
         # Inline images
-        for img in soup.find_all("img"):
+        for img in soup.find_all("img") if self.include_media else ():
             src = img.get("src")
             if not src or src.startswith("data:"):
                 continue

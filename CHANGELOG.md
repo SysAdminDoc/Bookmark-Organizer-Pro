@@ -28,6 +28,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - The visual smoke opens the main window and every dialog with stretched text,
   the way a longer language would fill them, and again from right to left. It
   lists each place where text is cut off or a button is pushed out of view.
+- See what your saved page copies use, and free some of it. **Tools > Archive
+  storage** lists every copy by size with totals by file type. You can remove
+  copies, or fetch pages again without their pictures, sound, video and fonts, and
+  you see how much each would free first. The exact files go into a checked ZIP
+  before anything is deleted, so you can undo a cleanup or restore one later.
 - Assistant Settings has a real model list. Every model shows its context window,
   whether it runs locally or sends data to the provider, and whether it's been
   retired. Pick a retired one and you're told the date and what to use instead

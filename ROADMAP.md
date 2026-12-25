@@ -6,14 +6,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P2
 
-- [ ] P2: R-166: Add archive storage observability and recovery-backed cleanup
-  Why: Snapshot size is recorded, but aggregate archive size has no production caller and users cannot identify costly captures before disk pressure becomes a failure.
-  Evidence: `bookmark_organizer_pro/models/bookmark.py:87`; `bookmark_organizer_pro/services/web_tools.py:483`; Karakeep large-archive fix https://github.com/karakeep-app/karakeep/releases/tag/v0.33.2; exact largest-item demand needs live validation from https://www.reddit.com/r/selfhosted/comments/1nq9drl/linkwarden_v213_opensource_collaborative_bookmark/
-  Touches: snapshot manifests and history, processing timeline, analytics or tools workspace, cleanup preview, recovery bundle, settings, tests
-  Acceptance: The desktop reports total bytes, item count, median, p95, largest captures, MIME family, and backend from verified manifests; users can preview recapture-without-media or local-snapshot removal and see affected bytes before applying; destructive removal first creates and verifies a recovery package containing the exact snapshot, history, extraction, and transcript artifacts, aborting if recovery fails; no action runs automatically or relies on a bookmark-only safepoint.
-  Complexity: M
-  Note 2026-09-04: The live-validation caveat on this item is settled. Disk growth is an open question users ask and do not get answered ("What's the disk space usage like, average per-day/week additional storage in your usage?", https://news.ycombinator.com/item?id=49351802), and archive size is what breaks self-hosted setups (https://news.ycombinator.com/item?id=44597668). Build it.
-
 - [ ] P2: R-167: Add multilingual FTS analyzer profiles with versioned rebuilds
   Why: Current FTS config exposes English-style stop words and ASCII folding but not the ICU, Chinese, Japanese, or n-gram tokenizers available in the pinned search engine.
   Evidence: `bookmark_organizer_pro/services/vector_store.py:665`; current tokenizer API https://lancedb.github.io/lancedb/python/python/

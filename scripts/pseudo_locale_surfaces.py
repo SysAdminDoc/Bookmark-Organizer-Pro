@@ -15,6 +15,7 @@ from typing import Callable
 from bookmark_organizer_pro.app_mixins.import_export import ImportProgressModal
 from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
 from bookmark_organizer_pro.ui.about import AboutDialog
+from bookmark_organizer_pro.ui.archive_storage import ArchiveStorageDialog
 from bookmark_organizer_pro.ui.cleanup_review import CleanupReviewDialog, CleanupReviewGroup
 from bookmark_organizer_pro.ui.dead_links import DeadLinksDialog
 from bookmark_organizer_pro.ui.dependencies import DependencyCheckDialog
@@ -72,6 +73,17 @@ class Surface:
 
 def _ignore(*_args, **_kwargs) -> None:
     """Stand in for a callback nothing in this phase triggers."""
+
+
+def _archive_storage(fixtures: SurfaceFixtures) -> None:
+    ArchiveStorageDialog(
+        fixtures.root,
+        fixtures.library,
+        package_dir=Path("archive"),
+        save_package_dir=_ignore,
+        post_to_ui=fixtures.app._post_to_ui,
+        on_change=_ignore,
+    )
 
 
 def _cleanup_review(fixtures: SurfaceFixtures) -> None:
@@ -139,6 +151,7 @@ SURFACES = (
         "support-bundle", "ui/about.py:AboutDialog._export_support_bundle",
         lambda f: AboutDialog(f.root)._export_support_bundle(),
     ),
+    Surface("archive-storage", "ui/archive_storage.py:ArchiveStorageDialog", _archive_storage),
     Surface("cleanup-review", "ui/cleanup_review.py:CleanupReviewDialog", _cleanup_review),
     Surface("dead-links", "ui/dead_links.py:DeadLinksDialog", _dead_links),
     Surface(

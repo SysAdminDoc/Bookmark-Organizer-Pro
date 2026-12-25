@@ -59,6 +59,7 @@ def test_visual_smoke_surface_matrix_covers_required_desktop_and_extension_views
         "desktop-saved-searches",
         "desktop-smart-collections-1280x720",
         "desktop-highlight-review-1280x720",
+        "desktop-archive-storage-1280x720",
         "desktop-snapshot-failures-sidebar",
         "desktop-export-dialog",
         "desktop-reader-view",

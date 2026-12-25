@@ -94,6 +94,7 @@ DESKTOP_SURFACES = (
     "desktop-saved-searches",
     "desktop-smart-collections-1280x720",
     "desktop-highlight-review-1280x720",
+    "desktop-archive-storage-1280x720",
     "desktop-snapshot-failures-sidebar",
     "desktop-export-dialog",
     "desktop-reader-view",
@@ -1294,6 +1295,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
     from bookmark_organizer_pro.ui.reader_view import ReaderViewDialog
     from bookmark_organizer_pro.ui.saved_searches import SavedSearchesDialog
     from bookmark_organizer_pro.ui.smart_collections import SmartCollectionsDialog
+    from bookmark_organizer_pro.ui.archive_storage import ArchiveStorageDialog
     from bookmark_organizer_pro.ui.trash import TrashDialog
     from bookmark_organizer_pro.ui.highlight_review import HighlightReviewDialog
     from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
@@ -2014,6 +2016,45 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             )
         )
         destroy_window(smart_collections_dialog)
+
+        archived_copy = trash_manager.get_all_bookmarks()[0]
+        snapshot_file = trash_root / "snapshots" / f"{archived_copy.id}.html"
+        snapshot_file.parent.mkdir(parents=True, exist_ok=True)
+        snapshot_file.write_text("<html><body>Saved page</body></html>", encoding="utf-8")
+        trash_manager.update_bookmark(archived_copy.id, snapshot_path=str(snapshot_file))
+        archive_storage = ArchiveStorageDialog(
+            root, trash_manager,
+            package_dir=trash_root / "backups" / "archive",
+            save_package_dir=lambda _folder: None,
+            post_to_ui=app._post_to_ui,
+            on_change=lambda: None,
+        )
+        apply_screen_aware_geometry(
+            archive_storage, 1000, 700, screen_width=1280, screen_height=720,
+        )
+        measured_by = time.monotonic() + 10
+        while not archive_storage.tree.get_children(""):
+            if time.monotonic() > measured_by:
+                raise RuntimeError("saved copies were never measured")
+            root.update()
+            time.sleep(0.02)
+        archive_storage.update()
+        _prepare_background_window(archive_storage)
+        assert_actionable_controls_inside(archive_storage)
+        archive_storage_actions = (
+            "Recapture without media", "Remove saved copies", "Undo last cleanup", "Select all",
+            "Restore from a package", "Change package folder", "Close",
+        )
+        assert_named_controls_visible(archive_storage, archive_storage_actions)
+        results.append(
+            capture_tk_window(
+                archive_storage,
+                output_dir,
+                "desktop-archive-storage-1280x720",
+                ("Archive storage", "1 saved copy", *archive_storage_actions),
+            )
+        )
+        destroy_window(archive_storage)
 
         export_dialog = SelectiveExportDialog(root, app.bookmark_manager)
         results.append(

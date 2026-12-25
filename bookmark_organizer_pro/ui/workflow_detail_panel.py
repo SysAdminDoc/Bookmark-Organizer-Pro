@@ -20,7 +20,7 @@ from bookmark_organizer_pro.services.processing_timeline import (
 )
 from bookmark_organizer_pro.services.reader_suitability import ReaderSuitability
 
-from .foundation import FONTS, DesignTokens, display_or_fallback
+from .foundation import FONTS, DesignTokens, display_or_fallback, format_size
 from .reader_view import suitability_message
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import get_theme
@@ -444,10 +444,7 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             size = Path(path).stat().st_size
         except OSError:
             return _("Capture unavailable")
-        if size >= 1024 * 1024:
-            rendered = f"{size / (1024 * 1024):.1f} MB"
-        else:
-            rendered = f"{max(1, round(size / 1024))} KB"
+        rendered = format_size(size)
         mime_label = {
             "application/pdf": _("PDF"),
             "image/png": _("PNG image"),

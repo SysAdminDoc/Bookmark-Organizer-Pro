@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 58 service modules, 50 UI modules, and 56 test files.
+Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 59 service modules, 51 UI modules, and 57 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -730,6 +730,25 @@ whether to see more or less from the page it came from. New highlights on that
 page follow the same choice. Highlights of a bookmark in Trash wait until you
 restore it. `bop reader due` and `bop reader review` work from the same schedule.
 
+#### Archive Storage
+**Tools > Archive storage** shows what your saved page copies use, largest first,
+with the median and 95th percentile size and a split by file type and by the tool
+that saved them. Every copy is checked against its record first. One that
+doesn't match is reported but left out of the totals.
+
+Select some copies and you'll see what each cleanup would free before you run it:
+
+- **Remove saved copies** deletes the copies and their older versions. The
+  bookmarks, their extracted text and their transcripts stay.
+- **Recapture without media** fetches each page again and leaves out pictures,
+  sound, video and fonts. A page that can't be reached keeps the copy it has.
+
+Both start by writing a ZIP with the exact files and checking it. If that fails,
+nothing is changed. **Undo last cleanup** puts the files back, and **Restore from
+a package** does the same with an older ZIP. The ZIPs use space too. They go to
+`~/.bookmark_organizer/backups/archive/` unless you pick another folder, so move
+or delete them once you're sure.
+
 #### Command Line Only
 These have no button in the app yet. Run `bop <command> --help` for the options.
 
@@ -825,7 +844,7 @@ That download is the only call an AI feature makes by itself. Usage reporting in
 **Runs when you ask for it:**
 
 - **Broken link check** reaches each bookmarked site, apart from private and intranet addresses and the sites you list to skip. Control: Library tools, Check for broken links, and Settings, Link Checks.
-- **Offline copy** reaches the page being saved and whatever it embeds. Control: the Save offline copy action, and Settings, Archiving.
+- **Offline copy** reaches the page being saved and whatever it embeds. Control: the Save offline copy action, Tools, Archive storage, and Settings, Archiving.
 - **Reader text extraction** reaches the page being read. Control: the Reader View action.
 - **Quick Add preview** reaches the URL and custom icon you paste into Quick Add. Control: the Quick Add dialog.
 - **URL checks and upgrades** reaches the site being checked, to follow redirects and test HTTPS. Control: the action that triggered it, such as adding or checking a link.
@@ -909,7 +928,8 @@ checksum. Preference values live under its `document` key, for example:
     "display_density": "comfortable",
     "accessible_bookmark_list": false,
     "favicon_display_enabled": false,
-    "favicon_proxy_provider": "none"
+    "favicon_proxy_provider": "none",
+    "archive_package_dir": "E:\\Bookmark packages"
   }
 }
 ```

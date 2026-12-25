@@ -106,7 +106,7 @@ EGRESS_INVENTORY = (
         name="Offline copy",
         trigger="user",
         destination="the page being saved and whatever it embeds",
-        control="the Save offline copy action, and Settings, Archiving",
+        control="the Save offline copy action, Tools, Archive storage, and Settings, Archiving",
         module="bookmark_organizer_pro.services.snapshot",
     ),
     EgressFeature(

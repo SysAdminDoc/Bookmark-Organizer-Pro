@@ -166,6 +166,14 @@ def format_compact_count(value: int) -> str:
     return str(value)
 
 
+def format_size(size: int) -> str:
+    """Write a number of bytes the way a file manager does."""
+    for unit, scale in (("GB", 1024 ** 3), ("MB", 1024 ** 2)):
+        if size >= scale:
+            return f"{size / scale:.1f} {unit}"
+    return f"{max(1, round(size / 1024)) if size else 0} KB"
+
+
 def truncate_middle(text: str, max_length: int = 48) -> str:
     """Keep both ends of long URLs visible in dense rows."""
     text = str(text or "").strip()

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import tkinter as tk
 from datetime import datetime
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from bookmark_organizer_pro.i18n import format_message, format_plural
@@ -26,8 +27,9 @@ from bookmark_organizer_pro.services.favicons import (
     save_favicon_policy,
 )
 from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager
-from bookmark_organizer_pro.services.settings_store import load_settings
+from bookmark_organizer_pro.services.settings_store import load_settings, update_settings
 from bookmark_organizer_pro.services.snapshot import SnapshotArchiver, SnapshotFailureStore
+from bookmark_organizer_pro.ui.archive_storage import ArchiveStorageDialog
 from bookmark_organizer_pro.ui.cleanup_review import (
                 CleanupApplyResult,
                 CleanupReviewDialog,
@@ -70,6 +72,21 @@ class ToolsActionsMixin:
         TrashDialog(
             self.root,
             self.bookmark_manager,
+            on_change=self._refresh_all,
+        )
+
+    def _show_archive_storage(self):
+        """Open the workspace that shows what saved copies use and frees it."""
+        chosen = load_settings().get("archive_package_dir")
+        ArchiveStorageDialog(
+            self.root,
+            self.bookmark_manager,
+            package_dir=(
+                Path(chosen) if isinstance(chosen, str) and chosen
+                else self.bookmark_manager.filepath.parent / "backups" / "archive"
+            ),
+            save_package_dir=lambda folder: update_settings({"archive_package_dir": str(folder)}),
+            post_to_ui=self._post_to_ui,
             on_change=self._refresh_all,
         )
 
@@ -514,6 +531,7 @@ class ToolsActionsMixin:
         menu.add_command(label=_("Remove Selected Snapshot Schedules"), command=self._unschedule_selected_snapshots)
         menu.add_command(label=_("Scheduled Snapshot Settings"), command=self._show_snapshot_settings)
         menu.add_command(label=_("Snapshot Failure Report"), command=self._view_snapshot_failures)
+        menu.add_command(label=_("Archive storage"), command=self._show_archive_storage)
         menu.add_command(label=_("Find Duplicates"), command=self._find_duplicates)
         menu.add_command(label=_("Smart Duplicate Scan"), command=self._smart_duplicate_scan)
         menu.add_command(label=_("Lint Tags"), command=self._lint_tags_gui)

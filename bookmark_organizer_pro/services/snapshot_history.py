@@ -9,6 +9,7 @@ import shutil
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Iterable
 
 from bookmark_organizer_pro.services.atomic_document_store import (
     AtomicDocumentStore,
@@ -81,6 +82,10 @@ class SnapshotHistoryStore:
             },
             validator=self._validate,
         )
+
+    @property
+    def storage_status(self):
+        return self._store.status
 
     @staticmethod
     def _migrate_format_metadata(document):
@@ -256,6 +261,19 @@ class SnapshotHistoryStore:
             except OSError:
                 continue
         return bool(removed)
+
+    def add_versions(self, versions: Iterable[SnapshotVersion]) -> None:
+        """List versions whose files were put back, leaving out any it already has."""
+        restored = [asdict(version) for version in versions]
+
+        def mutate(document):
+            kept = document.get("versions", [])
+            known = {item.get("version_id") for item in kept}
+            document["versions"] = kept + [
+                item for item in restored if item["version_id"] not in known
+            ]
+
+        self._store.update(mutate)
 
     def list_all_versions(self, *, limit: int | None = None) -> list[SnapshotVersion]:
         document = self._store.load()

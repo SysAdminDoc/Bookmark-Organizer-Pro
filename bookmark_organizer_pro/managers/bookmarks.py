@@ -1325,9 +1325,9 @@ class BookmarkManager:
         ]
         return sorted(trashed, key=lambda item: (item.deleted_at, int(item.id)), reverse=True)
 
-    def _owned_artifact_paths(self, bookmark: Bookmark, root: Path) -> tuple[Path, ...]:
+    def owned_artifact_paths(self, bookmark: Bookmark) -> tuple[Path, ...]:
         """Resolve every existing local artifact owned by one bookmark."""
-        root = root.resolve()
+        root = self.filepath.parent.resolve()
         candidates: set[Path] = set()
         for field_name in (
             "snapshot_path",
@@ -1394,7 +1394,7 @@ class BookmarkManager:
             root = self.filepath.parent.resolve()
             try:
                 artifacts = {
-                    bookmark_id: self._owned_artifact_paths(bookmark, root)
+                    bookmark_id: self.owned_artifact_paths(bookmark)
                     for bookmark_id, bookmark in targets.items()
                 }
             except ValueError as exc:
