@@ -417,14 +417,6 @@ def _list_result_cache_kwargs() -> Dict[str, Any]:
     }
 
 
-def _with_list_result_cache(result: Any) -> Any:
-    if result is None:
-        return result
-    for key, value in _list_result_cache_kwargs().items():
-        setattr(result, key, value)
-    return result
-
-
 def _mcp_tool_definition(types: Any, name: str, desc: str, schema: Dict[str, Any]) -> Any:
     return types.Tool(
         name=name,
@@ -591,17 +583,22 @@ def _build_mcp_resource_read_result(types: Any, uri: str) -> Any:
     )
 
 
-def _patch_fastmcp_list_tools_cache(mcp_app: Any) -> None:
-    low_level = getattr(mcp_app, "_mcp_server", None)
-    list_tools_mcp = getattr(mcp_app, "_list_tools_mcp", None)
-    if low_level is None or list_tools_mcp is None:
-        return
-    if not hasattr(low_level, "list_tools"):
-        return
+def _set_fastmcp_tool_list_cache_hint(mcp_app: Any) -> None:
+    """Let clients cache tools/list, and only tools/list, for five minutes.
 
-    @low_level.list_tools()
-    async def _list_tools_with_cache(request: Any = None) -> Any:
-        return _with_list_result_cache(await list_tools_mcp(request))
+    FastMCP's own ``cache_ttl`` covers every cacheable method, resources/read
+    included, which would hand out a stale library summary. The SDK reads its
+    per-method hints from the low-level server on each request, so this adds
+    the tools/list entry alone.
+    """
+    caching = _try_import("mcp.server.caching")
+    hints = getattr(getattr(mcp_app, "_mcp_server", None), "cache_hints", None)
+    if caching is None or not isinstance(hints, dict):
+        log.warning("FastMCP server has no per-method cache hints; tools/list goes out uncached")
+        return
+    hints["tools/list"] = caching.CacheHint(
+        ttl_ms=MCP_TOOL_LIST_TTL_MS, scope=MCP_TOOL_LIST_CACHE_SCOPE,
+    )
 
 
 class MCPHTTPHeaderValidationMiddleware:
@@ -2317,6 +2314,61 @@ TOOLS = [
 ]
 
 
+def _build_raw_mcp_server(server_module: Any, types: Any) -> Any:
+    """The low-level SDK server the stdio fallback runs when FastMCP is absent.
+
+    SDK 2 takes each handler in the ``Server(...)`` constructor as an
+    ``(ctx, params)`` coroutine that returns the whole result.
+    """
+
+    def _text_result(text: str, is_error: bool = False) -> Any:
+        return types.CallToolResult(
+            content=[types.TextContent(type="text", text=text)], is_error=is_error,
+        )
+
+    async def _list_tools(ctx: Any, params: Any = None) -> Any:
+        return _build_mcp_tools_result(types)
+
+    async def _list_resources(ctx: Any, params: Any = None) -> Any:
+        return _build_mcp_resources_result(types)
+
+    async def _read_resource(ctx: Any, params: Any) -> Any:
+        return _build_mcp_resource_read_result(types, str(params.uri))
+
+    async def _call_tool(ctx: Any, params: Any) -> Any:
+        name = params.name
+        args = dict(params.arguments or {})
+        token = args.pop("_auth_token", None)
+        auth_err = _check_mcp_auth(token, name)
+        if auth_err:
+            return _text_result(json.dumps({"error": auth_err}))
+        impl = next((fn for tname, fn, _, _ in TOOLS if tname == name), None)
+        if impl is None or name not in _exposed_tool_names():
+            return _text_result(f"Unknown tool: {name}")
+        try:
+            result = impl(**args)
+        except MCPInputError as exc:
+            return _text_result(str(exc), is_error=True)
+        except TypeError as exc:
+            return _text_result(f"Bad arguments: {exc}")
+        except Exception:
+            log.exception(f"MCP tool {name} failed")
+            return _text_result("Error: internal server error (see logs)")
+        return _text_result(json.dumps(result, indent=2, default=str))
+
+    server = server_module.Server(
+        "bookmark-organizer-pro",
+        version=APP_VERSION,
+        on_list_tools=_list_tools,
+        on_list_resources=_list_resources,
+        on_read_resource=_read_resource,
+        on_call_tool=_call_tool,
+    )
+    # Say the server offers MCP Apps (the search card), as FastMCP does.
+    server.extensions[MCP_UI_EXTENSION] = {}
+    return server
+
+
 async def serve_stdio() -> int:
     """Run the MCP server over stdio. Requires `mcp` package."""
     mcp = _try_import("mcp")
@@ -2327,81 +2379,16 @@ async def serve_stdio() -> int:
     server_module = _try_import("mcp.server")
     stdio = _try_import("mcp.server.stdio")
     types = _try_import("mcp.types")
-    helper_types = _try_import("mcp.server.lowlevel.helper_types")
-    if server_module is None or stdio is None or types is None or helper_types is None:
+    if server_module is None or stdio is None or types is None:
         print("error: incomplete MCP installation", file=sys.stderr)
         return 1
 
-    Server = getattr(server_module, "Server")
-    NotificationOptions = getattr(server_module, "NotificationOptions", None)
-    InitializationOptions = None
-    init_options_module = _try_import("mcp.server.models")
-    if init_options_module is not None:
-        InitializationOptions = getattr(init_options_module, "InitializationOptions", None)
-
-    server = Server("bookmark-organizer-pro")
-
-    @server.list_tools()
-    async def _list_tools(request: Any = None) -> Any:
-        return _build_mcp_tools_result(types)
-
-    @server.list_resources()
-    async def _list_resources(request: Any = None) -> Any:
-        return _build_mcp_resources_result(types)
-
-    @server.read_resource()
-    async def _read_resource(uri: Any) -> Any:
-        # The SDK wraps what this returns in its own result, so it takes the
-        # contents, not a ReadResourceResult (iterating one yields tuples).
-        result = _build_mcp_resource_read_result(types, str(uri))
-        return [
-            helper_types.ReadResourceContents(
-                content=item.text, mime_type=item.mimeType, meta=item.meta,
-            )
-            for item in result.contents
-        ]
-
-    @server.call_tool()
-    async def _call_tool(name: str, arguments: Dict[str, Any]) -> List[Any]:
-        from mcp.types import TextContent
-        args = dict(arguments or {})
-        token = args.pop("_auth_token", None)
-        auth_err = _check_mcp_auth(token, name)
-        if auth_err:
-            return [TextContent(type="text", text=json.dumps({"error": auth_err}))]
-        impl = next((fn for tname, fn, _, _ in TOOLS if tname == name), None)
-        if impl is None or name not in _exposed_tool_names():
-            return [TextContent(type="text", text=f"Unknown tool: {name}")]
-        try:
-            result = impl(**args)
-        except MCPInputError:
-            # The SDK answers with an error result carrying this message.
-            raise
-        except TypeError as exc:
-            return [TextContent(type="text", text=f"Bad arguments: {exc}")]
-        except Exception:
-            log.exception(f"MCP tool {name} failed")
-            return [TextContent(type="text", text="Error: internal server error (see logs)")]
-        return [TextContent(type="text",
-                            text=json.dumps(result, indent=2, default=str))]
-
-    init_options = None
-    if InitializationOptions is not None and NotificationOptions is not None:
-        capabilities = server.get_capabilities(
-            notification_options=NotificationOptions(),
-            experimental_capabilities={},
-        )
-        # Say the server offers MCP Apps (the search card), as FastMCP does.
-        extensions = dict((getattr(capabilities, "model_extra", None) or {}).get("extensions") or {})
-        extensions[MCP_UI_EXTENSION] = {}
-        init_options = InitializationOptions(
-            server_name="bookmark-organizer-pro",
-            server_version=APP_VERSION,
-            capabilities=capabilities.model_copy(update={"extensions": extensions}),
-        )
-
+    server = _build_raw_mcp_server(server_module, types)
+    # The SDK's stdio transport moves fd 0 aside while it serves, so a native
+    # library that checks the standard handles while it loads can't stall
+    # behind the transport's open read on the pipe.
     async with stdio.stdio_server() as (read_stream, write_stream):
-        await server.run(read_stream, write_stream, init_options, stateless=True)
+        await server.run(read_stream, write_stream, server.create_initialization_options())
     return 0
 
 
@@ -2495,7 +2482,7 @@ def _report_transport_status(status: Dict[str, Any]) -> None:
 
 
 def _build_fastmcp_server():
-    """Build an MCP server using FastMCP 3.x if available. Returns None if not installed."""
+    """Build an MCP server using FastMCP 4.x if available. Returns None if not installed."""
     fastmcp_mod = _try_import("fastmcp")
     if fastmcp_mod is None:
         return None
@@ -2821,7 +2808,7 @@ def _build_fastmcp_server():
             "Use the daily_digest tool to also surface forgotten bookmarks worth revisiting."
         )
 
-    _patch_fastmcp_list_tools_cache(mcp_app)
+    _set_fastmcp_tool_list_cache_hint(mcp_app)
     return mcp_app
 
 
@@ -2859,56 +2846,6 @@ def serve_http(host: str = "127.0.0.1", port: int = 8766, path: str = "/mcp") ->
     return 0
 
 
-_STD_INPUT_HANDLE = -10
-
-
-def _divert_standard_input() -> bool:
-    """Serve the stdio transport from a private copy of standard input.
-
-    On Windows a read waiting on a pipe holds up every other call on that
-    pipe, GetFileType included. The stdio transport keeps such a read open
-    between messages, and a native library that checks the standard handles
-    while it loads (numpy's OpenBLAS does, through the vector store) then waits
-    for a message the client won't send until it gets an answer. The first tool
-    that built the services froze the server for good. MCP SDK 2 diverts the
-    handles itself; this does the same on SDK 1: the transport reads a
-    duplicate of the pipe, and fd 0 and the process's standard input handle
-    point at NUL. Returns True when it diverted.
-    """
-    if sys.platform != "win32":
-        return False
-    try:
-        if sys.stdin is None or sys.stdin.fileno() != 0:
-            return False
-    except (AttributeError, OSError, ValueError):
-        return False
-    import ctypes
-    import msvcrt
-    from ctypes import wintypes
-
-    try:
-        private_fd = os.dup(0)
-    except OSError:
-        return False
-    try:
-        nul_fd = os.open(os.devnull, os.O_RDONLY)
-        try:
-            os.dup2(nul_fd, 0)
-        finally:
-            os.close(nul_fd)
-    except OSError as exc:
-        os.close(private_fd)
-        log.warning(f"Couldn't move standard input aside for the stdio transport: {exc}")
-        return False
-    set_std_handle = ctypes.windll.kernel32.SetStdHandle
-    set_std_handle.argtypes = [wintypes.DWORD, wintypes.HANDLE]
-    set_std_handle.restype = wintypes.BOOL
-    if not set_std_handle(_STD_INPUT_HANDLE & 0xFFFFFFFF, msvcrt.get_osfhandle(0)):
-        log.warning("Couldn't point the standard input handle at NUL; fd 0 still moved")
-    sys.stdin = open(private_fd, "r", encoding="utf-8", errors="replace", closefd=False)
-    return True
-
-
 def main():
     from bootstrap_dependencies import preflight_or_exit
 
@@ -2916,7 +2853,6 @@ def main():
     from bookmark_organizer_pro.constants import ensure_directories
     ensure_directories()
     log.info(f"{APP_NAME} MCP server v{APP_VERSION} starting (stdio)")
-    _divert_standard_input()
 
     fastmcp_app = _build_fastmcp_server()
     # Report the transport that was actually built, not a second probe that

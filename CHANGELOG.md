@@ -6,6 +6,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- The MCP server now runs on FastMCP 4 and version 2 of the MCP Python SDK.
+  Clients that speak the newer 2026-07-28 protocol get it, and older clients
+  still connect over the handshake. The tool list stays cacheable for five
+  minutes, while resource reads such as the library summary are never cached,
+  so a client always sees the current counts. Installs without FastMCP still
+  fall back to the plain SDK server, rebuilt for version 2.
 - Saving one change in a big library is quicker. The app used to copy every
   bookmark in memory after each save, so it could put the library back if a
   later save failed. Now it copies only what changed. SQLite libraries also

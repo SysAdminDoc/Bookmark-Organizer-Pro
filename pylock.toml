@@ -46,17 +46,6 @@ url = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e0
 sha256 = "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
 
 [[packages]]
-name = "authlib"
-version = "1.10.0"
-
-[[packages.wheels]]
-name = "authlib-1.10.0-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/9c/a2/eac4b72d1519d48490ad74bf1132321301331d861677efbb8153f29e65f2/authlib-1.10.0-py3-none-any.whl"
-
-[packages.wheels.hashes]
-sha256 = "6bd720624b7c8ff9ac2bf31ef88d7e957be6f2f0feccea5062a0aae713abe701"
-
-[[packages]]
 name = "beartype"
 version = "0.23.1"
 
@@ -295,25 +284,25 @@ sha256 = "441aac5bd639e9d2a3297890cdbbed883f38c2ec78e72491ebc89ec74f24af04"
 
 [[packages]]
 name = "fastmcp"
-version = "3.4.17"
+version = "4.2.11"
 
 [[packages.wheels]]
-name = "fastmcp-3.4.17-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/1f/4c/051ea8a54da95732353e32938e7c818a029759e3c2e52e35fbac5fad1ebf/fastmcp-3.4.17-py3-none-any.whl"
+name = "fastmcp-4.2.11-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/58/72/30445a4b1c1b5e57b3e4953d6d90e01a14f0aa489db17cd32f83565b2026/fastmcp-4.2.11-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "2291b9ee2d7cb8cd01c33bfe04350ca9588143f386a01394313c13906871750d"
+sha256 = "e27edb678f0c30f586ba97f504e84bbb4726e2ca0e20ae5f75e82579e17f7a3f"
 
 [[packages]]
 name = "fastmcp-slim"
-version = "3.4.17"
+version = "4.2.11"
 
 [[packages.wheels]]
-name = "fastmcp_slim-3.4.17-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/fe/af/24f90c3e28dadf34ff343d91611428024ef0cac4fc808e33555531d4dbf7/fastmcp_slim-3.4.17-py3-none-any.whl"
+name = "fastmcp_slim-4.2.11-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/24/9a/136f034a821ce1382911ebae93a5a5f27407a36da4b5760db5824afdacc7/fastmcp_slim-4.2.11-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "ce9b7df030d2bc8d920ce49529e40483a7ef19879f5e21040b951f874be5ac94"
+sha256 = "a7ca6d08c609a645ffb8931c37b4a5c7efbabdc8a965871f9ae3885c658e3649"
 
 [[packages]]
 name = "filelock"
@@ -393,17 +382,6 @@ url = "https://files.pythonhosted.org/packages/42/f8/6139fc95b889f44e9a4b373778f
 sha256 = "2a5a0d80cce38d3f986a64bb9ab64ba03e5953159b38fd78a841492131ead348"
 
 [[packages]]
-name = "httpcore"
-version = "1.0.9"
-
-[[packages.wheels]]
-name = "httpcore-1.0.9-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl"
-
-[packages.wheels.hashes]
-sha256 = "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55"
-
-[[packages]]
 name = "httpcore2"
 version = "2.18.2"
 
@@ -413,28 +391,6 @@ url = "https://files.pythonhosted.org/packages/83/18/be7c49a7aa79290e42d8458b6d0
 
 [packages.wheels.hashes]
 sha256 = "cd1679a427a9ae15145b8c5489d38f1a2e3eaf800c6172ad5047c4eb0fececf9"
-
-[[packages]]
-name = "httpx"
-version = "0.29.0"
-
-[[packages.wheels]]
-name = "httpx-0.29.0-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/82/c6/dddba524648da23345e446e6413530474e19e44122dba752d34ae7c4ae57/httpx-0.29.0-py3-none-any.whl"
-
-[packages.wheels.hashes]
-sha256 = "6734dcf742ced6e8018e45d3f9f7728975b6b3e1085a24f3e2c056069d858bd1"
-
-[[packages]]
-name = "httpx-sse"
-version = "0.4.3"
-
-[[packages.wheels]]
-name = "httpx_sse-0.4.3-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/d2/fd/6668e5aec43ab844de6fc74927e155a3b37bf40d7c3790e49fc0406b6578/httpx_sse-0.4.3-py3-none-any.whl"
-
-[packages.wheels.hashes]
-sha256 = "0ac1c9fe3c0afad2e0ebb25a934a59f4c7823b60792691f779fad2c5568830fc"
 
 [[packages]]
 name = "httpx2"
@@ -669,14 +625,25 @@ sha256 = "54aabf22be5c222fb6267aa11bed4c616658c7cee1ba0dc9bd87a1e3258395ad"
 
 [[packages]]
 name = "mcp"
-version = "1.30.0"
+version = "2.4.1"
 
 [[packages.wheels]]
-name = "mcp-1.30.0-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/f5/f4/e58bc33317c92a0203664daaf00bf6f41166cc0149e5d6870a03f7cd004a/mcp-1.30.0-py3-none-any.whl"
+name = "mcp-2.4.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/d5/76/065b985741857b145f8b3bec92548f39ae1781d52f58e21c583c5a34ca46/mcp-2.4.1-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "666edb5009503e1047c9d60346a756f94b261f05cc2625f23d41c728ffc484d0"
+sha256 = "172d0b4eca9ec477363d66482792d4f94fffed40d63983403bf4ed9d179f0681"
+
+[[packages]]
+name = "mcp-types"
+version = "2.4.1"
+
+[[packages.wheels]]
+name = "mcp_types-2.4.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/ed/d4/f2a4bf200fc0511a73e198e621ff197f4a851df90f4b9bc1d4afa5beb6ae/mcp_types-2.4.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "7de6ba58ee5448a5609e7b78781c84bea90d6dbf624eaee0f62ff1adc8be8f3a"
 
 [[packages]]
 name = "mdurl"
@@ -812,14 +779,14 @@ sha256 = "95e9203bdda228df098d4edee78602d00d31939189cddebd488e2c3990834cc8"
 
 [[packages]]
 name = "py-key-value-aio"
-version = "0.4.6"
+version = "0.5.0"
 
 [[packages.wheels]]
-name = "py_key_value_aio-0.4.6-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/9a/46/12871550fb0613d149144bb9d41f22680d5f46717bc45a76eb5798c20c3f/py_key_value_aio-0.4.6-py3-none-any.whl"
+name = "py_key_value_aio-0.5.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/55/3e/1bf1b3cf3966304aec991bb6152e295493c77fad68a08694346d95290650/py_key_value_aio-0.5.0-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "820b30c7959fc738ea3d00160cdb10cd258f51e38737b2add530defeea1ded77"
+sha256 = "14268b72d1e2b94268c5b457a9bb065e9ee031c6617fa9c5adac795a776ccbfa"
 
 [[packages]]
 name = "py-rust-stemmers"

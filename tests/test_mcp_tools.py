@@ -11,7 +11,6 @@ import json
 import re
 import tempfile
 import shutil
-import subprocess
 import sys
 import tomllib
 import types
@@ -782,31 +781,6 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
         # serverInfo carries the app's version, not FastMCP's.
         self.assertEqual(self.ms.APP_VERSION, app.version)
 
-    @unittest.skipUnless(sys.platform == "win32", "the pipe stall is Windows-only")
-    def test_the_stdio_transport_reads_its_own_copy_of_standard_input(self):
-        # A native library that checks the standard handles while it loads
-        # waits behind the transport's open read on the pipe. After the
-        # diversion the transport still gets every message, while fd 0, which
-        # those libraries look at, is NUL and reads as empty.
-        child = (
-            "import json, os, sys\n"
-            "from bookmark_organizer_pro import mcp_server\n"
-            "diverted = mcp_server._divert_standard_input()\n"
-            "line = sys.stdin.readline()\n"
-            "print(json.dumps([diverted, line, os.read(0, 16).decode()]))\n"
-        )
-        env = dict(os.environ, PYTHONPATH=str(ROOT), BOOKMARK_DATA_DIR=self._tmp)
-        done = subprocess.run(
-            [sys.executable, "-c", child], input=b'{"jsonrpc": "2.0"}\n', capture_output=True,
-            cwd=str(ROOT), env=env, timeout=180,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        self.assertEqual(0, done.returncode, done.stderr.decode(errors="replace")[-800:])
-        diverted, line, fd0 = json.loads(done.stdout.decode().strip().splitlines()[-1])
-        self.assertTrue(diverted)
-        self.assertEqual('{"jsonrpc": "2.0"}\n', line)
-        self.assertEqual("", fd0)
-
     def test_mcp_dependency_floors_are_declared(self):
         pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         requirements_text = (ROOT / "requirements.txt").read_text(encoding="utf-8")
@@ -814,28 +788,24 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
         locked = {item.get("name"): item.get("version") for item in lock["packages"]}
 
         # Assert the shape of the range, not one floor literal. The floor moves
-        # whenever an in-range release fixes something (1.29.1 added the 4 MiB
-        # body limit on the SSE and OAuth endpoints); the cap is the contract.
-        declared_mcp = re.search(r'"mcp>=(\d+(?:\.\d+)*),<2\.0"', pyproject_text)
-        self.assertIsNotNone(declared_mcp, "mcp must declare a floor and a <2.0 cap")
+        # whenever an in-range release fixes something; the major line is the
+        # contract. SDK 2 speaks the stateless 2026-07-28 spec and takes its
+        # handlers in the Server constructor, which the raw fallback relies on.
+        declared_mcp = re.search(r'"mcp>=(\d+(?:\.\d+)*),<3\.0"', pyproject_text)
+        self.assertIsNotNone(declared_mcp, "mcp must declare a floor and a <3.0 cap")
         declared_floor = tuple(int(part) for part in declared_mcp.group(1).split("."))
-        self.assertGreaterEqual(declared_floor, (1, 28))
-        self.assertLess(declared_floor[:2], (2, 0))
-        # Same for fastmcp: the floor follows its security fixes (3.4.17 for
-        # GHSA-8wrm-97hg-3347), and staying below 4.0 is the contract.
-        declared_fastmcp = re.search(r'"fastmcp>=(\d+(?:\.\d+)*),<4\.0"', pyproject_text)
-        self.assertIsNotNone(declared_fastmcp, "fastmcp must declare a floor and a <4.0 cap")
+        self.assertGreaterEqual(declared_floor, (2, 4, 1))
+        # Same for fastmcp: 4.x is the line built on SDK 2.
+        declared_fastmcp = re.search(r'"fastmcp>=(\d+(?:\.\d+)*),<5\.0"', pyproject_text)
+        self.assertIsNotNone(declared_fastmcp, "fastmcp must declare a floor and a <5.0 cap")
         fastmcp_floor = tuple(int(part) for part in declared_fastmcp.group(1).split("."))
-        self.assertGreaterEqual(fastmcp_floor, (3, 4, 17))
+        self.assertGreaterEqual(fastmcp_floor, (4, 2, 11))
         self.assertIn(".[ai,encryption,mcp,sunvalley,themedetect]", requirements_text)
-        # The contract is the declared RANGE, not one patch line: pinning the
-        # lock to 1.28.x contradicted "mcp>=1.28,<2.0" above and failed the
-        # moment the maintenance line moved to 1.29.0. Staying below 2.0 is
-        # what matters, because 2.0 implements the stateless 2026-07-28 spec.
-        mcp_version = tuple(int(part) for part in locked["mcp"].split(".")[:2])
-        self.assertGreaterEqual(mcp_version, (1, 28))
-        self.assertLess(mcp_version, (2, 0))
-        self.assertRegex(locked["fastmcp"], r"^3\.")
+        # The lock must sit inside the declared range, not on one patch line.
+        mcp_version = tuple(int(part) for part in locked["mcp"].split(".")[:3])
+        self.assertGreaterEqual(mcp_version, (2, 4, 1))
+        self.assertLess(mcp_version, (3, 0))
+        self.assertRegex(locked["fastmcp"], r"^4\.")
 
     def test_raw_mcp_tools_result_has_cache_hints_and_annotations(self):
         import mcp.types as types
@@ -880,20 +850,60 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
         self.assertEqual(tools["list_bookmarks"]["_meta"]["io.modelcontextprotocol/method"], "tools/call")
         self.assertEqual(tools["list_bookmarks"]["_meta"]["io.modelcontextprotocol/name"], "list_bookmarks")
 
+    def test_raw_fallback_server_answers_an_sdk_client(self):
+        # Installs without FastMCP serve stdio from the SDK's low-level server.
+        import mcp.server as server_module
+        import mcp.types as types
+        from mcp.client import Client
+
+        async def _session():
+            server = self.ms._build_raw_mcp_server(server_module, types)
+            async with Client(server) as client:
+                listed = await client.list_tools()
+                read = await client.read_resource("bookmarks://library")
+                added = await client.call_tool(
+                    "add_bookmark", {"url": "https://raw-fallback.example.com", "title": "Raw"},
+                )
+                refused = await client.call_tool(
+                    "add_bookmark", {"url": "https://raw-refused.example.com", "title": "t" * 501},
+                )
+                return client.server_capabilities, listed, read, added, refused
+
+        capabilities, listed, read, added, refused = asyncio.run(_session())
+
+        self.assertEqual(len(listed.tools), len(self.ms.TOOLS))
+        self.assertEqual(
+            (listed.ttl_ms, listed.cache_scope),
+            (self.ms.MCP_TOOL_LIST_TTL_MS, self.ms.MCP_TOOL_LIST_CACHE_SCOPE),
+        )
+        self.assertEqual((read.ttl_ms, read.cache_scope), (0, "private"))
+        self.assertIn("total_bookmarks", json.loads(read.contents[0].text))
+        self.assertFalse(added.is_error)
+        self.assertEqual(json.loads(added.content[0].text)["title"], "Raw")
+        self.assertTrue(refused.is_error)
+        self.assertIn("the limit is 500", refused.content[0].text)
+        self.assertIn(self.ms.MCP_UI_EXTENSION, capabilities.extensions)
+
     def test_fastmcp_tools_result_has_cache_hints_and_annotations(self):
-        from mcp.types import ListToolsRequest
+        from fastmcp import Client
 
         async def _payload():
             app = self.ms._build_fastmcp_server()
-            handler = app._mcp_server.request_handlers[ListToolsRequest]
-            result = await handler(ListToolsRequest(method="tools/list"))
-            return result.root.model_dump(by_alias=True, exclude_none=True)
+            async with Client(app) as client:
+                listed = await client.list_tools_mcp()
+                read = await client.read_resource_mcp("bookmarks://library")
+            return (
+                listed.model_dump(by_alias=True, exclude_none=True),
+                read.model_dump(by_alias=True, exclude_none=True),
+            )
 
-        payload = asyncio.run(_payload())
+        payload, read = asyncio.run(_payload())
         tools = {tool["name"]: tool for tool in payload["tools"]}
 
         self.assertEqual(payload["ttlMs"], self.ms.MCP_TOOL_LIST_TTL_MS)
         self.assertEqual(payload["cacheScope"], self.ms.MCP_TOOL_LIST_CACHE_SCOPE)
+        # The library summary changes with every save, so a read is never cached.
+        self.assertEqual((read["ttlMs"], read["cacheScope"]), (0, "private"))
         self.assertTrue(tools["list_bookmarks"]["annotations"]["readOnlyHint"])
         self.assertFalse(tools["delete_bookmark"]["annotations"]["readOnlyHint"])
         self.assertTrue(tools["delete_bookmark"]["annotations"]["destructiveHint"])
@@ -1473,7 +1483,7 @@ class TestSearchResultsCard(MCPToolTestBase):
         tools, contents = asyncio.run(fastmcp_view())
         search = next(tool for tool in tools if tool.name == "search_bookmarks")
         self.assertEqual(SEARCH_CARD_URI, search.meta["ui"]["resourceUri"])
-        self.assertEqual("text/html;profile=mcp-app", contents[0].mimeType)
+        self.assertEqual("text/html;profile=mcp-app", contents[0].mime_type)
         self.assertEqual(read["contents"][0]["text"], contents[0].text)
 
     def test_the_card_never_turns_saved_text_into_markup_or_loads_anything(self):
@@ -1581,16 +1591,15 @@ class TestMCPToolSurface(MCPToolTestBase):
 
     def test_a_setting_exposes_only_the_named_tools(self):
         import mcp.types as types
-        from mcp.types import ListToolsRequest
+        from fastmcp import Client
 
         with patch.dict(os.environ, {"BOOKMARK_MCP_TOOLS": "search_bookmarks, get_bookmark"}):
             raw = self.ms._build_mcp_tools_result(types)
 
             async def fastmcp_names():
                 app = self.ms._build_fastmcp_server()
-                handler = app._mcp_server.request_handlers[ListToolsRequest]
-                result = await handler(ListToolsRequest(method="tools/list"))
-                return {tool.name for tool in result.root.tools}
+                async with Client(app) as client:
+                    return {tool.name for tool in await client.list_tools()}
 
             fast = asyncio.run(fastmcp_names())
         self.assertEqual({tool.name for tool in raw.tools}, {"search_bookmarks", "get_bookmark"})
