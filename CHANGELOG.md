@@ -221,6 +221,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   extension sends. If the port is already taken when you start `bop api-server`,
   you get a plain message with the port number. `bop mcp-http-server` now exits
   with an error code when it can't start.
+- Site icons are only read as PNG, ICO, GIF, JPEG, WebP or BMP, the formats
+  browsers use. A website could hand the app any image type before, including
+  Windows metafiles. If you pick another kind of file as a custom icon, the
+  dialog tells you which ones work.
 - Someone guessing at the local API's credential is now slowed down, then refused
   with a wait time. Each client is counted on its own, so a broken script can't
   lock the browser extension out.

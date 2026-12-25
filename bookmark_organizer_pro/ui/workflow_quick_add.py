@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 from bookmark_organizer_pro.i18n import _, format_message
 from bookmark_organizer_pro.services.egress import public_egress as requests
+from bookmark_organizer_pro.services.favicons import FAVICON_IMAGE_FORMATS
 
 try:
     from PIL import Image, ImageTk
@@ -316,10 +317,10 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
                             return
                 finally:
                     resp.close()
-                img = Image.open(BytesIO(bytes(content)))
+                img = Image.open(BytesIO(bytes(content)), formats=FAVICON_IMAGE_FORMATS)
             else:
                 # Load from file
-                img = Image.open(path_or_url)
+                img = Image.open(path_or_url, formats=FAVICON_IMAGE_FORMATS)
             
             img = img.convert('RGBA')
             img = img.resize((24, 24), Image.Resampling.LANCZOS)
@@ -383,9 +384,9 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
                             return None
                 finally:
                     resp.close()
-                img = Image.open(BytesIO(bytes(content)))
+                img = Image.open(BytesIO(bytes(content)), formats=FAVICON_IMAGE_FORMATS)
             else:
-                img = Image.open(favicon_input)
+                img = Image.open(favicon_input, formats=FAVICON_IMAGE_FORMATS)
             
             # Convert and resize
             if img.mode != 'RGBA':

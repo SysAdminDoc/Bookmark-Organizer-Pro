@@ -226,13 +226,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: `bop import-browser edge-collections` and an Import Center card copy the database, open the copy read-only and create one category per collection with note text carried into notes. Every Edge profile is searched. A missing or unreadable database gives a clear message. The schema is checked against a real file before the README claims support.
   Complexity: M
 
-- [ ] P1: R-229: Limit image decoding to the formats a favicon uses
-  Why: Remote bytes reach every decoder Pillow ships, and that is where its 2026 advisories sit.
-  Evidence: `bookmark_organizer_pro/services/favicons.py:461-471` calls `Image.open(BytesIO(raw))` with no `formats=` list. GHSA-9v9v-9qvf-h2hj (WMF and EMF on Windows) and GHSA-78g4-xqwv-q3g8 (JPEG 2000) are both reachable from `Image.open`.
-  Touches: `services/favicons.py`, `ui/workflow_quick_add.py`, `ui/management_dialogs.py`, `ui/treeview.py`, `tests/test_hardening.py`
-  Acceptance: Every `Image.open` on fetched or imported bytes passes a format list of PNG, ICO, GIF, JPEG, WEBP and BMP. A WMF payload is refused before decoding. Favicons in those six formats still load.
-  Complexity: S
-
 - [ ] P1: R-230: Declare keyring and show where keys are stored
   Why: A plain install has no keyring package, so AI keys fall back to a file protected by permissions alone, and nothing on screen says so.
   Evidence: `bookmark_organizer_pro/ai.py:399` and `services/api.py:210` import `keyring`, which `pyproject.toml` never declares. It arrives only through FastMCP. Any keyring failure returns `False` silently (`ai.py:406-416`) and the key goes to `ai_config.json`.

@@ -13,6 +13,7 @@ from typing import Callable, Dict, Iterable, List, Mapping, Sequence
 
 from bookmark_organizer_pro.constants import SETTINGS_FILE
 from bookmark_organizer_pro.i18n import _, collation_key
+from bookmark_organizer_pro.services.favicons import FAVICON_IMAGE_FORMATS
 from bookmark_organizer_pro.services.settings_store import (
     SettingsStore,
     load_settings,
@@ -633,7 +634,7 @@ class SortableTreeview(PagedTableMixin, ttk.Treeview):
                 # For ICO files, try to load with PIL if available
                 try:
                     from PIL import Image, ImageTk
-                    img = Image.open(image_path)
+                    img = Image.open(image_path, formats=FAVICON_IMAGE_FORMATS)
                     img = img.resize((16, 16), Image.Resampling.LANCZOS)
                     photo = ImageTk.PhotoImage(img)
                 except Exception:
@@ -647,7 +648,7 @@ class SortableTreeview(PagedTableMixin, ttk.Treeview):
                 # PNG or other format
                 try:
                     from PIL import Image, ImageTk
-                    img = Image.open(image_path)
+                    img = Image.open(image_path, formats=FAVICON_IMAGE_FORMATS)
                     img = img.resize((16, 16), Image.Resampling.LANCZOS)
                     photo = ImageTk.PhotoImage(img)
                 except Exception:

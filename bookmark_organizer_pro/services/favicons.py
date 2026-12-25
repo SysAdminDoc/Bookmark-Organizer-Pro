@@ -33,6 +33,9 @@ except Exception as exc:
     Image = None
     log.debug(f"Pillow unavailable for favicon normalization: {exc}")
 
+# Pillow ships dozens of decoders and tries them all unless told which to use.
+# An icon from a website or a chosen file only gets the ones browsers use.
+FAVICON_IMAGE_FORMATS = ("PNG", "ICO", "GIF", "JPEG", "WEBP", "BMP")
 
 FAVICON_ENABLED_KEY = "favicon_display_enabled"
 FAVICON_PROXY_KEY = "favicon_proxy_provider"
@@ -458,7 +461,9 @@ class HighSpeedFaviconManager:
                         if Image is None:
                             continue
                         raw_content = bytes(content)
-                        with Image.open(BytesIO(raw_content)) as probe:
+                        with Image.open(
+                            BytesIO(raw_content), formats=FAVICON_IMAGE_FORMATS,
+                        ) as probe:
                             width, height = probe.size
                             if width <= 0 or height <= 0:
                                 continue
@@ -466,7 +471,9 @@ class HighSpeedFaviconManager:
                                 continue
                             probe.verify()
 
-                        with Image.open(BytesIO(raw_content)) as opened:
+                        with Image.open(
+                            BytesIO(raw_content), formats=FAVICON_IMAGE_FORMATS,
+                        ) as opened:
                             opened.load()
                             img = opened.copy()
                         

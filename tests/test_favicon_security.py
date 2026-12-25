@@ -6,6 +6,7 @@ import json
 import tempfile
 import threading
 import unittest
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -77,6 +78,30 @@ class TestFaviconSecurity(unittest.TestCase):
 
         self.assertIsNone(self.manager._download_favicon("example.com", 1))
         self.assertFalse(list(self.cache_dir.glob("*.*")))
+
+    @patch("bookmark_organizer_pro.services.favicons.URLUtilities._is_safe_url", return_value=True)
+    @patch("bookmark_organizer_pro.services.favicons.requests.get")
+    def test_browser_icon_formats_load_and_a_metafile_never_reaches_its_decoder(
+        self, mock_get, _safe,
+    ):
+        from PIL import Image, WmfImagePlugin
+
+        icon = Image.effect_noise((32, 32), 80).convert("RGB")
+        for name in ("PNG", "ICO", "GIF", "JPEG", "WEBP", "BMP"):
+            with self.subTest(format=name):
+                buffer = BytesIO()
+                icon.save(buffer, name)
+                mock_get.side_effect = lambda *_args, **_kwargs: _Response(buffer.getvalue())
+                self.assertTrue(
+                    self.manager._download_favicon(f"{name.lower()}.example", 1)
+                )
+
+        metafile = b"\xd7\xcd\xc6\x9a" + b"\x00" * 252
+        self.assertTrue(WmfImagePlugin._accept(metafile[:16]))
+        mock_get.side_effect = lambda *_args, **_kwargs: _Response(metafile)
+        with patch.object(WmfImagePlugin.WmfStubImageFile, "_open") as decoder:
+            self.assertIsNone(self.manager._download_favicon("metafile.example", 1))
+        decoder.assert_not_called()
 
     def test_fresh_profile_neither_queues_nor_displays_favicons(self):
         settings_file = Path(self.temp_dir.name) / "fresh-settings.json"

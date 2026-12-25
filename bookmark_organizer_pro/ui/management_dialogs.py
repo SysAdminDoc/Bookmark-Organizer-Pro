@@ -16,6 +16,7 @@ from bookmark_organizer_pro.services.api import (
 )
 from bookmark_organizer_pro.services.atomic_document_store import AtomicDocumentError
 from bookmark_organizer_pro.services.category_delete_recovery import CategoryDeleteRecovery
+from bookmark_organizer_pro.services.favicons import FAVICON_IMAGE_FORMATS
 from bookmark_organizer_pro.services.mcp_auth import (
     MCP_READ_SCOPE,
     MCP_WRITE_SCOPE,
@@ -568,8 +569,13 @@ class CustomFaviconDialog(tk.Toplevel):
             self.selected_favicon = filepath
             # Try to show preview
             try:
-                from PIL import Image, ImageTk
-                img = Image.open(filepath)
+                from PIL import Image, ImageTk, UnidentifiedImageError
+                try:
+                    img = Image.open(filepath, formats=FAVICON_IMAGE_FORMATS)
+                except UnidentifiedImageError:
+                    self.selected_favicon = None
+                    self._set_status("Choose a PNG, ICO, GIF, JPEG, WebP or BMP image.")
+                    return
                 img = img.resize((32, 32), Image.Resampling.LANCZOS)
                 self._preview_img = ImageTk.PhotoImage(img)
                 self.new_preview.configure(image=self._preview_img, text="")
