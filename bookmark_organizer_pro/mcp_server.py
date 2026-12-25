@@ -2198,14 +2198,17 @@ TOOLS = [
          "type": "object",
          "properties": {
              "bookmark_id": {"type": "integer", "description": "The bookmark ID to update"},
-             "title": {"type": ["string", "null"], "maxLength": 500,
-                       "description": "New title; null resets it to the address"},
-             "category": {"type": ["string", "null"], "maxLength": 200,
-                          "description": "New category; null files it as uncategorized"},
-             "notes": {"type": ["string", "null"], "maxLength": 5000,
-                       "description": "New notes; null clears them"},
-             "description": {"type": ["string", "null"], "maxLength": 2000,
-                             "description": "New description; null clears it"},
+             # Limits are in the descriptions, not maxLength: the raw SDK
+             # checks the schema first and its refusal neither names the
+             # limit nor spares the client its own text echoed back.
+             "title": {"type": ["string", "null"],
+                       "description": "New title, up to 500 characters; null resets it to the address"},
+             "category": {"type": ["string", "null"],
+                          "description": "New category, up to 200 characters; null files it as uncategorized"},
+             "notes": {"type": ["string", "null"],
+                       "description": "New notes, up to 5,000 characters; null clears them"},
+             "description": {"type": ["string", "null"],
+                             "description": "New description, up to 2,000 characters; null clears it"},
          },
          "required": ["bookmark_id"],
      }),
