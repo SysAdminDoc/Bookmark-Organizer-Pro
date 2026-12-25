@@ -95,6 +95,26 @@ def test_visual_smoke_rejects_blank_images(tmp_path: Path):
         raise AssertionError("blank screenshot should fail visual smoke")
 
 
+def test_capture_repaints_and_retries_while_the_window_reads_black(monkeypatch):
+    drawn = Image.new("RGB", (320, 240), "#202830")
+    for x in range(0, 320, 8):
+        drawn.paste((x % 256, 200, 255 - x % 256), (x, 40, x + 6, 200))
+    black = Image.new("RGB", (320, 240), "black")
+    captures = [black, black, drawn]
+    repaints = []
+    monkeypatch.setattr(smoke, "_capture_background_window", lambda _window, _hwnd: captures.pop(0))
+    monkeypatch.setattr(smoke, "_repaint_for_capture", lambda _window, hwnd: repaints.append(hwnd))
+
+    assert smoke._capture_when_composed(None, 7) is drawn
+    assert repaints == [7, 7]
+
+    # A window that never draws is handed on blank, for the health check to fail.
+    captures[:] = [black] * 5
+    repaints.clear()
+    assert smoke._blank_reason(smoke._capture_when_composed(None, 7)) == "low color range"
+    assert len(repaints) == 4
+
+
 def test_background_capture_position_is_outside_virtual_desktop():
     desktop = (-1920, 0, 3840, 1080)
     x, y = smoke._background_position(desktop, 1500, 950)

@@ -332,6 +332,8 @@ def _dwmapi():
             function.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
             # A plain long, so a failure comes back as a value to report.
             function.restype = ctypes.c_long
+        dwmapi.DwmFlush.argtypes = []
+        dwmapi.DwmFlush.restype = ctypes.c_long
         _DWMAPI = dwmapi
     return _DWMAPI
 
@@ -701,28 +703,68 @@ def set_process_dpi_aware() -> None:
         pass
 
 
+def _blank_reason(rgb) -> str:
+    """Why an RGB image reads as blank, or an empty string when it doesn't."""
+    from PIL import ImageStat
+
+    if all(high - low < 8 for low, high in rgb.getextrema()):
+        return "low color range"
+    if max(ImageStat.Stat(rgb).stddev) < 2.0:
+        return "low variance"
+    width, height = rgb.size
+    sample = rgb.resize((min(width, 180), min(height, 180)))
+    pixels = sample.get_flattened_data() if hasattr(sample, "get_flattened_data") else sample.getdata()
+    if len(set(pixels)) < 16:
+        return "too few colors"
+    return ""
+
+
+def _repaint_for_capture(window, hwnd: int) -> None:
+    """Repaint the window and wait for DWM to compose the result."""
+    if os.name == "nt":
+        rdw_invalidate, rdw_erase, rdw_frame = 0x0001, 0x0004, 0x0400
+        rdw_allchildren, rdw_updatenow = 0x0080, 0x0100
+        _user32().RedrawWindow(
+            hwnd, None, None,
+            rdw_invalidate | rdw_erase | rdw_frame | rdw_allchildren | rdw_updatenow,
+        )
+    window.update()
+    if os.name == "nt":
+        # Blocks until DWM's next composition pass, so the surface PrintWindow
+        # copies holds what Tk just drew.
+        _dwmapi().DwmFlush()
+    time.sleep(0.25)
+
+
+def _capture_when_composed(window, hwnd: int, *, attempts: int = 5):
+    """Capture, and capture again after a repaint while the result reads blank.
+
+    PrintWindow returns a black surface for a window DWM hasn't composed yet.
+    The preparation waits a fixed 80 ms for that, which isn't always enough when
+    the capped smoke shares the machine with a heavy job (a 3.14 run went black
+    on the reader dialog during a Nuitka build). A window that really draws
+    nothing stays blank through every attempt and still fails the health check.
+    """
+    image = _capture_background_window(window, hwnd)
+    for _ in range(attempts - 1):
+        if not _blank_reason(image.convert("RGB")):
+            break
+        _repaint_for_capture(window, hwnd)
+        image = _capture_background_window(window, hwnd)
+    return image
+
+
 def assert_image_healthy(path: Path, *, min_width: int = 240, min_height: int = 180) -> tuple[int, int]:
-    from PIL import Image, ImageStat
+    from PIL import Image
 
     with Image.open(path) as image:
         rgb = image.convert("RGB")
         width, height = rgb.size
         if width < min_width or height < min_height:
             raise VisualSmokeError(f"{path.name} is too small: {width}x{height}")
-
-        extrema = rgb.getextrema()
-        if all(high - low < 8 for low, high in extrema):
-            raise VisualSmokeError(f"{path.name} appears blank: low color range")
-
-        stat = ImageStat.Stat(rgb)
-        if max(stat.stddev) < 2.0:
-            raise VisualSmokeError(f"{path.name} appears blank: low variance")
-
-        sample = rgb.resize((min(width, 180), min(height, 180)))
-        pixels = sample.get_flattened_data() if hasattr(sample, "get_flattened_data") else sample.getdata()
-        if len(set(pixels)) < 16:
-            raise VisualSmokeError(f"{path.name} appears blank: too few colors")
-
+        reason = _blank_reason(rgb)
+        if reason:
+            raise VisualSmokeError(f"{path.name} appears blank: {reason}")
         return width, height
 
 
@@ -793,7 +835,7 @@ def capture_tk_window(window, output_dir: Path, name: str, expected_text: Iterab
     require_text(name, text_blob, expected_text)
 
     output_path = output_dir / f"{name}.png"
-    image = _capture_background_window(window, hwnd)
+    image = _capture_when_composed(window, hwnd)
     width, height = image.size
     if width < 240 or height < 180:
         raise VisualSmokeError(f"{name} window is too small: {width}x{height}")
@@ -1544,7 +1586,7 @@ def _render_expanded(window, output_dir: Path, name: str) -> CaptureResult:
         except VisualSmokeError as exc:
             problems.append(str(exc))
     path = output_dir / f"{name}.png"
-    _capture_background_window(window, hwnd).save(path)
+    _capture_when_composed(window, hwnd).save(path)
     if problems:
         raise VisualSmokeError("; ".join(problems))
     # Some dialogs are smaller than the usual floor for a capture.
