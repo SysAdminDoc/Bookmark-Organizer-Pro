@@ -40,8 +40,11 @@ ai = [
     # while the app still installs on 3.11. Without this marker an install on
     # 3.11 either fails or silently pins an older version.
     "lingua-language-detector>=2.0,<2.2; python_version < '3.12'",
-    "lingua-language-detector>=2.0; python_version >= '3.12'",
-    "fastembed>=0.10,<1.0",
+    # lingua (no sdist) and fastembed's onnxruntime have no Python 3.15 wheels
+    # yet, so on 3.15 the extra installs without them. Language detection and
+    # embeddings both fall back at runtime (services/ingest.py, embeddings.py).
+    "lingua-language-detector>=2.0; python_version >= '3.12' and python_version < '3.15'",
+    "fastembed>=0.10,<1.0; python_version < '3.15'",
     "lancedb>=0.37,<0.38",
 ]
 encryption = ["cryptography>=50.0.0"]

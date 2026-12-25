@@ -183,6 +183,30 @@ class TestNuitkaBuildHelper(unittest.TestCase):
         floor = project["project"]["requires-python"].removeprefix(">=")
         self.assertEqual(floor, min(supported, key=lambda v: tuple(int(p) for p in v.split("."))))
 
+    def test_ai_extra_installs_on_python_315_without_packages_that_have_no_build(self):
+        """lingua has no sdist and fastembed needs onnxruntime, and neither has a 3.15 wheel.
+
+        Both fall back at runtime, so on 3.15 the extra must leave them out
+        rather than fail to resolve.
+        """
+        from packaging.requirements import Requirement
+
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        requirements = [Requirement(item) for item in project["project"]["optional-dependencies"]["ai"]]
+
+        def installed_on(python):
+            environment = {"python_version": python, "python_full_version": f"{python}.0"}
+            return {
+                requirement.name
+                for requirement in requirements
+                if requirement.marker is None or requirement.marker.evaluate(environment)
+            }
+
+        unbuilt = {"lingua-language-detector", "fastembed"}
+        self.assertLessEqual(unbuilt, installed_on("3.14"))
+        self.assertFalse(unbuilt & installed_on("3.15"))
+        self.assertIn("lancedb", installed_on("3.15"))
+
     def test_vulnerable_updater_is_not_in_release_extras(self):
         pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertNotIn('updates = ["tufup', pyproject_text)

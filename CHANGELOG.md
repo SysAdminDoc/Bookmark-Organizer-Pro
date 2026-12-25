@@ -388,6 +388,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Installing the `ai` extra (or `all`, which `requirements.txt` uses) on
+  Python 3.15 stopped with "no solution found", because lingua and fastembed's
+  ONNX Runtime don't publish 3.15 builds yet. On 3.15 the extra now installs
+  without those two. Language detection falls back to a simpler guess, and
+  semantic search needs another embedding backend until they catch up.
 - On Windows a settings save could fail with "Access is denied" when the
   desktop app and the CLI or MCP server saved at the same moment, because
   Windows won't swap a file another program has open. The save now waits up

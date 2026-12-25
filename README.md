@@ -812,6 +812,13 @@ On first run, the application will:
 **Optional** (recommended):
 - AI, encryption, MCP, Sun Valley theme, and system theme detection extras
 
+On Python 3.15 a few dependencies are still catching up. `lz4` has no 3.15
+wheel yet, so pip builds it from source, and that needs a C compiler (the
+Visual Studio Build Tools on Windows). The `ai` extra leaves out
+`lingua-language-detector` and `fastembed` on 3.15 because neither can install
+there yet. Language detection falls back to a simpler guess, and semantic
+search stays off unless you install another embedding backend.
+
 ### Manual Installation
 
 ```bash
