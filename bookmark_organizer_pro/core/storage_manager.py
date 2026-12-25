@@ -69,11 +69,16 @@ def _exclusive_file_lock(path: Path):
     """Hold a small sidecar file lock across revision check and replacement."""
     lock_path = Path(f"{path}.lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(lock_path, "a+b") as handle:
+    # Unbuffered, so a refused write leaves nothing behind to fail again on close.
+    with open(lock_path, "a+b", buffering=0) as handle:
         handle.seek(0, os.SEEK_END)
         if handle.tell() == 0:
-            handle.write(b"\0")
-            handle.flush()
+            try:
+                handle.write(b"\0")
+            except PermissionError:
+                # Another writer made the file in the same instant, wrote the
+                # byte and locked it first. The lock below waits for it.
+                pass
         handle.seek(0)
         if os.name == "nt":
             import msvcrt

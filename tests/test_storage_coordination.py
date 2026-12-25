@@ -486,6 +486,51 @@ def test_simultaneous_stale_writers_commit_once_and_surface_conflict(
     assert storage_type(path).current_revision() == 1
 
 
+def test_a_save_that_loses_the_race_to_make_the_lock_file_waits_for_the_lock(tmp_path):
+    import os
+    import time
+
+    if os.name != "nt":
+        pytest.skip("Windows byte-range locks")
+    import msvcrt
+
+    path = tmp_path / "bookmarks.json"
+    lock_path = Path(f"{path}.lock")
+    lock_path.touch()
+    # The other writer made the file and locked its first byte before writing it.
+    other = open(lock_path, "r+b", buffering=0)
+    msvcrt.locking(other.fileno(), msvcrt.LK_NBLCK, 1)
+    storage = StorageManager(path)
+    saved, failed = [], []
+
+    def save():
+        try:
+            saved.append(storage.save([_bookmark(1, "Saved").to_dict()], expected_revision=0))
+        except Exception as exc:
+            failed.append(exc)
+
+    writer = threading.Thread(target=save)
+    waiting = threading.Event()
+    real_sleep = time.sleep
+
+    def noting_sleep(seconds):
+        if threading.current_thread() is writer:
+            waiting.set()
+        real_sleep(seconds)
+
+    try:
+        with patch("time.sleep", noting_sleep):
+            writer.start()
+            reached = waiting.wait(30)
+            msvcrt.locking(other.fileno(), msvcrt.LK_UNLCK, 1)
+            writer.join(30)
+    finally:
+        other.close()
+    assert failed == []
+    assert reached, "the save gave up before it waited for the lock"
+    assert saved == [1]
+
+
 def test_json_migrations_are_ordered_verified_and_idempotent(tmp_path):
     path = tmp_path / "bookmarks.json"
     backup_dir = tmp_path / "backups"
