@@ -85,6 +85,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   fix clears missing paths after a safepoint, and it moves stray files and a
   copy of the dead-link file into `backups/doctor` instead of deleting them.
   `bop doctor` exits 1 while anything is left to fix.
+- Reminders. Give a bookmark a date to come back to from the detail panel
+  (Tomorrow, In a week, In a month, or a date you type), with
+  `bop remind set <id> 2027-01-15` or `+7`, or through the MCP
+  `update_bookmark` tool. When the day comes it shows under Reminders Due in
+  the sidebar, at the top of the digest and in a `remind:due` search. The
+  date lives on the bookmark, so it survives a move to SQLite and a JSON
+  export, and nothing runs in the background.
 - When a site moves, Tools > Replace Site Address swaps its host name, or the
   start of its addresses, in every bookmark at once. Tools > Move Links to
   HTTPS tries the https form of each plain http link and offers the ones that

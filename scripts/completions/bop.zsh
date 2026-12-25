@@ -64,6 +64,7 @@ _bop() {
         'encrypt:Encrypt a JSON file with AES-256-GCM'
         'decrypt:Decrypt an encrypted JSON file'
         'read-later:Manage read-later queue'
+        'remind:Set, clear or list remind-on dates'
         'reader:Manage reader highlights/notes'
         'api-server:Run the local HTTP API'
         'credentials:List, rotate, or revoke local access credentials'
@@ -807,6 +808,26 @@ _bop() {
                             add
                             next
                             done
+                            list
+                        )
+                        _describe 'argument' values
+                        return
+                        ;;
+                esac
+            fi
+            _arguments -s \
+                '-h[show this help message and exit]' \
+                '--help[show this help message and exit]'
+            return
+            ;;
+        remind)
+            if [[ "$words[CURRENT]" != -* ]]; then
+                case $CURRENT in
+                    2)
+                        local -a values=(
+                            set
+                            clear
+                            due
                             list
                         )
                         _describe 'argument' values

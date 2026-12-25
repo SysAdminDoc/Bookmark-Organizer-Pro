@@ -87,6 +87,10 @@ _SYNTAX_HELP_SECTIONS: Tuple[Tuple[str, Tuple[Tuple[str, str], ...]], ...] = (
         ("has:redirect", N_("The link check found a redirect")),
         ("visits:>5", N_("Visited more than 5 times")),
     )),
+    (N_("Reminders:"), (
+        ("remind:due", N_("The remind-on date is today or past")),
+        ("remind:set", N_("Has a remind-on date")),
+    )),
     (N_("Regex Search:"), (
         ("regex:pattern", N_("Search with a time-bounded regular expression")),
         ('regex:"a\\s+b"', N_("Quote patterns that contain spaces")),
@@ -575,7 +579,7 @@ class SearchQuery:
         aliases = {"cat": "category"}
         allowed_fields = {
             "domain", "tag", "category", "title", "url", "content",
-            "after", "before", "has", "is", "visits", "regex",
+            "after", "before", "has", "is", "visits", "regex", "remind",
         }
         field_lower = aliases.get(field_lower, field_lower)
         if field_lower not in allowed_fields:
@@ -636,6 +640,16 @@ class SearchQuery:
                 self._diagnose(
                     "invalid_status_filter",
                     "is: supports pinned, archived, broken, stale, recent, untagged, in-progress, finished, or unread.",
+                    token.start,
+                    token.end,
+                )
+                return None
+        elif field_lower == "remind":
+            value = value.lower()
+            if value not in {"due", "set"}:
+                self._diagnose(
+                    "invalid_remind_filter",
+                    "remind: supports due or set.",
                     token.start,
                     token.end,
                 )
@@ -859,6 +873,12 @@ class SearchQuery:
                 created = self._bookmark_created_at(bookmark)
                 now = datetime.now(timezone.utc).replace(tzinfo=None)
                 matched = created is not None and created >= now - timedelta(days=7)
+        elif clause.kind == "remind":
+            due = getattr(bookmark, "reminder_due", None)
+            if value == "due":
+                matched = bool(due and due())
+            else:
+                matched = bool(getattr(bookmark, "remind_on", ""))
         elif clause.kind == "visits":
             count = bookmark.visit_count
             matched = {

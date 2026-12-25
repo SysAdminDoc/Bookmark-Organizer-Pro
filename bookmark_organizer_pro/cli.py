@@ -464,6 +464,14 @@ class BookmarkCLI:
         p.add_argument("bookmark_id", nargs="?", type=int, help="Bookmark ID")
         p.set_defaults(func=self._cmd_read_later)
 
+        # ── Reminders ──────────────────────────────────────────────
+        p = sub.add_parser("remind", help="Set, clear or list remind-on dates")
+        p.add_argument("action", choices=["set", "clear", "due", "list"],
+                       help="Action: set, clear, due, list")
+        p.add_argument("bookmark_id", nargs="?", type=int, help="Bookmark ID (set, clear)")
+        p.add_argument("date", nargs="?", help="YYYY-MM-DD, or +N for N days from today (set)")
+        p.set_defaults(func=self._cmd_remind)
+
         # ── Reader ─────────────────────────────────────────────────
         p = sub.add_parser("reader", help="Manage reader highlights/notes")
         p.add_argument("action", nargs="?", default=None,
@@ -726,6 +734,7 @@ v6.0.0 commands:
   encrypt <pass> [src] [dst]    Encrypt a JSON file with AES-256-GCM
   decrypt <pass> <src> [dst]    Decrypt an encrypted JSON file
   read-later {{add|next|done|list}} <id>   Manage the read-later queue
+  remind {{set|clear|due|list}} [id] [date]  Set or list remind-on dates (+N = N days)
   reader {{list|add|note|delete|due|review|export}}   Manage reader highlights/notes
     export <id|all> [--format markdown|csv|json] [--template FILE] [--changed-since ISO]
   smart-collections {{list|eval|create|update}}
@@ -2624,6 +2633,39 @@ Top Domains:
             self.bookmark_manager.save_bookmarks()
             print("ok")
             return 0
+
+    def _cmd_remind(self, ns: argparse.Namespace):
+        from bookmark_organizer_pro.models.bookmark import parse_remind_on
+
+        if ns.action in {"due", "list"}:
+            rows = sorted(
+                (
+                    bm for bm in self.bookmark_manager.get_all_bookmarks()
+                    if (bm.reminder_due() if ns.action == "due" else bm.remind_on)
+                ),
+                key=lambda bm: (bm.remind_on, bm.id),
+            )
+            for bm in rows:
+                print(f"  {bm.remind_on}  [{bm.id}] {bm.title[:60]}")
+            if not rows:
+                print("No reminders are due." if ns.action == "due" else "No reminders set.")
+            return 0
+        if ns.bookmark_id is None or (ns.action == "set" and not ns.date):
+            return self._usage_error("usage: remind set <id> <date> | remind clear <id>")
+        try:
+            remind_on = parse_remind_on(ns.date) if ns.action == "set" else ""
+        except ValueError as exc:
+            return self._usage_error(str(exc))
+        changed = self.bookmark_manager.edit_bookmark(
+            ns.bookmark_id, lambda bm: setattr(bm, "remind_on", remind_on),
+        )
+        if changed is None:
+            return self._failure("Bookmark not found")
+        if remind_on:
+            print(f"Reminder for [{ns.bookmark_id}] set to {remind_on}")
+        else:
+            print(f"Reminder for [{ns.bookmark_id}] cleared")
+        return 0
 
     def _cmd_reader(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.reader_annotations import (

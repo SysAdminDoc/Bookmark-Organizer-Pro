@@ -334,6 +334,7 @@ class AppShellMixin:
             "Broken": _("Show bookmarks with broken links"),
             "Untagged": _("Show bookmarks without any tags"),
             "In Progress": _("Show bookmarks currently in progress"),
+            "Reminders": _("Show bookmarks whose remind-on date is today or past"),
         }
 
         for filter_name, label in [
@@ -343,6 +344,7 @@ class AppShellMixin:
             ("Broken", _("⚑  Needs Review")),
             ("Untagged", _("◇  Untagged")),
             ("In Progress", _("▣  In Progress")),
+            ("Reminders", _("◷  Reminders Due")),
         ]:
             is_active = (filter_name == "All")  # All is active by default
             row = tk.Frame(
@@ -697,6 +699,7 @@ class AppShellMixin:
             on_close=lambda: self._set_right_rail_user_visibility(False),
             on_retry_processing=self._retry_processing_event,
             on_remove_processing=self._remove_processing_event,
+            on_set_reminder=self._set_reminder,
         )
         self.bookmark_inspector.pack(fill=tk.BOTH, expand=True)
         self._set_right_rail_mode("focus")

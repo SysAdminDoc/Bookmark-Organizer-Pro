@@ -51,6 +51,14 @@ class DailyDigestService:
         today = today or datetime.now()
         sections: List[DigestSection] = []
 
+        reminders = self._reminders_due(bookmarks, today)
+        if reminders:
+            sections.append(DigestSection(
+                title="Reminders due",
+                description="Bookmarks you asked to come back to by today.",
+                bookmarks=reminders,
+            ))
+
         on_this_day = self._on_this_day(bookmarks, today)
         if on_this_day:
             sections.append(DigestSection(
@@ -98,6 +106,11 @@ class DailyDigestService:
         return DailyDigest(generated_at=today.isoformat(), sections=sections)
 
     # ------------------------------------------------------------------
+    def _reminders_due(self, bookmarks, today) -> List[Bookmark]:
+        out = [bm for bm in bookmarks if bm.reminder_due(today.date())]
+        out.sort(key=lambda b: (b.remind_on, b.created_at))
+        return out[:20]
+
     def _on_this_day(self, bookmarks, today) -> List[Bookmark]:
         out = []
         for bm in bookmarks:

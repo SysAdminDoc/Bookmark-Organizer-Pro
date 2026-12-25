@@ -25,6 +25,7 @@ SEARCH_FILTER_HINTS = [
     ("is:", "is:pinned  is:in-progress  is:finished  is:unread  is:broken  is:stale  is:archived  is:recent  is:untagged"),
     ("has:", "has:notes  has:tags  has:highlights  has:snapshot  has:transcript  has:redirect"),
     ("visits:", "visits:>5 for anything visited more than N times"),
+    ("remind:", "remind:due  remind:set"),
     ("regex:", "regex:pattern runs a time-bounded regular expression"),
     ("#", "#python is shorthand for a tag"),
 ]
@@ -489,6 +490,8 @@ class FilterActionsMixin:
             self.quick_filter = "untagged"
         elif filter_name == "In Progress":
             self.quick_filter = "in_progress"
+        elif filter_name == "Reminders":
+            self.quick_filter = "reminders"
         
         # Clear category selection (so All shows ALL bookmarks)
         self.current_category = None

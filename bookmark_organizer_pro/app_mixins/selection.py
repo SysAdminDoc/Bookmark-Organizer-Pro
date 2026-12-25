@@ -6,10 +6,10 @@ import tkinter as tk
 from tkinter import simpledialog
 import threading
 import webbrowser
-from datetime import datetime
+from datetime import date, datetime
 
 from bookmark_organizer_pro.commands import FieldChangesCommand, MoveBookmarksCommand
-from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.i18n import _, format_date, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.snapshot import open_snapshot_file
@@ -379,6 +379,25 @@ class SelectionActionsMixin:
                 count=len(ids),
                 category=category,
             ),
+        )
+
+    def _set_reminder(self, bookmark: Bookmark, remind_on: str) -> None:
+        """Set or clear one bookmark's remind-on date, with Undo in the toast."""
+        if remind_on == bookmark.remind_on:
+            return
+        if remind_on:
+            message = format_message(
+                "You'll be reminded about {title} on {date}",
+                title=(bookmark.title or bookmark.url)[:60],
+                date=format_date(date.fromisoformat(remind_on)),
+            )
+        else:
+            message = format_message(
+                "Cleared the reminder for {title}", title=(bookmark.title or bookmark.url)[:60],
+            )
+        self._run_undoable(
+            FieldChangesCommand(self.bookmark_manager, {bookmark.id: {"remind_on": remind_on}}, label=message),
+            message,
         )
 
     def _mark_as_broken(self):

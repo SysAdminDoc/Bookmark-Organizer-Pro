@@ -706,5 +706,30 @@ class TestCLIImportMatter(CLITestBase):
         self.assertIn("usage", out.lower())
 
 
+class TestCLIReminders(CLITestBase):
+    def test_remind_sets_lists_due_and_clears_a_date(self):
+        import json
+        from datetime import date
+
+        from bookmark_organizer_pro import cli
+
+        def run(*args):
+            out, err = StringIO(), StringIO()
+            with patch.object(sys, "stdout", out), patch.object(sys, "stderr", err):
+                code = cli.main(list(args))
+            return code, out.getvalue() + err.getvalue()
+
+        added = json.loads(self._run(["add", "https://remind-cli.example/", "Remind", "--json"]))
+        today = date.today().isoformat()
+
+        self.assertEqual(run("remind", "set", str(added["id"]), "tomorrow")[0], 2)
+        self.assertEqual(run("remind", "set", str(added["id"]), today)[0], 0)
+        code, out = run("remind", "due")
+        self.assertEqual(code, 0)
+        self.assertIn(f"{today}  [{added['id']}]", out)
+        self.assertEqual(run("remind", "clear", str(added["id"]))[0], 0)
+        self.assertIn("No reminders set.", run("remind", "list")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

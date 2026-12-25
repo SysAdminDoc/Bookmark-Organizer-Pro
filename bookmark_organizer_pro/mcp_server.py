@@ -63,6 +63,7 @@ from bookmark_organizer_pro.mcp_search_card import (
     search_card_resource_payload,
 )
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.models.bookmark import parse_remind_on
 from bookmark_organizer_pro.search import (
     MAX_SEARCH_QUERY_CHARS,
     MAX_SEARCH_QUERY_TERMS,
@@ -123,6 +124,7 @@ def _bm_to_dict(bm: Bookmark) -> Dict[str, Any]:
         "last_visited": bm.last_visited,
         "visit_count": bm.visit_count,
         "read_later": bm.read_later,
+        "remind_on": bm.remind_on,
         "content_type": bm.content_type,
         "language": bm.language,
         "reading_time": bm.reading_time,
@@ -1774,7 +1776,8 @@ _UPDATE_FIELDS = {
 
 def t_update_bookmark(bookmark_id: int, title: Optional[str] = "",
                       category: Optional[str] = "", notes: Optional[str] = "",
-                      description: Optional[str] = "") -> Optional[Dict]:
+                      description: Optional[str] = "",
+                      remind_on: Optional[str] = "") -> Optional[Dict]:
     """Change the given fields. An empty string keeps a field, null clears it."""
     requested = {"title": title, "category": category, "notes": notes,
                  "description": description}
@@ -1785,6 +1788,13 @@ def t_update_bookmark(bookmark_id: int, title: Optional[str] = "",
             changes[field] = None
         elif str(value).strip():
             changes[field] = _text(value, limit, field)
+    if remind_on is None:
+        changes["remind_on"] = ""
+    elif str(remind_on).strip():
+        try:
+            changes["remind_on"] = parse_remind_on(_text(remind_on, 40, "remind_on"))
+        except ValueError as exc:
+            raise MCPInputError(str(exc)) from exc
 
     def change(bm: Bookmark) -> None:
         for field, value in changes.items():
@@ -2220,8 +2230,8 @@ TOOLS = [
          "required": ["bookmark_id"],
      }),
     ("update_bookmark", t_update_bookmark,
-     "Update a bookmark's title, category, notes, or description. Leave a field out (or empty) "
-     "to keep it, or send null to clear it. Text over a field's limit is refused, not cut.",
+     "Update a bookmark's title, category, notes, description, or remind-on date. Leave a field "
+     "out (or empty) to keep it, or send null to clear it. Text over a field's limit is refused, not cut.",
      {
          "type": "object",
          "properties": {
@@ -2237,6 +2247,9 @@ TOOLS = [
                        "description": "New notes, up to 5,000 characters; null clears them"},
              "description": {"type": ["string", "null"],
                              "description": "New description, up to 2,000 characters; null clears it"},
+             "remind_on": {"type": ["string", "null"],
+                           "description": "Date to be reminded, YYYY-MM-DD or +N for N days from "
+                                          "today; null clears it. Due ones match the remind:due search"},
          },
          "required": ["bookmark_id"],
      }),
@@ -2683,11 +2696,12 @@ def _build_fastmcp_server():
     def purge_from_trash(bookmark_id: int) -> dict:
         return t_purge_from_trash(bookmark_id)
 
-    @tool("update_bookmark", "Update a bookmark's title, category, notes, or description. "
-          "Leave a field out to keep it, or send null to clear it.")
+    @tool("update_bookmark", "Update a bookmark's title, category, notes, description, or "
+          "remind-on date (YYYY-MM-DD or +N days). Leave a field out to keep it, or send null to clear it.")
     def update_bookmark(bookmark_id: int, title: str | None = "", category: str | None = "",
-                        notes: str | None = "", description: str | None = "") -> dict:
-        return t_update_bookmark(bookmark_id, title, category, notes, description)
+                        notes: str | None = "", description: str | None = "",
+                        remind_on: str | None = "") -> dict:
+        return t_update_bookmark(bookmark_id, title, category, notes, description, remind_on)
 
     @tool("toggle_pin", "Toggle the pinned state of a bookmark.")
     def toggle_pin(bookmark_id: int) -> dict:

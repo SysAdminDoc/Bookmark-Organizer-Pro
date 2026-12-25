@@ -106,13 +106,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Assistant Settings has a short free-text field that is added to the tagging prompt inside the existing untrusted-content wrapper. It is length-capped, stored with the other AI settings and used by desktop, CLI and MCP tagging alike. Leaving it blank changes nothing.
   Complexity: S
 
-- [ ] P2: R-249: Add reminders
-  Why: "Bookmarks are a case of 'out of sight, out of mind'" (https://news.ycombinator.com/item?id=50240653), and a date to come back on is the plainest answer.
-  Evidence: https://github.com/karakeep-app/karakeep/issues/705 has 18 reactions. No reminder field exists in `bookmark_organizer_pro/models/bookmark.py`.
-  Touches: `models/bookmark.py`, storage migrations, `services/digest.py`, `app_mixins/dashboard.py`, `search.py`, `cli.py`, `mcp_server.py`, `tests/test_core.py`
-  Acceptance: A bookmark can carry a remind-on date set from the detail panel, the CLI and MCP. Due items appear on the dashboard, in the digest and in a `remind:due` search. Nothing depends on a background service or a network call. The field survives JSON, SQLite and native export round trips.
-  Complexity: M
-
 - [ ] P2: R-257: Keep the test suite off the real credential store and off wall-clock races
   Why: A test run reads, and can create, the real API token in Windows Credential Manager, and several tests fail only when the PC is busy.
   Evidence: `_api_token` at `tests/test_browser_extension.py:975-987` falls back to `keyring.get_password`, and `bookmark_organizer_pro/services/api.py:211-245` reads and may write the `bookmark-organizer-pro` entry during a run, because `conftest.py` isolates only the data folder. `tests/test_browser_extension.py:1182` waits one second for a handler. It failed three of four runs on a loaded machine and then passed six of six.

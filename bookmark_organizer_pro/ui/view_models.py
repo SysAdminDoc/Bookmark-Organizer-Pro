@@ -26,6 +26,7 @@ class FilterCountsViewModel:
     broken: int = 0
     untagged: int = 0
     in_progress: int = 0
+    reminders: int = 0
 
     def as_dict(self) -> Dict[str, int]:
         return {
@@ -35,6 +36,7 @@ class FilterCountsViewModel:
             "Broken": self.broken,
             "Untagged": self.untagged,
             "In Progress": self.in_progress,
+            "Reminders": self.reminders,
         }
 
 
@@ -142,7 +144,13 @@ def build_filter_counts(bookmarks: Sequence, now: Optional[datetime] = None) -> 
             for bm in bookmarks
             if getattr(bm, "reader_progress_state", "unread") == "in_progress"
         ),
+        reminders=sum(1 for bm in bookmarks if _reminder_due(bm, now)),
     )
+
+
+def _reminder_due(bookmark, now: datetime) -> bool:
+    due = getattr(bookmark, "reminder_due", None)
+    return bool(due and due(now.date()))
 
 
 def build_collection_summary(

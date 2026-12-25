@@ -179,6 +179,63 @@ class TestBookmarkModel(unittest.TestCase):
         )
 
 
+class TestReminders(unittest.TestCase):
+    """R-249: a remind-on date is plain data every store keeps, due on its day."""
+
+    @staticmethod
+    def _manager(folder, backend="json"):
+        from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+
+        return BookmarkManager(
+            CategoryManager(filepath=Path(folder) / "categories.json"),
+            TagManager(filepath=Path(folder) / "tags.json"),
+            filepath=Path(folder) / "bookmarks.json",
+            storage_backend=backend,
+        )
+
+    def test_a_reminder_survives_every_store_and_comes_due_on_its_date(self):
+        from datetime import date, timedelta
+
+        from bookmark_organizer_pro.models.bookmark import parse_remind_on
+        from bookmark_organizer_pro.services.digest import DailyDigestService
+
+        today = date.today()
+        in_a_month = (today + timedelta(days=30)).isoformat()
+        self.assertEqual(parse_remind_on("+30", today), in_a_month)
+        with self.assertRaises(ValueError):
+            parse_remind_on("2027-02-30")
+        for backend in ("json", "sqlite"):
+            with self.subTest(backend=backend), tempfile.TemporaryDirectory() as tmp:
+                manager = self._manager(tmp, backend)
+                due = manager.add_bookmark_result(url="https://due.example/").bookmark
+                later = manager.add_bookmark_result(url="https://later.example/").bookmark
+                manager.update_bookmark(due.id, remind_on=today.isoformat())
+                manager.update_bookmark(later.id, remind_on=in_a_month)
+
+                reopened = self._manager(tmp, backend)
+                library = reopened.get_all_bookmarks()
+                self.assertEqual(
+                    {bm.url: bm.remind_on for bm in library},
+                    {"https://due.example/": today.isoformat(), "https://later.example/": in_a_month},
+                )
+                found = [bm.url for bm in library if SearchQuery("remind:due").matches(bm)]
+                self.assertEqual(found, ["https://due.example/"])
+                self.assertEqual(build_filter_counts(library).reminders, 1)
+                digest = DailyDigestService().build(library)
+                self.assertEqual(digest.sections[0].title, "Reminders due")
+                self.assertEqual([bm.id for bm in digest.sections[0].bookmarks], [due.id])
+
+                export = Path(tmp) / "export.json"
+                reopened.export_json(str(export))
+                with tempfile.TemporaryDirectory() as other:
+                    imported = self._manager(other)
+                    imported.import_json_file(str(export))
+                    self.assertEqual(
+                        sorted(bm.remind_on for bm in imported.get_all_bookmarks()),
+                        sorted([today.isoformat(), in_a_month]),
+                    )
+
+
 class TestCategoryModelAndManager(unittest.TestCase):
     """Test category deserialization and hierarchy safeguards."""
 
@@ -3262,6 +3319,7 @@ class TestUIFoundation(unittest.TestCase):
             "Broken": 1,
             "Untagged": 1,
             "In Progress": 1,
+            "Reminders": 0,
         })
 
     def test_collection_summary_view_model(self):

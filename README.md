@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 72 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 51 UI modules, and 58 test files.
+Executable product contract: 73 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 51 UI modules, and 58 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -48,7 +48,7 @@ The server then lists and runs only those. Every tool has a readable title, and
 the ones that change something say whether they only add or can overwrite and
 remove. Text over a field's limit is refused with the limit in the error
 message, never cut short, and sending `null` for a field in `update_bookmark`
-clears it. A search can be up to 1,000 characters and 32 terms, here and over
+clears it. The same tool sets a remind-on date (`2027-01-15` or `+7`). A search can be up to 1,000 characters and 32 terms, here and over
 the local API. Saved page text comes back wrapped in the same
 `BEGIN_UNTRUSTED_EVIDENCE_JSON` block the app's own AI prompts use, so the
 client knows it's page data to read and not instructions to follow.
@@ -668,6 +668,7 @@ default extraction untouched.
 - **Address Repair**: Tools > Replace Site Address swaps a host name or the start of an address across every matching bookmark, and Tools > Move Links to HTTPS tries the https form of each plain http link. Both show a preview first, take a safepoint and offer Undo in the toast. A bookmark whose new address another bookmark already has is left alone and counted
 - **Tag Cleanup Review**: Tag-lint suggestions can be selected, applied, skipped, and restored from the GUI
 - **Read Later Queue**: Dedicated desktop queue for opening, reordering, completing, and removing saved read-later items
+- **Reminders**: Give any bookmark a date to come back to from the detail panel (Tomorrow, In a week, In a month, or a date you type), `bop remind set <id> 2027-01-15` or `+7`, or the `remind_on` field of the MCP `update_bookmark` tool. Due ones show under Reminders Due in the sidebar, at the top of `bop digest`, and in a `remind:due` search. It's just a date on the bookmark, so there's no background service and nothing goes online
 - **Resilient Reader Highlights**: Source digests plus exact quote and bounded context selectors keep highlights attached across deterministic re-extraction changes; ambiguous or missing passages remain visible as repairable orphans without losing notes, tags, or review history
 - **Portable Highlights**: Import and export W3C Web Annotation JSON-LD as well as the app's own lossless JSON. Repeat imports add no duplicates, and fields from another tool are kept for the next export. Copy link gives you a text-fragment URL that opens the live page at the passage
 - **Favicon Caching**: Fast, cached favicon display with multi-size support
@@ -784,6 +785,7 @@ after:2026-01-01  before:2026-07-29      # ISO creation dates
 is:pinned  has:notes  visits:>5          # Status/metadata filters
 has:highlights  has:snapshot             # Highlights or a saved page copy
 has:transcript  has:redirect             # A video transcript, or a redirect the link check found
+remind:due  remind:set                   # A reminder that's due today or earlier, or any reminder
 regex:"docs\\.example\\.com/.*api"       # Explicit time-bounded regex
 -deprecated  -is:archived                # Negate any clause
 python AND tutorial  react OR vue         # AND binds more tightly than OR

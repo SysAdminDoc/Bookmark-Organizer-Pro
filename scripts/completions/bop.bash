@@ -84,6 +84,7 @@ _bop_completions() {
         encrypt
         decrypt
         read-later
+        remind
         reader
         api-server
         credentials
@@ -1310,6 +1311,29 @@ _bop_completions() {
                     add
                     next
                     done
+                    list
+                )
+                _bop_complete_array "$cur" "${values[@]}"
+                return 0
+            fi
+            return 0
+            ;;
+        remind)
+            local -a options=(
+                -h
+                --help
+            )
+            case "$prev" in
+            esac
+            if [[ "$cur" == -* ]]; then
+                _bop_complete_array "$cur" "${options[@]}"
+                return 0
+            fi
+            if (( COMP_CWORD == 2 )); then
+                local -a values=(
+                    set
+                    clear
+                    due
                     list
                 )
                 _bop_complete_array "$cur" "${values[@]}"

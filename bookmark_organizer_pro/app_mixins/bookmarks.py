@@ -163,6 +163,8 @@ class BookmarkViewMixin:
                     bm for bm in bookmarks
                     if getattr(bm, "reader_progress_state", "unread") == "in_progress"
                 ]
+            elif quick_filter == "reminders":
+                bookmarks = [bm for bm in bookmarks if bm.reminder_due()]
         else:
             # Apply search query only if no quick filter
             if query:
@@ -224,7 +226,7 @@ class BookmarkViewMixin:
             type_labels = {
                 "pinned": "Pinned", "recent": "Inbox",
                 "broken": "Needs review", "untagged": "Untagged",
-                "in_progress": "In progress",
+                "in_progress": "In progress", "reminders": "Reminders due",
             }
             self.type_filter_btn.set_text(type_labels.get(quick_filter, "All types"))
 

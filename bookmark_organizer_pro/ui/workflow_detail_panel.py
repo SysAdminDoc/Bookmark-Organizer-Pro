@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import tkinter as tk
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
+from tkinter import ttk
 from typing import Callable, Optional
 from urllib.parse import urlparse
 
-from bookmark_organizer_pro.i18n import _, format_datetime, format_message
+from bookmark_organizer_pro.i18n import _, format_date, format_datetime, format_message
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.models.bookmark import parse_remind_on
 from bookmark_organizer_pro.services.extraction_templates import (
     format_structured_value,
     structured_metadata_fields,
@@ -22,6 +24,7 @@ from bookmark_organizer_pro.services.reader_suitability import ReaderSuitability
 
 from .foundation import FONTS, DesignTokens, display_or_fallback, format_size
 from .reader_view import suitability_message
+from .tk_interactions import accessible
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import get_theme
 
@@ -47,6 +50,16 @@ def _format_date(value: str) -> str:
     except (TypeError, ValueError):
         return display_or_fallback(value)
     return format_datetime(parsed, separator=" · ")
+
+
+def _reminder_text(bookmark: Bookmark) -> str:
+    """Say when the reminder falls, and whether it's due."""
+    if not bookmark.remind_on:
+        return _("No reminder set.")
+    when = format_date(date.fromisoformat(bookmark.remind_on))
+    if bookmark.reminder_due():
+        return format_message("Due since {date}.", date=when)
+    return format_message("Reminds you on {date}.", date=when)
 
 
 def _next_action(bookmark: Bookmark) -> tuple[str, str, str, str]:
@@ -144,6 +157,7 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         on_retry_processing: Callable[[Bookmark, ProcessingTimelineEvent], None] | None = None,
         on_remove_processing: Callable[[Bookmark, ProcessingTimelineEvent], None] | None = None,
         timeline_service: ProcessingTimelineService | None = None,
+        on_set_reminder: Callable[[Bookmark, str], None] | None = None,
     ):
         theme = get_theme()
         super().__init__(parent, bg=theme.bg_dark, width=DesignTokens.RIGHT_SIDEBAR_WIDTH)
@@ -154,6 +168,7 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         self.on_close = on_close
         self.on_retry_processing = on_retry_processing
         self.on_remove_processing = on_remove_processing
+        self.on_set_reminder = on_set_reminder
         self.timeline_service = timeline_service or ProcessingTimelineService()
         self.current_bookmark: Optional[Bookmark] = None
         self.content = tk.Frame(self, bg=theme.bg_dark)
@@ -271,6 +286,7 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             ),
         )
         self._detail(_("Offline copy"), self._offline_state(bookmark))
+        self._render_reminder(bookmark)
 
         structured_fields = structured_metadata_fields(bookmark)
         if structured_fields:
@@ -369,6 +385,56 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
                     tooltip=_("Remove this derived artifact"),
                     padx=8, pady=5,
                 ).pack(side=tk.LEFT)
+
+    def _render_reminder(self, bookmark: Bookmark):
+        """A remind-on date, set with one click or typed, cleared the same way."""
+        theme = get_theme()
+        self._separator()
+        self._section_label(_("Remind me"))
+        self.reminder_label = tk.Label(
+            self.content, text=_reminder_text(bookmark), bg=theme.bg_dark,
+            fg=theme.accent_warning if bookmark.reminder_due() else theme.text_secondary,
+            font=FONTS.small(), anchor="w", justify=tk.LEFT, wraplength=318,
+        )
+        self.reminder_label.pack(fill=tk.X, pady=(0, 6))
+        quick = tk.Frame(self.content, bg=theme.bg_dark)
+        quick.pack(fill=tk.X, pady=(0, 6))
+        for text, days in ((_("Tomorrow"), 1), (_("In a week"), 7), (_("In a month"), 30)):
+            ModernButton(
+                quick, text=text, padx=6, pady=4, font=FONTS.tiny(),
+                command=lambda value=f"+{days}": self._set_reminder(value),
+            ).pack(side=tk.LEFT, padx=(0, 4))
+        if bookmark.remind_on:
+            ModernButton(
+                quick, text=_("Clear"), padx=6, pady=4, font=FONTS.tiny(),
+                command=lambda: self._set_reminder(""),
+            ).pack(side=tk.LEFT)
+        exact = tk.Frame(self.content, bg=theme.bg_dark)
+        exact.pack(fill=tk.X, pady=(0, 12))
+        self.reminder_var = tk.StringVar(self, value=bookmark.remind_on)
+        self.reminder_entry = accessible(
+            ttk.Entry(exact, textvariable=self.reminder_var, width=14), _("Remind on date"),
+        )
+        self.reminder_entry.bind("<Return>", lambda _event: self._set_reminder(self.reminder_var.get()))
+        ModernButton(
+            exact, text=_("Set date"), padx=8, pady=4, font=FONTS.tiny(),
+            command=lambda: self._set_reminder(self.reminder_var.get()),
+            tooltip=_("Type a date like 2027-01-15, or +7 for a week from today"),
+        ).pack(side=tk.RIGHT, padx=(6, 0))
+        self.reminder_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+    def _set_reminder(self, value: str) -> None:
+        if not self.current_bookmark or not self.on_set_reminder:
+            return
+        try:
+            remind_on = parse_remind_on(value)
+        except ValueError:
+            self.reminder_label.configure(
+                text=_("That isn't a date. Type one like 2027-01-15, or +7 for a week from today."),
+                fg=get_theme().accent_warning,
+            )
+            return
+        self.on_set_reminder(self.current_bookmark, remind_on)
 
     def _render_next_action(self, bookmark: Bookmark):
         """Render one calm, state-aware recommendation instead of analytics."""

@@ -1514,6 +1514,20 @@ class TestMCPStringBounds(MCPToolTestBase):
         self.assertEqual(stored.description, "Described", "a field left out stays")
         self.assertNotEqual(stored.modified_at, before)
 
+    def test_update_bookmark_sets_and_clears_a_reminder_that_search_finds_when_due(self):
+        from datetime import date
+
+        added = self.ms.t_add_bookmark(url="https://remind-mcp.example.com", title="Remind")
+        today = date.today().isoformat()
+
+        updated = self.ms.t_update_bookmark(added["id"], remind_on=today)
+        self.assertEqual(updated["remind_on"], today)
+        self.assertIn(added["id"], [row["id"] for row in self.ms.t_search("remind:due")])
+        with self.assertRaisesRegex(self.ms.MCPInputError, "isn't a date"):
+            self.ms.t_update_bookmark(added["id"], remind_on="next tuesday")
+        self.assertEqual(self.ms.t_update_bookmark(added["id"], title="Kept")["remind_on"], today)
+        self.assertEqual(self.ms.t_update_bookmark(added["id"], remind_on=None)["remind_on"], "")
+
     def test_search_input_is_capped_in_length_and_terms(self):
         from bookmark_organizer_pro.search import SearchQuery
 

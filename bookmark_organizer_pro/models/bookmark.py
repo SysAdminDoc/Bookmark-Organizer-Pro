@@ -1,10 +1,42 @@
 """Bookmark dataclass — the core entity of the application."""
 
 import os
+import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional
 from urllib.parse import urlparse
+
+REMIND_ON_HELP = "Use a date like 2027-01-15, or +7 for a week from today."
+
+
+def parse_remind_on(value, today: Optional[date] = None) -> str:
+    """Turn what a person typed into a remind-on date (YYYY-MM-DD).
+
+    Blank clears the reminder. ``+N`` means N days from today. Anything else
+    must be an ISO date, or ValueError says what to type instead.
+    """
+    text = str(value or "").strip().lower()
+    if not text:
+        return ""
+    relative = re.fullmatch(r"\+(\d{1,4})d?", text)
+    if relative:
+        return ((today or date.today()) + timedelta(days=int(relative.group(1)))).isoformat()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        try:
+            return date.fromisoformat(text).isoformat()
+        except ValueError:
+            pass
+    raise ValueError(f"'{value}' isn't a date. {REMIND_ON_HELP}")
+
+
+def _stored_remind_on(value) -> str:
+    """The date part of a stored reminder, or '' when it can't be read."""
+    text = str(value or "").strip()[:10]
+    try:
+        return date.fromisoformat(text).isoformat() if len(text) == 10 else ""
+    except ValueError:
+        return ""
 
 
 def _clean_tag_list(value) -> List[str]:
@@ -50,6 +82,7 @@ class Bookmark:
         is_valid: Whether URL validation passed
         is_pinned / is_archived: Status flags
         deleted_at: Independent trash timestamp; empty for live bookmarks
+        remind_on: Date (YYYY-MM-DD) to come back to this bookmark; empty for none
         custom_data: Free-form metadata (e.g., redirect_url)
     """
 
@@ -109,6 +142,7 @@ class Bookmark:
     flow_position: int = 0
     embedding_model: str = ""
     embedding_dim: int = 0
+    remind_on: str = ""
     custom_data: Dict = field(default_factory=dict)
 
     def __post_init__(self):
@@ -137,6 +171,13 @@ class Bookmark:
             self.custom_data = {}
         legacy_deleted_at = str(self.custom_data.pop("_deleted_at", "") or "")
         self.deleted_at = str(self.deleted_at or legacy_deleted_at)[:40]
+        self.remind_on = _stored_remind_on(self.remind_on)
+
+    def reminder_due(self, today: Optional[date] = None) -> bool:
+        """Whether the remind-on date is today or already past."""
+        return bool(self.remind_on) and not self.is_deleted and (
+            self.remind_on <= (today or date.today()).isoformat()
+        )
 
     @property
     def domain(self) -> str:
@@ -259,6 +300,7 @@ class Bookmark:
             "flow_position": self.flow_position,
             "embedding_model": self.embedding_model,
             "embedding_dim": self.embedding_dim,
+            "remind_on": self.remind_on,
             "custom_data": dict(self.custom_data)
         }
 
@@ -367,5 +409,6 @@ class Bookmark:
             flow_position=safe_int(d.get("flow_position", 0)),
             embedding_model=str(d.get("embedding_model") or ""),
             embedding_dim=safe_int(d.get("embedding_dim", 0)),
+            remind_on=_stored_remind_on(d.get("remind_on")),
             custom_data=dict(d.get("custom_data")) if isinstance(d.get("custom_data"), dict) else {},
         )
