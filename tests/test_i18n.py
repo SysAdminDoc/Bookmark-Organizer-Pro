@@ -42,6 +42,41 @@ def test_pseudo_locales_expand_preserve_placeholders_and_mirror_layouts():
         i18n.setup_locale("en")
 
 
+def test_search_syntax_help_translates_descriptions_and_keeps_queries_and_columns():
+    from bookmark_organizer_pro.search import SearchEngine
+
+    english = SearchEngine.get_syntax_help()
+    assert '  is:pinned ' in english and english.rstrip().endswith("Stale shopping bookmarks")
+    assert 'regex:"a\\s+b"' in english
+    assert "Malformed queries return no results and identify the error column." in english
+
+    i18n.setup_locale("qps-ploc")
+    try:
+        sections = SearchEngine.syntax_help_sections()
+        text = SearchEngine.get_syntax_help()
+    finally:
+        i18n.setup_locale("en")
+
+    rows = {example: description for _title, section in sections for example, description in section}
+    titles = [title for title, _section in sections]
+    assert i18n.pseudo_localize("Status Filters:") in titles
+    assert rows["is:pinned"] == i18n.pseudo_localize("Pinned bookmarks")
+    assert rows['regex:"a\\s+b"'] == i18n.pseudo_localize("Quote patterns that contain spaces")
+    assert rows['query := and_expr ("OR" and_expr)*'] == ""
+
+    lines = text.splitlines()
+    columns = {
+        next(line for line in lines if line.startswith(f"  {example} ")).index(description)
+        for example, description in rows.items()
+        if description
+    }
+    assert len(columns) == 1
+
+    pot = i18n.build_pot()
+    assert 'msgid "Pinned bookmarks"' in pot and 'msgid "Status Filters:"' in pot
+    assert 'msgid "is:pinned"' not in pot and 'msgid "cat:AI"' not in pot
+
+
 def test_dates_follow_the_locale_and_leave_the_process_alone():
     import locale
     from datetime import datetime

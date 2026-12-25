@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import regex as safe_regex
 
+from .i18n import N_, _
 from .models import Bookmark
 
 
@@ -34,6 +35,65 @@ def search_input_problem(query: str) -> str:
     if terms > MAX_SEARCH_QUERY_TERMS:
         return f"The search has {terms} terms; the limit is {MAX_SEARCH_QUERY_TERMS}."
     return ""
+
+# Titles and descriptions go through the catalog. The query examples stay out
+# of it: they are the syntax itself, and a translated "is:pinned" finds nothing.
+_SYNTAX_HELP_SECTIONS: Tuple[Tuple[str, Tuple[Tuple[str, str], ...]], ...] = (
+    (N_("Basic Search:"), (
+        ("python flask", N_('Search for "python" AND "flask"')),
+        ('"exact phrase"', N_("Search for exact phrase")),
+        ("python OR rust", N_("Match either AND group")),
+        ("-deprecated", N_("Exclude a matching clause")),
+    )),
+    (N_("Field Filters:"), (
+        ("title:python", N_("Search title only")),
+        ("url:docs.example", N_("Search URL only")),
+    )),
+    (N_("Domain Filter:"), (
+        ("domain:github.com", N_("Only bookmarks from github.com")),
+    )),
+    (N_("Tag Filter:"), (
+        ("tag:python  or  #python", N_('Bookmarks with tag "python"')),
+    )),
+    (N_("Category Filter:"), (
+        ("category:Development", N_("Bookmarks in Development category")),
+        ("cat:AI", N_("Short form")),
+    )),
+    (N_("Date Filters:"), (
+        ("after:2024-01-01", N_("Created after date")),
+        ("before:2024-06-01", N_("Created before date")),
+    )),
+    (N_("Status Filters:"), (
+        ("is:pinned", N_("Pinned bookmarks")),
+        ("is:in-progress", N_("Reader items currently in progress")),
+        ("is:finished", N_("Reader items marked finished")),
+        ("is:unread", N_("Reader items not started")),
+        ("is:archived", N_("Archived bookmarks")),
+        ("is:broken", N_("Broken links")),
+        ("is:stale", N_("Not visited in 90+ days")),
+    )),
+    (N_("Content Filters:"), (
+        ("content:keyword", N_("Search extracted page text")),
+        ("has:notes", N_("Has notes")),
+        ("has:tags", N_("Has tags")),
+        ("visits:>5", N_("Visited more than 5 times")),
+    )),
+    (N_("Regex Search:"), (
+        ("regex:pattern", N_("Search with a time-bounded regular expression")),
+        ('regex:"a\\s+b"', N_("Quote patterns that contain spaces")),
+    )),
+    (N_("Grammar:"), (
+        ('query := and_expr ("OR" and_expr)*', ""),
+        ('and_expr := clause (("AND")? clause)*', ""),
+        ('clause := ["-"] (term | field ":" value)', ""),
+    )),
+    (N_("Malformed queries return no results and identify the error column."), ()),
+    (N_("Examples:"), (
+        ("domain:github.com python", N_("GitHub Python repos")),
+        ("#tutorial after:2024-01-01", N_("Recent tutorials")),
+        ("is:stale cat:Shopping", N_("Stale shopping bookmarks")),
+    )),
+)
 
 
 @dataclass(frozen=True)
@@ -753,65 +813,32 @@ class SearchEngine:
         return score
 
     @staticmethod
+    def syntax_help_title() -> str:
+        return _("Search Syntax:")
+
+    @staticmethod
+    def syntax_help_sections() -> List[Tuple[str, List[Tuple[str, str]]]]:
+        """Return the help as (title, [(query example, description)]) in the active language.
+
+        Only titles and descriptions are translated. A row with no description
+        is a grammar line, and a section with no rows is a note.
+        """
+        return [
+            (_(title), [(example, _(description) if description else "") for example, description in rows])
+            for title, rows in _SYNTAX_HELP_SECTIONS
+        ]
+
+    @staticmethod
     def get_syntax_help() -> str:
-        return """
-Search Syntax:
-
-Basic Search:
-  python flask           Search for "python" AND "flask"
-  "exact phrase"         Search for exact phrase
-  python OR rust         Match either AND group
-  -deprecated            Exclude a matching clause
-
-Field Filters:
-  title:python           Search title only
-  url:docs.example      Search URL only
-
-Domain Filter:
-  domain:github.com      Only bookmarks from github.com
-
-Tag Filter:
-  tag:python  or  #python   Bookmarks with tag "python"
-
-Category Filter:
-  category:Development   Bookmarks in Development category
-  cat:AI                 Short form
-
-Date Filters:
-  after:2024-01-01       Created after date
-  before:2024-06-01      Created before date
-
-Status Filters:
-  is:pinned              Pinned bookmarks
-  is:in-progress         Reader items currently in progress
-  is:finished            Reader items marked finished
-  is:unread              Reader items not started
-  is:archived            Archived bookmarks
-  is:broken              Broken links
-  is:stale               Not visited in 90+ days
-
-Content Filters:
-  content:keyword        Search extracted page text
-  has:notes              Has notes
-  has:tags               Has tags
-  visits:>5              Visited more than 5 times
-
-Regex Search:
-  regex:pattern          Search with a time-bounded regular expression
-  regex:"a\\s+b"         Quote patterns that contain spaces
-
-Grammar:
-  query := and_expr ("OR" and_expr)*
-  and_expr := clause (("AND")? clause)*
-  clause := ["-"] (term | field ":" value)
-
-Malformed queries return no results and identify the error column.
-
-Examples:
-  domain:github.com python       GitHub Python repos
-  #tutorial after:2024-01-01     Recent tutorials
-  is:stale cat:Shopping          Stale shopping bookmarks
-"""
+        """Plain-text help with every description starting in the same column."""
+        sections = SearchEngine.syntax_help_sections()
+        width = max(len(example) for _title, rows in sections for example, description in rows if description)
+        lines = ["", SearchEngine.syntax_help_title()]
+        for title, rows in sections:
+            lines.extend(["", title])
+            for example, description in rows:
+                lines.append(f"  {example.ljust(width)}   {description}".rstrip())
+        return "\n".join(lines) + "\n"
 
 
 @lru_cache(maxsize=256)

@@ -334,10 +334,3 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Touches: `bookmark_organizer_pro/mcp_server.py`, `tests/test_mcp_tools.py`
   Acceptance: After the FastMCP 4 decision in R-200, `search_bookmarks` returns a card that supporting clients render and others ignore. Titles and text in the card are escaped, and nothing from a saved page can run in it.
   Complexity: L
-
-- [ ] P3: R-270: Put the search syntax help in the translation catalog
-  Why: The Search Syntax window and the search box's help both show one long English text in every language. It's a plain string that never passes through `_()`, so the catalog doesn't list it and the pseudo-locale phase shows it unexpanded.
-  Evidence: `bookmark_organizer_pro/search.py` `SearchEngine.get_syntax_help()` returns a literal; it is shown by `bookmark_organizer_pro/app_mixins/app_shell.py` `_show_search_syntax_help` and `bookmark_organizer_pro/ui/widget_controls.py` `_show_help`
-  Touches: `bookmark_organizer_pro/search.py`, `locale/bop.pot`, `tests/test_i18n.py`
-  Acceptance: Section titles and descriptions are separate catalog entries and the query examples beside them are not, so a translator can't break the syntax; the columns still line up with a longer description; the English text reads the same as today.
-  Complexity: S

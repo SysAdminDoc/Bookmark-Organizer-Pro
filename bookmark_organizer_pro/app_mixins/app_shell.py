@@ -97,22 +97,8 @@ class AppShellMixin:
         self.root.config(menu=menubar)
 
     def _show_search_syntax_help(self):
-        from bookmark_organizer_pro.search import SearchEngine
-        get_syntax_help = SearchEngine.get_syntax_help
-        win = tk.Toplevel(self.root)
-        win.title(_("Search Syntax"))
-        win.geometry("520x480")
-        win.transient(self.root)
-        win.grab_set()
-        win.focus_set()
-        win.bind("<Escape>", lambda e: win.destroy())
-        theme = get_theme()
-        text = accessible(tk.Text(win, bg=theme.bg_primary, fg=theme.text_primary,
-                       font=FONTS.body(), wrap=tk.WORD, padx=12, pady=12,
-                       relief=tk.FLAT, highlightthickness=0), _("Search Syntax"))
-        text.insert(tk.END, get_syntax_help())
-        text.configure(state=tk.DISABLED)
-        text.pack(fill=tk.BOTH, expand=True)
+        from bookmark_organizer_pro.ui.widget_controls import show_search_syntax_help
+        return show_search_syntax_help(self.root)
 
     def _show_keyboard_navigation(self):
         # The app has no shortcut keys. These are the only keys it answers to,

@@ -219,6 +219,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- The search syntax help was English in every language, and its columns
+  drifted in the app's font. Section titles and descriptions are now in the
+  translation catalog while the query examples stay as typed, every
+  description starts in one column (a long one wraps back to it), and the
+  search box's ? button opens the same window instead of a message box.
 - EPUB exports said every book was English. Each chapter now carries its page's
   language, the book takes the language most pages share, and
   `bop epub-export --language` sets it outright.

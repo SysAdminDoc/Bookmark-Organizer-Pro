@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import messagebox
+import tkinter.font as tkfont
+from tkinter import ttk
 from typing import Callable, List, Optional
 
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
@@ -369,6 +370,77 @@ class ModernButton(tk.Frame, ThemedWidget):
 
 
 # =============================================================================
+# Search Syntax Help (Help menu and the search bar's ? button)
+# =============================================================================
+_SYNTAX_INDENT = 12
+_SYNTAX_GAP = 18
+
+
+def syntax_description_tab_stop(example_font: tkfont.Font) -> int:
+    """Pixel column where every description starts: past the widest example that has one."""
+    widest = max(
+        example_font.measure(example)
+        for _title, rows in SearchEngine.syntax_help_sections()
+        for example, description in rows
+        if description
+    )
+    return _SYNTAX_INDENT + widest + _SYNTAX_GAP
+
+
+def fill_syntax_help(text: tk.Text) -> None:
+    """Write the search syntax help into a Text widget.
+
+    Descriptions sit on one tab stop measured from the example font, and a
+    description that wraps carries on at that same column, so a longer
+    translation keeps the columns lined up.
+    """
+    theme = get_theme()
+    example_font = tkfont.Font(root=text, font=FONTS.mono(FONTS.size_body))
+    tab = syntax_description_tab_stop(example_font)
+    text.tag_configure("heading", font=FONTS.body(bold=True), spacing1=10, spacing3=2)
+    text.tag_configure("row", lmargin1=_SYNTAX_INDENT, lmargin2=tab, tabs=(tab,), spacing1=1)
+    text.tag_configure("example", font=example_font, foreground=theme.accent_primary)
+    text.tag_configure("description", font=FONTS.body(), foreground=theme.text_primary)
+
+    text.insert(tk.END, SearchEngine.syntax_help_title() + "\n", ("heading",))
+    for title, rows in SearchEngine.syntax_help_sections():
+        text.insert(tk.END, title + "\n", ("heading",))
+        for example, description in rows:
+            text.insert(tk.END, example, ("row", "example"))
+            if description:
+                text.insert(tk.END, "\t", ("row",), description, ("row", "description"))
+            text.insert(tk.END, "\n", ("row",))
+
+
+def show_search_syntax_help(parent: tk.Misc) -> tk.Toplevel:
+    owner = parent.winfo_toplevel()
+    win = tk.Toplevel(owner)
+    win.title(_("Search Syntax"))
+    win.geometry("640x560")
+    win.minsize(420, 320)
+    win.transient(owner)
+    theme = get_theme()
+    win.configure(bg=theme.bg_primary)
+
+    frame = tk.Frame(win, bg=theme.bg_primary)
+    frame.pack(fill=tk.BOTH, expand=True)
+    text = accessible(tk.Text(frame, bg=theme.bg_primary, fg=theme.text_primary,
+                              font=FONTS.body(), wrap=tk.WORD, padx=12, pady=12,
+                              relief=tk.FLAT, highlightthickness=0), _("Search Syntax"))
+    scrollbar = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=text.yview)
+    text.configure(yscrollcommand=scrollbar.set)
+    scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+    text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+    fill_syntax_help(text)
+    text.configure(state=tk.DISABLED)
+
+    win.bind("<Escape>", lambda e: win.destroy())
+    win.grab_set()
+    win.focus_set()
+    return win
+
+
+# =============================================================================
 # Modern Search Bar (Themed)
 # =============================================================================
 class ModernSearch(tk.Frame, ThemedWidget):
@@ -492,8 +564,9 @@ class ModernSearch(tk.Frame, ThemedWidget):
         self.entry.focus_set()
     
     def _show_help(self, e=None):
-        help_text = SearchEngine.get_syntax_help()
-        messagebox.showinfo(_("Search Syntax"), help_text)
+        # The same window as Help > Search Syntax: a message box can't line the
+        # descriptions up, and in a proportional font the columns wandered.
+        show_search_syntax_help(self)
     
     def focus_set(self):
         self.entry.focus_set()
