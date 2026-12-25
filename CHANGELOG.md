@@ -125,6 +125,18 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   assistant set up you can ask it about the bookmarks no rule placed, and a
   one at a time mode offers Keep, Read later and Move to Trash for whatever's
   left.
+- Full backups work from the desktop now. Settings and Tools have Back Up
+  Everything, which writes the same checked bundle as `bop recovery-bundle
+  create`, and Restore Everything, which lists every file the restore would
+  touch before anything changes. The Restore from Backup window links to it
+  too. The restore runs in the background and keeps a checkpoint of what you
+  had, and the library reloads in place when it's done. A bundle made on
+  either side restores on the other with the same result.
+- The export window lists every format the command line can write. EPUB,
+  Atom, JSON Feed, OPDS 1.2 and 2.0, the link graph, Zotero RDF, ZIP, an
+  Obsidian folder and passphrase-locked JSON joined the six it had. Each uses
+  the CLI's own writer and runs off the main thread. An encrypted export
+  shows its recovery key once, with a Copy button.
 - The link check now spots a page that answers fine but isn't the one you
   saved. A link that lands on the site's front page, a page that says it
   wasn't found, or a page that no longer reads like your saved title and text
@@ -366,6 +378,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - Undo Last Assistant Action takes back assistant summaries and accepted title
   suggestions now. Neither kept an undo record, so the undo skipped past them
   and reverted the assistant run before instead.
+- `bop zip-export` writes to the path you give it. It used to ignore the path
+  and always save into the exports folder.
 - Importing a Zotero RDF file keeps each item's abstract and date now, and
   Zotero's automatic tags come in with the manual ones. The abstract and date
   were dropped, so even a file the app exported lost them on the way back.

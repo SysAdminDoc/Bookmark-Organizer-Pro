@@ -42,6 +42,12 @@ class TagManager:
         self._lock = threading.RLock()
         self._load_tags()
     
+    def reload(self):
+        """Read the tags file again, after a restore replaced it."""
+        with self._lock:
+            self.tags.clear()
+            self._load_tags()
+
     def _load_tags(self):
         """Load tags from file"""
         if self.filepath.exists():

@@ -2566,8 +2566,9 @@ Top Domains:
         from bookmark_organizer_pro.services.zip_export import ZipExporter
         ze = ZipExporter()
         target = ns.target
+        out_path = Path(ns.path) if ns.path else None
         if target == "all":
-            ok, path = ze.export_collection(self.bookmark_manager.get_all_bookmarks())
+            ok, path = ze.export_collection(self.bookmark_manager.get_all_bookmarks(), out_path=out_path)
             if not ok:
                 return self._failure(f"ZIP export failed: {path}")
             print(f"wrote: {path}")
@@ -2579,14 +2580,14 @@ Top Domains:
             bm = self.bookmark_manager.get_bookmark(bid)
             if not bm:
                 return self._failure("Bookmark not found")
-            ok, path = ze.export_one(bm)
+            ok, path = ze.export_one(bm, out_path=out_path)
             if not ok:
                 return self._failure(f"ZIP export failed: {path}")
             print(f"wrote: {path}")
         return 0
 
     def _cmd_encrypt(self, ns: argparse.Namespace):
-        from bookmark_organizer_pro.services.encryption import EncryptedStore, generate_recovery_key
+        from bookmark_organizer_pro.services.encryption import encrypt_to_file
         from bookmark_organizer_pro.services.settings_store import active_library_file
         import getpass as _getpass
         passphrase = ns.passphrase
@@ -2598,36 +2599,11 @@ Top Domains:
         if not passphrase:
             return self._usage_error("error: passphrase required")
         try:
-            store = EncryptedStore(passphrase)
-            if use_recovery:
-                rk = generate_recovery_key()
-                data = src.read_bytes()
-                encrypted = store.encrypt_with_recovery(data, rk)
-                import tempfile
-                out_path = dst or src.with_suffix(src.suffix + ".enc")
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                fd, tmp = tempfile.mkstemp(dir=out_path.resolve().parent, suffix=".tmp")
-                try:
-                    import os as _os
-                    _os.write(fd, encrypted)
-                    _os.close(fd)
-                    fd = -1
-                    _os.replace(tmp, out_path)
-                except Exception:
-                    if fd >= 0:
-                        try:
-                            _os.close(fd)
-                        except OSError:
-                            pass
-                    if _os.path.exists(tmp):
-                        _os.remove(tmp)
-                    raise
-                print(f"encrypted -> {out_path}")
+            out_path = dst or src.with_suffix(src.suffix + ".enc")
+            rk = encrypt_to_file(passphrase, src.read_bytes(), out_path, recovery=use_recovery)
+            print(f"encrypted -> {out_path}")
+            if rk:
                 print(f"\nRECOVERY KEY (save this, it can decrypt without the passphrase):\n  {rk}\n")
-            else:
-                out = store.encrypt_file(src, dst)
-                print(f"encrypted -> {out}")
-            store.close()
         except Exception as e:
             return self._failure(f"Encryption failed: {e}")
         return 0
@@ -3058,15 +3034,14 @@ Top Domains:
 
     def _cmd_recovery_bundle(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.recovery_bundle import (
-            create_recovery_bundle,
+            create_verified_bundle,
             restore_recovery_bundle,
             validate_recovery_bundle,
         )
 
         path = Path(ns.path).expanduser()
         if ns.action == "create":
-            created = create_recovery_bundle(path)
-            report = validate_recovery_bundle(created)
+            created, report = create_verified_bundle(path)
             print(f"Recovery bundle created: {created}")
             print(f"Verified: {report.file_count} files, {report.total_bytes} bytes")
             return 0

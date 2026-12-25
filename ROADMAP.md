@@ -55,13 +55,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P2
 
-- [ ] P2: R-236: Back up and restore everything from the desktop
-  Why: A full backup and six export formats exist only on the command line, and "an easy way to export everything manually to a file" is what users ask of any bookmark tool (https://news.ycombinator.com/item?id=49630480).
-  Evidence: No screen under `bookmark_organizer_pro/app_mixins/` or `ui/` creates or restores a recovery bundle. The desktop restore dialog lists only library-file backups. Atom, JSON Feed, OPDS, graph, Obsidian and ZIP export and `encrypt` have no desktop caller.
-  Touches: `services/recovery_bundle.py`, the restore dialog, `ui/workflow_selective_export.py`, Settings, `tests/test_recovery_workflows.py`
-  Acceptance: Settings offers "Back up everything" and "Restore" on a worker thread, with the dry-run report shown first. A bundle made and restored from the desktop matches the CLI result. The export dialog lists every format the CLI can write.
-  Complexity: M
-
 - [ ] P2: R-258: Check extension saves under Chrome's Local Network Access prompts
   Why: Chrome now asks before a page reaches the local network, and nothing confirms an extension fetch to the local API is exempt.
   Evidence: https://developer.chrome.com/blog/local-network-access describes the prompts. The extension posts to `127.0.0.1` under a host permission (`browser-extension/manifest.json`). Needs live validation.

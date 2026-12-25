@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import json
 import threading
@@ -9,14 +10,29 @@ import zipfile
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
+import bookmark_organizer_pro.constants as app_constants
+from bookmark_organizer_pro.app_mixins import tools as tools_module
+from bookmark_organizer_pro.app_mixins.tools import ToolsActionsMixin
+from bookmark_organizer_pro.cli import BookmarkCLI
 from bookmark_organizer_pro.core import CategoryManager
 from bookmark_organizer_pro.managers import BookmarkManager, TagManager
 from bookmark_organizer_pro.models import Bookmark, Category
 from bookmark_organizer_pro.services.category_delete_recovery import CategoryDeleteRecovery
-from bookmark_organizer_pro.services.recovery_bundle import create_trash_purge_bundle
+from bookmark_organizer_pro.services.encryption import EncryptedStore
+from bookmark_organizer_pro.services.recovery_bundle import MANIFEST_NAME, create_trash_purge_bundle
 from bookmark_organizer_pro.services.recovery_workflow import RecoveryWorkflow
+from bookmark_organizer_pro.ui import full_backup as full_backup_module
+from bookmark_organizer_pro.ui import workflow_selective_export as export_module
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
+from bookmark_organizer_pro.ui.workflow_selective_export import (
+    EXPORT_FORMATS,
+    FORMATS_BY_KEY,
+    RecoveryKeyWindow,
+    SelectiveExportDialog,
+)
+from tests.fake_tk import FakeRoot, shown_text
 
 
 @dataclass
@@ -333,3 +349,183 @@ def test_purge_skips_a_foreign_file_and_keeps_five_bundles(tmp_path):
     with zipfile.ZipFile(bundles[-1]) as archive:
         rows = json.loads(archive.read("library/master_bookmarks.json"))["data"]
     assert [row["id"] for row in rows] == [25]
+
+
+class _InlineThread:
+    """Runs a worker at start(), so a test sees its result at once."""
+
+    def __init__(self, target=None, name=None, daemon=None):
+        self._target = target
+
+    def start(self):
+        self._target()
+
+
+class _Desktop:
+    """The parts of the main window that full backup and restore talk to."""
+
+    _back_up_everything = ToolsActionsMixin._back_up_everything
+    _finish_full_backup = ToolsActionsMixin._finish_full_backup
+    _restore_everything = ToolsActionsMixin._restore_everything
+    _after_full_restore = ToolsActionsMixin._after_full_restore
+
+    def __init__(self, root, manager):
+        self.root = root
+        self.bookmark_manager = manager
+        self.statuses: list[str] = []
+        self.toasts: list[tuple[str, str]] = []
+        self.refreshed = 0
+
+    def _set_status(self, message):
+        self.statuses.append(message)
+
+    def _toast(self, message, kind="info"):
+        self.toasts.append((message, kind))
+
+    def _post_to_ui(self, callback):
+        callback()
+        return True
+
+    def _refresh_all(self):
+        self.refreshed += 1
+
+
+def _library_with(root: Path, title: str, category: str) -> BookmarkManager:
+    manager = _purge_library(root)
+    copy = root / "snapshots" / "1.html"
+    copy.parent.mkdir(exist_ok=True)
+    copy.write_text(f"<p>{title}</p>", encoding="utf-8")
+    manager.category_manager.add_category(category)
+    manager.add_bookmark(Bookmark(
+        id=1, url="https://example.com/one", title=title, category=category,
+        tags=[category.lower()], snapshot_path=str(copy),
+    ))
+    return manager
+
+
+def _manifest_entries(bundle: Path) -> set[tuple[str, str, int]]:
+    with zipfile.ZipFile(bundle) as archive:
+        manifest = json.loads(archive.read(MANIFEST_NAME))
+    return {
+        (entry["relative_path"], entry["sha256"], entry["size"])
+        for entry in manifest["entries"] if entry["relative_path"]
+    }
+
+
+def _restored_bytes(root: Path, relative: str) -> bytes:
+    # Saved-copy paths point into whichever folder took the restore.
+    data = (root / relative).read_bytes()
+    folder = root.resolve()
+    for form in (str(folder), json.dumps(str(folder))[1:-1], folder.as_posix()):
+        data = data.replace(form.encode("utf-8"), b"<library>")
+    return data
+
+
+def test_desktop_backup_and_restore_match_the_cli(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    _library_with(source, "From the backup", "Research")
+    desktop_target = tmp_path / "desktop"
+    cli_target = tmp_path / "cli"
+    desktop_manager = _library_with(desktop_target, "Keep me", "Old")
+    _library_with(cli_target, "Keep me", "Old")
+    cli = BookmarkCLI()
+    monkeypatch.setattr(tools_module, "threading", SimpleNamespace(Thread=_InlineThread))
+    monkeypatch.setattr(full_backup_module, "threading", SimpleNamespace(Thread=_InlineThread))
+    desktop = _Desktop(FakeRoot(), desktop_manager)
+
+    monkeypatch.setattr(app_constants, "DATA_DIR", source)
+    desktop_bundle = tmp_path / "desktop-backup.zip"
+    cli_bundle = tmp_path / "cli-backup.zip"
+    desktop._back_up_everything(str(desktop_bundle))
+    assert cli.run(["recovery-bundle", "create", str(cli_bundle)]) == 0
+    assert desktop.toasts[-1][1] == "success", desktop.toasts
+    assert desktop.toasts[-1][0].startswith("Backed up everything to desktop-backup.zip")
+    assert _manifest_entries(desktop_bundle) == _manifest_entries(cli_bundle)
+
+    monkeypatch.setattr(app_constants, "DATA_DIR", desktop_target)
+    dialog = desktop._restore_everything(str(desktop_bundle))
+    shown = shown_text(dialog)
+    assert any(text.startswith("This backup checks out:") for text in shown), shown
+    assert "Replace master_bookmarks.json" in shown
+    assert dialog.restore_button.state == "normal"
+    assert [bm.title for bm in desktop_manager.get_all_bookmarks()] == ["Keep me"]
+
+    dialog._restore()
+    assert dialog.result.applied
+    assert dialog.restore_button.state == "disabled"
+    assert desktop.refreshed == 1
+    assert desktop.toasts[-1] == (
+        "Restored 1 bookmark from the backup. Restart the app to load its settings, "
+        "flows and rules too.",
+        "success",
+    )
+    assert [bm.title for bm in desktop_manager.get_all_bookmarks()] == ["From the backup"]
+    assert "Research" in desktop_manager.category_manager.get_sorted_categories()
+
+    monkeypatch.setattr(app_constants, "DATA_DIR", cli_target)
+    assert cli.run(["recovery-bundle", "restore", str(cli_bundle), "--apply"]) == 0
+    for relative, _digest, _size in _manifest_entries(cli_bundle):
+        assert _restored_bytes(desktop_target, relative) == _restored_bytes(cli_target, relative), relative
+
+
+def test_export_dialog_lists_and_writes_every_format_the_cli_can(tmp_path, monkeypatch):
+    parser = BookmarkCLI.__new__(BookmarkCLI)._build_parser()
+    commands = next(
+        action.choices for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    writers = {name for name in commands if name.endswith("-export")} | {"export", "json-feed", "encrypt"}
+    assert writers <= {spec.cli_command for spec in EXPORT_FORMATS}
+
+    manager = _library_with(tmp_path / "library", "Exported", "Research")
+    toasts = []
+    monkeypatch.setattr(
+        export_module, "ToastNotification",
+        SimpleNamespace(show=lambda _owner, message, kind, duration=0: toasts.append((message, kind))),
+    )
+    monkeypatch.setattr(export_module, "threading", SimpleNamespace(Thread=_InlineThread))
+    root = FakeRoot()
+    dialog = SelectiveExportDialog(root, manager, post_to_ui=lambda callback: callback())
+    assert set(dialog.format_buttons) == set(FORMATS_BY_KEY)
+
+    bookmarks = dialog._selected_bookmarks()
+    out = tmp_path / "out"
+    out.mkdir()
+    for spec in EXPORT_FORMATS:
+        if spec.key == "encrypted":
+            continue
+        target = out / (spec.key if spec.filetype is None else f"{spec.key}{spec.filetype[1].lstrip('*')}")
+        written, left_out, key = dialog._write_selected(spec.key, bookmarks, str(target))
+        assert (written, left_out, key) == (1, 0, ""), spec.key
+        assert target.is_file() or any(target.rglob("*.md")), spec.key
+
+    dialog.format_var.set("encrypted")
+    dialog._update_export_summary()
+    assert dialog.export_button.state == "disabled"
+    dialog.passphrase_var.set("correct horse battery")
+    dialog._update_export_summary()
+    assert dialog.export_button.state == "normal"
+    locked = out / "library.enc"
+    monkeypatch.setattr(export_module.filedialog, "asksaveasfilename", lambda **_kwargs: str(locked))
+    dialog._export()
+
+    assert dialog.result == {"filepath": str(locked), "format": "encrypted", "count": 1, "left_out": 0}
+    assert toasts == [("Exported 1 bookmark to library.enc.", "success")]
+    key_window = next(child for child in root.children.values() if isinstance(child, RecoveryKeyWindow))
+    payload = json.loads(EncryptedStore.decrypt_with_recovery_key(locked.read_bytes(), key_window.key_var.get()))
+    assert [row["title"] for row in payload["bookmarks"]] == ["Exported"]
+
+
+def test_cli_encrypt_writes_a_file_its_recovery_key_opens(tmp_path, capsys):
+    source = tmp_path / "library.json"
+    source.write_text('{"bookmarks": []}', encoding="utf-8")
+    locked = tmp_path / "nested" / "library.enc"
+
+    code = BookmarkCLI.__new__(BookmarkCLI).run(["encrypt", "correct horse battery", str(source), str(locked)])
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert f"encrypted -> {locked}" in out
+    key = out.split("RECOVERY KEY", 1)[1].splitlines()[1].strip()
+    assert EncryptedStore.decrypt_with_recovery_key(locked.read_bytes(), key) == source.read_bytes()
+    assert EncryptedStore("correct horse battery").decrypt(locked.read_bytes()) == source.read_bytes()

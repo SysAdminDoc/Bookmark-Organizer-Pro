@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import tkinter as tk
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +29,7 @@ from bookmark_organizer_pro.services.favicons import (
     save_favicon_policy,
 )
 from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager
+from bookmark_organizer_pro.services.recovery_bundle import create_verified_bundle, restore_recovery_bundle
 from bookmark_organizer_pro.services.settings_store import load_settings, update_settings
 from bookmark_organizer_pro.services.snapshot import (
     HIDE_CONSENT_OVERLAYS_SETTING,
@@ -47,7 +49,8 @@ from bookmark_organizer_pro.ui.cleanup_review import (
                 tracking_cleanup_group_key,
 )
 from bookmark_organizer_pro.ui.feedback import ToastNotification
-from bookmark_organizer_pro.ui.foundation import FONTS, readable_text_on
+from bookmark_organizer_pro.ui.foundation import FONTS, format_size, readable_text_on
+from bookmark_organizer_pro.ui.full_backup import FullRestoreDialog
 from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
 from bookmark_organizer_pro.ui.dead_links import DeadLinksDialog
 from bookmark_organizer_pro.ui.organization_rules import OrganizationRulesDialog
@@ -182,6 +185,8 @@ class ToolsActionsMixin:
         menu.add_command(label=_("Clear All Tags"), command=self._clear_all_tags)
         menu.add_separator()
         menu.add_command(label=_("Backup Now"), command=self._backup_now)
+        menu.add_command(label=_("Back Up Everything…"), command=self._back_up_everything)
+        menu.add_command(label=_("Restore Everything…"), command=self._restore_everything)
         menu.add_command(label=_("Restore Last Maintenance Safepoint"), command=self._restore_last_maintenance_safepoint)
 
         x = self.settings_btn.winfo_rootx()
@@ -634,6 +639,8 @@ class ToolsActionsMixin:
         menu.add_command(label=_("Full Analytics"), command=self._show_analytics)
         menu.add_command(label=_("Migrate to SQLite"), command=self._migrate_to_sqlite)
         menu.add_command(label=_("Backup Now"), command=self._backup_now)
+        menu.add_command(label=_("Back Up Everything…"), command=self._back_up_everything)
+        menu.add_command(label=_("Restore Everything…"), command=self._restore_everything)
         menu.add_command(label=_("Restore Last Maintenance Safepoint"), command=self._restore_last_maintenance_safepoint)
         menu.add_separator()
         menu.add_command(label=_("Redownload All Favicons"), command=self._redownload_all_favicons)
@@ -1962,6 +1969,80 @@ class ToolsActionsMixin:
         
         self.bookmark_manager.export_json(str(filepath))
         self._set_status(format_message("Backup saved to {path}", path=filepath.name))
+
+    def _back_up_everything(self, destination: str | None = None):
+        """Write a full backup, the same bundle bop recovery-bundle create makes."""
+        if destination is None:
+            destination = filedialog.asksaveasfilename(
+                parent=self.root,
+                title=_("Back Up Everything"),
+                defaultextension=".zip",
+                initialfile=f"bookmark-organizer-backup-{datetime.now():%Y%m%d-%H%M}.zip",
+                filetypes=[(_("Backup files"), "*.zip")],
+            )
+        if not destination:
+            return
+        self._set_status(_("Backing up everything…"))
+
+        def worker() -> None:
+            try:
+                created, report = create_verified_bundle(destination)
+            except Exception as exc:
+                log.warning("Full backup failed", exc_info=True)
+                failure = format_message("The backup wasn't made: {error}", error=exc)
+                self._post_to_ui(lambda: self._finish_full_backup(failure, False))
+                return
+            if report.valid:
+                message = format_message(
+                    "Backed up everything to {name}: {files}, {size}.",
+                    name=created.name,
+                    files=format_plural("{count} file", "{count} files", report.file_count, count=report.file_count),
+                    size=format_size(report.total_bytes),
+                )
+            else:
+                message = format_message(
+                    "The backup at {name} didn't check out: {error}",
+                    name=created.name, error="; ".join(report.errors),
+                )
+            self._post_to_ui(lambda: self._finish_full_backup(message, report.valid))
+
+        threading.Thread(target=worker, name="full-backup", daemon=True).start()
+
+    def _finish_full_backup(self, message: str, succeeded: bool) -> None:
+        self._set_status(message)
+        self._toast(message, "success" if succeeded else "error")
+
+    def _restore_everything(self, bundle_path: str | None = None):
+        """Show a full backup's dry run, then restore it if asked."""
+        if bundle_path is None:
+            bundle_path = filedialog.askopenfilename(
+                parent=self.root,
+                title=_("Restore Everything"),
+                filetypes=[(_("Backup files"), "*.zip"), (_("All files"), "*.*")],
+            )
+        if not bundle_path:
+            return None
+        return FullRestoreDialog(
+            self.root,
+            bundle_path,
+            preview=lambda path: restore_recovery_bundle(path, dry_run=True),
+            apply=self.bookmark_manager.install_recovery_bundle,
+            post_to_ui=self._post_to_ui,
+            on_restored=self._after_full_restore,
+        )
+
+    def _after_full_restore(self, result) -> None:
+        self._refresh_all()
+        message = format_plural(
+            "Restored {count} bookmark from the backup. Restart the app to load its "
+            "settings, flows and rules too.",
+            "Restored {count} bookmarks from the backup. Restart the app to load its "
+            "settings, flows and rules too.",
+            result.restored_count,
+            count=result.restored_count,
+        )
+        self._set_status(message)
+        self._toast(message, "success")
 
     def _clear_favicon_cache(self):
         """Clear favicon cache"""

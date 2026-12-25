@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import csv
+import json
+import threading
 import tkinter as tk
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
 from bookmark_organizer_pro.constants import APP_VERSION
-from bookmark_organizer_pro.i18n import _, collation_key, format_message, format_plural
+from bookmark_organizer_pro.i18n import N_, _, collation_key, format_message, format_plural
 from bookmark_organizer_pro.importers import OPMLExporter
 from bookmark_organizer_pro.io_formats import XBELHandler
 from bookmark_organizer_pro.logging_config import log
@@ -27,17 +29,114 @@ from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
 
 
+class ExportFormat(NamedTuple):
+    """One format the export dialog writes."""
+
+    key: str
+    label: str
+    #: (description, pattern) for the save dialog; None means a folder.
+    filetype: Optional[tuple[str, str]]
+    #: The CLI command that writes the same thing, or "" when only the desktop does.
+    cli_command: str
+    hint: str
+
+
+#: Every format the dialog writes, in the order it lists them. The graph keeps
+#: the CLI's default of 300 bookmarks.
+EXPORT_FORMATS = (
+    ExportFormat("html", "HTML", ("HTML files", "*.html"), "export",
+                 N_("Any browser can import it.")),
+    ExportFormat("json", "JSON", ("JSON files", "*.json"), "export",
+                 N_("Keeps everything this app stores about each bookmark.")),
+    ExportFormat("csv", "CSV", ("CSV files", "*.csv"), "export",
+                 N_("Opens in a spreadsheet.")),
+    ExportFormat("md", "Markdown", ("Markdown files", "*.md"), "export",
+                 N_("Plain text with links, grouped by category.")),
+    ExportFormat("opml", "OPML", ("OPML files", "*.opml"), "",
+                 N_("An outline that feed readers and outliners open.")),
+    ExportFormat("xbel", "XBEL", ("XBEL files", "*.xbel"), "export",
+                 N_("The XML bookmark format many browsers and tools read.")),
+    ExportFormat("epub", "EPUB", ("EPUB books", "*.epub"), "epub-export",
+                 N_("An ebook with the saved text of each page.")),
+    ExportFormat("atom", "Atom", ("Atom feeds", "*.xml"), "atom-export",
+                 N_("A feed any reader app can follow.")),
+    ExportFormat("jsonfeed", "JSON Feed", ("JSON Feed files", "*.json"), "json-feed",
+                 N_("A feed any reader app can follow, written as JSON.")),
+    ExportFormat("opds", "OPDS 1.2", ("OPDS catalogs", "*.xml"), "opds-export",
+                 N_("A catalog that ebook reader apps can browse.")),
+    ExportFormat("opds2", "OPDS 2.0", ("OPDS 2.0 catalogs", "*.json"), "opds2-export",
+                 N_("The newer OPDS catalog, written as JSON.")),
+    ExportFormat("graph", "Graph", ("Graph JSON", "*.json"), "graph-export",
+                 N_("Up to 300 bookmarks and the links between them, for a graph viewer.")),
+    ExportFormat("zotero", "Zotero RDF", ("Zotero RDF", "*.rdf"), "zotero-export",
+                 N_("Zotero imports it into a library.")),
+    ExportFormat("zip", "ZIP", ("ZIP archives", "*.zip"), "zip-export",
+                 N_("Each bookmark with its saved page, text and screenshot.")),
+    ExportFormat("obsidian", "Obsidian", None, "obsidian-export",
+                 N_("One note per bookmark, written into a vault folder you pick.")),
+    ExportFormat("encrypted", "Encrypted JSON", ("Encrypted files", "*.enc"), "encrypt",
+                 N_("The JSON export locked with a passphrase, plus a recovery key.")),
+)
+FORMATS_BY_KEY = {spec.key: spec for spec in EXPORT_FORMATS}
+
+
+class RecoveryKeyWindow(tk.Toplevel):
+    """Shows an encrypted export's recovery key once, ready to copy."""
+
+    def __init__(self, parent, key: str, filename: str):
+        super().__init__(parent)
+        theme = get_theme()
+        self.title(_("Save Your Recovery Key"))
+        self.configure(bg=theme.bg_primary)
+        apply_screen_aware_geometry(self, 520, 250)
+        self.transient(parent)
+        apply_window_chrome(self)
+        tk.Label(
+            self,
+            text=format_message(
+                "{name} is encrypted. Keep this recovery key somewhere safe. It opens "
+                "the file if you forget the passphrase, and it won't be shown again.",
+                name=filename,
+            ),
+            bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.body(),
+            wraplength=470, justify=tk.LEFT, anchor="w",
+        ).pack(fill=tk.X, padx=20, pady=(18, 10))
+        self.key_var = tk.StringVar(self, value=key)
+        self.key_entry = accessible(
+            ttk.Entry(self, textvariable=self.key_var, state="readonly", font=FONTS.mono()),
+            _("Recovery key"),
+        )
+        self.key_entry.pack(fill=tk.X, padx=20)
+        self.status = tk.Label(
+            self, text="", bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(), anchor="w",
+        )
+        self.status.pack(fill=tk.X, padx=20, pady=(6, 0))
+        buttons = tk.Frame(self, bg=theme.bg_primary)
+        buttons.pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=14)
+        ModernButton(buttons, text=_("Done"), style="primary", command=self.destroy).pack(side=tk.RIGHT)
+        ModernButton(buttons, text=_("Copy"), command=self._copy).pack(side=tk.RIGHT, padx=(0, 10))
+        self.bind("<Escape>", lambda _event: self.destroy())
+        self.key_entry.focus_set()
+
+    def _copy(self) -> None:
+        self.clipboard_clear()
+        self.clipboard_append(self.key_var.get())
+        self.status.configure(text=_("Copied. Paste it somewhere safe."))
+
+
 # =============================================================================
 # Selective Export Dialog
 # =============================================================================
 class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
     """Dialog for selecting what to export"""
-    
+
     def __init__(self, parent, bookmark_manager: BookmarkManager,
-                 on_export: Callable = None):
+                 on_export: Callable = None,
+                 post_to_ui: Callable[[Callable[[], None]], Any] | None = None):
         super().__init__(parent)
         self.bookmark_manager = bookmark_manager
         self.on_export = on_export
+        self.post_to_ui = post_to_ui
         self.result = None
         
         theme = get_theme()
@@ -97,23 +196,23 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             fg=theme.text_primary, font=FONTS.body(bold=True)
         ).pack(anchor="w")
 
-        tk.Label(
-            content,
-            text=_("HTML works well for browsers. JSON preserves app data. CSV is best for spreadsheets."),
-            bg=theme.bg_primary, fg=theme.text_muted,
-            font=FONTS.small(), wraplength=520, justify=tk.LEFT
-        ).pack(anchor="w", pady=(2, 0))
-        
-        self.format_var = tk.StringVar(value="html")
+        self.format_hint_label = tk.Label(
+            content, text="", bg=theme.bg_primary, fg=theme.text_muted,
+            font=FONTS.small(), wraplength=520, justify=tk.LEFT, anchor="w",
+        )
+        self.format_hint_label.pack(fill=tk.X, pady=(2, 0))
+
+        self.format_var = tk.StringVar(self, value="html")
         formats_frame = tk.Frame(content, bg=theme.bg_primary)
         formats_frame.pack(fill=tk.X, pady=(5, 15))
-        
-        for fmt, label in [("html", "HTML"), ("json", "JSON"), 
-                           ("csv", "CSV"), ("md", "Markdown"), ("opml", "OPML"),
-                           ("xbel", "XBEL")]:
-            accessible(ttk.Radiobutton(
-                formats_frame, text=label, variable=self.format_var, value=fmt
-            )).pack(side=tk.LEFT, padx=(0, 15))
+        self.format_buttons: Dict[str, ttk.Radiobutton] = {}
+        columns = 4
+        for index, spec in enumerate(EXPORT_FORMATS):
+            button = accessible(ttk.Radiobutton(
+                formats_frame, text=spec.label, variable=self.format_var, value=spec.key
+            ))
+            button.grid(row=index // columns, column=index % columns, sticky="w", padx=(0, 15), pady=1)
+            self.format_buttons[spec.key] = button
         
         # Category selection
         tk.Label(
@@ -192,7 +291,7 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         
         for cat in categories:
             count = counts.get(cat, 0)
-            var = tk.BooleanVar(value=True)
+            var = tk.BooleanVar(self, value=True)
             self.cat_vars[cat] = var
             
             cb = accessible(ttk.Checkbutton(
@@ -210,30 +309,44 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             fg=theme.text_primary, font=FONTS.small(bold=True)
         ).pack(anchor="w", pady=(0, 4))
         
-        self.include_tags_var = tk.BooleanVar(value=True)
+        self.include_tags_var = tk.BooleanVar(self, value=True)
         accessible(ttk.Checkbutton(
             opts_frame, text=_("Include tags"), variable=self.include_tags_var
         )).pack(anchor="w")
         
-        self.include_notes_var = tk.BooleanVar(value=True)
+        self.include_notes_var = tk.BooleanVar(self, value=True)
         accessible(ttk.Checkbutton(
             opts_frame, text=_("Include notes"), variable=self.include_notes_var
         )).pack(anchor="w")
         
-        self.include_metadata_var = tk.BooleanVar(value=False)
+        self.include_metadata_var = tk.BooleanVar(self, value=False)
         accessible(ttk.Checkbutton(
             opts_frame, text=_("Include metadata (dates, visit count)"),
             variable=self.include_metadata_var
         )).pack(anchor="w")
 
-        self.skip_unsafe_links_var = tk.BooleanVar(value=False)
+        self.skip_unsafe_links_var = tk.BooleanVar(self, value=False)
         accessible(ttk.Checkbutton(
             opts_frame, text=_("Leave out javascript: and data: links (HTML)"),
             variable=self.skip_unsafe_links_var
         )).pack(anchor="w")
         self.left_out_links = 0
 
+        passphrase_row = tk.Frame(opts_frame, bg=theme.bg_primary)
+        passphrase_row.pack(fill=tk.X, pady=(6, 0))
+        tk.Label(
+            passphrase_row, text=_("Passphrase (Encrypted JSON)"), bg=theme.bg_primary,
+            fg=theme.text_secondary, font=FONTS.small(),
+        ).pack(side=tk.LEFT)
+        self.passphrase_var = tk.StringVar(self, value="")
+        self.passphrase_entry = accessible(
+            ttk.Entry(passphrase_row, textvariable=self.passphrase_var, show="•", width=28),
+            _("Passphrase for the encrypted export"),
+        )
+        self.passphrase_entry.pack(side=tk.LEFT, padx=(8, 0), fill=tk.X, expand=True)
+
         self.format_var.trace_add('write', lambda *args: self._update_export_summary())
+        self.passphrase_var.trace_add('write', lambda *args: self._update_export_summary())
         self.bind("<Escape>", lambda e: self.destroy())
         self._update_export_summary()
         
@@ -260,7 +373,11 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         """Keep export scope visible before the user writes a file."""
         selected_cats = [cat for cat, var in self.cat_vars.items() if var.get()]
         bookmark_count = len(self._selected_bookmarks())
-        fmt = self.format_var.get().upper()
+        spec = FORMATS_BY_KEY.get(self.format_var.get(), EXPORT_FORMATS[0])
+        fmt = spec.label
+        self.format_hint_label.configure(text=_(spec.hint))
+        encrypting = spec.key == "encrypted"
+        self.passphrase_entry.configure(state="normal" if encrypting else "disabled")
         if not selected_cats:
             summary = _("Choose at least one category before exporting.")
             button_text = _("Choose Categories")
@@ -289,20 +406,30 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
                 "Export {count}", count=format_compact_count(bookmark_count),
             )
             state = "normal"
+            if encrypting and not self.passphrase_var.get():
+                summary = _("Type a passphrase to lock the encrypted export with.")
+                state = "disabled"
         self.export_summary_label.configure(text=summary)
         if getattr(self, "export_button", None):
             self.export_button.set_text(button_text)
             self.export_button.set_state(state)
 
+    def _option(self, name: str) -> bool:
+        """An Included Data choice, read from the copy taken when the export began."""
+        frozen = getattr(self, "_frozen_options", None)
+        if frozen is not None:
+            return bool(frozen[name])
+        return bool(getattr(self, f"{name}_var").get())
+
     def _bookmark_export_dict(self, bookmark: Bookmark) -> Dict[str, Any]:
         """Serialize one bookmark according to selected export options."""
         data = bookmark.to_dict()
-        if not self.include_tags_var.get():
+        if not self._option("include_tags"):
             data.pop("tags", None)
             data.pop("ai_tags", None)
-        if not self.include_notes_var.get():
+        if not self._option("include_notes"):
             data.pop("notes", None)
-        if not self.include_metadata_var.get():
+        if not self._option("include_metadata"):
             for key in (
                 "created_at", "updated_at", "modified_at", "visited_at",
                 "last_visited", "last_checked", "visit_count", "http_status",
@@ -321,13 +448,18 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         self.left_out_links = self.bookmark_manager.export_html(
             filepath,
             bookmarks=bookmarks,
-            include_tags=self.include_tags_var.get(),
-            include_notes=self.include_notes_var.get(),
-            include_metadata=self.include_metadata_var.get(),
-            skip_unsafe_links=self.skip_unsafe_links_var.get(),
+            include_tags=self._option("include_tags"),
+            include_notes=self._option("include_notes"),
+            include_metadata=self._option("include_metadata"),
+            skip_unsafe_links=self._option("skip_unsafe_links"),
         )
 
     def _export_selected_json(self, bookmarks: List[Bookmark], filepath: str):
+        target = Path(filepath)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        atomic_json_write(target, self._json_payload(bookmarks))
+
+    def _json_payload(self, bookmarks: List[Bookmark]) -> Dict[str, Any]:
         data = {
             "version": 4,
             "exported_at": datetime.now().isoformat(),
@@ -335,23 +467,21 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             **self.bookmark_manager.library_extras(bookmarks),
             "bookmarks": [self._bookmark_export_dict(bm) for bm in bookmarks],
         }
-        if not self.include_tags_var.get():
+        if not self._option("include_tags"):
             data.pop("tags")
-        if not self.include_notes_var.get():
+        if not self._option("include_notes"):
             data.pop("highlights")
-        if not self.include_metadata_var.get():
+        if not self._option("include_metadata"):
             data.pop("reading_progress")
-        target = Path(filepath)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        atomic_json_write(target, data)
+        return data
 
     def _export_selected_csv(self, bookmarks: List[Bookmark], filepath: str):
         columns = ["Title", "URL", "Category"]
-        if self.include_tags_var.get():
+        if self._option("include_tags"):
             columns.append("Tags")
-        if self.include_notes_var.get():
+        if self._option("include_notes"):
             columns.append("Notes")
-        if self.include_metadata_var.get():
+        if self._option("include_metadata"):
             columns.extend(["Created", "Visits", "Is Pinned"])
 
         target = Path(filepath)
@@ -361,11 +491,11 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             writer.writerow(columns)
             for bm in bookmarks:
                 row = [csv_safe_cell(bm.title), csv_safe_cell(bm.url), csv_safe_cell(bm.category)]
-                if self.include_tags_var.get():
+                if self._option("include_tags"):
                     row.append(csv_safe_cell(",".join(bm.tags)))
-                if self.include_notes_var.get():
+                if self._option("include_notes"):
                     row.append(csv_safe_cell(bm.notes))
-                if self.include_metadata_var.get():
+                if self._option("include_metadata"):
                     row.extend([bm.created_at, bm.visit_count, bm.is_pinned])
                 writer.writerow(row)
 
@@ -398,21 +528,95 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
                 f.write(f"## {self._markdown_text(category)}\n\n")
                 for bm in grouped[category]:
                     f.write(f"- [{self._markdown_text(bm.title)}]({self._markdown_url(bm.url)})")
-                    if self.include_tags_var.get() and bm.tags:
+                    if self._option("include_tags") and bm.tags:
                         f.write(" " + " ".join(f"`{self._markdown_text(tag)}`" for tag in bm.tags))
                     f.write("\n")
-                    if self.include_notes_var.get() and bm.notes:
+                    if self._option("include_notes") and bm.notes:
                         note = self._markdown_text(bm.notes).replace("\n", "\n  > ")
                         f.write(f"  > {note}\n")
-                    if self.include_metadata_var.get():
+                    if self._option("include_metadata"):
                         created = self._markdown_text(bm.created_at or "Unknown")
                         f.write(f"  - Added: {created}; Visits: {bm.visit_count}\n")
                 f.write("\n")
     
+    def _write_selected(self, fmt: str, bookmarks: List[Bookmark], filepath: str,
+                        passphrase: str = "") -> tuple[int, int, str]:
+        """Write one export. Returns (written, left out, recovery key).
+
+        Each format goes through the same service writer as its CLI command,
+        so the desktop and the CLI produce the same file.
+        """
+        path = Path(filepath)
+        left_out = 0
+        written = len(bookmarks)
+        recovery_key = ""
+        if fmt == "html":
+            self._export_selected_html(bookmarks, filepath)
+            left_out = self.left_out_links
+            written -= left_out
+        elif fmt == "json":
+            self._export_selected_json(bookmarks, filepath)
+        elif fmt == "csv":
+            self._export_selected_csv(bookmarks, filepath)
+        elif fmt == "md":
+            self._export_selected_markdown(bookmarks, filepath)
+        elif fmt == "opml":
+            OPMLExporter.export(bookmarks, filepath)
+        elif fmt == "xbel":
+            XBELHandler.export(bookmarks, filepath)
+        elif fmt == "epub":
+            from bookmark_organizer_pro.services.epub_export import export_epub
+            # The writers' default titles are the CLI's defaults too.
+            export_epub(bookmarks, output_path=path)
+        elif fmt in ("atom", "jsonfeed", "opds", "opds2"):
+            from bookmark_organizer_pro.services import feed_export
+            writer = {
+                "atom": feed_export.export_atom,
+                "jsonfeed": feed_export.export_json_feed,
+                "opds": feed_export.export_opds,
+                "opds2": feed_export.export_opds2,
+            }[fmt]
+            writer(bookmarks, output_path=path)
+        elif fmt == "graph":
+            from bookmark_organizer_pro.services.bookmark_graph import export_bookmark_graph_json
+            export_bookmark_graph_json(bookmarks, output_path=path, max_bookmarks=300)
+            written = min(written, 300)
+        elif fmt == "zotero":
+            from bookmark_organizer_pro.services.zotero_interop import export_zotero_rdf
+            export_zotero_rdf(bookmarks, output_path=path)
+        elif fmt == "zip":
+            from bookmark_organizer_pro.services.zip_export import ZipExporter
+            ok, detail = ZipExporter().export_collection(bookmarks, out_path=path)
+            if not ok:
+                raise OSError(detail)
+        elif fmt == "obsidian":
+            from bookmark_organizer_pro.services.obsidian_export import export_collection
+            written = len(export_collection(bookmarks, path))
+        elif fmt == "encrypted":
+            from bookmark_organizer_pro.services.encryption import encrypt_to_file
+            payload = json.dumps(self._json_payload(bookmarks), ensure_ascii=False, indent=2)
+            recovery_key = encrypt_to_file(passphrase, payload.encode("utf-8"), path)
+        else:
+            raise ValueError(format_message("Unknown export format: {fmt}", fmt=fmt))
+        return written, left_out, recovery_key
+
+    def _ask_target(self, spec: ExportFormat) -> str:
+        if spec.filetype is None:
+            return filedialog.askdirectory(
+                title=_("Choose a folder to export into"), mustexist=False, parent=self,
+            )
+        pattern = spec.filetype[1]
+        return filedialog.asksaveasfilename(
+            title=_("Export Bookmarks"),
+            defaultextension=pattern.lstrip("*"),
+            filetypes=[spec.filetype, ("All files", "*.*")],
+            parent=self,
+        )
+
     def _export(self):
-        """Perform export"""
+        """Ask where to write, then write the export off the UI thread."""
         selected_cats = [cat for cat, var in self.cat_vars.items() if var.get()]
-        
+
         if not selected_cats:
             messagebox.showwarning(
                 _("Choose a category"),
@@ -420,9 +624,9 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
                 parent=self
             )
             return
-        
+
         bookmarks = self._selected_bookmarks()
-        
+
         if not bookmarks:
             messagebox.showwarning(
                 _("Nothing to export"),
@@ -430,80 +634,96 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
                 parent=self
             )
             return
-        
-        # Ask for file location
-        fmt = self.format_var.get()
-        extensions = {
-            "html": ("HTML files", "*.html"),
-            "json": ("JSON files", "*.json"),
-            "csv": ("CSV files", "*.csv"),
-            "md": ("Markdown files", "*.md"),
-            "opml": ("OPML files", "*.opml"),
-            "xbel": ("XBEL files", "*.xbel"),
-        }
-        
-        filepath = filedialog.asksaveasfilename(
-            title=_("Export Bookmarks"),
-            defaultextension=f".{fmt}",
-            filetypes=[extensions[fmt], ("All files", "*.*")],
-            parent=self
-        )
-        
+
+        spec = FORMATS_BY_KEY.get(self.format_var.get(), EXPORT_FORMATS[0])
+        passphrase = self.passphrase_var.get() if spec.key == "encrypted" else ""
+        if spec.key == "encrypted" and not passphrase:
+            self._update_export_summary()
+            return
+        filepath = self._ask_target(spec)
         if not filepath:
             return
-        
-        # Export
-        try:
-            if fmt == "html":
-                self._export_selected_html(bookmarks, filepath)
-            elif fmt == "json":
-                self._export_selected_json(bookmarks, filepath)
-            elif fmt == "csv":
-                self._export_selected_csv(bookmarks, filepath)
-            elif fmt == "md":
-                self._export_selected_markdown(bookmarks, filepath)
-            elif fmt == "opml":
-                OPMLExporter.export(bookmarks, filepath)
-            elif fmt == "xbel":
-                XBELHandler.export(bookmarks, filepath)
-            
-            left_out = self.left_out_links if fmt == "html" else 0
-            written = len(bookmarks) - left_out
-            self.result = {
-                "filepath": filepath,
-                "format": fmt,
-                "count": written,
-                "left_out": left_out,
-            }
 
-            message = format_plural(
-                "Exported {count} bookmark to {name}.",
-                "Exported {count} bookmarks to {name}.",
-                written,
-                count=written,
-                name=Path(filepath).name,
+        # The worker reads these copies, never the Tk variables.
+        self._frozen_options = {
+            name: bool(getattr(self, f"{name}_var").get())
+            for name in ("include_tags", "include_notes", "include_metadata", "skip_unsafe_links")
+        }
+        self.export_button.set_text(_("Exporting…"))
+        self.export_button.set_state("disabled")
+
+        if self.post_to_ui is None:
+            try:
+                outcome = self._write_selected(spec.key, bookmarks, filepath, passphrase)
+            except Exception as exc:
+                log.warning("Selective export failed", exc_info=True)
+                self._export_failed(exc)
+            else:
+                self._export_done(spec, filepath, outcome)
+            return
+
+        def work():
+            try:
+                outcome = self._write_selected(spec.key, bookmarks, filepath, passphrase)
+            except Exception as exc:
+                log.warning("Selective export failed", exc_info=True)
+                # ``exc`` is unbound once the except block ends, so bind it now.
+                self.post_to_ui(lambda error=exc: self._export_failed(error))
+            else:
+                self.post_to_ui(lambda: self._export_done(spec, filepath, outcome))
+
+        threading.Thread(target=work, name="selective-export", daemon=True).start()
+
+    def _export_done(self, spec: ExportFormat, filepath: str, outcome: tuple[int, int, str]) -> None:
+        written, left_out, recovery_key = outcome
+        self._frozen_options = None
+        self.result = {
+            "filepath": filepath,
+            "format": spec.key,
+            "count": written,
+            "left_out": left_out,
+        }
+        name = Path(filepath).name
+        message = format_plural(
+            "Exported {count} bookmark to {name}.",
+            "Exported {count} bookmarks to {name}.",
+            written,
+            count=written,
+            name=name,
+        )
+        if left_out:
+            message += " " + format_plural(
+                "Left out {count} javascript: or data: link.",
+                "Left out {count} javascript: or data: links.",
+                left_out,
+                count=left_out,
             )
-            if left_out:
-                message += " " + format_plural(
-                    "Left out {count} javascript: or data: link.",
-                    "Left out {count} javascript: or data: links.",
-                    left_out,
-                    count=left_out,
-                )
-            # The toast outlives this dialog, so it belongs to the window underneath.
-            ToastNotification.show(self.master.winfo_toplevel(), message, "success", duration=6000)
-            if callable(self.on_export):
-                self.on_export(self.result)
+        # The toast outlives this dialog, so it belongs to the window underneath.
+        owner = self.master.winfo_toplevel()
+        ToastNotification.show(owner, message, "success", duration=6000)
+        if callable(self.on_export):
+            self.on_export(self.result)
+        if recovery_key:
+            RecoveryKeyWindow(owner, recovery_key, name)
+        if self.winfo_exists():
             self.destroy()
-        
-        except Exception as e:
-            log.warning("Selective export failed", exc_info=True)
-            messagebox.showerror(
-                _("Export failed"),
-                format_message('Could not export bookmarks:\n\n{value_0}', value_0=e),
-                parent=self
+
+    def _export_failed(self, error: Exception) -> None:
+        self._frozen_options = None
+        if not self.winfo_exists():
+            ToastNotification.show(
+                self.master.winfo_toplevel(),
+                format_message("Could not export bookmarks: {error}", error=error),
+                "error", duration=8000,
             )
-    
+            return
+        messagebox.showerror(
+            _("Export failed"),
+            format_message('Could not export bookmarks:\n\n{value_0}', value_0=error),
+            parent=self
+        )
+        self._update_export_summary()
+
     def center_window(self):
         self.update_idletasks()
         width = self.winfo_width()

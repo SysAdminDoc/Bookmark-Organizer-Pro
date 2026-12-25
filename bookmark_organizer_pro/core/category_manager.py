@@ -152,6 +152,12 @@ class CategoryManager:
         self._lock = threading.RLock()
         self._load_categories()
 
+    def reload(self):
+        """Read the categories file again, after a restore replaced it."""
+        with self._lock:
+            self.categories.clear()
+            self._load_categories()
+
     def _load_categories(self):
         """Load categories from disk, or initialize defaults."""
         if self.filepath.exists():

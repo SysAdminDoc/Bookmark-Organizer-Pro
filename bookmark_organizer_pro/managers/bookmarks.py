@@ -648,6 +648,36 @@ class BookmarkManager:
             self._load_bookmarks()
         return True
 
+    def install_recovery_bundle(self, bundle_path, *, data_dir=None):
+        """Restore a full backup over this library, then read everything back.
+
+        The library lock is held throughout, so no save lands between the files
+        moving and the reload. ``data_dir`` defaults to the app's data folder,
+        as ``bop recovery-bundle restore`` does. Returns the RestoreResult.
+        """
+        from bookmark_organizer_pro.services.recovery_bundle import restore_recovery_bundle
+
+        with self._lock:
+            result = restore_recovery_bundle(bundle_path, data_dir=data_dir, dry_run=False)
+            if not result.applied:
+                return result
+            backend = result.storage_backend or self.storage_backend
+            if backend != self.storage_backend:
+                # The backup keeps its library in the other format, so open that one.
+                suffix = ".sqlite" if backend == "sqlite" else ".json"
+                path = self._resolve_storage_path(self.filepath.with_suffix(suffix), backend)
+                self.storage = self._create_storage(path, backend)
+                self.storage_backend = backend
+                self.filepath = path
+                if self._follows_saved_backend and backend == "json":
+                    self.storage.library_has_moved = self._library_has_moved
+            for manager in (self.category_manager, self.tag_manager):
+                reload = getattr(manager, "reload", None)
+                if callable(reload):
+                    reload()
+            self._load_bookmarks()
+        return result
+
     def salvage_corrupt_file(self) -> Tuple[int, str]:
         """Explicitly salvage complete records while preserving the damaged source."""
         salvage = getattr(self.storage, "salvage", None)

@@ -321,6 +321,17 @@ def create_recovery_bundle(
     )
 
 
+def create_verified_bundle(
+    destination: str | Path,
+    *,
+    data_dir: str | Path | None = None,
+) -> tuple[Path, BundleReport]:
+    """Back up everything and read the bundle back, for the CLI and the desktop alike."""
+
+    created = create_recovery_bundle(destination, data_dir=data_dir)
+    return created, validate_recovery_bundle(created)
+
+
 def create_trash_purge_bundle(
     destination: str | Path,
     *,

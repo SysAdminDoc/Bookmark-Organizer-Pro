@@ -107,6 +107,22 @@ def generate_recovery_key() -> str:
     return base64.b32encode(os.urandom(RECOVERY_KEY_BYTES)).decode("ascii").rstrip("=")
 
 
+def encrypt_to_file(passphrase: str, data: bytes, dst: Path, *, recovery: bool = True) -> str:
+    """Encrypt bytes into ``dst`` the way ``bop encrypt`` does.
+
+    With ``recovery`` (the default) a recovery key that opens the file without
+    the passphrase is made and returned. Without it the result is "".
+    """
+    store = EncryptedStore(passphrase)
+    try:
+        key = generate_recovery_key() if recovery else ""
+        blob = store.encrypt_with_recovery(data, key) if key else store.encrypt(data)
+        _atomic_write(Path(dst), blob)
+    finally:
+        store.close()
+    return key
+
+
 def _recovery_key_to_bytes(key_str: str) -> bytes:
     import base64
 

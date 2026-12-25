@@ -217,9 +217,17 @@ class ImportExportMixin:
         def do_salvage():
             start_recovery("salvage")
 
+        def restore_full_backup():
+            dlg.destroy()
+            self._restore_everything()
+
         ModernButton(btns, text=_("Cancel"), command=dlg.destroy).pack(side=tk.RIGHT, padx=(10, 0))
         ModernButton(btns, text=_("Restore selected"), command=do_restore,
                      style="primary").pack(side=tk.RIGHT)
+        ModernButton(
+            btns, text=_("Restore a full backup…"), command=restore_full_backup,
+            tooltip=_("Pick a file made with Back Up Everything or bop recovery-bundle create"),
+        ).pack(side=tk.LEFT, padx=(0, 10))
         if self.bookmark_manager.recovery_required:
             ModernButton(
                 btns,
@@ -1289,4 +1297,4 @@ class ImportExportMixin:
 
     def _show_export_dialog(self):
         """Show export dialog"""
-        SelectiveExportDialog(self.root, self.bookmark_manager)
+        SelectiveExportDialog(self.root, self.bookmark_manager, post_to_ui=self._post_to_ui)

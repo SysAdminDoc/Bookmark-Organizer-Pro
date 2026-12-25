@@ -266,13 +266,15 @@ class TestCLIImportSafety(CLITestBase):
                 youtube_transcript_path=str(outside), snapshot_path=str(outside),
             )
 
-            code, out, _err = self._main(["zip-export", str(bookmark.id)])
+            target = Path(elsewhere) / "picked.zip"
+            code, out, _err = self._main(["zip-export", str(bookmark.id), str(target)])
 
-        self.assertEqual(code, 0)
-        written = out.split("wrote:", 1)[1].strip()
-        with zipfile.ZipFile(written) as archive:
-            names = archive.namelist()
-            self.assertEqual(archive.read("extracted.txt"), b"library text")
+            self.assertEqual(code, 0)
+            written = out.split("wrote:", 1)[1].strip()
+            self.assertEqual(written, str(target))
+            with zipfile.ZipFile(written) as archive:
+                names = archive.namelist()
+                self.assertEqual(archive.read("extracted.txt"), b"library text")
         self.assertNotIn("youtube-transcript.txt", names)
         self.assertFalse([name for name in names if name.startswith("snapshot")])
 

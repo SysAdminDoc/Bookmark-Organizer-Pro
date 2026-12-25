@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 74 CLI subcommands, 41 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 52 UI modules, and 59 test files.
+Executable product contract: 74 CLI subcommands, 41 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 53 UI modules, and 59 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -1274,6 +1274,19 @@ stay in the library.
   validate in staging, create a verified exact-state rollback checkpoint, replace
   managed files transactionally, retire the alternate backend, and reopen the
   restored fixture before reporting indexes that must be rebuilt.
+- You don't need the command line for this. **Settings > Back Up Everything…**
+  (also under Tools) writes the same bundle `bop recovery-bundle create` makes
+  and checks it before saying it's done. **Settings > Restore Everything…**, or
+  **Restore a full backup…** in the Restore from Backup window, shows the dry run
+  first and changes nothing until you press **Restore now**. The library reloads
+  in place afterward. Settings, flows and rules come back on the next start.
+
+**Every export format in one window:** **File > Export…** lists everything the
+CLI can write: HTML, JSON, CSV, Markdown, OPML, XBEL, EPUB, Atom, JSON Feed,
+OPDS 1.2 and 2.0, the link graph, Zotero RDF, a ZIP of saved pages, an Obsidian
+vault folder and passphrase-locked JSON. Each one goes through the same writer
+as its CLI command and runs in the background. An encrypted export shows its
+recovery key once, with a Copy button, after the file is written.
 
 ### Accessibility and responsive layout
 
