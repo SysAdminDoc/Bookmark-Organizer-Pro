@@ -926,7 +926,7 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
 - **Tools > Create Backup**
 
 **Restore from backup:**
-- **Tools > Restore from Backup**
+- **File > Restore from Backup**
 - Select a backup file from the list
 - Corrupt libraries enter a write-locked recovery mode instead of appearing
   empty. Restore validates a backup before unlocking; Salvage recovers complete

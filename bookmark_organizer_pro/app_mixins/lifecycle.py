@@ -41,7 +41,7 @@ class LifecycleActionsMixin:
             self._set_status(self.bookmark_manager.recovery_message)
             if hasattr(self, "_show_toast"):
                 self._show_toast(
-                    "Library writes are blocked. Use Tools > Restore from Backup, "
+                    "Library writes are blocked. Use File > Restore from Backup, "
                     "or salvage recoverable records there.",
                     "error",
                 )

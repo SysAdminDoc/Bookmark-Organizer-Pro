@@ -2439,7 +2439,7 @@ msgid "Library tools"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/lifecycle.py:43
-msgid "Library writes are blocked. Use Tools > Restore from Backup, or salvage recoverable records there."
+msgid "Library writes are blocked. Use File > Restore from Backup, or salvage recoverable records there."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:506
