@@ -472,6 +472,27 @@ class AppShellMixin:
         )
         self._rl_empty.pack(fill=tk.X, pady=2)
 
+        # --- Highlights due for review ---
+        due_header = tk.Frame(self.left_scroll.inner, bg=theme.bg_dark)
+        due_header.pack(fill=tk.X, padx=DesignTokens.PANEL_PAD, pady=(4, 12))
+        tk.Label(
+            due_header, text=_("HIGHLIGHTS DUE"), bg=theme.bg_dark,
+            fg=theme.text_muted, font=FONTS.tiny(bold=True),
+        ).pack(side=tk.LEFT)
+        self._highlights_due_label = tk.Label(
+            due_header, text=_("0"), bg=theme.bg_dark,
+            fg=theme.text_muted, font=FONTS.tiny(),
+        )
+        self._highlights_due_label.pack(side=tk.RIGHT)
+        due_review = tk.Label(
+            due_header, text=pgettext("highlights", "Review"), bg=theme.bg_dark,
+            fg=theme.accent_primary, font=FONTS.tiny(bold=True), cursor="hand2",
+        )
+        due_review.pack(side=tk.RIGHT, padx=(0, 8))
+        review_hint = _("Review the highlights that are due")
+        make_keyboard_activatable(due_review, self._review_highlights, accessible_name=review_hint)
+        Tooltip(due_review, review_hint)
+
         # --- Flows section (R-67) ---
         flows_header = tk.Frame(self.left_scroll.inner, bg=theme.bg_dark)
         flows_header.pack(fill=tk.X, padx=DesignTokens.PANEL_PAD, pady=(4, 7))
@@ -1325,6 +1346,9 @@ class AppShellMixin:
 
     def _select_bookmark_by_id(self, bookmark_id: int):
         item_id = str(bookmark_id)
+        if not self.tree.ensure_loaded(item_id):
+            # A search, filter or collection is hiding it.
+            self._clear_search()
         if self.tree.ensure_loaded(item_id):
             self.tree.selection_set(item_id)
             self.tree.see(item_id)

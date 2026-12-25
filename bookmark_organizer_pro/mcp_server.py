@@ -415,12 +415,19 @@ def _stats_resource_payload() -> str:
     return json.dumps(svc.bookmark_manager.get_statistics(), indent=2, default=str)
 
 
+def _due_review_count() -> int:
+    """Highlights due for review, leaving out bookmarks that are in Trash."""
+    svc = _services()
+    library = [bookmark.id for bookmark in svc.bookmark_manager.get_all_bookmarks()]
+    return len(svc.reader_annotations.due_for_review(bookmark_ids=library))
+
+
 def _reader_highlights_resource_payload() -> str:
     highlights = t_list_reader_highlights(limit=25)
     due = t_list_due_reader_reviews(limit=25)
     return json.dumps({
         "total_highlights": len(_services().reader_annotations.list_all()),
-        "due_reviews": len(_services().reader_annotations.due_for_review()),
+        "due_reviews": _due_review_count(),
         "recent": highlights,
         "due": due,
     }, indent=2, default=str)
@@ -429,7 +436,7 @@ def _reader_highlights_resource_payload() -> str:
 def _reader_due_reviews_resource_payload() -> str:
     due = t_list_due_reader_reviews(limit=50)
     return json.dumps({
-        "due_reviews": len(_services().reader_annotations.due_for_review()),
+        "due_reviews": _due_review_count(),
         "highlights": due,
     }, indent=2, default=str)
 

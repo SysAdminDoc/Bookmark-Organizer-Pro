@@ -59,13 +59,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P2
 
-- [ ] P2: R-192: Finish or withdraw the desktop spaced-repetition surface
-  Why: The dashboard shows a due-review count that the desktop offers no way to act on. Recording a review is reachable only from the CLI and MCP, and the pace and weight controls have no caller anywhere, so a feature the dashboard advertises cannot be used in the application.
-  Evidence: `bookmark_organizer_pro/app_mixins/dashboard.py:748` renders the due count; `bookmark_organizer_pro/services/reader_annotations.py:894` `record_review` is called only from `bookmark_organizer_pro/cli.py:2289` and `bookmark_organizer_pro/mcp_server.py:1110`; `set_review_pace:863` and `set_source_weight:879` have no caller; the same pattern applies to RSS feeds (`cli.py:1636`, `:1822`), Zotero interop (`:2829`, `:2844`), EPUB export (`:2757`), and extraction repairs (`:675`), all CLI-only
-  Touches: `bookmark_organizer_pro/app_mixins/dashboard.py`, `bookmark_organizer_pro/ui/reader_view.py`, a review workspace under `bookmark_organizer_pro/ui/`, `bookmark_organizer_pro/services/reader_annotations.py`, locale strings, `tests/test_accessibility_contracts.py`
-  Acceptance: The due count opens a review surface that presents due highlights, records a grade through `record_review`, and advances the schedule, or the count is removed from the dashboard; review pace and source weight are settable from that surface or deleted; the surface passes the modal dialog contract from R-184 and the theme, focus-order, 200% scaling, and localized-copy checks the existing workspaces pass; the CLI-only features named above are each given a desktop entry point or documented in the README as command-line only, so no capability is silently invisible.
-  Complexity: M
-
 - [ ] P2: R-197: Cover the modules that carry lint exemptions or no tests at all
   Why: `mcp_server.py` has a file-wide `F821` exemption, so a genuine `NameError` there is invisible to the lint gate. A long tail of modules, concentrated in the Tkinter layer, has no test reference either.
   Evidence: `pyproject.toml` per-file-ignores exempt `bookmark_organizer_pro/mcp_server.py` from `F821`; no test references `services/zotero_interop.py`; all eight AI app_mixins plus `bookmark_crud.py`, `command_palette.py`, `zoom.py`, eleven UI modules including the six `workflow_*` files, and `desktop_bootstrap.py`, `logging_config.py`, `text_format.py` have no test reference

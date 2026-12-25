@@ -34,6 +34,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   before you save. You can still type a name that isn't listed, marked as
   unverified. The list ships with the app, says when it was last checked, and
   never goes online by itself. It also adds current models for every hosted provider.
+- Highlights that are due can be reviewed in the app. The sidebar counts them and
+  opens a review that shows one passage at a time, takes your answer and tells you
+  when it comes back. You can undo an answer, choose how soon a passage returns, and
+  see more or less from one page. Until now only the command line and MCP could
+  record a review. Highlights of a bookmark in Trash no longer count as due.
 - Smart collections can be built in the app. The Tools menu entry used to list them
   and send you to the command line. Now you can create, edit and delete them, count
   what a filter matches before you save it, undo a delete, and show a collection in
@@ -152,6 +157,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   steps. A 5,000-row import joins the performance gate.
 - The list in Help > Keyboard Shortcuts can be translated. Its rows used to
   stay in English in every language.
+- Read Later and Workflows in the sidebar are filled in when the app opens. They
+  said nothing was there until something else refreshed the window.
+- Picking a Read Later bookmark that a search or a filter hides now clears the
+  filter and selects it. Nothing happened before.
 - The browser extension sends its waiting saves by itself once the app is back.
   You used to have to open the popup or side panel and press Retry. It checks
   once a minute, only while something is waiting, so it now asks the browser for

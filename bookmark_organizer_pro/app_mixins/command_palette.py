@@ -41,6 +41,8 @@ class CommandPaletteActionsMixin:
             (_("Clear All Categories"), "", self._clear_all_categories),
             (_("Clear All Tags"), "", self._clear_all_tags),
             (_("Smart Collections"), "", self._show_smart_collections),
+            (_("Review highlights"), "", self._review_highlights),
+            (_("Highlights workspace"), "", self._open_highlights_workspace),
             (_("Assistant Settings"), "", self._show_ai_settings),
             (_("Assistant Categorize Selected"), "", self._ai_categorize),
             (_("Suggest Tags"), "", self._ai_suggest_tags),

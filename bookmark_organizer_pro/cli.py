@@ -2526,7 +2526,9 @@ Top Domains:
             return 0
 
         if sub == "due":
-            due = store.due_for_review()
+            due = store.due_for_review(
+                bookmark_ids=[bm.id for bm in self.bookmark_manager.get_all_bookmarks()],
+            )
             if not due:
                 print("No highlights due for review.")
                 return 0

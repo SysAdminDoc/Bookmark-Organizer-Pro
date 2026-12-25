@@ -19,6 +19,7 @@ from bookmark_organizer_pro.ui.cleanup_review import CleanupReviewDialog, Cleanu
 from bookmark_organizer_pro.ui.dead_links import DeadLinksDialog
 from bookmark_organizer_pro.ui.dependencies import DependencyCheckDialog
 from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
+from bookmark_organizer_pro.ui.highlight_review import HighlightReviewDialog
 from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
 from bookmark_organizer_pro.ui.import_center import ImportCenterDialog, build_import_sources
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
@@ -103,6 +104,17 @@ def _dead_links(fixtures: SurfaceFixtures) -> None:
     )
 
 
+def _highlight_review(fixtures: SurfaceFixtures) -> None:
+    HighlightReviewDialog(
+        fixtures.root,
+        get_bookmarks=fixtures.library.get_all_bookmarks,
+        open_reader=_ignore,
+        show_bookmark=_ignore,
+        on_change=_ignore,
+        open_store=lambda: fixtures.reader_store,
+    )
+
+
 def _smart_collections(fixtures: SurfaceFixtures) -> None:
     SmartCollectionsDialog(
         fixtures.root,
@@ -134,6 +146,9 @@ SURFACES = (
         lambda f: DependencyCheckDialog(f.root, f.dependencies),
     ),
     Surface("graph", "ui/graph_view.py:GraphViewDialog", lambda f: GraphViewDialog(f.root, f.bookmarks)),
+    Surface(
+        "highlight-review", "ui/highlight_review.py:HighlightReviewDialog", _highlight_review,
+    ),
     Surface(
         "highlights", "ui/highlights_workspace.py:HighlightsWorkspaceDialog",
         lambda f: HighlightsWorkspaceDialog(f.root, f.app.bookmark_manager, store=f.reader_store),

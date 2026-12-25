@@ -10,7 +10,7 @@ msgstr ""
 msgid "  [{value_0}]"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1274
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1295
 msgid "  {value_0}"
 msgstr ""
 
@@ -35,7 +35,7 @@ msgstr ""
 msgid "#{value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1114
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1135
 msgid "#{value_0}  ·  {value_1}"
 msgstr ""
 
@@ -75,6 +75,7 @@ msgstr ""
 #: bookmark_organizer_pro/app_mixins/app_shell.py:389
 #: bookmark_organizer_pro/app_mixins/app_shell.py:454
 #: bookmark_organizer_pro/app_mixins/app_shell.py:483
+#: bookmark_organizer_pro/app_mixins/app_shell.py:504
 #: bookmark_organizer_pro/app_mixins/dashboard.py:102
 msgid "0"
 msgstr ""
@@ -129,7 +130,7 @@ msgstr ""
 msgid "?"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1610
+#: bookmark_organizer_pro/app_mixins/tools.py:1609
 msgid "A SQLite file was already there. Its backup: {path}"
 msgstr ""
 
@@ -224,7 +225,7 @@ msgid "API key"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:94
-#: bookmark_organizer_pro/app_mixins/command_palette.py:51
+#: bookmark_organizer_pro/app_mixins/command_palette.py:53
 #: bookmark_organizer_pro/ui/about.py:228
 #: bookmark_organizer_pro/ui/about.py:234
 msgid "About"
@@ -250,7 +251,7 @@ msgstr ""
 msgid "Accepts"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:88
+#: bookmark_organizer_pro/app_mixins/tools.py:86
 #: bookmark_organizer_pro/ui/management_dialogs.py:681
 #: bookmark_organizer_pro/ui/management_dialogs.py:699
 msgid "Access Credentials"
@@ -260,11 +261,11 @@ msgstr ""
 msgid "Access token"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:93
+#: bookmark_organizer_pro/app_mixins/tools.py:91
 msgid "Accessible bookmark table"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:163
+#: bookmark_organizer_pro/app_mixins/tools.py:161
 msgid "Accessible bookmark table {mode}; applies on next launch"
 msgstr ""
 
@@ -332,21 +333,21 @@ msgstr ""
 msgid "Add bookmark"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:710
+#: bookmark_organizer_pro/app_mixins/tools.py:709
 msgid "Add bookmarks before categorizing"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:900
+#: bookmark_organizer_pro/app_mixins/tools.py:899
 msgid "Add bookmarks before checking links"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1479
-#: bookmark_organizer_pro/app_mixins/tools.py:1502
+#: bookmark_organizer_pro/app_mixins/tools.py:1478
+#: bookmark_organizer_pro/app_mixins/tools.py:1501
 msgid "Add bookmarks before fetching favicons"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:1563
 #: bookmark_organizer_pro/app_mixins/tools.py:1564
-#: bookmark_organizer_pro/app_mixins/tools.py:1565
 msgid "Add bookmarks before migrating to SQLite"
 msgstr ""
 
@@ -423,7 +424,7 @@ msgid "Advanced syntax with filters and highlighting"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:572
-#: bookmark_organizer_pro/app_mixins/import_export.py:873
+#: bookmark_organizer_pro/app_mixins/import_export.py:874
 msgid "All"
 msgstr ""
 
@@ -439,11 +440,11 @@ msgstr ""
 msgid "All bookmarks"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:612
+#: bookmark_organizer_pro/app_mixins/tools.py:611
 msgid "All bookmarks are already uncategorized"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1077
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1098
 #: bookmark_organizer_pro/app_mixins/dashboard.py:67
 msgid "All collections"
 msgstr ""
@@ -468,12 +469,12 @@ msgstr ""
 msgid "All review states"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1105
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1126
 #: bookmark_organizer_pro/app_mixins/dashboard.py:73
 msgid "All tags"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1129
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1150
 #: bookmark_organizer_pro/app_mixins/dashboard.py:79
 msgid "All types"
 msgstr ""
@@ -505,7 +506,7 @@ msgstr ""
 msgid "Answers cite matching bookmarks when the local search index is available."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:785
+#: bookmark_organizer_pro/app_mixins/app_shell.py:806
 msgid "Answers grounded in your saved sources"
 msgstr ""
 
@@ -556,8 +557,12 @@ msgstr ""
 msgid "Article text"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1009
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1030
 msgid "Artifact removal complete"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:39
+msgid "As usual"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:113
@@ -572,9 +577,9 @@ msgstr ""
 msgid "Ask the local assistant"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:722
-#: bookmark_organizer_pro/app_mixins/app_shell.py:783
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1063
+#: bookmark_organizer_pro/app_mixins/app_shell.py:743
+#: bookmark_organizer_pro/app_mixins/app_shell.py:804
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1084
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:40
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:103
 msgid "Ask your library"
@@ -594,18 +599,18 @@ msgstr ""
 msgid "Assistant Activity"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/command_palette.py:45
+#: bookmark_organizer_pro/app_mixins/command_palette.py:47
 msgid "Assistant Categorize Selected"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:84
+#: bookmark_organizer_pro/app_mixins/tools.py:82
 msgid "Assistant Provider Settings"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:50
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:73
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:92
-#: bookmark_organizer_pro/app_mixins/command_palette.py:44
+#: bookmark_organizer_pro/app_mixins/command_palette.py:46
 msgid "Assistant Settings"
 msgstr ""
 
@@ -633,7 +638,7 @@ msgstr ""
 msgid "Assistant stopped."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:723
+#: bookmark_organizer_pro/app_mixins/app_shell.py:744
 msgid "Assistant tools…"
 msgstr ""
 
@@ -684,17 +689,21 @@ msgid "Background"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:19
-#: bookmark_organizer_pro/app_mixins/tools.py:142
-#: bookmark_organizer_pro/app_mixins/tools.py:456
+#: bookmark_organizer_pro/app_mixins/tools.py:140
+#: bookmark_organizer_pro/app_mixins/tools.py:455
 msgid "Backup Now"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1459
+#: bookmark_organizer_pro/app_mixins/tools.py:1458
 msgid "Backup saved to {path}"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:148
 msgid "Backups and safepoints"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:30
+msgid "Barely remembered"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:138
@@ -817,7 +826,7 @@ msgstr ""
 msgid "CSV export"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:873
+#: bookmark_organizer_pro/app_mixins/import_export.py:874
 msgid "CSV file"
 msgstr ""
 
@@ -826,9 +835,9 @@ msgstr ""
 #: bookmark_organizer_pro/app_mixins/categories.py:216
 #: bookmark_organizer_pro/app_mixins/import_export.py:215
 #: bookmark_organizer_pro/app_mixins/import_export.py:537
-#: bookmark_organizer_pro/app_mixins/tools.py:333
-#: bookmark_organizer_pro/app_mixins/tools.py:743
-#: bookmark_organizer_pro/app_mixins/tools.py:934
+#: bookmark_organizer_pro/app_mixins/tools.py:331
+#: bookmark_organizer_pro/app_mixins/tools.py:742
+#: bookmark_organizer_pro/app_mixins/tools.py:933
 #: bookmark_organizer_pro/ui/about.py:581
 #: bookmark_organizer_pro/ui/dependencies.py:82
 #: bookmark_organizer_pro/ui/management_dialogs.py:548
@@ -846,12 +855,12 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:932
+#: bookmark_organizer_pro/app_mixins/tools.py:931
 msgid "Cancelling…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:284
-#: bookmark_organizer_pro/app_mixins/tools.py:290
+#: bookmark_organizer_pro/app_mixins/tools.py:282
+#: bookmark_organizer_pro/app_mixins/tools.py:288
 msgid "Capture interval (hours)"
 msgstr ""
 
@@ -865,9 +874,9 @@ msgstr ""
 msgid "Categories"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:825
-#: bookmark_organizer_pro/app_mixins/tools.py:874
-#: bookmark_organizer_pro/app_mixins/tools.py:881
+#: bookmark_organizer_pro/app_mixins/tools.py:824
+#: bookmark_organizer_pro/app_mixins/tools.py:873
+#: bookmark_organizer_pro/app_mixins/tools.py:880
 msgid "Categories Import Failed"
 msgstr ""
 
@@ -875,11 +884,11 @@ msgstr ""
 msgid "Categories appear after you import or add bookmarks."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:882
+#: bookmark_organizer_pro/app_mixins/tools.py:881
 msgid "Categories could not be imported.\n\n{value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:426
+#: bookmark_organizer_pro/app_mixins/tools.py:424
 msgid "Categorize All Bookmarks"
 msgstr ""
 
@@ -887,11 +896,11 @@ msgstr ""
 msgid "Categorize Selected"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:801
+#: bookmark_organizer_pro/app_mixins/tools.py:800
 msgid "Categorizing: {value_0}/{value_1} ({value_2} changed)"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:726
+#: bookmark_organizer_pro/app_mixins/tools.py:725
 msgid "Categorizing…"
 msgstr ""
 
@@ -935,7 +944,7 @@ msgid "Changes"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:35
-#: bookmark_organizer_pro/app_mixins/tools.py:436
+#: bookmark_organizer_pro/app_mixins/tools.py:434
 msgid "Check All Links"
 msgstr ""
 
@@ -947,7 +956,7 @@ msgstr ""
 msgid "Checked {checked}. {working} working, {failing} still failing."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:950
+#: bookmark_organizer_pro/app_mixins/tools.py:949
 msgid "Checked {value_0}/{value_1} - {value_2} broken"
 msgstr ""
 
@@ -955,8 +964,8 @@ msgstr ""
 msgid "Checking Ollama…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:912
-#: bookmark_organizer_pro/app_mixins/tools.py:937
+#: bookmark_organizer_pro/app_mixins/tools.py:911
+#: bookmark_organizer_pro/app_mixins/tools.py:936
 msgid "Checking links…"
 msgstr ""
 
@@ -1056,20 +1065,20 @@ msgstr ""
 msgid "Chrome Reading List"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1102
+#: bookmark_organizer_pro/app_mixins/import_export.py:1103
 msgid "Chrome Reading List import runs from the browser extension side panel. Start the local API, open the extension side panel, choose Add, then select Reading List."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:37
-#: bookmark_organizer_pro/app_mixins/tools.py:445
+#: bookmark_organizer_pro/app_mixins/tools.py:443
 msgid "Clean Tracking Parameters"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1439
+#: bookmark_organizer_pro/app_mixins/tools.py:1438
 msgid "Cleaned {count} URLs; restore available from Tools"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1442
+#: bookmark_organizer_pro/app_mixins/tools.py:1441
 msgid "Cleaned {count} URLs; safepoint ready"
 msgstr ""
 
@@ -1082,17 +1091,17 @@ msgid "Clear"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:41
-#: bookmark_organizer_pro/app_mixins/tools.py:432
+#: bookmark_organizer_pro/app_mixins/tools.py:430
 msgid "Clear All Categories"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:42
-#: bookmark_organizer_pro/app_mixins/tools.py:140
-#: bookmark_organizer_pro/app_mixins/tools.py:433
+#: bookmark_organizer_pro/app_mixins/tools.py:138
+#: bookmark_organizer_pro/app_mixins/tools.py:431
 msgid "Clear All Tags"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:461
+#: bookmark_organizer_pro/app_mixins/tools.py:460
 msgid "Clear Favicon Cache"
 msgstr ""
 
@@ -1135,13 +1144,14 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:266
 #: bookmark_organizer_pro/app_mixins/import_export.py:658
-#: bookmark_organizer_pro/app_mixins/import_export.py:761
-#: bookmark_organizer_pro/app_mixins/import_export.py:897
-#: bookmark_organizer_pro/app_mixins/tools.py:596
+#: bookmark_organizer_pro/app_mixins/import_export.py:762
+#: bookmark_organizer_pro/app_mixins/import_export.py:898
+#: bookmark_organizer_pro/app_mixins/tools.py:595
 #: bookmark_organizer_pro/ui/about.py:160
 #: bookmark_organizer_pro/ui/cleanup_review.py:241
 #: bookmark_organizer_pro/ui/dead_links.py:285
 #: bookmark_organizer_pro/ui/dependencies.py:82
+#: bookmark_organizer_pro/ui/highlight_review.py:118
 #: bookmark_organizer_pro/ui/management_dialogs.py:144
 #: bookmark_organizer_pro/ui/management_dialogs.py:887
 #: bookmark_organizer_pro/ui/read_later_queue.py:150
@@ -1161,8 +1171,8 @@ msgstr ""
 msgid "Close dialog"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:763
-#: bookmark_organizer_pro/app_mixins/app_shell.py:765
+#: bookmark_organizer_pro/app_mixins/app_shell.py:784
+#: bookmark_organizer_pro/app_mixins/app_shell.py:786
 msgid "Close focus rail"
 msgstr ""
 
@@ -1175,7 +1185,7 @@ msgstr ""
 msgid "Collection"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:569
+#: bookmark_organizer_pro/app_mixins/app_shell.py:590
 #: bookmark_organizer_pro/app_mixins/selection.py:157
 msgid "Collection / Tags"
 msgstr ""
@@ -1265,7 +1275,7 @@ msgstr ""
 msgid "Content extraction"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:931
+#: bookmark_organizer_pro/app_mixins/app_shell.py:952
 msgid "Content extraction completed"
 msgstr ""
 
@@ -1351,7 +1361,7 @@ msgstr ""
 msgid "Could not build support preview: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:496
+#: bookmark_organizer_pro/app_mixins/tools.py:495
 msgid "Could not create a recovery safepoint; no changes were made"
 msgstr ""
 
@@ -1596,8 +1606,8 @@ msgstr ""
 msgid "Description:"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:750
-#: bookmark_organizer_pro/app_mixins/app_shell.py:787
+#: bookmark_organizer_pro/app_mixins/app_shell.py:771
+#: bookmark_organizer_pro/app_mixins/app_shell.py:808
 msgid "Details and next action"
 msgstr ""
 
@@ -1656,7 +1666,7 @@ msgstr ""
 msgid "Downloading…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:131
+#: bookmark_organizer_pro/app_mixins/tools.py:129
 msgid "DuckDuckGo, shares missing domains"
 msgstr ""
 
@@ -1669,7 +1679,7 @@ msgstr ""
 msgid "Due for another try: {when}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1092
+#: bookmark_organizer_pro/app_mixins/tools.py:1091
 msgid "Duplicate scan failed: {error}"
 msgstr ""
 
@@ -1682,7 +1692,7 @@ msgstr ""
 msgid "E-book"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:690
+#: bookmark_organizer_pro/app_mixins/import_export.py:691
 msgid "Each session keeps its row checkpoints and original rollback safepoint."
 msgstr ""
 
@@ -1728,12 +1738,12 @@ msgstr ""
 msgid "Enable"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1473
-#: bookmark_organizer_pro/app_mixins/tools.py:1496
+#: bookmark_organizer_pro/app_mixins/tools.py:1472
+#: bookmark_organizer_pro/app_mixins/tools.py:1495
 msgid "Enable Show and fetch site icons in Settings before downloading icons"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:278
+#: bookmark_organizer_pro/app_mixins/tools.py:276
 msgid "Enable scheduled snapshots"
 msgstr ""
 
@@ -1762,7 +1772,7 @@ msgstr ""
 msgid "Enter a tag to add."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:318
+#: bookmark_organizer_pro/app_mixins/tools.py:316
 msgid "Enter a valid snapshot interval."
 msgstr ""
 
@@ -1770,7 +1780,7 @@ msgstr ""
 msgid "Enter an API key for {provider} before testing."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:615
+#: bookmark_organizer_pro/app_mixins/app_shell.py:636
 msgid "Enter opens. Space toggles Pinned. Shift+F10 opens actions and sorting."
 msgstr ""
 
@@ -1782,8 +1792,12 @@ msgstr ""
 msgid "Error: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1511
+#: bookmark_organizer_pro/app_mixins/tools.py:1510
 msgid "Every bookmark already has a cached favicon"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:333
+msgid "Every highlight from this bookmark is now shown: {choice}"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:66
@@ -1853,7 +1867,7 @@ msgstr ""
 msgid "Export bookmarks"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:721
+#: bookmark_organizer_pro/app_mixins/app_shell.py:742
 msgid "Export bookmarks…"
 msgstr ""
 
@@ -1957,11 +1971,11 @@ msgstr ""
 msgid "Failover provider:"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:306
+#: bookmark_organizer_pro/app_mixins/tools.py:304
 msgid "Failures remain visible in Snapshot Failure Report and retry with bounded backoff."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:136
+#: bookmark_organizer_pro/app_mixins/tools.py:134
 msgid "Fallback icon proxy"
 msgstr ""
 
@@ -1975,11 +1989,11 @@ msgstr ""
 msgid "Favicon Too Large"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1465
+#: bookmark_organizer_pro/app_mixins/tools.py:1464
 msgid "Favicon cache cleared"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1466
+#: bookmark_organizer_pro/app_mixins/tools.py:1465
 msgid "Favicon cache cleared; icons will refresh as needed"
 msgstr ""
 
@@ -1995,7 +2009,7 @@ msgstr ""
 msgid "Favicons"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1510
+#: bookmark_organizer_pro/app_mixins/tools.py:1509
 msgid "Favicons are up to date"
 msgstr ""
 
@@ -2004,7 +2018,7 @@ msgid "Features"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/selection.py:135
-#: bookmark_organizer_pro/app_mixins/tools.py:452
+#: bookmark_organizer_pro/app_mixins/tools.py:451
 msgid "Fetch YouTube Transcript…"
 msgstr ""
 
@@ -2058,7 +2072,7 @@ msgid "Filters"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:36
-#: bookmark_organizer_pro/app_mixins/tools.py:442
+#: bookmark_organizer_pro/app_mixins/tools.py:440
 msgid "Find Duplicates"
 msgstr ""
 
@@ -2084,13 +2098,13 @@ msgid "Firefox bookmark backup"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:40
-#: bookmark_organizer_pro/app_mixins/tools.py:139
-#: bookmark_organizer_pro/app_mixins/tools.py:431
+#: bookmark_organizer_pro/app_mixins/tools.py:137
+#: bookmark_organizer_pro/app_mixins/tools.py:429
 msgid "Flatten All Folders"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:745
-#: bookmark_organizer_pro/app_mixins/app_shell.py:783
+#: bookmark_organizer_pro/app_mixins/app_shell.py:766
+#: bookmark_organizer_pro/app_mixins/app_shell.py:804
 msgid "Focus"
 msgstr ""
 
@@ -2112,7 +2126,7 @@ msgstr ""
 msgid "Focus search bar"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:939
+#: bookmark_organizer_pro/app_mixins/import_export.py:940
 msgid "Folder import failed"
 msgstr ""
 
@@ -2124,7 +2138,11 @@ msgstr ""
 msgid "For: {value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1184
+#: bookmark_organizer_pro/ui/highlight_review.py:29
+msgid "Forgot it"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/tools.py:1183
 msgid "Found {groups} and {extras}."
 msgstr ""
 
@@ -2134,7 +2152,7 @@ msgid "From:"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:32
-#: bookmark_organizer_pro/app_mixins/tools.py:454
+#: bookmark_organizer_pro/app_mixins/tools.py:453
 msgid "Full Analytics"
 msgstr ""
 
@@ -2158,12 +2176,16 @@ msgstr ""
 msgid "Give this search a name, then choose Save as new."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:125
+#: bookmark_organizer_pro/app_mixins/tools.py:123
 msgid "Google, shares missing domains"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:453
+#: bookmark_organizer_pro/app_mixins/tools.py:452
 msgid "Graph View"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/app_shell.py:479
+msgid "HIGHLIGHTS DUE"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:457
@@ -2200,12 +2222,16 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1062
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1083
 msgid "Hide focus rail"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/highlights_workspace.py:156
 msgid "Highlight"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:219
+msgid "Highlight a passage in Reader View and it shows up here. Passages you have answered come back when you are about to forget them."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:325
@@ -2232,19 +2258,24 @@ msgstr ""
 msgid "Highlight restored."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:153
+msgid "Highlighted passage"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/highlights_workspace.py:153
 #: bookmark_organizer_pro/ui/reader_view.py:274
 #: bookmark_organizer_pro/ui/reader_view.py:312
 msgid "Highlights"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:450
+#: bookmark_organizer_pro/app_mixins/command_palette.py:45
+#: bookmark_organizer_pro/app_mixins/tools.py:448
 #: bookmark_organizer_pro/ui/highlights_workspace.py:66
 #: bookmark_organizer_pro/ui/highlights_workspace.py:88
 msgid "Highlights workspace"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:958
+#: bookmark_organizer_pro/app_mixins/app_shell.py:979
 msgid "Host is rate limiting us ({status}); the link was left unchanged"
 msgstr ""
 
@@ -2269,8 +2300,8 @@ msgid "Icons {completed}/{total}"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:294
-#: bookmark_organizer_pro/app_mixins/import_export.py:940
-#: bookmark_organizer_pro/app_mixins/import_export.py:947
+#: bookmark_organizer_pro/app_mixins/import_export.py:941
+#: bookmark_organizer_pro/app_mixins/import_export.py:948
 #: bookmark_organizer_pro/ui/components.py:332
 #: bookmark_organizer_pro/ui/components.py:359
 #: bookmark_organizer_pro/ui/organization_rules.py:308
@@ -2281,7 +2312,7 @@ msgstr ""
 msgid "Import Bookmarks"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:427
+#: bookmark_organizer_pro/app_mixins/tools.py:425
 msgid "Import Categories File"
 msgstr ""
 
@@ -2303,7 +2334,7 @@ msgstr ""
 msgid "Import Failed"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1033
+#: bookmark_organizer_pro/app_mixins/import_export.py:1034
 msgid "Import Firefox Bookmark Backup"
 msgstr ""
 
@@ -2316,7 +2347,7 @@ msgstr ""
 msgid "Import Selected Profile"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:776
+#: bookmark_organizer_pro/app_mixins/import_export.py:777
 msgid "Import Summary"
 msgstr ""
 
@@ -2325,7 +2356,7 @@ msgstr ""
 msgid "Import Theme"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:925
+#: bookmark_organizer_pro/app_mixins/import_export.py:926
 msgid "Import a folder of bookmark exports"
 msgstr ""
 
@@ -2342,7 +2373,7 @@ msgstr ""
 msgid "Import failed: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1086
+#: bookmark_organizer_pro/app_mixins/import_export.py:1087
 msgid "Import from Zotero"
 msgstr ""
 
@@ -2367,16 +2398,16 @@ msgstr ""
 msgid "Import library"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1480
-#: bookmark_organizer_pro/app_mixins/tools.py:1503
+#: bookmark_organizer_pro/app_mixins/tools.py:1479
+#: bookmark_organizer_pro/app_mixins/tools.py:1502
 msgid "Import or add bookmarks before downloading favicons"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:901
+#: bookmark_organizer_pro/app_mixins/tools.py:900
 msgid "Import or add bookmarks before running a link check"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:711
+#: bookmark_organizer_pro/app_mixins/tools.py:710
 msgid "Import or add bookmarks before running categorization"
 msgstr ""
 
@@ -2388,7 +2419,7 @@ msgstr ""
 msgid "Import preflight failed"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:845
+#: bookmark_organizer_pro/app_mixins/import_export.py:846
 msgid "Import session {status}: {added} added, {failed} failed, {losses} losses."
 msgstr ""
 
@@ -2445,7 +2476,7 @@ msgid "Import…"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:39
-#: bookmark_organizer_pro/app_mixins/command_palette.py:47
+#: bookmark_organizer_pro/app_mixins/command_palette.py:49
 #: bookmark_organizer_pro/app_mixins/selection.py:200
 msgid "Improve Titles"
 msgstr ""
@@ -2487,11 +2518,11 @@ msgstr ""
 msgid "Included Data"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:677
+#: bookmark_organizer_pro/app_mixins/import_export.py:678
 msgid "Incomplete Imports"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:703
+#: bookmark_organizer_pro/app_mixins/import_export.py:704
 msgid "Incomplete imports"
 msgstr ""
 
@@ -2573,7 +2604,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:92
 #: bookmark_organizer_pro/app_mixins/app_shell.py:135
-#: bookmark_organizer_pro/app_mixins/command_palette.py:50
+#: bookmark_organizer_pro/app_mixins/command_palette.py:52
 msgid "Keyboard Shortcuts"
 msgstr ""
 
@@ -2581,12 +2612,16 @@ msgstr ""
 msgid "Keyboard-friendly navigation and command actions"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:608
+#: bookmark_organizer_pro/app_mixins/app_shell.py:629
 msgid "Keyboard: Enter · Space · Shift+F10"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/smart_collections.py:39
 msgid "Keywords"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:32
+msgid "Know it well"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:347
@@ -2605,6 +2640,10 @@ msgstr ""
 msgid "Last used"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:36
+msgid "Later, about two weeks"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/organization_rules.py:342
 #: bookmark_organizer_pro/ui/organization_rules.py:343
 msgid "Latest preview"
@@ -2618,29 +2657,33 @@ msgstr ""
 msgid "Legend"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:39
+msgid "Less often"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:608
 msgid "Let the model invent tags"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:530
+#: bookmark_organizer_pro/app_mixins/app_shell.py:551
 #: bookmark_organizer_pro/app_mixins/bookmarks.py:192
 #: bookmark_organizer_pro/app_mixins/dashboard.py:136
 msgid "Library"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:53
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:54
 msgid "Library ready"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:724
+#: bookmark_organizer_pro/app_mixins/app_shell.py:745
 msgid "Library tools"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:42
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:43
 msgid "Library writes are blocked. Use File > Restore from Backup, or salvage recoverable records there."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:506
+#: bookmark_organizer_pro/app_mixins/app_shell.py:527
 msgid "Library.db"
 msgstr ""
 
@@ -2652,7 +2695,7 @@ msgstr ""
 msgid "Light"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:890
+#: bookmark_organizer_pro/app_mixins/tools.py:889
 msgid "Link Check Unavailable"
 msgstr ""
 
@@ -2668,11 +2711,11 @@ msgstr ""
 msgid "Link check"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:962
+#: bookmark_organizer_pro/app_mixins/app_shell.py:983
 msgid "Link check completed ({status})"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:894
+#: bookmark_organizer_pro/app_mixins/tools.py:893
 msgid "Link checking is unavailable"
 msgstr ""
 
@@ -2684,11 +2727,11 @@ msgstr ""
 msgid "Linkwarden export"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:444
+#: bookmark_organizer_pro/app_mixins/tools.py:442
 msgid "Lint Tags"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1204
+#: bookmark_organizer_pro/app_mixins/tools.py:1203
 msgid "Linting tags..."
 msgstr ""
 
@@ -2700,7 +2743,7 @@ msgstr ""
 msgid "Live progress • you can stop safely at any time"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:632
+#: bookmark_organizer_pro/app_mixins/app_shell.py:653
 msgid "Load the next page of this view"
 msgstr ""
 
@@ -2732,22 +2775,22 @@ msgstr ""
 msgid "Main Content Area"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:522
+#: bookmark_organizer_pro/app_mixins/tools.py:521
 msgid "Maintenance safepoint restore failed"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:516
+#: bookmark_organizer_pro/app_mixins/tools.py:515
 msgid "Maintenance safepoint restore failed: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:519
-#: bookmark_organizer_pro/app_mixins/tools.py:523
+#: bookmark_organizer_pro/app_mixins/tools.py:518
+#: bookmark_organizer_pro/app_mixins/tools.py:522
 msgid "Maintenance safepoint restore failed; see logs"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:39
-#: bookmark_organizer_pro/app_mixins/tools.py:137
-#: bookmark_organizer_pro/app_mixins/tools.py:425
+#: bookmark_organizer_pro/app_mixins/tools.py:135
+#: bookmark_organizer_pro/app_mixins/tools.py:423
 #: bookmark_organizer_pro/ui/management_dialogs.py:53
 #: bookmark_organizer_pro/ui/management_dialogs.py:68
 msgid "Manage Categories"
@@ -2803,23 +2846,23 @@ msgstr ""
 msgid "Metadata"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:951
+#: bookmark_organizer_pro/app_mixins/app_shell.py:972
 msgid "Metadata refreshed"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:951
+#: bookmark_organizer_pro/app_mixins/app_shell.py:972
 msgid "Metadata was unavailable"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:455
+#: bookmark_organizer_pro/app_mixins/tools.py:454
 msgid "Migrate to SQLite"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1569
+#: bookmark_organizer_pro/app_mixins/tools.py:1568
 msgid "Migrating to SQLite..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1621
+#: bookmark_organizer_pro/app_mixins/tools.py:1620
 msgid "Migration Failed"
 msgstr ""
 
@@ -2872,6 +2915,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:240
 msgid "More bookmark actions"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:39
+msgid "More often"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:84
@@ -2954,7 +3001,7 @@ msgstr ""
 msgid "Needs attention"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1130
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1151
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:426
 msgid "Needs review"
 msgstr ""
@@ -3036,7 +3083,7 @@ msgstr ""
 msgid "Next step"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:818
+#: bookmark_organizer_pro/app_mixins/import_export.py:819
 msgid "Next: {action}"
 msgstr ""
 
@@ -3069,15 +3116,15 @@ msgstr ""
 msgid "No Title Changes"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1121
+#: bookmark_organizer_pro/app_mixins/tools.py:1120
 msgid "No actionable duplicates among the bookmarks that were compared"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1123
+#: bookmark_organizer_pro/app_mixins/tools.py:1122
 msgid "No actionable duplicates found"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1230
+#: bookmark_organizer_pro/app_mixins/tools.py:1229
 msgid "No actionable tag issues found"
 msgstr ""
 
@@ -3085,7 +3132,7 @@ msgstr ""
 msgid "No active categories yet."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1317
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1338
 msgid "No active workflows"
 msgstr ""
 
@@ -3109,7 +3156,7 @@ msgstr ""
 msgid "No bookmarks could be restored"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:945
+#: bookmark_organizer_pro/app_mixins/import_export.py:946
 msgid "No bookmarks found in that folder"
 msgstr ""
 
@@ -3121,15 +3168,15 @@ msgstr ""
 msgid "No bookmarks match this view"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:648
+#: bookmark_organizer_pro/app_mixins/tools.py:647
 msgid "No bookmarks to clear tags from"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:607
+#: bookmark_organizer_pro/app_mixins/tools.py:606
 msgid "No bookmarks to flatten"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1660
+#: bookmark_organizer_pro/app_mixins/tools.py:1649
 msgid "No bookmarks to graph"
 msgstr ""
 
@@ -3161,15 +3208,15 @@ msgstr ""
 msgid "No deleted highlight is available to restore."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1017
+#: bookmark_organizer_pro/app_mixins/tools.py:1016
 msgid "No duplicate bookmarks found"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1106
+#: bookmark_organizer_pro/app_mixins/tools.py:1105
 msgid "No duplicates among the bookmarks that were compared"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1108
+#: bookmark_organizer_pro/app_mixins/tools.py:1107
 msgid "No duplicates found"
 msgstr ""
 
@@ -3201,8 +3248,8 @@ msgstr ""
 msgid "No local processing events yet."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:501
 #: bookmark_organizer_pro/app_mixins/tools.py:502
-#: bookmark_organizer_pro/app_mixins/tools.py:503
 msgid "No maintenance safepoint is available yet"
 msgstr ""
 
@@ -3222,7 +3269,7 @@ msgstr ""
 msgid "No profile is selected automatically. The source is preflighted before changes."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:948
+#: bookmark_organizer_pro/app_mixins/import_export.py:949
 msgid "No readable bookmarks were found in {folder}."
 msgstr ""
 
@@ -3230,8 +3277,8 @@ msgstr ""
 msgid "No recent activity yet"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:1376
 #: bookmark_organizer_pro/app_mixins/tools.py:1377
-#: bookmark_organizer_pro/app_mixins/tools.py:1378
 msgid "No retryable snapshot failures"
 msgstr ""
 
@@ -3243,8 +3290,8 @@ msgstr ""
 msgid "No smart collections yet. Fill in a name and a filter, then choose Save as new."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:1317
 #: bookmark_organizer_pro/app_mixins/tools.py:1318
-#: bookmark_organizer_pro/app_mixins/tools.py:1319
 msgid "No snapshot failures on file"
 msgstr ""
 
@@ -3256,7 +3303,7 @@ msgstr ""
 msgid "No tags"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:653
+#: bookmark_organizer_pro/app_mixins/tools.py:652
 msgid "No tags to clear"
 msgstr ""
 
@@ -3277,7 +3324,7 @@ msgstr ""
 msgid "None detected"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:119
+#: bookmark_organizer_pro/app_mixins/tools.py:117
 msgid "None, same-origin only"
 msgstr ""
 
@@ -3317,12 +3364,16 @@ msgstr ""
 msgid "Nothing is written until Save Bundle. Free-form log messages, bookmark content, local paths, and URL details are excluded."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:199
+msgid "Nothing left to review"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/cleanup_review.py:219
 msgid "Nothing needs review\nYour library is already clean for this check."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:469
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1265
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1286
 msgid "Nothing queued"
 msgstr ""
 
@@ -3378,11 +3429,11 @@ msgstr ""
 msgid "Offline snapshot"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:922
+#: bookmark_organizer_pro/app_mixins/app_shell.py:943
 msgid "Offline snapshot captured"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:922
+#: bookmark_organizer_pro/app_mixins/app_shell.py:943
 msgid "Offline snapshot failed"
 msgstr ""
 
@@ -3439,7 +3490,7 @@ msgstr ""
 msgid "Open Ollama Setup"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1282
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1303
 msgid "Open Read Later bookmark: {title}"
 msgstr ""
 
@@ -3486,6 +3537,10 @@ msgstr ""
 msgid "Open in Browser"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:117
+msgid "Open in Reader View"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:84
 msgid "Open in browser"
 msgstr ""
@@ -3507,8 +3562,8 @@ msgstr ""
 msgid "Open selected bookmarks in browser"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:514
-#: bookmark_organizer_pro/app_mixins/app_shell.py:515
+#: bookmark_organizer_pro/app_mixins/app_shell.py:535
+#: bookmark_organizer_pro/app_mixins/app_shell.py:536
 msgid "Open settings"
 msgstr ""
 
@@ -3597,7 +3652,7 @@ msgstr ""
 msgid "Organization rule"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:451
+#: bookmark_organizer_pro/app_mixins/tools.py:450
 #: bookmark_organizer_pro/ui/organization_rules.py:265
 #: bookmark_organizer_pro/ui/organization_rules.py:286
 #: bookmark_organizer_pro/ui/organization_rules.py:324
@@ -3612,7 +3667,7 @@ msgstr ""
 msgid "Organize"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/command_palette.py:48
+#: bookmark_organizer_pro/app_mixins/command_palette.py:50
 msgid "Organize Selected (Auto-categorize)"
 msgstr ""
 
@@ -3668,8 +3723,8 @@ msgstr ""
 msgid "Pin or unpin selected bookmarks"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:578
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1129
+#: bookmark_organizer_pro/app_mixins/app_shell.py:599
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1150
 #: bookmark_organizer_pro/app_mixins/selection.py:160
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:266
 #: bookmark_organizer_pro/ui/widget_dashboard_panel.py:77
@@ -3760,7 +3815,7 @@ msgstr ""
 msgid "Processing Limits"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1014
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1035
 msgid "Processing action failed: {detail}"
 msgstr ""
 
@@ -3862,7 +3917,7 @@ msgstr ""
 msgid "Rate limit (req/min)"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:270
+#: bookmark_organizer_pro/app_mixins/tools.py:268
 msgid "Re-capture selected bookmarks on a bounded local schedule."
 msgstr ""
 
@@ -3874,7 +3929,7 @@ msgstr ""
 msgid "Read Later"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:448
+#: bookmark_organizer_pro/app_mixins/tools.py:446
 #: bookmark_organizer_pro/ui/read_later_queue.py:63
 #: bookmark_organizer_pro/ui/read_later_queue.py:84
 msgid "Read Later Queue"
@@ -3899,12 +3954,16 @@ msgstr ""
 msgid "Read later only"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:92
+msgid "Read the passage and say how well you remembered it. The better you know it, the longer it stays away."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/selection.py:122
-#: bookmark_organizer_pro/app_mixins/tools.py:449
+#: bookmark_organizer_pro/app_mixins/tools.py:447
 msgid "Reader View"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1646
+#: bookmark_organizer_pro/app_mixins/highlights.py:33
 msgid "Reader opened for {title}"
 msgstr ""
 
@@ -3952,7 +4011,7 @@ msgstr ""
 msgid "Ready for your first save"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:535
+#: bookmark_organizer_pro/app_mixins/app_shell.py:556
 msgid "Ready for your next save"
 msgstr ""
 
@@ -3965,7 +4024,7 @@ msgstr ""
 msgid "Reason"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1130
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1151
 msgid "Recent"
 msgstr ""
 
@@ -4023,19 +4082,19 @@ msgstr ""
 msgid "Redo"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:459
+#: bookmark_organizer_pro/app_mixins/tools.py:458
 msgid "Redownload All Favicons"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:460
+#: bookmark_organizer_pro/app_mixins/tools.py:459
 msgid "Redownload Missing Favicons"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1483
+#: bookmark_organizer_pro/app_mixins/tools.py:1482
 msgid "Redownloading all favicons..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1514
+#: bookmark_organizer_pro/app_mixins/tools.py:1513
 msgid "Redownloading missing favicons..."
 msgstr ""
 
@@ -4046,7 +4105,7 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1060
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1081
 msgid "Refresh library"
 msgstr ""
 
@@ -4054,7 +4113,7 @@ msgstr ""
 msgid "Refresh the view, toggle insights, or open display settings"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:886
+#: bookmark_organizer_pro/app_mixins/import_export.py:887
 msgid "Rejected rows saved: {path}"
 msgstr ""
 
@@ -4074,6 +4133,10 @@ msgstr ""
 msgid "Remember recent searches on this computer"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:31
+msgid "Remembered"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/organization_rules.py:173
 #: bookmark_organizer_pro/ui/organization_rules.py:190
 #: bookmark_organizer_pro/ui/read_later_queue.py:131
@@ -4085,7 +4148,7 @@ msgstr ""
 msgid "Remove #{tag}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:439
+#: bookmark_organizer_pro/app_mixins/tools.py:437
 msgid "Remove Selected Snapshot Schedules"
 msgstr ""
 
@@ -4117,7 +4180,7 @@ msgstr ""
 msgid "Removing"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:882
+#: bookmark_organizer_pro/app_mixins/app_shell.py:903
 msgid "Removing {operation}…"
 msgstr ""
 
@@ -4159,7 +4222,7 @@ msgstr ""
 msgid "Required: {value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1321
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1342
 msgid "Research trails appear here when you start one."
 msgstr ""
 
@@ -4179,8 +4242,8 @@ msgstr ""
 msgid "Restore"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:143
-#: bookmark_organizer_pro/app_mixins/tools.py:457
+#: bookmark_organizer_pro/app_mixins/tools.py:141
+#: bookmark_organizer_pro/app_mixins/tools.py:456
 msgid "Restore Last Maintenance Safepoint"
 msgstr ""
 
@@ -4224,8 +4287,8 @@ msgstr ""
 msgid "Restored rule '{name}'."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:510
 #: bookmark_organizer_pro/app_mixins/tools.py:511
-#: bookmark_organizer_pro/app_mixins/tools.py:512
 msgid "Restored the last maintenance safepoint"
 msgstr ""
 
@@ -4250,15 +4313,15 @@ msgstr ""
 msgid "Results below this confidence retry with the failover provider"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:910
+#: bookmark_organizer_pro/app_mixins/import_export.py:911
 msgid "Resume"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:759
+#: bookmark_organizer_pro/app_mixins/import_export.py:760
 msgid "Resume / Retry"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:683
+#: bookmark_organizer_pro/app_mixins/import_export.py:684
 msgid "Resume or recover incomplete imports"
 msgstr ""
 
@@ -4271,11 +4334,11 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:905
+#: bookmark_organizer_pro/app_mixins/import_export.py:906
 msgid "Retry Failed"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1009
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1030
 msgid "Retry complete"
 msgstr ""
 
@@ -4287,11 +4350,11 @@ msgstr ""
 msgid "Retry uncertain results with a second provider"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1515
+#: bookmark_organizer_pro/app_mixins/tools.py:1514
 msgid "Retrying {missing} and {failed}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:855
+#: bookmark_organizer_pro/app_mixins/app_shell.py:876
 msgid "Retrying {operation}…"
 msgstr ""
 
@@ -4304,7 +4367,7 @@ msgstr ""
 msgid "Review"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:891
+#: bookmark_organizer_pro/app_mixins/import_export.py:892
 msgid "Review Library"
 msgstr ""
 
@@ -4316,15 +4379,22 @@ msgstr ""
 msgid "Review details"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/command_palette.py:44
+#: bookmark_organizer_pro/app_mixins/tools.py:449
+#: bookmark_organizer_pro/ui/highlight_review.py:70
+#: bookmark_organizer_pro/ui/highlight_review.py:91
+msgid "Review highlights"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:105
 msgid "Review imported categories, then run duplicate and tag cleanup."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1049
+#: bookmark_organizer_pro/app_mixins/import_export.py:1050
 msgid "Review imported folders, then run tag cleanup."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:1097
+#: bookmark_organizer_pro/app_mixins/import_export.py:1098
 msgid "Review imported references and export notes if needed."
 msgstr ""
 
@@ -4336,15 +4406,19 @@ msgstr ""
 msgid "Review the exact files before saving"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:492
+msgid "Review the highlights that are due"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:561
 msgid "Review the imported rows and resolve any reported losses."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:998
+#: bookmark_organizer_pro/app_mixins/import_export.py:999
 msgid "Review the merged rows and resolve any reported losses."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:746
+#: bookmark_organizer_pro/app_mixins/import_export.py:747
 msgid "Review the resumed session diagnostics."
 msgstr ""
 
@@ -4365,11 +4439,11 @@ msgstr ""
 msgid "Revoked '{name}'. Its value no longer works. Create a new credential to give that client access again."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:915
+#: bookmark_organizer_pro/app_mixins/import_export.py:916
 msgid "Roll Back"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:763
+#: bookmark_organizer_pro/app_mixins/import_export.py:764
 msgid "Roll Back Selected"
 msgstr ""
 
@@ -4405,7 +4479,7 @@ msgstr ""
 msgid "SHA-256 {digest}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1619
+#: bookmark_organizer_pro/app_mixins/tools.py:1618
 msgid "SQLite migration failed. Your JSON library is still in use."
 msgstr ""
 
@@ -4425,13 +4499,13 @@ msgstr ""
 msgid "Save Bundle…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:870
-#: bookmark_organizer_pro/app_mixins/import_export.py:900
+#: bookmark_organizer_pro/app_mixins/import_export.py:871
+#: bookmark_organizer_pro/app_mixins/import_export.py:901
 msgid "Save Rejected Rows"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:738
-#: bookmark_organizer_pro/app_mixins/tools.py:337
+#: bookmark_organizer_pro/app_mixins/tools.py:335
 msgid "Save Settings"
 msgstr ""
 
@@ -4482,7 +4556,7 @@ msgid "Save this search…"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:259
-#: bookmark_organizer_pro/app_mixins/app_shell.py:572
+#: bookmark_organizer_pro/app_mixins/app_shell.py:593
 #: bookmark_organizer_pro/app_mixins/selection.py:158
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:260
 msgid "Saved"
@@ -4530,19 +4604,19 @@ msgstr ""
 msgid "Saved {name}."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1078
+#: bookmark_organizer_pro/app_mixins/tools.py:1077
 msgid "Scanning for duplicates (URL + SimHash + semantic)..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1073
+#: bookmark_organizer_pro/app_mixins/tools.py:1072
 msgid "Scanning {collection} for duplicates (URL + SimHash + semantic)..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:932
+#: bookmark_organizer_pro/app_mixins/import_export.py:933
 msgid "Scanning {folder} for bookmark exports…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:438
+#: bookmark_organizer_pro/app_mixins/tools.py:436
 msgid "Schedule Selected Snapshots"
 msgstr ""
 
@@ -4551,34 +4625,34 @@ msgstr ""
 msgid "Scheduled"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:440
+#: bookmark_organizer_pro/app_mixins/tools.py:438
 msgid "Scheduled Snapshot Settings"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:86
-#: bookmark_organizer_pro/app_mixins/tools.py:253
-#: bookmark_organizer_pro/app_mixins/tools.py:265
+#: bookmark_organizer_pro/app_mixins/tools.py:84
+#: bookmark_organizer_pro/app_mixins/tools.py:251
+#: bookmark_organizer_pro/app_mixins/tools.py:263
 msgid "Scheduled Snapshots"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:328
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:332
 msgid "Scheduled snapshot settings could not be saved"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:354
-#: bookmark_organizer_pro/app_mixins/tools.py:394
+#: bookmark_organizer_pro/app_mixins/tools.py:352
+#: bookmark_organizer_pro/app_mixins/tools.py:392
 msgid "Scheduled snapshots could not be initialized."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:325
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:329
 msgid "Scheduled snapshots were not updated: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:328
+#: bookmark_organizer_pro/app_mixins/tools.py:326
 msgid "Scheduled snapshots {state}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:323
+#: bookmark_organizer_pro/app_mixins/tools.py:321
 msgid "Scheduled snapshots {state} ({hours}h interval)"
 msgstr ""
 
@@ -4586,7 +4660,7 @@ msgstr ""
 msgid "Scope"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1183
+#: bookmark_organizer_pro/app_mixins/tools.py:1182
 msgid "Scope: {collection}."
 msgstr ""
 
@@ -4610,7 +4684,7 @@ msgstr ""
 msgid "Search Syntax"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/command_palette.py:49
+#: bookmark_organizer_pro/app_mixins/command_palette.py:51
 msgid "Search Syntax Help"
 msgstr ""
 
@@ -4627,11 +4701,11 @@ msgstr ""
 msgid "Search index"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:989
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1010
 msgid "Search index could not be updated"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:988
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1009
 msgid "Search index updated"
 msgstr ""
 
@@ -4685,7 +4759,7 @@ msgstr ""
 msgid "Select Bookmark Files to Import"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:812
+#: bookmark_organizer_pro/app_mixins/tools.py:811
 msgid "Select Categories JSON File"
 msgstr ""
 
@@ -4712,7 +4786,7 @@ msgstr ""
 msgid "Select a passage in the reader before adding a highlight."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:830
+#: bookmark_organizer_pro/app_mixins/app_shell.py:851
 msgid "Select a single bookmark to inspect its details"
 msgstr ""
 
@@ -4741,7 +4815,7 @@ msgstr ""
 msgid "Select at least one category to export."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:679
+#: bookmark_organizer_pro/app_mixins/tools.py:678
 msgid "Select bookmarks first"
 msgstr ""
 
@@ -4749,23 +4823,23 @@ msgstr ""
 msgid "Select none"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1539
+#: bookmark_organizer_pro/app_mixins/tools.py:1538
 msgid "Select one bookmark before choosing a custom favicon"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1633
+#: bookmark_organizer_pro/app_mixins/tools.py:1632
 msgid "Select one bookmark before opening reader view"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1538
+#: bookmark_organizer_pro/app_mixins/tools.py:1537
 msgid "Select one bookmark to customize its favicon"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:828
+#: bookmark_organizer_pro/app_mixins/app_shell.py:849
 msgid "Select one bookmark to inspect"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1632
+#: bookmark_organizer_pro/app_mixins/tools.py:1631
 msgid "Select one bookmark to open reader view"
 msgstr ""
 
@@ -4777,8 +4851,8 @@ msgstr ""
 msgid "Select one highlight to open its source."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:350
-#: bookmark_organizer_pro/app_mixins/tools.py:390
+#: bookmark_organizer_pro/app_mixins/tools.py:348
+#: bookmark_organizer_pro/app_mixins/tools.py:388
 msgid "Select one or more bookmarks first."
 msgstr ""
 
@@ -4786,7 +4860,7 @@ msgstr ""
 msgid "Select one or more bookmarks to continue"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1195
+#: bookmark_organizer_pro/app_mixins/tools.py:1194
 msgid "Select only the groups you want to apply."
 msgstr ""
 
@@ -4807,7 +4881,8 @@ msgstr ""
 msgid "Selected"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1638
+#: bookmark_organizer_pro/app_mixins/highlights.py:52
+#: bookmark_organizer_pro/app_mixins/tools.py:1637
 msgid "Selected bookmark was not found"
 msgstr ""
 
@@ -4852,7 +4927,7 @@ msgstr ""
 msgid "Session {session} · {status} · {duration} ms · causes: {causes}."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:428
+#: bookmark_organizer_pro/app_mixins/tools.py:426
 #: bookmark_organizer_pro/ui/management_dialogs.py:477
 msgid "Set Custom Favicon"
 msgstr ""
@@ -4861,7 +4936,7 @@ msgstr ""
 msgid "Set Custom Favicon…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:726
+#: bookmark_organizer_pro/app_mixins/app_shell.py:747
 msgid "Settings"
 msgstr ""
 
@@ -4869,7 +4944,7 @@ msgstr ""
 msgid "Setup Check"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:199
+#: bookmark_organizer_pro/app_mixins/tools.py:197
 msgid "Share missing favicon domains?"
 msgstr ""
 
@@ -4884,7 +4959,7 @@ msgstr ""
 msgid "Show all bookmarks"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:101
+#: bookmark_organizer_pro/app_mixins/tools.py:99
 msgid "Show and fetch site icons"
 msgstr ""
 
@@ -4908,15 +4983,20 @@ msgstr ""
 msgid "Show category: {category}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1061
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1082
 msgid "Show focus rail"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:170
+msgid "Show highlights from this bookmark"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:116
 #: bookmark_organizer_pro/ui/smart_collections.py:198
 msgid "Show in library"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:630
+#: bookmark_organizer_pro/app_mixins/app_shell.py:651
 msgid "Show more"
 msgstr ""
 
@@ -4928,13 +5008,17 @@ msgstr ""
 msgid "Show search syntax"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:169
+msgid "Show this highlight again"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/filters.py:280
 #: bookmark_organizer_pro/app_mixins/filters.py:367
 #: bookmark_organizer_pro/app_mixins/filters.py:422
 msgid "Showing all bookmarks"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:602
+#: bookmark_organizer_pro/app_mixins/app_shell.py:623
 msgid "Showing bookmarks in this view"
 msgstr ""
 
@@ -4942,39 +5026,47 @@ msgstr ""
 msgid "Sidebar"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:563
+#: bookmark_organizer_pro/app_mixins/app_shell.py:584
 #: bookmark_organizer_pro/app_mixins/selection.py:155
 #: bookmark_organizer_pro/ui/management_dialogs.py:496
 msgid "Site"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1471
-#: bookmark_organizer_pro/app_mixins/tools.py:1494
+#: bookmark_organizer_pro/app_mixins/tools.py:1470
+#: bookmark_organizer_pro/app_mixins/tools.py:1493
 msgid "Site icon fetching is disabled"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:230
+#: bookmark_organizer_pro/app_mixins/tools.py:228
 msgid "Site icon privacy set to {provider}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:186
+#: bookmark_organizer_pro/app_mixins/tools.py:184
 msgid "Site icons disabled; queued downloads were cancelled"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:181
+#: bookmark_organizer_pro/app_mixins/tools.py:179
 msgid "Site icons enabled; same-origin sources are tried first"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:114
+msgid "Skip for now"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/organization_rules.py:413
 msgid "Skipped {count} over the rule limit."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:304
+msgid "Skipped. It is still due, so it comes round again at the end."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/command_palette.py:43
-#: bookmark_organizer_pro/app_mixins/tools.py:447
+#: bookmark_organizer_pro/app_mixins/tools.py:445
 msgid "Smart Collections"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:443
+#: bookmark_organizer_pro/app_mixins/tools.py:441
 msgid "Smart Duplicate Scan"
 msgstr ""
 
@@ -5000,36 +5092,40 @@ msgstr ""
 msgid "Smart collections could not be read, so nothing will be changed. {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1093
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1114
 msgid "Smart collections…"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1125
+#: bookmark_organizer_pro/app_mixins/tools.py:1124
 msgid "Smart duplicate scan complete: 0 actionable groups in {scope}. {coverage}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1110
+#: bookmark_organizer_pro/app_mixins/tools.py:1109
 msgid "Smart duplicate scan complete: 0 groups in {scope}. {coverage}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1165
+#: bookmark_organizer_pro/app_mixins/tools.py:1164
 msgid "Smart duplicates: removed {count}; restore available from Tools"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:441
+#: bookmark_organizer_pro/app_mixins/tools.py:439
 msgid "Snapshot Failure Report"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1415
+#: bookmark_organizer_pro/app_mixins/tools.py:1414
 msgid "Snapshot retry complete: {success} fixed, {failed} failed, {skipped} skipped"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1410
+#: bookmark_organizer_pro/app_mixins/tools.py:1409
 msgid "Snapshot retry complete: {success} fixed, {failed} still failing, {skipped} missing"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/highlights_workspace.py:563
 msgid "Some entries could not be used."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:37
+msgid "Someday, about four weeks"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:694
@@ -5038,6 +5134,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/launcher.py:126
 msgid "Something went wrong. A crash report was saved as {name}. Click to show it."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:35
+msgid "Soon, about a week"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/selection.py:166
@@ -5080,7 +5180,7 @@ msgstr ""
 msgid "Statistics are temporarily unavailable. Showing safe defaults."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:575
+#: bookmark_organizer_pro/app_mixins/app_shell.py:596
 #: bookmark_organizer_pro/app_mixins/selection.py:159
 #: bookmark_organizer_pro/ui/management_dialogs.py:749
 msgid "Status"
@@ -5119,7 +5219,7 @@ msgid "Success"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:37
-#: bookmark_organizer_pro/app_mixins/command_palette.py:46
+#: bookmark_organizer_pro/app_mixins/command_palette.py:48
 #: bookmark_organizer_pro/app_mixins/selection.py:198
 msgid "Suggest Tags"
 msgstr ""
@@ -5174,19 +5274,19 @@ msgstr ""
 msgid "Tag"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1278
+#: bookmark_organizer_pro/app_mixins/tools.py:1277
 msgid "Tag lint apply failed: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1231
+#: bookmark_organizer_pro/app_mixins/tools.py:1230
 msgid "Tag lint complete: 0 actionable issues"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1225
+#: bookmark_organizer_pro/app_mixins/tools.py:1224
 msgid "Tag lint complete: 0 issues"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1215
+#: bookmark_organizer_pro/app_mixins/tools.py:1214
 msgid "Tag lint failed: {error}"
 msgstr ""
 
@@ -5211,7 +5311,7 @@ msgstr ""
 msgid "Tags Used"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1224
+#: bookmark_organizer_pro/app_mixins/tools.py:1223
 msgid "Tags are clean - no issues found"
 msgstr ""
 
@@ -5252,6 +5352,11 @@ msgstr ""
 msgid "That highlight no longer exists."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:268
+#: bookmark_organizer_pro/ui/highlight_review.py:295
+msgid "That highlight was deleted somewhere else."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/dead_links.py:504
 msgid "That site could not be opened."
 msgstr ""
@@ -5260,7 +5365,7 @@ msgstr ""
 msgid "The AI response was not valid JSON, so no bookmark titles were changed."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1605
+#: bookmark_organizer_pro/app_mixins/tools.py:1604
 msgid "The JSON file is still there as it was before the move. It won't be updated."
 msgstr ""
 
@@ -5316,7 +5421,7 @@ msgstr ""
 msgid "The model list couldn't be read. Type a model name to use it."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1560
+#: bookmark_organizer_pro/app_mixins/tools.py:1559
 msgid "The move to SQLite is still running"
 msgstr ""
 
@@ -5336,7 +5441,7 @@ msgstr ""
 msgid "The page loaded, but no readable text came out of it."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:891
+#: bookmark_organizer_pro/app_mixins/tools.py:890
 msgid "The requests package is required before link checks can run."
 msgstr ""
 
@@ -5372,11 +5477,11 @@ msgstr ""
 msgid "The selected credential was already revoked or no longer exists."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:826
+#: bookmark_organizer_pro/app_mixins/tools.py:825
 msgid "The selected file is not a categories JSON object. Choose a file whose top level contains category names."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:875
+#: bookmark_organizer_pro/app_mixins/tools.py:874
 msgid "The selected file is not valid JSON.\n\n{value_0}"
 msgstr ""
 
@@ -5409,12 +5514,12 @@ msgid "Theme Imported"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:31
-#: bookmark_organizer_pro/app_mixins/tools.py:85
+#: bookmark_organizer_pro/app_mixins/tools.py:83
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:432
 msgid "Theme Settings"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1065
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1086
 msgid "Theme and display settings"
 msgstr ""
 
@@ -5476,7 +5581,7 @@ msgstr ""
 msgid "This bookmark has a verified image offline copy. Open the offline copy to view it; highlights require separately extracted text."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:835
+#: bookmark_organizer_pro/app_mixins/app_shell.py:856
 #: bookmark_organizer_pro/ui/reader_view.py:501
 msgid "This bookmark is no longer available"
 msgstr ""
@@ -5505,7 +5610,7 @@ msgstr ""
 msgid "This page reads well in Reader View."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:990
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1011
 msgid "This processing step cannot be retried"
 msgstr ""
 
@@ -5522,7 +5627,7 @@ msgstr ""
 msgid "Time unavailable"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:566
+#: bookmark_organizer_pro/app_mixins/app_shell.py:587
 #: bookmark_organizer_pro/app_mixins/selection.py:156
 #: bookmark_organizer_pro/ui/dead_links.py:224
 #: bookmark_organizer_pro/ui/trash.py:156
@@ -5687,12 +5792,20 @@ msgstr ""
 msgid "Undo last"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:115
+msgid "Undo last answer"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/about.py:279
 msgid "Undo/Redo"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:704
 msgid "Undone."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:299
+msgid "Undone. Here it is again."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:89
@@ -5722,7 +5835,7 @@ msgstr ""
 msgid "Unread"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1131
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1152
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:126
 msgid "Untagged"
 msgstr ""
@@ -5736,7 +5849,7 @@ msgstr ""
 msgid "Unverified"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:543
+#: bookmark_organizer_pro/app_mixins/app_shell.py:564
 #: bookmark_organizer_pro/app_mixins/dashboard.py:151
 msgid "Updated just now"
 msgstr ""
@@ -5786,7 +5899,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:437
+#: bookmark_organizer_pro/app_mixins/tools.py:435
 msgid "View Dead Links"
 msgstr ""
 
@@ -5795,7 +5908,7 @@ msgstr ""
 msgid "W3C Web Annotation (JSON-LD)"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:479
+#: bookmark_organizer_pro/app_mixins/app_shell.py:500
 msgid "WORKFLOWS"
 msgstr ""
 
@@ -5886,7 +5999,7 @@ msgstr ""
 msgid "You marked this link good."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1604
+#: bookmark_organizer_pro/app_mixins/tools.py:1603
 msgid "You're using it now, and it opens the next time you start."
 msgstr ""
 
@@ -5898,7 +6011,7 @@ msgstr ""
 msgid "YouTube transcript"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:971
+#: bookmark_organizer_pro/app_mixins/app_shell.py:992
 msgid "YouTube transcript captured"
 msgstr ""
 
@@ -5906,12 +6019,20 @@ msgstr ""
 msgid "Your bookmark library is empty."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:248
+msgid "Your highlights could not be changed. {error}"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:78
+msgid "Your highlights could not be read, so nothing will be changed. {error}"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/feedback.py:237
 msgid "Your imports, edits, and searches will appear here."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:1555
 #: bookmark_organizer_pro/app_mixins/tools.py:1556
-#: bookmark_organizer_pro/app_mixins/tools.py:1557
 msgid "Your library already uses SQLite"
 msgstr ""
 
@@ -5919,8 +6040,12 @@ msgstr ""
 msgid "Your library stays on this device"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1622
+#: bookmark_organizer_pro/app_mixins/tools.py:1621
 msgid "Your library wasn't moved, and the JSON file is still in use.\n\n{reason}"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:224
+msgid "Your note: {note}"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/about.py:551
@@ -5959,12 +6084,12 @@ msgstr ""
 msgid "descending"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:161
+#: bookmark_organizer_pro/app_mixins/tools.py:159
 msgid "disabled"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:161
-#: bookmark_organizer_pro/app_mixins/tools.py:322
+#: bookmark_organizer_pro/app_mixins/tools.py:159
+#: bookmark_organizer_pro/app_mixins/tools.py:320
 msgid "enabled"
 msgstr ""
 
@@ -5972,7 +6097,7 @@ msgstr ""
 msgid "finished"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:994
+#: bookmark_organizer_pro/app_mixins/import_export.py:995
 msgid "folder"
 msgstr ""
 
@@ -5989,11 +6114,11 @@ msgid "local"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:357
-#: bookmark_organizer_pro/app_mixins/import_export.py:963
+#: bookmark_organizer_pro/app_mixins/import_export.py:964
 msgid "none"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:322
+#: bookmark_organizer_pro/app_mixins/tools.py:320
 msgid "paused"
 msgstr ""
 
@@ -6013,7 +6138,7 @@ msgstr ""
 msgid "runs locally"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:225
+#: bookmark_organizer_pro/app_mixins/tools.py:223
 msgid "same-origin only"
 msgstr ""
 
@@ -6109,7 +6234,7 @@ msgstr ""
 msgid "{field}: {value}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:954
+#: bookmark_organizer_pro/app_mixins/import_export.py:955
 msgid "{files} files scanned\n{unique} unique, {duplicates} byte-identical duplicates skipped\nFormats: {formats}\n\n{entries} entries merged into {urls} unique bookmarks\n{merged} collapsed, {conflicts} field conflicts, {unreadable} unreadable\n\nImporting {urls} bookmarks."
 msgstr ""
 
@@ -6125,7 +6250,7 @@ msgstr ""
 msgid "{id} · {title}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:492
+#: bookmark_organizer_pro/app_mixins/tools.py:491
 msgid "{label} skipped: recovery safepoint unavailable"
 msgstr ""
 
@@ -6145,7 +6270,7 @@ msgstr ""
 msgid "{nodes} nodes / {edges} edges"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:227
+#: bookmark_organizer_pro/app_mixins/tools.py:225
 msgid "{provider} fallback"
 msgstr ""
 
@@ -6153,7 +6278,7 @@ msgstr ""
 msgid "{provider} has retired {model}, so requests can fail. Pick {replacement} instead."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:200
+#: bookmark_organizer_pro/app_mixins/tools.py:198
 msgid "{provider} is a third-party favicon proxy. {disclosure}\n\nBookmark titles, paths, queries, and fragments are not sent. Enable this fallback?"
 msgstr ""
 
@@ -6185,11 +6310,11 @@ msgstr ""
 msgid "{size} context"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:782
+#: bookmark_organizer_pro/app_mixins/import_export.py:783
 msgid "{source} Import Complete"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:784
+#: bookmark_organizer_pro/app_mixins/import_export.py:785
 msgid "{source} Import Needs Attention"
 msgstr ""
 
@@ -6197,7 +6322,7 @@ msgstr ""
 msgid "{source} migration preflight"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:708
+#: bookmark_organizer_pro/app_mixins/import_export.py:709
 msgid "{source} · {status} · {added}/{total} added · {failed} failed · {pending} pending"
 msgstr ""
 
@@ -6217,7 +6342,7 @@ msgstr ""
 msgid "{unaccounted} of {found} records have no recorded outcome, so this import is not verified complete."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:975
+#: bookmark_organizer_pro/app_mixins/import_export.py:976
 msgid "{urls} merged from {entries}; {files} skipped"
 msgstr ""
 
@@ -6230,7 +6355,7 @@ msgstr ""
 msgid "{value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1084
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1105
 msgid "{value_0}  ·  {value_1}"
 msgstr ""
 
@@ -6267,7 +6392,7 @@ msgstr ""
 msgid "{value_0} match for #{value_1}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:130
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:134
 msgid "{value_0} selected"
 msgstr ""
 
@@ -6304,7 +6429,7 @@ msgstr ""
 msgid "{value_0}: Setup Check"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1011
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1032
 msgid "{verb}: {detail}"
 msgstr ""
 
@@ -6312,7 +6437,7 @@ msgstr ""
 msgid "{when}: {result}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:755
+#: bookmark_organizer_pro/app_mixins/app_shell.py:776
 #: bookmark_organizer_pro/ui/widget_controls.py:546
 msgid "×"
 msgstr ""
@@ -6373,7 +6498,7 @@ msgstr ""
 msgid "●"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:501
+#: bookmark_organizer_pro/app_mixins/app_shell.py:522
 msgid "●  Saved locally"
 msgstr ""
 
@@ -6381,7 +6506,7 @@ msgstr ""
 msgid "⚑  Needs Review"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:510
+#: bookmark_organizer_pro/app_mixins/app_shell.py:531
 msgid "⚙"
 msgstr ""
 
@@ -6397,12 +6522,12 @@ msgstr ""
 msgid "✕"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:739
-#: bookmark_organizer_pro/app_mixins/tools.py:925
+#: bookmark_organizer_pro/app_mixins/tools.py:738
+#: bookmark_organizer_pro/app_mixins/tools.py:924
 msgid "✕ Cancel"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:739
+#: bookmark_organizer_pro/app_mixins/app_shell.py:760
 msgid "✦"
 msgstr ""
 
@@ -6410,15 +6535,27 @@ msgstr ""
 msgid "🌐"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:488
+msgctxt "highlights"
+msgid "Review"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/app_shell.py:459
 msgctxt "read-later"
 msgid "Open"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1348
+#: bookmark_organizer_pro/app_mixins/tools.py:1347
 #, python-brace-format
 msgid "... and {count} more failure"
 msgid_plural "... and {count} more failures"
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:237
+#, python-brace-format
+msgid "About every {count} day"
+msgid_plural "About every {count} days"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -6450,28 +6587,28 @@ msgid_plural "Added {count} tags; {duplicates} skipped."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1272
+#: bookmark_organizer_pro/app_mixins/tools.py:1271
 #, python-brace-format
 msgid "Applied {count} tag merge. Restore is available from this dialog or Tools."
 msgid_plural "Applied {count} tag merges. Restore is available from this dialog or Tools."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1267
+#: bookmark_organizer_pro/app_mixins/tools.py:1266
 #, python-brace-format
 msgid "Applied {count} tag merge; safepoint ready"
 msgid_plural "Applied {count} tag merges; safepoint ready"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:760
+#: bookmark_organizer_pro/app_mixins/tools.py:759
 #, python-brace-format
 msgid "Cancelled. Changed {count} bookmark."
 msgid_plural "Cancelled. Changed {count} bookmarks."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:765
+#: bookmark_organizer_pro/app_mixins/tools.py:764
 #, python-brace-format
 msgid "Categorization cancelled after {count} change"
 msgid_plural "Categorization cancelled after {count} changes"
@@ -6485,14 +6622,14 @@ msgid_plural "Categorize {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:771
+#: bookmark_organizer_pro/app_mixins/tools.py:770
 #, python-brace-format
 msgid "Categorized {count} bookmark"
 msgid_plural "Categorized {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:775
+#: bookmark_organizer_pro/app_mixins/tools.py:774
 #, python-brace-format
 msgid "Categorized {count} bookmark; {unchanged} unchanged"
 msgid_plural "Categorized {count} bookmarks; {unchanged} unchanged"
@@ -6520,14 +6657,14 @@ msgid_plural "Changed the address of {count} bookmarks. The next check will try 
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:993
+#: bookmark_organizer_pro/app_mixins/tools.py:992
 #, python-brace-format
 msgid "Checked {checked} link, found {broken} broken"
 msgid_plural "Checked {checked} links, found {broken} broken"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1597
+#: bookmark_organizer_pro/app_mixins/tools.py:1596
 #, python-brace-format
 msgid "Checked {count} bookmark in the new file against your JSON library:"
 msgid_plural "Checked {count} bookmarks in the new file against your JSON library:"
@@ -6541,14 +6678,14 @@ msgid_plural "Checking {count} links…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:665
+#: bookmark_organizer_pro/app_mixins/tools.py:664
 #, python-brace-format
 msgid "Cleared tags from {count} bookmark; restore available from Tools"
 msgid_plural "Cleared tags from {count} bookmarks; restore available from Tools"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:670
+#: bookmark_organizer_pro/app_mixins/tools.py:669
 #, python-brace-format
 msgid "Cleared tags from {count} bookmark; safepoint ready"
 msgid_plural "Cleared tags from {count} bookmarks; safepoint ready"
@@ -6562,7 +6699,7 @@ msgid_plural "Cleared {count} local job records."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1424
+#: bookmark_organizer_pro/app_mixins/tools.py:1423
 #, python-brace-format
 msgid "Cleared {count} snapshot failure report"
 msgid_plural "Cleared {count} snapshot failure reports"
@@ -6653,21 +6790,21 @@ msgid_plural "Exported {count} learned patterns"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:624
+#: bookmark_organizer_pro/app_mixins/tools.py:623
 #, python-brace-format
 msgid "Flattened {count} bookmark out of folders; restore available from Tools"
 msgid_plural "Flattened {count} bookmarks out of folders; restore available from Tools"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1284
+#: bookmark_organizer_pro/app_mixins/tools.py:1283
 #, python-brace-format
 msgid "Found {count} tag issue group. Select the merges to apply."
 msgid_plural "Found {count} tag issue groups. Select the merges to apply."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1663
+#: bookmark_organizer_pro/app_mixins/tools.py:1652
 #, python-brace-format
 msgid "Graph opened with {count} bookmark"
 msgid_plural "Graph opened with {count} bookmarks"
@@ -6695,14 +6832,14 @@ msgid_plural "Imported {count} rules."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:860
+#: bookmark_organizer_pro/app_mixins/tools.py:859
 #, python-brace-format
 msgid "Imported {imported} category, updated {updated}"
 msgid_plural "Imported {imported} categories, updated {updated}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:865
+#: bookmark_organizer_pro/app_mixins/tools.py:864
 #, python-brace-format
 msgid "Imported {imported} category; updated {updated}; total {total}"
 msgid_plural "Imported {imported} categories; updated {updated}; total {total}"
@@ -6716,14 +6853,14 @@ msgid_plural "Importing {count} bookmarks from {source}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:48
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:49
 #, python-brace-format
 msgid "Loaded {count} bookmark"
 msgid_plural "Loaded {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1361
+#: bookmark_organizer_pro/app_mixins/tools.py:1360
 #, python-brace-format
 msgid "Loaded {count} snapshot failure record"
 msgid_plural "Loaded {count} snapshot failure records"
@@ -6751,14 +6888,14 @@ msgid_plural "Merge {count} variants"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1591
+#: bookmark_organizer_pro/app_mixins/tools.py:1590
 #, python-brace-format
 msgid "Migrated {count} bookmark to SQLite"
 msgid_plural "Migrated {count} bookmarks to SQLite"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1570
+#: bookmark_organizer_pro/app_mixins/tools.py:1569
 #, python-brace-format
 msgid "Migrating {count} bookmark to SQLite"
 msgid_plural "Migrating {count} bookmarks to SQLite"
@@ -6779,7 +6916,7 @@ msgid_plural "Move {count} bookmarks to {category}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:629
+#: bookmark_organizer_pro/app_mixins/tools.py:628
 #, python-brace-format
 msgid "Moved {count} bookmark out of folders; safepoint ready"
 msgid_plural "Moved {count} bookmarks out of folders; safepoint ready"
@@ -6821,7 +6958,7 @@ msgid_plural "Organization undo {status}: {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:694
+#: bookmark_organizer_pro/app_mixins/tools.py:693
 #, python-brace-format
 msgid "Organized {total} bookmark ({changed} re-categorized)"
 msgid_plural "Organized {total} bookmarks ({changed} re-categorized)"
@@ -6842,7 +6979,7 @@ msgid_plural "Put {count} links back in the list."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:699
+#: bookmark_organizer_pro/app_mixins/tools.py:698
 #, python-brace-format
 msgid "Re-categorized {changed} of {total} bookmark"
 msgid_plural "Re-categorized {changed} of {total} bookmarks"
@@ -6856,7 +6993,7 @@ msgid_plural "Recovered and validated {count} bookmarks. Damaged source: {path}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1484
+#: bookmark_organizer_pro/app_mixins/tools.py:1483
 #, python-brace-format
 msgid "Redownloading favicons for {count} bookmark"
 msgid_plural "Redownloading favicons for {count} bookmarks"
@@ -6871,37 +7008,37 @@ msgid_plural "Remove {count} duplicates"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1055
-#: bookmark_organizer_pro/app_mixins/tools.py:1173
+#: bookmark_organizer_pro/app_mixins/tools.py:1054
+#: bookmark_organizer_pro/app_mixins/tools.py:1172
 #, python-brace-format
 msgid "Removed {count} duplicate bookmark. Restore is available from this dialog or Tools."
 msgid_plural "Removed {count} duplicate bookmarks. Restore is available from this dialog or Tools."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1050
+#: bookmark_organizer_pro/app_mixins/tools.py:1049
 #, python-brace-format
 msgid "Removed {count} duplicate bookmark; safepoint ready"
 msgid_plural "Removed {count} duplicate bookmarks; safepoint ready"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1045
+#: bookmark_organizer_pro/app_mixins/tools.py:1044
 #, python-brace-format
 msgid "Removed {count} duplicate; restore available from Tools"
 msgid_plural "Removed {count} duplicates; restore available from Tools"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:403
-#: bookmark_organizer_pro/app_mixins/tools.py:409
+#: bookmark_organizer_pro/app_mixins/tools.py:401
+#: bookmark_organizer_pro/app_mixins/tools.py:407
 #, python-brace-format
 msgid "Removed {count} scheduled snapshot"
 msgid_plural "Removed {count} scheduled snapshots"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1168
+#: bookmark_organizer_pro/app_mixins/tools.py:1167
 #, python-brace-format
 msgid "Removed {count} smart duplicate bookmark; safepoint ready"
 msgid_plural "Removed {count} smart duplicate bookmarks; safepoint ready"
@@ -6944,7 +7081,7 @@ msgid_plural "Restored {count} highlights."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1389
+#: bookmark_organizer_pro/app_mixins/tools.py:1388
 #, python-brace-format
 msgid "Retrying {count} failed snapshot..."
 msgid_plural "Retrying {count} failed snapshots..."
@@ -6979,6 +7116,13 @@ msgid_plural "Saved {count} rules. Run 'rules preview' before applying."
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/ui/highlight_review.py:281
+#, python-brace-format
+msgid "Saved. That one comes back in about {count} day."
+msgid_plural "Saved. That one comes back in about {count} days."
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/cli.py:1250
 #, python-brace-format
 msgid "Scanned {count} file in {folder}"
@@ -6986,14 +7130,14 @@ msgid_plural "Scanned {count} files in {folder}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:375
+#: bookmark_organizer_pro/app_mixins/tools.py:373
 #, python-brace-format
 msgid "Scheduled {count} bookmark"
 msgid_plural "Scheduled {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:368
+#: bookmark_organizer_pro/app_mixins/tools.py:366
 #, python-brace-format
 msgid "Scheduled {count} bookmark for automatic snapshots"
 msgid_plural "Scheduled {count} bookmarks for automatic snapshots"
@@ -7049,14 +7193,14 @@ msgid_plural "Showing {visible} of {total} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1356
+#: bookmark_organizer_pro/app_mixins/tools.py:1355
 #, python-brace-format
 msgid "Snapshot failures: {count} saved record"
 msgid_plural "Snapshot failures: {count} saved records"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1262
+#: bookmark_organizer_pro/app_mixins/tools.py:1261
 #, python-brace-format
 msgid "Tag lint: applied {count} merge; restore available from Tools"
 msgid_plural "Tag lint: applied {count} merges; restore available from Tools"
@@ -7067,6 +7211,13 @@ msgstr[1] ""
 #, python-brace-format
 msgid "The {count} rule it replaced can be restored."
 msgid_plural "The {count} rules it replaced can be restored."
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/ui/highlight_review.py:318
+#, python-brace-format
+msgid "This highlight now comes back about every {count} day."
+msgid_plural "This highlight now comes back about every {count} days."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -7140,7 +7291,7 @@ msgid_plural "indexed {count} chunks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2981
+#: bookmark_organizer_pro/cli.py:2983
 #, python-brace-format
 msgid "refused {count} time"
 msgid_plural "refused {count} times"
@@ -7170,7 +7321,7 @@ msgstr[1] ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:242
 #: bookmark_organizer_pro/app_mixins/import_export.py:254
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:123
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:127
 #: bookmark_organizer_pro/cli.py:36
 #: bookmark_organizer_pro/ui/management_dialogs.py:227
 #: bookmark_organizer_pro/ui/shell_widgets.py:300
@@ -7189,7 +7340,7 @@ msgid_plural "{count} bookmarks affected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:295
+#: bookmark_organizer_pro/app_mixins/tools.py:293
 #, python-brace-format
 msgid "{count} bookmark currently scheduled. Use Tools to add or remove the selected bookmarks."
 msgid_plural "{count} bookmarks currently scheduled. Use Tools to add or remove the selected bookmarks."
@@ -7203,7 +7354,7 @@ msgid_plural "{count} bookmarks fit these filters."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:800
+#: bookmark_organizer_pro/app_mixins/import_export.py:801
 #, python-brace-format
 msgid "{count} bookmark imported."
 msgid_plural "{count} bookmarks imported."
@@ -7299,14 +7450,14 @@ msgid_plural "{count} duplicate bookmarks will be removed; earliest item is kept
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:985
+#: bookmark_organizer_pro/app_mixins/import_export.py:986
 #, python-brace-format
 msgid "{count} duplicate file"
 msgid_plural "{count} duplicate files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:804
+#: bookmark_organizer_pro/app_mixins/import_export.py:805
 #, python-brace-format
 msgid "{count} duplicate skipped."
 msgid_plural "{count} duplicates skipped."
@@ -7327,7 +7478,7 @@ msgid_plural "{count} earlier batches can still be restored."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:981
+#: bookmark_organizer_pro/app_mixins/import_export.py:982
 #: bookmark_organizer_pro/cli.py:1266
 #, python-brace-format
 msgid "{count} entry"
@@ -7342,21 +7493,21 @@ msgid_plural "{count} errors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1190
+#: bookmark_organizer_pro/app_mixins/tools.py:1189
 #, python-brace-format
 msgid "{count} extra bookmark"
 msgid_plural "{count} extra bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1521
+#: bookmark_organizer_pro/app_mixins/tools.py:1520
 #, python-brace-format
 msgid "{count} failed domain"
 msgid_plural "{count} failed domains"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1324
+#: bookmark_organizer_pro/app_mixins/tools.py:1323
 #, python-brace-format
 msgid "{count} failed snapshot on file; {retryable} retryable."
 msgid_plural "{count} failed snapshots on file; {retryable} retryable."
@@ -7377,7 +7528,7 @@ msgid_plural "{count} field conflicts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1186
+#: bookmark_organizer_pro/app_mixins/tools.py:1185
 #, python-brace-format
 msgid "{count} group"
 msgid_plural "{count} groups"
@@ -7391,21 +7542,21 @@ msgid_plural "{count} groups selected. A safepoint will be created before change
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2533
+#: bookmark_organizer_pro/cli.py:2535
 #, python-brace-format
 msgid "{count} highlight due for review:"
 msgid_plural "{count} highlights due for review:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2643
+#: bookmark_organizer_pro/cli.py:2645
 #, python-brace-format
 msgid "{count} highlight imported, {present} already in the library"
 msgid_plural "{count} highlights imported, {present} already in the library"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2649
+#: bookmark_organizer_pro/cli.py:2651
 #, python-brace-format
 msgid "{count} highlight kept extra fields that will be written back on a JSON-LD export"
 msgid_plural "{count} highlights kept extra fields that will be written back on a JSON-LD export"
@@ -7426,7 +7577,14 @@ msgid_plural "{count} highlights saved locally"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/services/import_sessions.py:335
+#: bookmark_organizer_pro/ui/highlight_review.py:200
+#, python-brace-format
+msgid "{count} highlight to review"
+msgid_plural "{count} highlights to review"
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/services/import_sessions.py:428
 #, python-brace-format
 msgid "{count} import row failed"
 msgid_plural "{count} import rows failed"
@@ -7447,7 +7605,7 @@ msgid_plural "{count} matching highlights; showing {first}-{last}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1517
+#: bookmark_organizer_pro/app_mixins/tools.py:1516
 #, python-brace-format
 msgid "{count} missing favicon"
 msgid_plural "{count} missing favicons"
@@ -7475,7 +7633,7 @@ msgid_plural "{count} patterns"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:796
+#: bookmark_organizer_pro/app_mixins/import_export.py:797
 #, python-brace-format
 msgid "{count} record in the file."
 msgid_plural "{count} records in the file."
@@ -7489,7 +7647,7 @@ msgid_plural "{count} recoverable bookmarks in Trash."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:188
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:192
 #, python-brace-format
 msgid "{count} request to the local API or MCP server was refused. Last attempt: {time}. See Settings > Access Credentials."
 msgid_plural "{count} requests to the local API or MCP server were refused. Last attempt: {time}. See Settings > Access Credentials."
@@ -7546,7 +7704,7 @@ msgid_plural "{count} unique URLs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/import_export.py:977
+#: bookmark_organizer_pro/app_mixins/import_export.py:978
 #, python-brace-format
 msgid "{count} unique bookmark"
 msgid_plural "{count} unique bookmarks"
@@ -7574,14 +7732,14 @@ msgid_plural "{count} were already here."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1001
+#: bookmark_organizer_pro/app_mixins/tools.py:1000
 #, python-brace-format
 msgid "{limited} host rate limited and left unchanged"
 msgid_plural "{limited} hosts rate limited and left unchanged"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:985
+#: bookmark_organizer_pro/app_mixins/tools.py:984
 #, python-brace-format
 msgid "{status}: Found {broken} broken link"
 msgid_plural "{status}: Found {broken} broken links"

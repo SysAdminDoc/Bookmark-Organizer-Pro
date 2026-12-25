@@ -63,6 +63,7 @@ from .quick_add import (
 from .read_later_queue import ReadLaterQueueDialog, ReadLaterQueueRow, build_read_later_rows
 from .trash import TrashDialog, TrashRow, build_trash_rows
 from .graph_view import GraphViewDialog
+from .highlight_review import HighlightReviewDialog
 from .highlights_workspace import HighlightsWorkspaceDialog
 from .saved_searches import SavedSearchesDialog
 from .smart_collections import SmartCollectionsDialog
@@ -170,6 +171,7 @@ __all__ = [
     "TrashRow",
     "build_trash_rows",
     "GraphViewDialog",
+    "HighlightReviewDialog",
     "HighlightsWorkspaceDialog",
     "SavedSearchesDialog",
     "SmartCollectionsDialog",

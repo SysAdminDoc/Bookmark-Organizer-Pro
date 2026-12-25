@@ -382,19 +382,51 @@ def _last_surfaced_at(highlight: "ReaderHighlight") -> Optional[datetime]:
     return None
 
 
-def _effective_half_life(highlight: "ReaderHighlight") -> float:
-    """Half-life in days, migrating an SM-2 record on first use.
+def _own_half_life(highlight: "ReaderHighlight") -> float:
+    """Half-life in days before the source weight, migrating an SM-2 record.
 
     Older highlights carry only an SM-2 interval and ease. That interval is
     already an estimate of how long recall lasts, so it seeds the half-life
     directly and no review history is lost.
     """
-    stored = _clean_half_life(getattr(highlight, "sr_half_life", 0.0))
-    if not stored:
-        legacy_interval = max(0, int(getattr(highlight, "sr_interval", 0) or 0))
-        stored = _clean_half_life(legacy_interval) if legacy_interval else DEFAULT_HALF_LIFE_DAYS
-    weight = _clean_weight(getattr(highlight, "sr_weight", 1.0))
-    return max(MIN_HALF_LIFE_DAYS, min(MAX_HALF_LIFE_DAYS, stored * weight))
+    return (
+        _clean_half_life(highlight.sr_half_life)
+        or _clean_half_life(highlight.sr_interval)
+        or DEFAULT_HALF_LIFE_DAYS
+    )
+
+
+def _effective_half_life(highlight: "ReaderHighlight") -> float:
+    """Half-life in days with the weight of the highlight's source applied."""
+    weighted = _own_half_life(highlight) * _clean_weight(highlight.sr_weight)
+    return max(MIN_HALF_LIFE_DAYS, min(MAX_HALF_LIFE_DAYS, weighted))
+
+
+def review_interval_days(highlight: "ReaderHighlight") -> int:
+    """Whole days between seeing a highlight and it coming back."""
+    return max(1, round(_effective_half_life(highlight)))
+
+
+def review_pace(highlight: "ReaderHighlight") -> str:
+    """The named pace a highlight is on, or nothing when answers have moved it."""
+    own = _own_half_life(highlight)
+    return next((name for name, days in REVIEW_PACES.items() if days == own), "")
+
+
+def _keep_next_date(highlight: "ReaderHighlight") -> None:
+    """Match the stored interval and next date to the half-life.
+
+    The highlight list and older versions read these two instead of working
+    out recall. A highlight nobody has seen yet has no next date.
+    """
+    seen = _last_surfaced_at(highlight)
+    if seen is None:
+        return
+    highlight.sr_last_seen = highlight.sr_last_seen or seen.isoformat()
+    highlight.sr_interval = review_interval_days(highlight)
+    highlight.sr_next_review = (
+        (seen + timedelta(days=highlight.sr_interval)).date().isoformat()
+    )
 
 
 @dataclass
@@ -803,6 +835,11 @@ class ReaderAnnotationStore:
             raise ValueError("highlight selection cannot be blank")
         prefix, suffix = _selector_context(source, start, end)
         now = _now()
+        with self._lock:
+            weights = [
+                item.sr_weight for item in self._highlights.values()
+                if item.bookmark_id == int(bookmark_id)
+            ]
         highlight = ReaderHighlight(
             id=uuid.uuid4().hex,
             bookmark_id=int(bookmark_id),
@@ -818,6 +855,7 @@ class ReaderAnnotationStore:
             note=str(note or ""),
             created_at=now,
             modified_at=now,
+            sr_weight=weights[0] if weights else 1.0,
         )
         with self._lock:
             self._highlights[highlight.id] = highlight
@@ -1002,18 +1040,26 @@ class ReaderAnnotationStore:
         elapsed_days = max(0.0, (now - seen).total_seconds() / 86400.0)
         return 2.0 ** (-elapsed_days / half_life) if half_life > 0 else 0.0
 
-    def due_for_review(self, today: Optional[datetime] = None) -> List[ReaderHighlight]:
+    def due_for_review(
+        self,
+        today: Optional[datetime] = None,
+        *,
+        bookmark_ids: Optional[Iterable[int]] = None,
+    ) -> List[ReaderHighlight]:
         """Return highlights whose recall has decayed to even odds or worse.
 
         A highlight never surfaced before is always due; after that it comes
         back when the estimated chance of recall reaches 50 percent, which is
-        what the half-life encodes.
+        what the half-life encodes. ``bookmark_ids`` leaves out highlights of
+        any other bookmark, such as one that is in Trash.
         """
         now = today or datetime.now()
+        wanted = None if bookmark_ids is None else set(bookmark_ids)
         with self._lock:
             due = [
                 h for h in self._highlights.values()
-                if self.recall_probability(h, now) <= RECALL_DUE_THRESHOLD
+                if (wanted is None or h.bookmark_id in wanted)
+                and self.recall_probability(h, now) <= RECALL_DUE_THRESHOLD
             ]
             ranked = sorted(
                 deepcopy(due),
@@ -1033,22 +1079,31 @@ class ReaderAnnotationStore:
             highlight.sr_half_life = float(REVIEW_PACES[key])
             if not highlight.sr_last_seen:
                 highlight.sr_last_seen = _now()
+            _keep_next_date(highlight)
             highlight.modified_at = _now()
             self._save()
             return True
 
     def set_source_weight(self, highlight_id: str, weight: float) -> bool:
-        """Up- or down-weight one highlight's source, as Readwise's review does.
+        """Up- or down-weight the source of a highlight, as Readwise's review does.
 
-        A weight above 1 stretches the half-life so the highlight returns less
-        often; below 1 brings it back sooner.
+        A weight above 1 stretches the half-life so highlights return less
+        often; below 1 brings them back sooner. It covers every highlight on
+        the same bookmark, and the ones made there later.
         """
         with self._lock:
-            highlight = self._highlights.get(str(highlight_id))
-            if highlight is None:
+            chosen = self._highlights.get(str(highlight_id))
+            if chosen is None:
                 return False
-            highlight.sr_weight = _clean_weight(weight)
-            highlight.modified_at = _now()
+            for highlight in self._highlights.values():
+                if highlight.bookmark_id != chosen.bookmark_id:
+                    continue
+                # An older record's half-life comes from its interval, which is
+                # about to change with the weight, so write it down first.
+                highlight.sr_half_life = _own_half_life(highlight)
+                highlight.sr_weight = _clean_weight(weight)
+                _keep_next_date(highlight)
+                highlight.modified_at = _now()
             self._save()
             return True
 
@@ -1066,7 +1121,7 @@ class ReaderAnnotationStore:
             if h is None:
                 return False
 
-            half_life = _effective_half_life(h) / max(0.1, h.sr_weight or 1.0)
+            half_life = _own_half_life(h)
             if quality < 3:
                 half_life = MIN_HALF_LIFE_DAYS
                 h.sr_repetitions = 0
@@ -1077,10 +1132,23 @@ class ReaderAnnotationStore:
 
             h.sr_half_life = max(MIN_HALF_LIFE_DAYS, half_life)
             h.sr_last_seen = stamp.isoformat()
-            # Legacy fields stay coherent so an older reader still sees a date.
-            h.sr_interval = max(1, round(_effective_half_life(h)))
-            h.sr_next_review = (stamp + timedelta(days=h.sr_interval)).date().isoformat()
+            _keep_next_date(h)
             h.modified_at = _now()
+            self._save()
+            return True
+
+    def undo_review(self, before: ReaderHighlight) -> bool:
+        """Put a highlight's schedule back to the copy taken before a review."""
+        with self._lock:
+            highlight = self._highlights.get(before.id)
+            if highlight is None:
+                return False
+            highlight.sr_half_life = before.sr_half_life
+            highlight.sr_last_seen = before.sr_last_seen
+            highlight.sr_repetitions = before.sr_repetitions
+            highlight.sr_interval = before.sr_interval
+            highlight.sr_next_review = before.sr_next_review
+            highlight.modified_at = _now()
             self._save()
             return True
 

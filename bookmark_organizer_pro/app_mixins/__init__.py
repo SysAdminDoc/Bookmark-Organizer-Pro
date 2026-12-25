@@ -8,6 +8,7 @@ from .categories import CategoryActionsMixin
 from .command_palette import CommandPaletteActionsMixin
 from .dashboard import DashboardActionsMixin
 from .filters import FilterActionsMixin
+from .highlights import HighlightActionsMixin
 from .import_export import ImportExportMixin
 from .lifecycle import LifecycleActionsMixin
 from .saved_searches import SavedSearchActionsMixin
@@ -26,6 +27,7 @@ __all__ = [
     "CommandPaletteActionsMixin",
     "DashboardActionsMixin",
     "FilterActionsMixin",
+    "HighlightActionsMixin",
     "ImportExportMixin",
     "LifecycleActionsMixin",
     "SavedSearchActionsMixin",

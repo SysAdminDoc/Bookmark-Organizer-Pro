@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 58 service modules, 49 UI modules, and 55 test files.
+Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 58 service modules, 50 UI modules, and 56 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -695,6 +695,34 @@ applies a saved collection to the main table, and typing in the search box then
 narrows it further. Pick **All collections** to go back to everything. A filter
 that can't work, like a date in the wrong form, is explained and nothing is
 saved. `bop smart-collections` reads and writes the same list.
+
+#### Reviewing Highlights
+**HIGHLIGHTS DUE** in the sidebar counts the passages you've highlighted and are
+about to forget. Choose **Review** beside it, or **Tools > Review highlights**,
+and they come up one at a time with your note underneath. Say how well you
+remembered each one. A passage you know well stays away longer, and one you
+forgot is back the next day. **Undo last answer** takes an answer back.
+
+You can also pick how soon a passage returns, about one, two or four weeks, and
+whether to see more or less from the page it came from. New highlights on that
+page follow the same choice. Highlights of a bookmark in Trash wait until you
+restore it. `bop reader due` and `bop reader review` work from the same schedule.
+
+#### Command Line Only
+These have no button in the app yet. Run `bop <command> --help` for the options.
+
+| Command | What it does |
+|---------|--------------|
+| `bop feed` | Subscribe to RSS and Atom feeds and fetch new items |
+| `bop epub-export` | Write bookmarks to an EPUB book |
+| `bop zotero-export` | Write Zotero RDF. Importing it works in the app too |
+| `bop repairs` | Fix a site the reader extracts badly ([how](#fixing-sites-the-reader-gets-wrong)) |
+| `bop obsidian-export`, `bop zip-export` | Write notes for an Obsidian vault, or a ZIP archive |
+| `bop atom-export`, `bop json-feed`, `bop opds-export`, `bop opds2-export` | Publish bookmarks as a feed or an e-reader catalog |
+| `bop flow` | Start and extend the research trails the sidebar lists under Workflows |
+| `bop digest` | Saved on this day, plus a few forgotten bookmarks |
+| `bop recovery-bundle` | Back up or restore the whole library, archives included |
+| `bop encrypt`, `bop decrypt` | Lock a JSON export with a passphrase |
 
 #### Structured Metadata Templates
 `bop ingest` applies built-in templates for common domains and can load custom

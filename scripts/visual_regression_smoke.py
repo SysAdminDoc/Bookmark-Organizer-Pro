@@ -93,6 +93,7 @@ DESKTOP_SURFACES = (
     "desktop-dead-links-1280x720",
     "desktop-saved-searches",
     "desktop-smart-collections-1280x720",
+    "desktop-highlight-review-1280x720",
     "desktop-snapshot-failures-sidebar",
     "desktop-export-dialog",
     "desktop-reader-view",
@@ -1294,6 +1295,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
     from bookmark_organizer_pro.ui.saved_searches import SavedSearchesDialog
     from bookmark_organizer_pro.ui.smart_collections import SmartCollectionsDialog
     from bookmark_organizer_pro.ui.trash import TrashDialog
+    from bookmark_organizer_pro.ui.highlight_review import HighlightReviewDialog
     from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
     from bookmark_organizer_pro.ui.organization_rules import OrganizationRulesDialog
     from bookmark_organizer_pro.services.organization_rules import OrganizationRule, OrganizationRulesService
@@ -2077,6 +2079,35 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             color="green",
             note="Review from the collection workspace",
         )
+        highlight_review = HighlightReviewDialog(
+            root,
+            get_bookmarks=app.bookmark_manager.get_all_bookmarks,
+            open_reader=lambda _highlight: None,
+            show_bookmark=lambda _bookmark_id: None,
+            on_change=lambda: None,
+            open_store=lambda: reader_store,
+        )
+        apply_screen_aware_geometry(
+            highlight_review, 780, 640, screen_width=1280, screen_height=720,
+        )
+        highlight_review.update()
+        _prepare_background_window(highlight_review)
+        assert_actionable_controls_inside(highlight_review)
+        highlight_review_actions = (
+            "Forgot it", "Barely remembered", "Remembered", "Know it well", "Skip for now",
+            "Undo last answer", "Show in library", "Open in Reader View", "Close",
+        )
+        assert_named_controls_visible(highlight_review, highlight_review_actions)
+        results.append(
+            capture_tk_window(
+                highlight_review,
+                output_dir,
+                "desktop-highlight-review-1280x720",
+                ("Review highlights", "Show this highlight again", *highlight_review_actions),
+            )
+        )
+        destroy_window(highlight_review)
+
         highlights_workspace = HighlightsWorkspaceDialog(
             root,
             app.bookmark_manager,

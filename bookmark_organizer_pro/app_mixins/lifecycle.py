@@ -21,6 +21,7 @@ class LifecycleActionsMixin:
         """Load bookmarks and display - non-blocking"""
         self._refresh_category_list()
         self._refresh_bookmark_list()
+        self._refresh_sidebar_sections()
 
         recovery_required = self.bookmark_manager.recovery_required
         if not recovery_required:
@@ -76,17 +77,20 @@ class LifecycleActionsMixin:
         """Refresh all displays"""
         self._refresh_category_list()
         self._refresh_bookmark_list()
-        if hasattr(self, "_refresh_read_later_sidebar"):
+        self._refresh_sidebar_sections()
+
+    def _refresh_sidebar_sections(self):
+        """Fill the parts of the sidebar under the filters and collections."""
+        for refresh in (
+            self._refresh_read_later_sidebar,
+            self._refresh_highlights_due,
+            self._refresh_flows_sidebar,
+        ):
             try:
-                self._refresh_read_later_sidebar()
+                refresh()
             except Exception:
-                pass
-        if hasattr(self, "_refresh_flows_sidebar"):
-            try:
-                self._refresh_flows_sidebar()
-            except Exception:
-                pass
-    
+                log.warning("Could not refresh part of the sidebar", exc_info=True)
+
     def _set_status(self, message: str):
         """Set status message and update counts"""
         if self.status_label:

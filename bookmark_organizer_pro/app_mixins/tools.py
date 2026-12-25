@@ -38,7 +38,6 @@ from bookmark_organizer_pro.ui.cleanup_review import (
 from bookmark_organizer_pro.ui.foundation import FONTS, readable_text_on
 from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
 from bookmark_organizer_pro.ui.dead_links import DeadLinksDialog
-from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
 from bookmark_organizer_pro.ui.organization_rules import OrganizationRulesDialog
 from bookmark_organizer_pro.ui.management_dialogs import (
     CategoryManagementDialog,
@@ -46,7 +45,6 @@ from bookmark_organizer_pro.ui.management_dialogs import (
     CustomFaviconDialog,
 )
 from bookmark_organizer_pro.ui.read_later_queue import ReadLaterQueueDialog
-from bookmark_organizer_pro.ui.reader_view import ReaderViewDialog
 from bookmark_organizer_pro.ui.trash import TrashDialog
 from bookmark_organizer_pro.ui.tk_interactions import accessible, make_keyboard_activatable
 from bookmark_organizer_pro.ui.treeview import (
@@ -448,6 +446,7 @@ class ToolsActionsMixin:
         menu.add_command(label=_("Read Later Queue"), command=self._show_read_later_queue)
         menu.add_command(label=_("Reader View"), command=self._open_reader_view)
         menu.add_command(label=_("Highlights workspace"), command=self._open_highlights_workspace)
+        menu.add_command(label=_("Review highlights"), command=self._review_highlights)
         menu.add_command(label=_("Organization rules"), command=self._open_organization_rules)
         menu.add_command(label=_("Fetch YouTube Transcript…"), command=self._fetch_youtube_transcripts)
         menu.add_command(label=_("Graph View"), command=self._open_graph_view)
@@ -1637,17 +1636,7 @@ class ToolsActionsMixin:
         if not bookmark:
             self._set_status("Selected bookmark was not found")
             return
-        ReaderViewDialog(
-            self.root,
-            bookmark,
-            on_progress_changed=lambda _bookmark: self._refresh_bookmark_list(),
-            library=self.bookmark_manager,
-        )
-        self._set_status(format_message("Reader opened for {title}", title=bookmark.title[:60]))
-
-    def _open_highlights_workspace(self):
-        """Open collection-wide highlight search without loading source pages."""
-        HighlightsWorkspaceDialog(self.root, self.bookmark_manager)
+        self._show_reader(bookmark)
 
     def _open_organization_rules(self):
         """Open the previewable organization-rules workspace."""
