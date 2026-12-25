@@ -253,9 +253,10 @@ python scripts/generate_completions.py --check
 
 The benchmark uses bulk deterministic fixtures outside the measured regions,
 then reports cold/warm startup, load, search, sort, save, dedupe, one
-incremental persisted add, and the pairwise duplicate scan at 100, 1,000, and
-5,000 bookmarks. Each case runs in an isolated worker with a 10-second watchdog;
-the complete default gate has a 60-second budget.
+incremental persisted add, the pairwise duplicate scan, and one refresh of the
+bookmark table at 100, 1,000, and 5,000 bookmarks. The table case runs against a
+stand-in, so it never opens a window. Each case runs in an isolated worker with a
+10-second watchdog; the complete default gate has a 60-second budget.
 
 Every case declares how it is allowed to grow with the collection. Once the
 smallest size has been measured, each larger size is held to that measurement
@@ -902,6 +903,9 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
   named Site and Pinned columns, selected-row position and sort announcements,
   and explicit empty/loading/error state. Use **Enter** to open, **Space** to
   toggle Pinned, and **Shift+F10** for row actions and keyboard sorting.
+- Both tables load 200 rows at a time. Scrolling to the end brings in the next
+  page, and so does **Show more** in the table footer. Counts, sorting and
+  **Ctrl+A** always cover every bookmark in the view.
 - The contextual Focus rail collapses automatically at laptop widths and can
   be shown or hidden from **View > Focus rail**; the assistant opens on demand
   from **More > Ask your library**.

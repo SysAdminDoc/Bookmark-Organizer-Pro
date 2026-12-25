@@ -83,17 +83,22 @@ def test_benchmark_report_has_bounded_named_workloads() -> None:
     report = run_benchmark(
         sizes=(8,),
         case_timeout_seconds=5.0,
-        total_timeout_seconds=30.0,
+        # Every case gets its own watchdog in full. A fixed total starved
+        # whichever case ran last once the list grew.
+        total_timeout_seconds=5.0 * len(CASE_ORDER),
     )
 
     assert report["schema_version"] == 1
-    assert report["passed"] is True
+    assert report["passed"] is True, report["violations"]
     assert report["case_order"] == list(CASE_ORDER)
     assert [case["name"] for case in report["cases"]] == list(CASE_ORDER)
     assert all(case["status"] == "completed" for case in report["cases"])
     assert all(case["watchdog_ms"] == 5000.0 for case in report["cases"])
     dedupe = next(case for case in report["cases"] if case["name"] == "dedupe")
     assert dedupe["duplicates"] >= 1
+    # The whole page reaches the native table in one call, not one per row.
+    table = next(case for case in report["cases"] if case["name"] == "table_refresh")
+    assert (table["count"], table["rows_built"], table["tcl_calls"]) == (8, 8, 1)
 
 
 def test_growth_budget_tightens_a_larger_tier_below_the_flat_ceiling() -> None:

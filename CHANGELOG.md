@@ -188,6 +188,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   collection, and re-lowercase every title on every comparison while sorting.
   It now takes one copy and lowercases each title once. Ordering, collection
   filtering and the sidebar counts are unchanged.
+- A large library no longer makes the app freeze while the table fills. The
+  table builds the first 200 rows and brings in more as you scroll, or when you
+  press Show more under the list. The footer still counts every match, sorting
+  a column still sorts all of them, and Ctrl+A still selects the whole view.
+  The accessible table gains the most, since it used to add rows one by one.
+- Refreshing the table while zoomed in keeps the zoomed row height.
 - The performance gate can now catch an operation that gets slower than it
   should as the library grows. It held every collection size to the same
   stopwatch limit, so a change that made something scale badly still passed as

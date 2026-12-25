@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+from collections import Counter
 from tkinter import ttk
 from typing import Dict
 
@@ -108,23 +109,30 @@ class DashboardActionsMixin:
         label_lbl.pack(anchor="e", pady=(2, 0))
         self.summary_metric_labels[key] = (value_lbl, label_lbl)
 
-    def _refresh_collection_summary(self, visible_count: int, total_count: int, query: str, quick_filter: str):
-        """Refresh the summary strip with current view and collection signals."""
+    def _refresh_collection_summary(
+        self, visible_count: int, total_count: int, query: str, quick_filter: str, library,
+    ):
+        """Refresh the summary strip from the snapshot the refresh already holds."""
         if not getattr(self, 'collection_summary_frame', None):
             return
-        all_bookmarks = self.bookmark_manager.get_all_bookmarks()
         summary = build_collection_summary(
             visible_count=visible_count,
             total_count=total_count,
-            stats=self.bookmark_manager.get_statistics(),
-            all_bookmarks=all_bookmarks,
+            # Only what the strip shows. The full statistics pass normalizes
+            # every URL to look for duplicates, which this never displays.
+            stats={
+                "pinned": sum(1 for bookmark in library if bookmark.is_pinned),
+                "broken": sum(1 for bookmark in library if not bookmark.is_valid),
+                "category_counts": Counter(bookmark.category for bookmark in library),
+            },
+            all_bookmarks=library,
             query=query,
             quick_filter=quick_filter,
             current_category=self.current_category,
         )
         heading = _("Library") if summary.title == "Library Overview" else _(summary.title)
         self.count_label.configure(text=heading)
-        read_later = sum(1 for bookmark in all_bookmarks if bookmark.read_later)
+        read_later = sum(1 for bookmark in library if bookmark.read_later)
         if query or quick_filter or self.current_category:
             context = summary.detail
         else:

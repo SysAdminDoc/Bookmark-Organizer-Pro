@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tkinter
 from types import SimpleNamespace
 
 import pytest
@@ -262,6 +263,115 @@ def test_bookmark_table_sorting_uses_typed_values_and_stable_ties():
     assert _status_sort_value(bookmark) == 0
 
 
+_TCL_TABLE = """
+set rows {}; set selected {}
+proc .table {command args} {
+    global rows cells selected
+    switch -- $command {
+        children { return $rows }
+        delete { set rows {} }
+        insert {
+            set options [lrange $args 2 end]
+            lappend rows [dict get $options -id]
+            set cells([dict get $options -id]) $options
+        }
+        selection { if {[llength $args]} { set selected [lindex $args 1] }; return $selected }
+        cget { return [list title saved] }
+    }
+}
+proc event args {}
+"""
+
+
+def _native_table():
+    """The native table talking to a plain Tcl interpreter. Tk is never loaded."""
+    interpreter = tkinter.Tcl()
+    interpreter.eval(_TCL_TABLE)
+    table = object.__new__(treeview.SortableTreeview)
+    table.tk, table._w = interpreter.tk, ".table"
+    table._base_headers = {"#0": "Site", "title": "Title", "saved": "Saved"}
+    table._row_cells, table._favicon_images = {}, {}
+    table._semantic_state, table._semantic_message, table._focused_id = "ready", "", ""
+    table._updating_sort_headers = False
+    table.after_idle = lambda callback: callback()
+    return table
+
+
+def test_native_table_loads_a_page_at_a_time_and_sorts_the_whole_view():
+    titles = {index: f"title {index:04d}" for index in range(500)}
+    titles[0] = 'braces { and [exec calc] $env(PATH) "quote" \\'
+    built = []
+
+    def build_row(position, title):
+        built.append(position)
+        return {"iid": title[0], "text": "site", "values": (title[1], "today"), "favicon": None}
+
+    table = _native_table()
+    table.set_row_source(treeview.TableRowSource(
+        ((index, (index, title)) for index, title in titles.items()),
+        build_row=build_row,
+        sort_value=lambda record, _column: record[1],
+        page_size=200,
+    ))
+
+    assert (table.loaded_rows(), table.total_rows(), len(built)) == (200, 500, 200)
+    assert len(table.get_children()) == 200
+    options = table.tk.splitlist(table.tk.eval("set cells(0)"))
+    assert table.tk.splitlist(options[options.index("-values") + 1]) == (titles[0], "today")
+
+    # Reaching the end of the loaded rows fetches one more page, not the rest.
+    moved = []
+    table.follow_scroll(lambda *position: moved.append(position))("0.8", "0.98")
+    assert moved == [("0.8", "0.98")]
+    assert table.loaded_rows() == 400
+
+    # A sort covers rows that were never loaded, and positions count them all.
+    table.sort_by_column("title")
+    table.sort_by_column("title")
+    assert table.get_children()[0] == "499"
+    assert table.semantic_snapshot()["rows"][0]["set_size"] == 500
+    assert table.ensure_loaded(0) is True
+    assert table.loaded_rows() == 500
+    assert table.ensure_loaded("missing") is False
+
+
+def test_virtual_table_appends_the_next_page_when_a_redraw_reaches_it():
+    class Sheet:
+        visible_rows = (150, 199)
+
+        def __init__(self):
+            self.inserted = []
+
+        def insert_rows(self, rows, *, idx, heights, **options):
+            assert options["create_selections"] is False
+            self.inserted.append((idx, len(rows), set(heights)))
+
+        def __getattr__(self, _name):
+            return lambda *_args, **_kwargs: None
+
+    table = object.__new__(treeview.VirtualBookmarkSheet)
+    table._columns = ("#0", "title")
+    table._headers, table._column_widths, table._tag_styles = {}, {}, {}
+    table._row_to_id, table._id_to_row, table._selected_ids = [], {}, []
+    table._row_height, table._focused_id = 44, ""
+    table._suppress_selection_events = False
+    table._sheet = Sheet()
+    table.after_idle = lambda callback: callback()
+    table.set_row_source(treeview.TableRowSource(
+        ((index, index) for index in range(450)),
+        build_row=lambda _position, index: {"iid": index, "values": (f"t{index}",)},
+        sort_value=lambda index, _column: index,
+        page_size=200,
+    ))
+    assert table.get_children()[-1] == "199"
+
+    table._on_sheet_redrawn()
+
+    assert table._sheet.inserted == [(200, 200, {44})]
+    assert table.get_children()[-1] == "399"
+    assert table.item("399", "values") == ("t399",)
+
+
 def test_virtual_and_native_tables_share_inspectable_semantic_contract():
     columns = ("#0", "title", "saved", "favorite")
     headers = {
@@ -372,6 +482,7 @@ def test_bookmark_table_row_normalization_removes_none_display_sentinels():
         "values": ("Title", ""),
         "tags": ("oddrow",),
         "sort_values": {},
+        "favicon": "",
     }]
 
 

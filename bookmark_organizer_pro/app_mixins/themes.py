@@ -94,7 +94,7 @@ class ThemeActionsMixin:
             self._set_filter_visual(filter_name, filter_name == active_filter)
         valid_selection = [
             str(bookmark_id) for bookmark_id in selected_ids
-            if str(bookmark_id) in self.tree.get_children("")
+            if self.tree.ensure_loaded(bookmark_id)
         ]
         if valid_selection:
             self.tree.selection_set(valid_selection)

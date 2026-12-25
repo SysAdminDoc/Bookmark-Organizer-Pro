@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import tkinter as tk
 from datetime import datetime, timedelta
-from typing import Dict, List
+from typing import Dict, List, Set
 
 from bookmark_organizer_pro.i18n import _
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.ui.feedback import ToastNotification
 from bookmark_organizer_pro.ui.foundation import DesignTokens, display_or_fallback, truncate_middle
 from bookmark_organizer_pro.ui.shell_widgets import ViewMode
+from bookmark_organizer_pro.ui.treeview import TableRowSource
 from bookmark_organizer_pro.ui.widgets import get_theme
 
 
@@ -84,6 +85,21 @@ def _status_sort_value(bookmark: Bookmark) -> int:
     if not bookmark.visit_count:
         return 2
     return 3
+
+
+def _table_sort_value(bookmark: Bookmark, column: str) -> object:
+    """Return the typed value one table column sorts a bookmark by."""
+    if column == "#0":
+        return bookmark.domain
+    if column == "title":
+        return bookmark.title
+    if column == "organization":
+        return bookmark.category
+    if column == "saved":
+        return _saved_sort_value(bookmark.created_at)
+    if column == "status":
+        return _status_sort_value(bookmark)
+    return bool(bookmark.is_pinned)
 
 
 class BookmarkViewMixin:
@@ -183,7 +199,8 @@ class BookmarkViewMixin:
                 visible_count=len(bookmarks),
                 total_count=total_bookmarks,
                 query=query,
-                quick_filter=quick_filter or ""
+                quick_filter=quick_filter or "",
+                library=library,
             )
         if getattr(self, "collection_filter_btn", None):
             self.collection_filter_btn.set_text(self.current_category or "All collections")
@@ -249,116 +266,45 @@ class BookmarkViewMixin:
         ToastNotification.show(self.root, _(message), style)
 
     def _populate_list_view(self, bookmarks: List[Bookmark]):
-        """Populate the virtualized bookmark table with bookmarks."""
+        """Show one view in the table, building rows only as they are needed."""
         theme = get_theme()
         self.tree.tag_configure("oddrow", background=theme.bg_primary, foreground=theme.text_primary)
         self.tree.tag_configure("evenrow", background=theme.bg_secondary, foreground=theme.text_primary)
         self.tree.tag_configure("broken", foreground=theme.accent_error)
         self.tree.tag_configure("archived", foreground=theme.text_muted)
         previous_selection = set(getattr(self, 'selected_bookmarks', []))
-        restored_selection = []
-        
-        self._tree_items: Dict[int, str] = {}
-        self._tree_domains: Dict[str, List[str]] = {}
-        row_specs = []
-        favicon_updates = []
-        
-        for index, bm in enumerate(bookmarks):
-            # Build calm two-line cells and keep state/favorite controls in their
-            # own predictable columns.
-            title_text = display_or_fallback(bm.title, "Untitled bookmark")
-            subtitle = truncate_middle(
-                display_or_fallback(bm.description or bm.notes, bm.url), 72,
-            )
-            title = f"{truncate_middle(title_text, 54)}\n{subtitle}"
-            
-            # Keep rows scan-friendly: show one primary tag plus a count.
-            if bm.tags:
-                tags_str = f"#{bm.tags[0]}"
-                remaining = len(bm.tags) + len(bm.ai_tags) - 1
-            elif bm.ai_tags:
-                tags_str = f"AI #{bm.ai_tags[0]}"
-                remaining = len(bm.ai_tags) - 1
-            else:
-                tags_str = "—"
-                remaining = 0
-            if remaining > 0:
-                tags_str += f" +{remaining}"
+        restored = [bm.id for bm in bookmarks if bm.id in previous_selection]
 
-            category = truncate_middle(display_or_fallback(bm.category, "Uncategorized"), 22)
-            organization = f"{category}\n{truncate_middle(tags_str, 28)}"
-            added = _saved_cell(bm.created_at)
-            status = _bookmark_status(bm)
-            favorite = _("Yes") if bm.is_pinned else _("No")
-            site = truncate_middle(
-                display_or_fallback(bm.domain, _("Unknown site")),
-                14,
-            )
+        # A refresh of the same view keeps the rows already scrolled to. A new
+        # search, filter or category starts again from the first page.
+        view = (
+            getattr(self, "search_query", ""),
+            getattr(self, "quick_filter", None),
+            getattr(self, "current_category", None),
+        )
+        same_view = view == getattr(self, "_table_view", None)
+        self._table_view = view
+        self._tree_domains: Dict[str, Set[str]] = {}
+        self.tree.set_row_source(
+            TableRowSource(
+                ((bm.id, bm) for bm in bookmarks),
+                build_row=self._build_table_row,
+                sort_value=_table_sort_value,
+            ),
+            minimum=self.tree.loaded_rows() if same_view else 0,
+            keep=restored,
+        )
 
-            row_tags = ["evenrow" if index % 2 else "oddrow"]
-            if not bm.is_valid:
-                row_tags.append("broken")
-            elif bm.is_archived:
-                row_tags.append("archived")
-            
-            item_id = str(bm.id)
-            row_specs.append({
-                "iid": item_id,
-                "text": site,
-                "values": (title, organization, added, status, favorite),
-                "tags": tuple(row_tags),
-                "sort_values": {
-                    "#0": bm.domain,
-                    "title": bm.title,
-                    "organization": bm.category,
-                    "saved": _saved_sort_value(bm.created_at),
-                    "status": _status_sort_value(bm),
-                    "favorite": bool(bm.is_pinned),
-                },
-            })
-            if bm.id in previous_selection:
-                restored_selection.append(item_id)
-            
-            self._tree_items[bm.id] = item_id
-            
-            if bm.domain not in self._tree_domains:
-                self._tree_domains[bm.domain] = []
-            self._tree_domains[bm.domain].append(item_id)
-            
-            # Set favicon if cached
-            favicon_path = self.favicon_manager.get_cached(bm.domain)
-            if favicon_path:
-                favicon_updates.append((item_id, favicon_path))
-
-        if hasattr(self.tree, "set_bookmark_rows"):
-            self.tree.set_bookmark_rows(row_specs)
-        else:
-            for item in self.tree.get_children():
-                self.tree.delete(item)
-            for row in row_specs:
-                self.tree.insert(
-                    "", "end",
-                    iid=row["iid"],
-                    text=row["text"],
-                    values=row["values"],
-                    tags=row["tags"],
-                )
-                if hasattr(self.tree, "set_sort_values"):
-                    self.tree.set_sort_values(row["iid"], row["sort_values"])
-        for item_id, favicon_path in favicon_updates:
-            self.tree.set_favicon(item_id, favicon_path)
-
-        if restored_selection:
+        if restored:
+            restored_items = [str(bookmark_id) for bookmark_id in restored]
             try:
-                self.tree.selection_set(restored_selection, emit=False)
+                self.tree.selection_set(restored_items, emit=False)
             except TypeError:
-                self.tree.selection_set(restored_selection)
-            self.selected_bookmarks = [int(item) for item in restored_selection]
-        else:
-            if hasattr(self.tree, "selection_clear"):
-                self.tree.selection_clear()
-            self.selected_bookmarks = []
-        self._update_status_counts()
+                self.tree.selection_set(restored_items)
+        elif hasattr(self.tree, "selection_clear"):
+            self.tree.selection_clear()
+        self.selected_bookmarks = restored
+        self._update_status_counts(getattr(self, "_table_library_total", None))
         self._update_selection_bar()
         if hasattr(self, "_update_right_rail_selection"):
             self._update_right_rail_selection()
@@ -367,6 +313,53 @@ class BookmarkViewMixin:
         # render that was still present during the loading transition.
         if hasattr(self, "_refresh_table_semantic_status"):
             self._refresh_table_semantic_status()
+
+    def _build_table_row(self, position: int, bm: Bookmark) -> dict:
+        """Build one calm two-line row with state and pin in their own columns."""
+        title_text = display_or_fallback(bm.title, "Untitled bookmark")
+        subtitle = truncate_middle(
+            display_or_fallback(bm.description or bm.notes, bm.url), 72,
+        )
+
+        # Keep rows scan-friendly: show one primary tag plus a count.
+        if bm.tags:
+            tags_str = f"#{bm.tags[0]}"
+            remaining = len(bm.tags) + len(bm.ai_tags) - 1
+        elif bm.ai_tags:
+            tags_str = f"AI #{bm.ai_tags[0]}"
+            remaining = len(bm.ai_tags) - 1
+        else:
+            tags_str = "—"
+            remaining = 0
+        if remaining > 0:
+            tags_str += f" +{remaining}"
+        category = truncate_middle(display_or_fallback(bm.category, "Uncategorized"), 22)
+
+        row_tags = ["evenrow" if position % 2 else "oddrow"]
+        if not bm.is_valid:
+            row_tags.append("broken")
+        elif bm.is_archived:
+            row_tags.append("archived")
+
+        item_id = str(bm.id)
+        self._tree_domains.setdefault(bm.domain, set()).add(item_id)
+        return {
+            "iid": item_id,
+            "text": truncate_middle(display_or_fallback(bm.domain, _("Unknown site")), 14),
+            "values": (
+                f"{truncate_middle(title_text, 54)}\n{subtitle}",
+                f"{category}\n{truncate_middle(tags_str, 28)}",
+                _saved_cell(bm.created_at),
+                _bookmark_status(bm),
+                _("Yes") if bm.is_pinned else _("No"),
+            ),
+            "tags": tuple(row_tags),
+            "favicon": self.favicon_manager.get_cached(bm.domain),
+        }
+
+    def _load_more_bookmarks(self):
+        """Bring in the next page of the current view."""
+        self.tree.load_more()
 
     def _refresh_table_semantic_status(self, _event=None):
         """Publish visible row, selection, state, sort, and action context."""
@@ -377,18 +370,30 @@ class BookmarkViewMixin:
         snapshot = snapshotter()
         state = snapshot.get("state", "ready")
         message = str(snapshot.get("message", ""))
+        loaded = len(snapshot["rows"])
+        visible = int(getattr(self, "_table_visible_total", loaded))
+        total = int(getattr(self, "_table_library_total", visible))
+        has_more = state == "ready" and loaded < visible
+        load_more_button = getattr(self, "load_more_btn", None)
+        if load_more_button is not None:
+            if has_more:
+                load_more_button.pack(side=tk.RIGHT, padx=(0, 6), pady=4, before=label)
+            else:
+                load_more_button.pack_forget()
         if state != "ready":
             label.configure(text=message)
             return
 
-        visible = int(getattr(self, "_table_visible_total", len(snapshot["rows"])))
-        total = int(getattr(self, "_table_library_total", visible))
         parts = [
             _("{visible} of {total} bookmarks").format(
                 visible=visible,
                 total=total,
             )
         ]
+        # The count above covers the whole view, so say when only its first
+        # pages are in the table.
+        if has_more:
+            parts.append(_("{count} loaded").format(count=loaded))
         selected_rows = [row for row in snapshot["rows"] if row["selected"]]
         if len(selected_rows) == 1:
             row = selected_rows[0]

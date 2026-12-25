@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from bookmark_organizer_pro.app_mixins.bookmarks import BookmarkViewMixin
+from bookmark_organizer_pro.app_mixins.dashboard import DashboardActionsMixin
+from bookmark_organizer_pro.app_mixins.filters import FilterActionsMixin
+from bookmark_organizer_pro.app_mixins.lifecycle import LifecycleActionsMixin
+from bookmark_organizer_pro.app_mixins.selection import SelectionActionsMixin
 from bookmark_organizer_pro.app_mixins.tools import ToolsActionsMixin
 from bookmark_organizer_pro.models.bookmark import Bookmark
 from bookmark_organizer_pro.models.category import Category
 from bookmark_organizer_pro.ui.cleanup_review import CleanupApplyResult, CleanupReviewDialog
 from bookmark_organizer_pro.ui.management_dialogs import CategoryManagementDialog
+from bookmark_organizer_pro.ui.treeview import (
+    TABLE_PAGE_SIZE,
+    PagedTableMixin,
+    build_table_semantic_snapshot,
+)
 
 
 class FakeBookmarkManager:
@@ -554,6 +564,126 @@ class TestBookmarkTableRefresh(unittest.TestCase):
         app._refresh_bookmark_list()
 
         self.assertEqual(sorted(lowered), sorted(str(bm.title) for bm in library))
+
+
+class StandInWidget:
+    """A label, frame or button that remembers its text and whether it is packed."""
+
+    def __init__(self):
+        self.text = ""
+        self.packed = False
+
+    def configure(self, **options):
+        self.text = options.get("text", self.text)
+
+    def pack(self, **_options):
+        self.packed = True
+
+    def pack_forget(self):
+        self.packed = False
+
+    def winfo_ismapped(self):
+        return self.packed
+
+
+class StandInTable(PagedTableMixin):
+    """The real paging contract over plain lists instead of a Tk widget."""
+
+    def __init__(self):
+        self.rows = []
+        self.selected = ()
+
+    def _logical_columns(self):
+        return ("#0", "title", "organization", "saved", "status", "favorite")
+
+    def _replace_rows(self, rows):
+        self.rows = list(rows)
+
+    def _append_rows(self, rows):
+        self.rows.extend(rows)
+
+    def get_children(self):
+        return tuple(row["iid"] for row in self.rows)
+
+    def selection(self):
+        return self.selected
+
+    def selection_set(self, items, emit=True):
+        self.selected = tuple(items)
+
+    def tag_configure(self, *_args, **_kwargs):
+        pass
+
+    def event_generate(self, _sequence):
+        pass
+
+    def set_semantic_state(self, state, message=""):
+        self.state = state, message
+
+    def semantic_snapshot(self):
+        return build_table_semantic_snapshot(
+            columns=self._logical_columns(), header_labels={},
+            item_ids=self.get_children(),
+            cells_by_id={row["iid"]: (row["text"], *row["values"]) for row in self.rows},
+            selected_ids=self.selected, sort_column=None, sort_reverse=False,
+            state=self.state[0], message=self.state[1], total_rows=self.total_rows(),
+        )
+
+
+class LibraryHarness(
+    BookmarkViewMixin, FilterActionsMixin, SelectionActionsMixin,
+    DashboardActionsMixin, LifecycleActionsMixin,
+):
+    """The real refresh path from the snapshot to the status bar."""
+
+    def __init__(self, bookmarks):
+        self.bookmark_manager = CountingBookmarkManager(bookmarks)
+        self.tree = StandInTable()
+        self.favicon_lookups = []
+        self.favicon_manager = SimpleNamespace(get_cached=self.favicon_lookups.append)
+        self.current_category = None
+        self.quick_filter = None
+        self.search_query = ""
+        self.list_frame = None
+        for name in (
+            "collection_summary_frame", "count_label", "library_context_label",
+            "view_hint_label", "library_footer_label", "load_more_btn",
+            "status_label", "status_total_label", "status_selected_label",
+        ):
+            setattr(self, name, StandInWidget())
+
+    def _set_content_header_visible(self, visible):
+        pass
+
+    def _update_selection_bar(self):
+        pass
+
+
+class TestBookmarkTablePaging(unittest.TestCase):
+    def test_a_large_library_builds_one_page_and_still_counts_everything(self):
+        library = [bookmark(index, f"https://site-{index}.example/") for index in range(1, 1001)]
+        app = LibraryHarness(library)
+
+        app._refresh_bookmark_list()
+
+        self.assertEqual(1, app.bookmark_manager.snapshot_calls)
+        self.assertEqual(TABLE_PAGE_SIZE, len(app.tree.rows))
+        self.assertEqual(TABLE_PAGE_SIZE, len(app.favicon_lookups))
+        self.assertIn("1000 of 1000 bookmarks", app.library_footer_label.text)
+        self.assertIn(f"{TABLE_PAGE_SIZE} loaded", app.library_footer_label.text)
+        self.assertTrue(app.load_more_btn.packed)
+
+        app._load_more_bookmarks()
+        self.assertEqual(2 * TABLE_PAGE_SIZE, len(app.tree.rows))
+
+        # A refresh of the same view keeps the rows already reached.
+        app._refresh_bookmark_list()
+        self.assertEqual(2 * TABLE_PAGE_SIZE, len(app.tree.rows))
+
+        # Select All means the whole view, not the rows that happen to be loaded.
+        app._select_all_bookmarks()
+        self.assertEqual(1000, len(app.selected_bookmarks))
+        self.assertFalse(app.load_more_btn.packed)
 
 
 class TestDuplicateScanCoverageAccounting(unittest.TestCase):

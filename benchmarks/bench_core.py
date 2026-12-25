@@ -44,6 +44,8 @@ CASE_ORDER = (
     "load",
     "search",
     "sort",
+    # Before the cases that write, so it draws exactly the fixture.
+    "table_refresh",
     "save",
     "dedupe",
     "incremental_add",
@@ -63,6 +65,7 @@ CASE_THRESHOLDS_MS = {
     "dedupe": 3_000.0,
     "incremental_add": 5_000.0,
     "duplicate_scan": 5_000.0,
+    "table_refresh": 750.0,
 }
 
 # How each case is allowed to grow with the collection. The flat ceilings above
@@ -83,6 +86,9 @@ CASE_GROWTH = {
     "dedupe": "linear",
     "incremental_add": "linear",
     "duplicate_scan": "linear",
+    # Filtering and sorting still cover the whole view. Row building does not,
+    # because a refresh only builds the first page.
+    "table_refresh": "n_log_n",
 }
 
 # Measurement noise on a loaded desktop is large relative to a few milliseconds,
@@ -176,6 +182,53 @@ def _manager(library: Path, categories: Path, tags: Path):
         filepath=library,
         storage_backend="json",
     )
+
+
+def _table_view(bookmarks: list[Any]):
+    """Wire the real library view to a stand-in native table, with no Tk root."""
+    from types import SimpleNamespace
+
+    from bookmark_organizer_pro.app_mixins.bookmarks import BookmarkViewMixin
+    from bookmark_organizer_pro.ui.treeview import PagedTableMixin, insert_native_rows
+    from bookmark_organizer_pro.ui.view_models import build_filter_counts
+
+    class Table(PagedTableMixin):
+        tcl_calls = 0
+
+        def _logical_columns(self):
+            return ("#0", "title", "organization", "saved", "status", "favorite")
+
+        def _append_rows(self, rows):
+            insert_native_rows(self, ".table", rows)
+
+        _replace_rows = _append_rows
+
+        def call(self, *_args):
+            self.tcl_calls += 1
+
+        def tag_configure(self, *_args, **_kwargs):
+            pass
+
+        def set_semantic_state(self, *_args):
+            pass
+
+    class View(BookmarkViewMixin):
+        tree = Table()
+        count_label = current_category = quick_filter = None
+        search_query = ""
+        favicon_manager = SimpleNamespace(get_cached=lambda _domain: None)
+        bookmark_manager = SimpleNamespace(get_all_bookmarks=lambda: list(bookmarks))
+
+        def _refresh_filter_counts(self, library):
+            build_filter_counts(library)
+
+        def _quiet(self, *_args, **_kwargs):
+            pass
+
+        _set_collection_summary_visible = _set_content_header_visible = _quiet
+        _refresh_collection_summary = _update_status_counts = _update_selection_bar = _quiet
+
+    return View()
 
 
 def _worker_case(case: str, library: Path, save_target: Path, categories: Path, tags: Path) -> dict[str, Any]:
@@ -275,6 +328,18 @@ def _worker_case(case: str, library: Path, save_target: Path, categories: Path, 
             "groups": len(report.groups),
             "examined": report.pairwise_examined,
             "skipped": report.pairwise_skipped,
+        }
+
+    if case == "table_refresh":
+        view = _table_view(bookmarks)
+        started = time.perf_counter()
+        view._refresh_bookmark_list()
+        duration_ms = (time.perf_counter() - started) * 1000
+        return {
+            "duration_ms": duration_ms,
+            "count": view.tree.total_rows(),
+            "rows_built": view.tree.loaded_rows(),
+            "tcl_calls": view.tree.tcl_calls,
         }
 
     raise ValueError(f"unknown benchmark case: {case}")

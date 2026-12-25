@@ -569,7 +569,10 @@ class AppShellMixin:
         if not getattr(self.tree, "uses_internal_scrollbars", False):
             tree_scroll_y = ttk.Scrollbar(self.list_frame, orient="vertical", command=self.tree.yview)
             tree_scroll_x = ttk.Scrollbar(self.list_frame, orient="horizontal", command=self.tree.xview)
-            self.tree.configure(yscrollcommand=tree_scroll_y.set, xscrollcommand=tree_scroll_x.set)
+            self.tree.configure(
+                yscrollcommand=self.tree.follow_scroll(tree_scroll_y.set),
+                xscrollcommand=tree_scroll_x.set,
+            )
         self.tree.tag_configure("oddrow", background=theme.bg_primary)
         self.tree.tag_configure("evenrow", background=theme.bg_secondary)
         self.tree.tag_configure("broken", foreground=theme.accent_error)
@@ -606,6 +609,13 @@ class AppShellMixin:
             padx=10,
             pady=8,
         )
+        # Scrolling fetches the next page too. The button is the same action for
+        # anyone who never scrolls, and only shows while rows are still waiting.
+        self.load_more_btn = ModernButton(
+            table_footer, text=_("Show more"), command=self._load_more_bookmarks,
+            padx=9, pady=3, font=FONTS.tiny(),
+            tooltip=_("Load the next page of this view"),
+        )
 
         self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         if tree_scroll_y is not None:
@@ -621,6 +631,7 @@ class AppShellMixin:
         self.tree.bind("<ButtonRelease-1>", self._on_library_table_release, add="+")
         self.tree.bind("<<TreeviewSelect>>", self._on_selection_change)
         self.tree.bind("<<TreeviewSort>>", self._refresh_table_semantic_status)
+        self.tree.bind("<<TableRowsLoaded>>", self._refresh_table_semantic_status)
         
         # Ctrl+Scroll zoom binding
         self.tree.bind("<Control-MouseWheel>", self._on_mousewheel_zoom)
@@ -1289,7 +1300,7 @@ class AppShellMixin:
 
     def _select_bookmark_by_id(self, bookmark_id: int):
         item_id = str(bookmark_id)
-        if item_id in self.tree.get_children():
+        if self.tree.ensure_loaded(item_id):
             self.tree.selection_set(item_id)
             self.tree.see(item_id)
             self.tree.focus(item_id)

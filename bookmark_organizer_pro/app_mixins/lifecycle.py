@@ -110,11 +110,16 @@ class LifecycleActionsMixin:
             except Exception:
                 pass
     
-    def _update_status_counts(self):
-        """Update item counts in status bar"""
+    def _update_status_counts(self, total=None):
+        """Update item counts in the status bar.
+
+        ``total`` lets a refresh pass the count it already has instead of
+        copying the whole library again to measure it.
+        """
         try:
             if hasattr(self, 'status_total_label') and self.status_total_label:
-                total = len(self.bookmark_manager.get_all_bookmarks())
+                if total is None:
+                    total = len(self.bookmark_manager.get_all_bookmarks())
                 self.status_total_label.configure(text=pluralize(total, "bookmark"))
             
             if hasattr(self, 'status_selected_label') and self.status_selected_label:

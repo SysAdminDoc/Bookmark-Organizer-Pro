@@ -9,7 +9,7 @@ from datetime import date, datetime, timezone
 from numbers import Real
 from pathlib import Path
 from tkinter import ttk
-from typing import Dict, Iterable, List, Mapping, Sequence
+from typing import Callable, Dict, Iterable, List, Mapping, Sequence
 
 from bookmark_organizer_pro.constants import SETTINGS_FILE
 from bookmark_organizer_pro.services.settings_store import (
@@ -33,6 +33,11 @@ BOOKMARK_TABLE_ACTIONS = (
     {"id": "sort", "keys": "Shift+F10"},
 )
 SEMANTIC_TABLE_STATES = frozenset(("loading", "ready", "empty", "error"))
+
+# Rows a table builds at a time, and how close to the last loaded row the
+# viewport gets before the next page is fetched.
+TABLE_PAGE_SIZE = 200
+TABLE_LOAD_AHEAD_ROWS = 20
 
 
 def _item_id_key(item_id: str) -> tuple:
@@ -136,8 +141,207 @@ def _normalize_table_rows(rows: Sequence[dict], columns: Sequence[str]) -> list[
             "values": tuple(_display_cell_value(value) for value in values),
             "tags": tuple(str(tag) for tag in row.get("tags", ())),
             "sort_values": dict(row.get("sort_values", {})),
+            "favicon": str(row.get("favicon") or ""),
         })
     return normalized
+
+
+class TableRowSource:
+    """One ordered table view whose row specs are built only when shown.
+
+    The source holds every record in the view, so the total, the sort order and
+    Select All cover the whole view, while a table asks for row specs one page
+    at a time through ``take``.
+    """
+
+    def __init__(
+        self,
+        records: Iterable[tuple[object, object]],
+        *,
+        build_row: Callable[[int, object], dict],
+        sort_value: Callable[[object, str], object],
+        page_size: int = TABLE_PAGE_SIZE,
+    ):
+        self._records = {str(item_id): record for item_id, record in records}
+        self._build_row = build_row
+        self._sort_value = sort_value
+        self.page_size = max(1, int(page_size))
+        self.loaded = 0
+        self._set_order(list(self._records))
+
+    @classmethod
+    def from_rows(cls, rows: Sequence[dict], columns: Sequence[str]) -> "TableRowSource":
+        """Wrap finished row specs, sorting on display text where no raw value exists."""
+        display_index = {column: index for index, column in enumerate(columns)}
+
+        def sort_value(row: dict, column: str) -> object:
+            if column in row["sort_values"]:
+                return row["sort_values"][column]
+            return (row["text"], *row["values"])[display_index[column]]
+
+        return cls(
+            ((row["iid"], row) for row in rows),
+            build_row=lambda _position, row: row,
+            sort_value=sort_value,
+        )
+
+    def _set_order(self, order: List[str]):
+        self._order = order
+        self._position = {item_id: index for index, item_id in enumerate(order)}
+
+    @property
+    def total(self) -> int:
+        return len(self._order)
+
+    def sort(self, column: str, *, reverse: bool = False):
+        """Order the whole view, reading each record's sort value once."""
+        values = {
+            item_id: {column: self._sort_value(record, column)}
+            for item_id, record in self._records.items()
+        }
+        self._set_order(sort_table_item_ids(self._order, values, column, reverse=reverse))
+
+    def rows_through(self, item_ids: Iterable[object]) -> int:
+        """Return how many leading rows must load to include every named item."""
+        return 1 + max(
+            (self._position.get(str(item_id), -1) for item_id in item_ids),
+            default=-1,
+        )
+
+    def rewind(self):
+        self.loaded = 0
+
+    def take(self, count: int) -> List[dict]:
+        """Build the next ``count`` row specs and advance past them."""
+        start = self.loaded
+        self.loaded = min(self.total, start + max(0, int(count)))
+        return [
+            self._build_row(position, self._records[self._order[position]])
+            for position in range(start, self.loaded)
+        ]
+
+
+class PagedTableMixin:
+    """Load-more contract shared by the virtual and the native table.
+
+    An adapter supplies ``_replace_rows`` and ``_append_rows`` for normalized
+    specs. ``<<TableRowsLoaded>>`` fires whenever another page has arrived.
+    """
+
+    _row_source: TableRowSource | None = None
+    _sort_column: str | None = None
+    _sort_reverse = False
+    _load_pending = False
+
+    def _logical_columns(self) -> tuple[str, ...]:
+        raise NotImplementedError
+
+    def set_bookmark_rows(self, rows: Sequence[dict]):
+        """Replace the table with finished row specs, all of them loaded."""
+        columns = self._logical_columns()
+        source = TableRowSource.from_rows(_normalize_table_rows(rows, columns), columns)
+        self.set_row_source(source, minimum=source.total)
+
+    def set_row_source(
+        self,
+        source: TableRowSource,
+        *,
+        minimum: int = 0,
+        keep: Iterable[object] = (),
+    ):
+        """Present a new view: one page, or enough rows to reach ``keep``."""
+        self._row_source = source
+        if self._sort_column:
+            source.sort(self._sort_column, reverse=self._sort_reverse)
+        self._present_rows(minimum=minimum, keep=keep)
+
+    def _present_rows(self, *, minimum: int = 0, keep: Iterable[object] = ()):
+        source = self._row_source
+        if source is None:
+            return
+        source.rewind()
+        rows = source.take(max(source.page_size, minimum, source.rows_through(keep)))
+        self._replace_rows(_normalize_table_rows(rows, self._logical_columns()))
+
+    def _resort_rows(self):
+        """Apply the active sort to the whole view, not only the loaded rows."""
+        source = self._row_source
+        if source is None or not self._sort_column:
+            return
+        loaded = source.loaded
+        source.sort(self._sort_column, reverse=self._sort_reverse)
+        self._present_rows(minimum=loaded, keep=self.selection())
+
+    def loaded_rows(self) -> int:
+        return self._row_source.loaded if self._row_source is not None else 0
+
+    def total_rows(self) -> int:
+        return self._row_source.total if self._row_source is not None else 0
+
+    def load_more(self, count: int | None = None) -> int:
+        """Append the next page and return how many rows arrived."""
+        source = self._row_source
+        if source is None or source.loaded >= source.total:
+            return 0
+        rows = source.take(source.page_size if count is None else count)
+        if rows:
+            self._append_rows(_normalize_table_rows(rows, self._logical_columns()))
+            self.event_generate("<<TableRowsLoaded>>")
+        return len(rows)
+
+    def load_all(self) -> int:
+        """Load the rest of the view for an action that needs every row."""
+        return self.load_more(self.total_rows() - self.loaded_rows())
+
+    def ensure_loaded(self, item_id: object) -> bool:
+        """Load far enough to show one item. False when it is not in this view."""
+        if self._row_source is None:
+            return False
+        needed = self._row_source.rows_through((item_id,))
+        if needed > self.loaded_rows():
+            self.load_more(needed - self.loaded_rows())
+        return needed > 0
+
+    def _load_ahead(self, last_visible_row: float):
+        """Queue the next page once the viewport nears the last loaded row."""
+        if self._load_pending or self.loaded_rows() >= self.total_rows():
+            return
+        if last_visible_row < self.loaded_rows() - TABLE_LOAD_AHEAD_ROWS:
+            return
+        self._load_pending = True
+        self.after_idle(self._run_queued_load)
+
+    def _run_queued_load(self):
+        self._load_pending = False
+        self.load_more()
+
+
+# One Tcl script for a whole page. Rows travel as list arguments, so titles that
+# hold braces, brackets or dollar signs are never parsed as script text.
+_INSERT_ROWS_TCL = (
+    "widget rows",
+    "foreach {iid text values tags image} $rows {"
+    "$widget insert {} end -id $iid -text $text -values $values "
+    "-tags $tags -image $image}",
+)
+
+
+def insert_native_rows(
+    tk_app,
+    widget_path: str,
+    rows: Sequence[dict],
+    image_for: Callable[[str], str] = lambda _path: "",
+):
+    """Append a page of rows to a ttk.Treeview in a single Tcl call."""
+    if not rows:
+        return
+    arguments: List[object] = []
+    for row in rows:
+        arguments.extend((
+            row["iid"], row["text"], row["values"], row["tags"],
+            image_for(row["favicon"]) if row["favicon"] else "",
+        ))
+    tk_app.call("apply", _INSERT_ROWS_TCL, widget_path, tuple(arguments))
 
 
 def build_table_semantic_snapshot(
@@ -152,14 +356,20 @@ def build_table_semantic_snapshot(
     state: str,
     message: str,
     focused_id: str | None = None,
+    total_rows: int | None = None,
 ) -> dict:
-    """Build the adapter-neutral semantic table contract."""
+    """Build the adapter-neutral semantic table contract.
+
+    ``total_rows`` is the size of the whole view when only its first pages are
+    loaded, so a row announces its position out of every match.
+    """
     if state not in SEMANTIC_TABLE_STATES:
         raise ValueError(f"Unknown bookmark table state: {state}")
     normalized_columns = _normalize_table_columns(columns)
     ordered_ids = [str(item_id) for item_id in item_ids]
     if len(set(ordered_ids)) != len(ordered_ids):
         raise ValueError("Bookmark table contains duplicate item ID values")
+    set_size = max(len(ordered_ids), int(total_rows or 0))
     selected = {str(item_id) for item_id in selected_ids}
     focused = str(focused_id) if focused_id is not None else None
     if focused is not None and focused not in ordered_ids:
@@ -185,7 +395,7 @@ def build_table_semantic_snapshot(
         rows.append({
             "id": item_id,
             "position": position,
-            "set_size": len(ordered_ids),
+            "set_size": set_size,
             "selected": item_id in selected,
             "focused": item_id == focused,
             "cells": [
@@ -203,7 +413,8 @@ def build_table_semantic_snapshot(
         "headers": headers,
         "rows": rows,
         "focused_id": focused,
-        "row_count": len(rows),
+        "row_count": set_size,
+        "loaded_count": len(rows),
         "column_count": len(normalized_columns),
         "actions": [dict(action) for action in BOOKMARK_TABLE_ACTIONS],
     }
@@ -226,12 +437,12 @@ def save_accessible_list_mode(enabled: bool, settings_file: Path = SETTINGS_FILE
 # =============================================================================
 # SORTABLE TREEVIEW WITH FAVICONS
 # =============================================================================
-class SortableTreeview(ttk.Treeview):
+class SortableTreeview(PagedTableMixin, ttk.Treeview):
     """
     Enhanced Treeview with:
     - Sortable columns (click header)
     - Favicon support
-    - Better performance
+    - Rows inserted a page at a time, one Tcl call per page
     """
     
     def __init__(self, parent, columns, **kwargs):
@@ -246,7 +457,7 @@ class SortableTreeview(ttk.Treeview):
             column: "" for column in ("#0", *tuple(columns))
         }
         self._updating_sort_headers = False
-        self._sort_values: Dict[str, Dict[str, object]] = {}
+        self._row_cells: Dict[str, tuple] = {}
         self._favicon_images: Dict[str, tk.PhotoImage] = {}
         self._placeholder_images: Dict[str, tk.PhotoImage] = {}
         self._semantic_state = "loading"
@@ -270,72 +481,44 @@ class SortableTreeview(ttk.Treeview):
             self._base_headers[str(column)] = str(kwargs["text"])
         return super().heading(column, option, **kwargs)
 
-    def set_bookmark_rows(self, rows: Sequence[dict]):
-        """Replace native rows while preserving selection and active sorting."""
-        rows = _normalize_table_rows(rows, ("#0", *tuple(self["columns"])))
+    def _logical_columns(self) -> tuple[str, ...]:
+        return ("#0", *tuple(self["columns"]))
+
+    def _replace_rows(self, rows: Sequence[dict]):
+        """Replace native rows while preserving selection and focus."""
         selected = set(str(item) for item in self.selection())
         focused = self._focused_id or str(super().focus())
         existing = self.get_children("")
         if existing:
             super().delete(*existing)
-        self._sort_values = {}
-        for row in rows:
-            item_id = str(row["iid"])
-            super().insert(
-                "",
-                "end",
-                iid=item_id,
-                text=str(row.get("text", "")),
-                values=tuple(row.get("values", ())),
-                tags=tuple(row.get("tags", ())),
-            )
-            self._sort_values[item_id] = dict(row.get("sort_values", {}))
-        if self._sort_column:
-            self._apply_sort(self._sort_column, emit=False)
-        restored = [
-            item_id for item_id in self.get_children("")
-            if str(item_id) in selected
-        ]
+        self._row_cells = {}
+        self._append_rows(rows)
+        restored = [row["iid"] for row in rows if row["iid"] in selected]
         if restored:
             self.selection_set(restored)
-        if focused and focused in self.get_children(""):
+        if focused and focused in self._row_cells:
             super().focus(focused)
             self._focused_id = focused
         else:
             self._focused_id = ""
 
-    def delete(self, *items):
-        for item in items:
-            self._sort_values.pop(str(item), None)
-        return super().delete(*items)
+    def _append_rows(self, rows: Sequence[dict]):
+        insert_native_rows(self.tk, self._w, rows, self._favicon_name)
+        for row in rows:
+            self._row_cells[row["iid"]] = (row["text"], *row["values"])
 
-    def _sort_source_values(self, column: str) -> Dict[str, Dict[str, object]]:
-        source: Dict[str, Dict[str, object]] = {}
-        for raw_item_id in self.get_children(""):
-            item_id = str(raw_item_id)
-            values = dict(self._sort_values.get(item_id, {}))
-            if column not in values:
-                values[column] = (
-                    self.item(item_id, "text")
-                    if column == "#0"
-                    else self.set(item_id, column)
-                )
-            source[item_id] = values
-        return source
+    def follow_scroll(self, set_scrollbar: Callable):
+        """Return a yscrollcommand that also fetches the next page near the end."""
+        def scrolled(first, last):
+            set_scrollbar(first, last)
+            self._load_ahead(float(last) * self.loaded_rows())
 
-    def _apply_sort(self, column: str, *, emit: bool = True):
-        item_ids = [str(item) for item in self.get_children("")]
-        ordered = sort_table_item_ids(
-            item_ids,
-            self._sort_source_values(column),
-            column,
-            reverse=self._sort_reverse,
-        )
-        for index, item_id in enumerate(ordered):
-            self.move(item_id, "", index)
+        return scrolled
+
+    def _apply_sort(self):
+        self._resort_rows()
         self._apply_sort_headers()
-        if emit:
-            self.event_generate("<<TreeviewSort>>")
+        self.event_generate("<<TreeviewSort>>")
 
     def _sort_by_column(self, column: str):
         """Toggle and apply typed deterministic sorting for one column."""
@@ -344,7 +527,7 @@ class SortableTreeview(ttk.Treeview):
         else:
             self._sort_column = column
             self._sort_reverse = False
-        self._apply_sort(column)
+        self._apply_sort()
 
     def sort_by_column(self, column: str):
         """Public keyboard/menu sorting surface shared with the virtual table."""
@@ -373,7 +556,7 @@ class SortableTreeview(ttk.Treeview):
             raise ValueError(f"Unknown bookmark table column: {column}")
         self._sort_column = column
         self._sort_reverse = bool(reverse)
-        self._apply_sort(column)
+        self._apply_sort()
 
     def _apply_sort_headers(self):
         self._updating_sort_headers = True
@@ -387,10 +570,6 @@ class SortableTreeview(ttk.Treeview):
         finally:
             self._updating_sort_headers = False
 
-    def set_sort_values(self, item_id: str, values: Dict[str, object]):
-        """Attach stable raw values for columns with human-formatted cells."""
-        self._sort_values[str(item_id)] = dict(values)
-
     def set_semantic_state(self, state: str, message: str = ""):
         """Expose non-row table state through the native fallback contract."""
         if state not in SEMANTIC_TABLE_STATES:
@@ -400,19 +579,12 @@ class SortableTreeview(ttk.Treeview):
 
     def semantic_snapshot(self) -> dict:
         """Return an inspectable native-table-equivalent semantic projection."""
-        columns = ("#0", *tuple(self["columns"]))
-        item_ids = [str(item) for item in self.get_children("")]
-        cells_by_id = {}
-        for item_id in item_ids:
-            values = tuple(self.item(item_id, "values"))
-            cells = [_display_cell_value(self.item(item_id, "text"))]
-            cells.extend(_display_cell_value(value) for value in values)
-            cells_by_id[item_id] = cells
         return build_table_semantic_snapshot(
-            columns=columns,
+            columns=self._logical_columns(),
             header_labels=self._base_headers,
-            item_ids=item_ids,
-            cells_by_id=cells_by_id,
+            item_ids=[str(item) for item in self.get_children("")],
+            cells_by_id=self._row_cells,
+            total_rows=self.total_rows(),
             selected_ids=self.selection(),
             sort_column=self._sort_column,
             sort_reverse=self._sort_reverse,
@@ -433,14 +605,27 @@ class SortableTreeview(ttk.Treeview):
         columns = tuple(self["columns"])
         return str(columns[index - 1]) if index <= len(columns) else ""
     
+    def _favicon_name(self, image_path: str) -> str:
+        """Return the Tk image name for a cached favicon, or "" without one."""
+        photo = self._favicon_image(image_path)
+        return str(photo) if photo is not None else ""
+
     def set_favicon(self, item_id: str, image_path: str):
         """Set favicon for an item"""
+        photo = self._favicon_image(image_path)
+        if photo is None:
+            return
         try:
-            # Check if already loaded
+            self.item(item_id, image=photo)
+        except tk.TclError:
+            pass  # The row left the table before its icon arrived.
+
+    def _favicon_image(self, image_path: str):
+        """Load one favicon once. None when the file can't be drawn."""
+        try:
             if image_path in self._favicon_images:
-                self.item(item_id, image=self._favicon_images[image_path])
-                return
-            
+                return self._favicon_images[image_path]
+
             # Load image
             if image_path.endswith('.ico'):
                 # For ICO files, try to load with PIL if available
@@ -471,9 +656,9 @@ class SortableTreeview(ttk.Treeview):
                         pass
             
             self._favicon_images[image_path] = photo
-            self.item(item_id, image=photo)
+            return photo
         except Exception:
-            pass  # Silently fail - favicon not critical
+            return None  # A favicon is decoration; the row still shows.
     
     def set_placeholder(self, item_id: str, letter: str, color: str):
         """Set placeholder image for an item"""
@@ -513,7 +698,7 @@ class SortableTreeview(ttk.Treeview):
             self.item(item_id, image=self._placeholder_images[key])
 
 
-class VirtualBookmarkSheet(tk.Frame):
+class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
     """Treeview-compatible bookmark table backed by tksheet virtual drawing."""
 
     uses_internal_scrollbars = True
@@ -540,7 +725,7 @@ class VirtualBookmarkSheet(tk.Frame):
         self._item_values: Dict[str, tuple] = {}
         self._item_text: Dict[str, str] = {}
         self._item_tags: Dict[str, tuple] = {}
-        self._item_sort_values: Dict[str, Dict[str, object]] = {}
+        self._row_height = DesignTokens.TREEVIEW_ROW_HEIGHT
         self._selected_ids: List[str] = []
         self._sort_column: str | None = None
         self._sort_reverse = False
@@ -609,6 +794,8 @@ class VirtualBookmarkSheet(tk.Frame):
             "arrowkeys",
         )
         self._sheet.extra_bindings("select", lambda _event: self._sync_selection_from_sheet())
+        # Every scroll ends in a redraw, so this is where the next page is due.
+        self._sheet.bind("<<SheetRedrawn>>", self._on_sheet_redrawn)
         try:
             # Table-body clicks update the actionable selection; header clicks sort.
             self._sheet.MT.bind("<ButtonRelease-1>", self._on_table_release, add="+")
@@ -644,35 +831,51 @@ class VirtualBookmarkSheet(tk.Frame):
                 current[key] = kwargs[key]
         self._apply_row_highlights()
 
-    def set_bookmark_rows(self, rows: Sequence[dict]):
-        """Replace all visible rows in one tksheet data update."""
-        rows = _normalize_table_rows(rows, self._columns)
+    def _logical_columns(self) -> tuple[str, ...]:
+        return self._columns
+
+    def _remember_rows(self, rows: Sequence[dict]) -> List[List[str]]:
+        """Cache a page of specs and return its cells in sheet order."""
+        for row in rows:
+            item_id = row["iid"]
+            self._id_to_row[item_id] = len(self._row_to_id)
+            self._row_to_id.append(item_id)
+            self._item_values[item_id] = row["values"]
+            self._item_text[item_id] = row["text"]
+            self._item_tags[item_id] = row["tags"]
+        return [[row["text"], *row["values"]] for row in rows]
+
+    def _append_rows(self, rows: Sequence[dict]):
+        """Add the next page without rebuilding the rows already drawn."""
+        start = len(self._row_to_id)
+        self._sheet.insert_rows(
+            self._remember_rows(rows),
+            idx=start,
+            heights=[self._row_height] * len(rows),
+            undo=False,
+            create_selections=False,
+            add_column_widths=False,
+            redraw=False,
+        )
+        self._apply_row_highlights(start=start)
+
+    def _on_sheet_redrawn(self, _event=None):
+        try:
+            last_visible = self._sheet.visible_rows[1]
+        except Exception:
+            return
+        self._load_ahead(last_visible)
+
+    def _replace_rows(self, rows: Sequence[dict]):
+        """Replace the loaded rows in one tksheet data update."""
         previous_selection = set(self._selected_ids)
         previous_focus = self._focused_id
-        self._row_to_id = [str(row["iid"]) for row in rows]
-        self._id_to_row = {item_id: index for index, item_id in enumerate(self._row_to_id)}
-        self._item_values = {str(row["iid"]): tuple(row.get("values", ())) for row in rows}
-        self._item_text = {str(row["iid"]): str(row.get("text", "")) for row in rows}
-        self._item_tags = {str(row["iid"]): tuple(row.get("tags", ())) for row in rows}
-        self._item_sort_values = {
-            str(row["iid"]): dict(row.get("sort_values", {}))
-            for row in rows
-        }
-        if self._sort_column:
-            self._row_to_id = sort_table_item_ids(
-                self._row_to_id,
-                self._sort_source_values(self._sort_column),
-                self._sort_column,
-                reverse=self._sort_reverse,
-            )
-            self._id_to_row = {
-                item_id: index for index, item_id in enumerate(self._row_to_id)
-            }
-
-        data = [
-            [self._item_text[item_id], *self._item_values[item_id]]
-            for item_id in self._row_to_id
-        ]
+        self._row_to_id = []
+        self._id_to_row = {}
+        self._item_values = {}
+        self._item_text = {}
+        self._item_tags = {}
+        data = self._remember_rows(rows)
         self._suppress_selection_events = True
         try:
             self._sheet.set_sheet_data(
@@ -683,7 +886,7 @@ class VirtualBookmarkSheet(tk.Frame):
                 redraw=False,
             )
             self._sheet.set_all_row_heights(
-                DesignTokens.TREEVIEW_ROW_HEIGHT,
+                self._row_height,
                 only_set_if_too_small=False,
                 redraw=False,
             )
@@ -704,42 +907,6 @@ class VirtualBookmarkSheet(tk.Frame):
             self._sheet.redraw()
         finally:
             self._suppress_selection_events = False
-
-    def insert(self, _parent, index, iid=None, text="", values=(), tags=()):
-        """Append one row. Kept for compatibility with Treeview callers."""
-        item_id = str(iid if iid is not None else len(self._row_to_id))
-        row = {"iid": item_id, "text": text, "values": tuple(values), "tags": tuple(tags)}
-        current = [
-            {
-                "iid": existing,
-                "text": self._item_text.get(existing, ""),
-                "values": self._item_values.get(existing, ()),
-                "tags": self._item_tags.get(existing, ()),
-                "sort_values": self._item_sort_values.get(existing, {}),
-            }
-            for existing in self._row_to_id
-        ]
-        if index == "end":
-            current.append(row)
-        else:
-            current.insert(int(index), row)
-        self.set_bookmark_rows(current)
-        return item_id
-
-    def delete(self, item: str):
-        item_id = str(item)
-        rows = [
-            {
-                "iid": existing,
-                "text": self._item_text.get(existing, ""),
-                "values": self._item_values.get(existing, ()),
-                "tags": self._item_tags.get(existing, ()),
-                "sort_values": self._item_sort_values.get(existing, {}),
-            }
-            for existing in self._row_to_id
-            if existing != item_id
-        ]
-        self.set_bookmark_rows(rows)
 
     def get_children(self, _parent: str = ""):
         return tuple(self._row_to_id)
@@ -878,6 +1045,7 @@ class VirtualBookmarkSheet(tk.Frame):
             header_labels=self._headers,
             item_ids=self._row_to_id,
             cells_by_id=cells_by_id,
+            total_rows=self.total_rows(),
             selected_ids=self._selected_ids,
             sort_column=self._sort_column,
             sort_reverse=self._sort_reverse,
@@ -968,6 +1136,7 @@ class VirtualBookmarkSheet(tk.Frame):
         self._apply_row_highlights()
 
     def apply_zoom(self, row_height: int):
+        self._row_height = row_height
         self._sheet.set_options(
             default_row_height=row_height,
             font=FONTS.body(),
@@ -1049,41 +1218,16 @@ class VirtualBookmarkSheet(tk.Frame):
             return
         self._sort_by_column(self._columns[column_index])
 
-    def _sort_source_values(self, column: str) -> Dict[str, Dict[str, object]]:
-        source: Dict[str, Dict[str, object]] = {}
-        for item_id in self._row_to_id:
-            values = dict(self._item_sort_values.get(item_id, {}))
-            if column not in values:
-                if column == "#0":
-                    values[column] = self._item_text.get(item_id, "")
-                else:
-                    value_index = self._value_index(column)
-                    display_values = self._item_values.get(item_id, ())
-                    values[column] = (
-                        display_values[value_index]
-                        if value_index is not None and value_index < len(display_values)
-                        else ""
-                    )
-            source[item_id] = values
-        return source
+    def _apply_sort(self):
+        self._resort_rows()
+        self._apply_headers()
+        self.event_generate("<<TreeviewSort>>")
 
     def _sort_by_column(self, column: str):
         reverse = not self._sort_reverse if self._sort_column == column else False
         self._sort_column = column
         self._sort_reverse = reverse
-        selected = set(self._selected_ids)
-        self._row_to_id = sort_table_item_ids(
-            self._row_to_id,
-            self._sort_source_values(column),
-            column,
-            reverse=reverse,
-        )
-        self._id_to_row = {item_id: index for index, item_id in enumerate(self._row_to_id)}
-        self._apply_headers()
-        self._redraw_from_cache()
-        if selected:
-            self.selection_set([item_id for item_id in self._row_to_id if item_id in selected], emit=False)
-        self.event_generate("<<TreeviewSort>>")
+        self._apply_sort()
 
     def sort_by_column(self, column: str):
         """Public keyboard/menu sorting surface shared with native mode."""
@@ -1104,40 +1248,18 @@ class VirtualBookmarkSheet(tk.Frame):
             raise ValueError(f"Unknown bookmark table column: {column}")
         self._sort_column = column
         self._sort_reverse = bool(reverse)
-        selected = set(self._selected_ids)
-        self._row_to_id = sort_table_item_ids(
-            self._row_to_id,
-            self._sort_source_values(column),
-            column,
-            reverse=self._sort_reverse,
-        )
-        self._id_to_row = {
-            item_id: index for index, item_id in enumerate(self._row_to_id)
-        }
-        self._apply_headers()
-        self._redraw_from_cache()
-        if selected:
-            self.selection_set(
-                [
-                    item_id for item_id in self._row_to_id
-                    if item_id in selected
-                ],
-                emit=False,
-            )
-        self.event_generate("<<TreeviewSort>>")
+        self._apply_sort()
 
     def _redraw_from_cache(self):
-        rows = [
+        self._replace_rows([
             {
                 "iid": item_id,
-                "text": self._item_text.get(item_id, ""),
-                "values": self._item_values.get(item_id, ()),
-                "tags": self._item_tags.get(item_id, ()),
-                "sort_values": self._item_sort_values.get(item_id, {}),
+                "text": self._item_text[item_id],
+                "values": self._item_values[item_id],
+                "tags": self._item_tags[item_id],
             }
             for item_id in self._row_to_id
-        ]
-        self.set_bookmark_rows(rows)
+        ])
 
     def _apply_headers(self):
         labels = []
@@ -1155,12 +1277,14 @@ class VirtualBookmarkSheet(tk.Frame):
             if col_index is not None:
                 self._sheet.column_width(col_index, width=width, redraw=False)
 
-    def _apply_row_highlights(self, redraw: bool = True):
+    def _apply_row_highlights(self, redraw: bool = True, start: int = 0):
+        """Style rows from ``start`` on; a new page leaves earlier rows alone."""
         if not self._row_to_id:
             return
-        self._sheet.dehighlight_all(redraw=False)
+        if start == 0:
+            self._sheet.dehighlight_all(redraw=False)
         grouped: Dict[tuple, List[int]] = {}
-        for row_index, item_id in enumerate(self._row_to_id):
+        for row_index, item_id in enumerate(self._row_to_id[start:], start=start):
             style = self._style_for_tags(self._item_tags.get(item_id, ()))
             grouped.setdefault((style.get("background"), style.get("foreground")), []).append(row_index)
         for (bg, fg), rows in grouped.items():

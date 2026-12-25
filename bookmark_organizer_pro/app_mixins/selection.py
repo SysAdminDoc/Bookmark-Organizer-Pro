@@ -24,7 +24,8 @@ class SelectionActionsMixin:
     """Selection state, bookmark opening, and row context-menu behavior."""
 
     def _select_all_bookmarks(self):
-        """Select all bookmarks in view (Ctrl+A)"""
+        """Select all bookmarks in view (Ctrl+A), rows not yet loaded included."""
+        self.tree.load_all()
         all_items = self.tree.get_children()
         self.tree.selection_set(all_items)
         self.selected_bookmarks = [int(item) for item in all_items]
