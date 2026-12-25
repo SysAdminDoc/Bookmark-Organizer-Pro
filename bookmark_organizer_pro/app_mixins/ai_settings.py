@@ -8,6 +8,7 @@ from tkinter import messagebox, ttk
 
 from bookmark_organizer_pro.ai import AI_PROVIDERS, TAG_VOCABULARY_MODES, create_ai_client
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.model_catalog import ModelChoice
 from bookmark_organizer_pro.services.ollama_manager import (
     OLLAMA_DEFAULT_URL,
     OLLAMA_DOWNLOAD_URL,
@@ -17,6 +18,48 @@ from bookmark_organizer_pro.services.ollama_manager import (
 from bookmark_organizer_pro.ui.components import ScrollableFrame
 from bookmark_organizer_pro.ui.foundation import FONTS
 from bookmark_organizer_pro.ui.widgets import ModernButton, apply_window_chrome, get_theme
+
+
+def _provider_name(provider: str) -> str:
+    info = AI_PROVIDERS.get(provider)
+    return info.display_name if info else provider
+
+
+class ModelPicker:
+    """Keep the model list, the free-text box and the note under them in step."""
+
+    def __init__(self, choice, combo, label_var, typed_var, note, theme):
+        self.choice = choice
+        self._combo = combo
+        self._label_var = label_var
+        self._typed_var = typed_var
+        self._note = note
+        self._theme = theme
+        self._refreshing = False
+        combo.bind("<<ComboboxSelected>>", self.on_pick)
+        typed_var.trace_add("write", self.on_type)
+
+    def refresh(self, *, keep_typed: bool = False) -> None:
+        self._combo["values"] = self.choice.labels()
+        self._label_var.set(self.choice.label)
+        if not keep_typed:
+            self._refreshing = True
+            try:
+                self._typed_var.set(self.choice.typed)
+            finally:
+                self._refreshing = False
+        text, warning = self.choice.details()
+        self._note.configure(
+            text=text, fg=self._theme.accent_warning if warning else self._theme.text_muted)
+
+    def on_pick(self, _event=None) -> None:
+        self.choice.pick(self._label_var.get())
+        self.refresh()
+
+    def on_type(self, *_args) -> None:
+        if not self._refreshing:
+            self.choice.type_name(self._typed_var.get())
+            self.refresh(keep_typed=True)
 
 
 class AiSettingsMixin:
@@ -102,9 +145,42 @@ class AiSettingsMixin:
             fg=theme.text_primary, font=FONTS.body(bold=True),
         ).pack(anchor="w", pady=(0, 4))
 
-        model_var = tk.StringVar(value=self.ai_config.get_model())
-        model_combo = ttk.Combobox(body, textvariable=model_var, state="readonly", width=48)
-        model_combo.pack(anchor="w", pady=(0, 8), ipady=3)
+        model_choice = ModelChoice(
+            provider_var.get(), _provider_name(provider_var.get()), self.ai_config.get_model())
+        model_choice.server_url = self.ai_config.get_ollama_url()
+        model_label_var = tk.StringVar()
+        model_combo = ttk.Combobox(body, textvariable=model_label_var, state="readonly", width=70)
+        model_combo.pack(anchor="w", pady=(0, 6), ipady=3)
+
+        typed_row = tk.Frame(body, bg=theme.bg_primary)
+        typed_row.pack(fill=tk.X, pady=(0, 4))
+        tk.Label(
+            typed_row, text=_("Or type a model name (unverified)"), bg=theme.bg_primary,
+            fg=theme.text_secondary, font=FONTS.small(),
+        ).pack(side=tk.LEFT, padx=(0, 8))
+        typed_model_var = tk.StringVar()
+        tk.Entry(
+            typed_row, textvariable=typed_model_var,
+            bg=theme.bg_secondary, fg=theme.text_primary,
+            insertbackground=theme.text_primary, font=FONTS.small(),
+            relief=tk.FLAT, width=34, highlightthickness=1,
+            highlightbackground=theme.border_muted, highlightcolor=theme.accent_primary,
+        ).pack(side=tk.LEFT, ipady=3)
+
+        model_note = tk.Label(
+            body, text="", bg=theme.bg_primary, fg=theme.text_muted,
+            font=FONTS.small(), wraplength=590, justify=tk.LEFT,
+        )
+        model_note.pack(anchor="w", pady=(0, 2))
+        model_picker = ModelPicker(
+            model_choice, model_combo, model_label_var, typed_model_var, model_note, theme)
+
+        age_text, age_warning = model_choice.catalog_age()
+        tk.Label(
+            body, text=age_text, bg=theme.bg_primary,
+            fg=theme.accent_warning if age_warning else theme.text_muted,
+            font=FONTS.small(), wraplength=590, justify=tk.LEFT,
+        ).pack(anchor="w", pady=(0, 8))
 
         # ── API key section ──
         api_key_frame = tk.Frame(body, bg=theme.bg_primary)
@@ -199,6 +275,12 @@ class AiSettingsMixin:
         )
         ollama_url_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=3)
 
+        def _on_server_change(*_args):
+            model_choice.server_url = ollama_url_var.get().strip()
+            model_picker.refresh(keep_typed=True)
+
+        ollama_url_var.trace_add("write", _on_server_change)
+
         # Action buttons row
         action_row = tk.Frame(ollama_panel, bg=theme.bg_secondary)
         action_row.pack(fill=tk.X, pady=(0, 8))
@@ -273,14 +355,10 @@ class AiSettingsMixin:
                 setup_btn.set_state("disabled")
                 start_btn.set_state("disabled")
 
-                # Update model combo with local models
-                local_names = [m["name"] for m in status.models]
-                current_vals = list(model_combo["values"] or [])
-                merged = list(dict.fromkeys(local_names + current_vals))
-                model_combo["values"] = merged
-
-                if model_var.get() not in merged and merged:
-                    model_var.set(merged[0])
+                # List installed models first, unless another provider was picked meanwhile
+                if model_choice.provider == "ollama":
+                    model_choice.set_installed([m["name"] for m in status.models])
+                    model_picker.refresh(keep_typed=True)
 
                 # Show local models list
                 if status.models:
@@ -431,35 +509,59 @@ class AiSettingsMixin:
         tk.Label(
             failover_detail, text=_("Model:"), bg=theme.bg_primary,
             fg=theme.text_secondary, font=FONTS.small(),
-        ).grid(row=0, column=2, sticky="w", pady=2)
+        ).grid(row=1, column=0, sticky="w", pady=2)
 
-        fo_model_var = tk.StringVar(value=self.ai_config.get_failover_model())
-        fo_model_combo = ttk.Combobox(failover_detail, textvariable=fo_model_var, width=20)
-        fo_model_combo.grid(row=0, column=3, padx=8, pady=2)
+        fo_choice = ModelChoice(
+            fo_provider_var.get(), _provider_name(fo_provider_var.get()),
+            self.ai_config.get_failover_model())
+        fo_model_var = tk.StringVar(value=fo_choice.model)
+        fo_model_combo = ttk.Combobox(failover_detail, textvariable=fo_model_var, width=56)
+        fo_model_combo.grid(row=1, column=1, columnspan=3, sticky="w", padx=8, pady=2)
+        fo_note = tk.Label(
+            failover_detail, text="", bg=theme.bg_primary, fg=theme.text_muted,
+            font=FONTS.small(), wraplength=540, justify=tk.LEFT,
+        )
+        fo_note.grid(row=2, column=0, columnspan=4, sticky="w", pady=2)
 
-        def _update_fo_models(*_):
-            fp = fo_provider_var.get()
-            info = AI_PROVIDERS.get(fp)
+        def _show_fo_note(*_args):
+            fo_choice.type_name(fo_model_var.get())
+            text, warning = fo_choice.details()
+            fo_note.configure(
+                text=text,
+                fg=theme.accent_warning if warning and failover_enabled_var.get() else theme.text_muted)
+
+        def _pick_fo_model(_event=None):
+            fo_choice.pick(fo_model_var.get())
+            fo_model_var.set(fo_choice.model)
+
+        def _change_fo_provider(*_args):
+            provider = fo_provider_var.get()
+            info = AI_PROVIDERS.get(provider)
             if info:
-                fo_model_combo["values"] = info.models
-                if fo_model_var.get() not in info.models:
-                    fo_model_var.set(info.default_model)
-        fo_provider_var.trace_add("write", _update_fo_models)
-        _update_fo_models()
+                fo_choice.set_provider(provider, info.display_name, info.default_model)
+                fo_model_combo["values"] = fo_choice.labels()
+                fo_model_var.set(fo_choice.model)
+
+        fo_model_combo["values"] = fo_choice.labels()
+        fo_model_combo.bind("<<ComboboxSelected>>", _pick_fo_model)
+        fo_model_var.trace_add("write", _show_fo_note)
+        failover_enabled_var.trace_add("write", _show_fo_note)
+        fo_provider_var.trace_add("write", _change_fo_provider)
+        _show_fo_note()
 
         tk.Label(
             failover_detail, text=_("Threshold:"), bg=theme.bg_primary,
             fg=theme.text_secondary, font=FONTS.small(),
-        ).grid(row=1, column=0, sticky="w", pady=2)
+        ).grid(row=3, column=0, sticky="w", pady=2)
 
         fo_thresh_var = tk.DoubleVar(value=self.ai_config.get_failover_confidence_threshold())
         ttk.Spinbox(failover_detail, from_=0.1, to=1.0, increment=0.1,
-                     textvariable=fo_thresh_var, width=6, format="%.1f").grid(row=1, column=1, padx=8, pady=2)
+                     textvariable=fo_thresh_var, width=6, format="%.1f").grid(row=3, column=1, sticky="w", padx=8, pady=2)
 
         tk.Label(
             failover_detail, text=_("Results below this confidence retry with the failover provider"),
             bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(),
-        ).grid(row=1, column=2, columnspan=2, sticky="w", pady=2)
+        ).grid(row=3, column=2, columnspan=2, sticky="w", pady=2)
 
         # ── Pacing settings ──
         tk.Frame(body, bg=theme.border_muted, height=1).pack(fill=tk.X, pady=10)
@@ -527,14 +629,14 @@ class AiSettingsMixin:
         ).pack(anchor="w", pady=(0, 6))
 
         # ── Provider change handler ──
-        def on_provider_change(*_):
+        def on_provider_change(*_args):
             provider = provider_var.get()
             info = AI_PROVIDERS.get(provider)
             if info:
-                model_combo["values"] = info.models
-                if model_var.get() not in info.models:
-                    model_var.set(info.default_model)
+                if model_choice.provider != provider:
+                    model_choice.set_provider(provider, info.display_name, info.default_model)
                 api_key_var.set(self.ai_config.get_api_key(provider))
+            model_picker.refresh()
 
             if provider == "ollama":
                 ollama_panel.pack(
@@ -558,7 +660,7 @@ class AiSettingsMixin:
         # ── Test connection ──
         def test_connection():
             provider = provider_var.get()
-            model = model_var.get()
+            model = model_choice.model
             key = api_key_var.get()
 
             if not key and provider not in ("ollama",):
@@ -609,7 +711,7 @@ class AiSettingsMixin:
 
         def save():
             self.ai_config.set_provider(provider_var.get())
-            self.ai_config.set_model(model_var.get())
+            self.ai_config.set_model(model_choice.model)
             self.ai_config.set_api_key(provider_var.get(), api_key_var.get())
             self.ai_config.set_batch_size(batch_var.get())
             self.ai_config.set_rate_limit(rate_var.get())
@@ -626,7 +728,7 @@ class AiSettingsMixin:
             # Failover
             self.ai_config._config["failover_enabled"] = failover_enabled_var.get()
             self.ai_config._config["failover_provider"] = fo_provider_var.get()
-            self.ai_config._config["failover_model"] = fo_model_var.get()
+            self.ai_config._config["failover_model"] = fo_choice.model
             self.ai_config._config["failover_confidence_threshold"] = fo_thresh_var.get()
             self.ai_config.save_config()
             dialog.destroy()

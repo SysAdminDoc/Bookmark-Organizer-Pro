@@ -738,7 +738,7 @@ the detail panel.
 1. Open the **Ask** toolbar menu and choose **Assistant Settings**
 2. Select a provider (OpenAI, Anthropic, Google, Groq, DeepSeek, or Ollama)
 3. Enter your API key if the provider requires one
-4. Select a model
+4. Select a model. The list shows each one's context window, whether it runs locally or sends data to the provider, and whether it's been retired. A name that isn't listed can be typed in, marked as unverified
 5. Click **Test Provider** to verify
 6. Click **Save Settings**
 

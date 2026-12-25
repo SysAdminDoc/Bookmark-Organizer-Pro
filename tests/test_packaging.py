@@ -85,11 +85,13 @@ class TestNuitkaBuildHelper(unittest.TestCase):
         self.assertIn("--jobs=4", command)
         self.assertIn("--file-version=6.6.22.0", command)
         self.assertIn("--product-version=6.6.22.0", command)
-        self.assertIn(
-            f"--include-data-files={ROOT / 'bookmark_organizer_pro' / 'bootstrap_dependencies.json'}="
-            "bookmark_organizer_pro/bootstrap_dependencies.json",
-            command,
-        )
+        for name in ("bootstrap_dependencies.json", "model_catalog.json", "core/default_categories.json"):
+            with self.subTest(data_file=name):
+                self.assertIn(
+                    f"--include-data-files={ROOT / 'bookmark_organizer_pro' / name}="
+                    f"bookmark_organizer_pro/{name}",
+                    command,
+                )
         self.assertTrue(any(arg.startswith("--include-data-files=") for arg in command))
         self.assertEqual(command[-1], str(ROOT / "main.py"))
 

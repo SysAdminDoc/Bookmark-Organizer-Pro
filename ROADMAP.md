@@ -40,6 +40,14 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P1
 
+- [ ] P1: R-205: Move provider defaults off retired models
+  Why: The default model of four hosted providers no longer answers, and the fifth stops on 2027-01-14. A new install that adds a key and changes nothing fails on its first request. Assistant Settings warns about it since the model catalog landed, but the default itself is still the dead one.
+  Evidence: provider lifecycle pages read 2026-12-25: `gemini-2.0-flash` (the app-wide default and the failover default) shut down 2026-06-01, `claude-sonnet-4-20250514` 2026-06-15, `deepseek-chat` 2026-07-24, `llama-3.3-70b-versatile` 2026-08-16 outside enterprise plans, `gpt-4o-mini` 2027-01-14; `bookmark_organizer_pro/model_catalog.json` carries the dates and a working replacement for each; `AnthropicClient` always sends a temperature and reads only the first content block, so it can't call that provider's 5.x models yet
+  Touches: `bookmark_organizer_pro/ai.py`, `bookmark_organizer_pro/model_catalog.json`, `tests/test_ai_clients.py`, `README.md`
+  Acceptance: Every `default_model`, client constructor default and `AIConfigManager` default is an active catalog entry, held by a test that fails when a default retires; a saved model the user chose is never rewritten; a saved model equal to an old untouched default moves to the new one with a notice; the Messages client leaves out temperature and skips thinking blocks for models that need it, and those models join the catalog; one live request per provider is recorded as checked by hand.
+  Recommendation: do it before the next release. Use the replacements the catalog already names. The risk is a price change for people who never picked a model, so show the notice once. If it's declined, the warning in Assistant Settings stays as the fallback.
+  Complexity: S
+
 - [ ] P1: R-189: Validate the build against Tk 9.0.4 and Python 3.14 and retire 3.10
   Why: The supported matrix lists a runtime that goes end of life on 2026-10-31 and omits the current stable line, and Tk changed underneath Windows CPython in a way that renames the DLLs the frozen build collects.
   Evidence: `packaging/release_manifest.json` lists `3.10`, `3.12`, `3.13` as unlocked supported environments with the verified lock on 3.11; Python 3.10 end of life 2026-10-31 (https://devguide.python.org/versions/); CPython `PCbuild/tcltk.props` on the 3.14 branch sets `TclVersion` to 9.0.4.0, first shipped in 3.14.7 on 2026-08-05, with DLLs renamed to `tcl90.dll` and `tcl9tk90.dll` plus a new `libtommath.dll` and the Tk script library embedded in the DLL (https://github.com/python/cpython/issues/124111); Nuitka 4.2 on 2026-08-27 adds official 3.14 support
@@ -75,13 +83,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Evidence: `packaging/release_manifest.json` `build_tools` records `pyinstaller 6.21.0`; PyInstaller 6.22.2 on 2026-08-17 fixes a spurious security validation error when a onefile executable launches from a symlinked directory or junction (https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/doc/CHANGES.rst); Nuitka 4.2 on 2026-08-27 adds official Python 3.14 support (https://nuitka.net/changelog/Changelog.html); the 2026-08-23 pass deferred this bump for lack of a concrete reason
   Touches: `pyproject.toml` dev extra, `packaging/release_manifest.json`, `packaging/bookmark_organizer.spec`, `packaging/nuitka_build.py`, `scripts/build_release.py`, `scripts/release_artifact_smoke.py`
   Acceptance: The release rebuilds on PyInstaller 6.22.2 and Nuitka 4.2, the manifest records both, and the artifact smoke passes from a normal directory and from a directory junction; startup time and artifact size are compared against the previous build and any regression beyond ten percent is recorded rather than accepted; runs after R-189 so the interpreter and Tk version are settled first.
-  Complexity: M
-
-- [ ] P2: R-199: Add a provider model catalog to Assistant Settings
-  Why: Provider setup asks the user to type a model identifier, so a decommissioned or misspelled model fails at first use rather than at selection. The closest architectural peer shipped exactly this control in its latest release, and the knowledge already exists in the codebase but is only used reactively.
-  Evidence: https://github.com/goniszewski/grimoire/releases/tag/v1.1.0 adds an AI provider model catalog picker; `bookmark_organizer_pro/ai.py:40` already contains a model-decommission detector; `bookmark_organizer_pro/app_mixins/ai_settings.py` is under active modification in the working tree on 2026-09-04; "does the pipeline run on the device" is the first question users ask of any new tool (https://news.ycombinator.com/item?id=47889110)
-  Touches: `bookmark_organizer_pro/ai.py`, `bookmark_organizer_pro/app_mixins/ai_settings.py`, a versioned local model catalog data file, `bookmark_organizer_pro/services/local_state.py`, locale strings, `tests/test_ai_clients.py`
-  Acceptance: Each provider offers a picker listing known models with context window and a decommissioned marker, sourced from a versioned local data file with no network call at settings time; a free-text field remains for models absent from the catalog and is clearly labeled unverified; selecting a decommissioned model warns before saving; each entry states whether it runs locally or sends data to a provider; the catalog file has a schema test and a staleness field so an out-of-date catalog is visible; no provider default changes.
   Complexity: M
 
 - [ ] P2: R-200: Decide the FastMCP 4 and MCP SDK v2 migration on measured compatibility

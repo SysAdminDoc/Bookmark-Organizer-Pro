@@ -14,7 +14,13 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 ASSETS_DIR = ROOT_DIR / "assets"
 MAIN_SCRIPT = ROOT_DIR / "main.py"
 SMOKE_SCRIPT = ROOT_DIR / "packaging" / "nuitka_smoke.py"
-BOOTSTRAP_MANIFEST = Path("bookmark_organizer_pro") / "bootstrap_dependencies.json"
+# Data files the package reads at runtime. Nuitka compiles modules only, so each
+# one has to be named.
+PACKAGE_DATA_FILES = (
+    Path("bookmark_organizer_pro") / "bootstrap_dependencies.json",
+    Path("bookmark_organizer_pro") / "model_catalog.json",
+    Path("bookmark_organizer_pro") / "core" / "default_categories.json",
+)
 DEFAULT_OUTPUT_DIR = ROOT_DIR / "dist" / "nuitka"
 DEFAULT_JOBS = 4
 APP_NAME = "Bookmark Organizer Pro"
@@ -79,18 +85,17 @@ def build_command(
         f"--company-name={COMPANY_NAME}",
     ]
     if not is_smoke:
-        bootstrap_manifest = root / BOOTSTRAP_MANIFEST
-        if not bootstrap_manifest.is_file():
-            raise FileNotFoundError(
-                f"required runtime asset is missing: {bootstrap_manifest}"
-            )
         command.extend(
             (
                 "--enable-plugin=tk-inter",
                 "--include-package=bookmark_organizer_pro",
-                f"--include-data-files={bootstrap_manifest}={BOOTSTRAP_MANIFEST.as_posix()}",
             )
         )
+        for data_file in PACKAGE_DATA_FILES:
+            source = root / data_file
+            if not source.is_file():
+                raise FileNotFoundError(f"required runtime asset is missing: {source}")
+            command.append(f"--include-data-files={source}={data_file.as_posix()}")
         # Compiled message catalogs, so a translation can load from the build.
         # They live inside the package: that is the only place a wheel can
         # ship them and the first location i18n.locale_roots() looks.

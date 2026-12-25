@@ -172,6 +172,11 @@ if not bootstrap_manifest.is_file():
     raise FileNotFoundError(f"required runtime asset is missing: {bootstrap_manifest}")
 datas.append((str(bootstrap_manifest), "bookmark_organizer_pro"))
 
+model_catalog = ROOT_DIR / "bookmark_organizer_pro" / "model_catalog.json"
+if not model_catalog.is_file():
+    raise FileNotFoundError(f"required runtime asset is missing: {model_catalog}")
+datas.append((str(model_catalog), "bookmark_organizer_pro"))
+
 for metadata_name in ("release_manifest.json", "pylock.toml", "build_identity.json", "sbom.cdx.json"):
     metadata_path = BUILD_METADATA / metadata_name
     if not metadata_path.is_file():

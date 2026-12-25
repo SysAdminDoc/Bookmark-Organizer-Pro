@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from .constants import AI_CONFIG_FILE
 from .logging_config import log
+from .model_catalog import MODEL_CATALOG
 from .services.private_files import (
     PrivateFilePermissionError,
     atomic_write_private_text,
@@ -146,13 +147,18 @@ class AIProviderInfo:
     local: bool = False
 
 
+def _known_models(provider: str, default_model: str) -> List[str]:
+    """List the catalog's models, or just the default when the catalog is unreadable."""
+    return [model.id for model in MODEL_CATALOG.models(provider)] or [default_model]
+
+
 AI_PROVIDERS = {
     "openai": AIProviderInfo(
         name="openai",
         display_name="OpenAI",
         api_key_url="https://platform.openai.com/api-keys",
         api_key_env="OPENAI_API_KEY",
-        models=["gpt-4o-mini", "gpt-4o", "gpt-4.1", "gpt-4.1-mini", "gpt-3.5-turbo"],
+        models=_known_models("openai", "gpt-4o-mini"),
         default_model="gpt-4o-mini",
         description="Reliable, fast GPT models"
     ),
@@ -161,8 +167,7 @@ AI_PROVIDERS = {
         display_name="Anthropic Claude",
         api_key_url="https://console.anthropic.com/settings/keys",
         api_key_env="ANTHROPIC_API_KEY",
-        models=["claude-sonnet-4-20250514", "claude-3-5-sonnet-20241022",
-                "claude-3-5-haiku-20241022", "claude-3-haiku-20240307"],
+        models=_known_models("anthropic", "claude-sonnet-4-20250514"),
         default_model="claude-sonnet-4-20250514",
         description="Claude models, strong at reasoning"
     ),
@@ -171,8 +176,7 @@ AI_PROVIDERS = {
         display_name="Google Gemini",
         api_key_url="https://aistudio.google.com/app/apikey",
         api_key_env="GOOGLE_API_KEY",
-        models=["gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash",
-                "gemini-2.5-pro", "gemini-1.5-flash"],
+        models=_known_models("google", "gemini-2.0-flash"),
         default_model="gemini-2.0-flash",
         description="Fast Google models",
         free_tier=True
@@ -182,8 +186,7 @@ AI_PROVIDERS = {
         display_name="Groq",
         api_key_url="https://console.groq.com/keys",
         api_key_env="GROQ_API_KEY",
-        models=["llama-3.3-70b-versatile", "llama3-70b-8192", "llama3-8b-8192",
-                "gemma2-9b-it", "mixtral-8x7b-32768"],
+        models=_known_models("groq", "llama-3.3-70b-versatile"),
         default_model="llama-3.3-70b-versatile",
         description="Very fast inference",
         free_tier=True
@@ -193,7 +196,7 @@ AI_PROVIDERS = {
         display_name="DeepSeek",
         api_key_url="https://platform.deepseek.com/api_keys",
         api_key_env="DEEPSEEK_API_KEY",
-        models=["deepseek-chat", "deepseek-reasoner"],
+        models=_known_models("deepseek", "deepseek-chat"),
         default_model="deepseek-chat",
         description="DeepSeek V3 and R1, capable and cheap",
         free_tier=False,
@@ -203,9 +206,7 @@ AI_PROVIDERS = {
         display_name="Ollama (Local)",
         api_key_url="https://ollama.com/download",
         api_key_env="",
-        models=["qwen3.5", "phi4", "qwen3", "gemma3", "llama3.2",
-                "mistral", "deepseek-r1:8b", "deepseek-r1",
-                "codellama", "command-r", "mixtral", "llava"],
+        models=_known_models("ollama", "qwen3.5"),
         default_model="qwen3.5",
         description="Runs on this machine, no API key",
         requires_api_key=False,
@@ -760,6 +761,16 @@ class OpenAICompatibleClient(AIClient):
         self.model = model
         self._client = None
 
+    def _output_options(self, max_tokens: Optional[int] = None,
+                        temperature: Optional[float] = None) -> Dict[str, Any]:
+        """Name the output limit and temperature the way the selected model takes them."""
+        options: Dict[str, Any] = {}
+        if max_tokens is not None:
+            options["max_tokens"] = max_tokens
+        if temperature is not None:
+            options["temperature"] = temperature
+        return options
+
     def _client_factory(self):  # pragma: no cover - overridden by subclasses
         openai = ensure_package("openai")
         return openai.OpenAI(api_key=self.api_key, timeout=REQUEST_TIMEOUT)
@@ -790,10 +801,10 @@ class OpenAICompatibleClient(AIClient):
                     {"role": "system", "content": "You categorize bookmarks. Respond only with valid JSON."},
                     {"role": "user", "content": prompt},
                 ],
-                temperature=0.3,
+                **self._output_options(
+                    operation.output_tokens(4_096) if operation is not None else None, 0.3),
             )
             if operation is not None:
-                kwargs["max_tokens"] = operation.output_tokens(4_096)
                 kwargs["timeout"] = operation.timeout(REQUEST_TIMEOUT)
             if self.json_mode:
                 kwargs["response_format"] = {"type": "json_object"}
@@ -811,7 +822,7 @@ class OpenAICompatibleClient(AIClient):
             self.client.chat.completions.create(
                 model=self.model,
                 messages=[{"role": "user", "content": "Say OK"}],
-                max_tokens=10,
+                **self._output_options(10),
             )
             return True, f"Connected to {self.provider_label} ({self.model})"
         except Exception as e:
@@ -833,8 +844,8 @@ class OpenAICompatibleClient(AIClient):
             kwargs = {
                 "model": self.model,
                 "messages": messages,
-                "max_tokens": operation.output_tokens(max_tokens) if operation else max_tokens,
-                "temperature": temperature,
+                **self._output_options(
+                    operation.output_tokens(max_tokens) if operation else max_tokens, temperature),
             }
             if operation is not None:
                 kwargs["timeout"] = operation.timeout(REQUEST_TIMEOUT)
@@ -863,8 +874,8 @@ class OpenAICompatibleClient(AIClient):
             stream = self.client.chat.completions.create(
                 model=self.model,
                 messages=messages,
-                max_tokens=operation.output_tokens(max_tokens) if operation else max_tokens,
-                temperature=temperature,
+                **self._output_options(
+                    operation.output_tokens(max_tokens) if operation else max_tokens, temperature),
                 stream=True,
                 timeout=operation.timeout(REQUEST_TIMEOUT) if operation else REQUEST_TIMEOUT,
             )
@@ -883,6 +894,17 @@ class OpenAIClient(OpenAICompatibleClient):
 
     def __init__(self, api_key: str, model: str = "gpt-4o-mini"):
         super().__init__(api_key, model)
+
+    def _output_options(self, max_tokens: Optional[int] = None,
+                        temperature: Optional[float] = None) -> Dict[str, Any]:
+        entry = MODEL_CATALOG.find("openai", self.model)
+        if entry is None or not entry.reasoning_effort:
+            return super()._output_options(max_tokens, temperature)
+        # Reasoning models refuse a temperature and the older limit name.
+        options: Dict[str, Any] = {"reasoning_effort": entry.reasoning_effort}
+        if max_tokens is not None:
+            options["max_completion_tokens"] = max_tokens
+        return options
 
     def _client_factory(self):
         openai = ensure_package("openai")

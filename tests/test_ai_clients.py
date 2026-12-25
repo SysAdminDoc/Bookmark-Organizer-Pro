@@ -3,8 +3,10 @@ OpenAI-compatible base, failover routing, and the default-categories asset."""
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -576,6 +578,141 @@ class TestTagVocabularyConstraint(unittest.TestCase):
             config.set_max_suggested_tags(0)
             self.assertEqual(config.get_tag_vocabulary_mode(), "prefer-existing")
             self.assertEqual(config.get_max_suggested_tags(), 1)
+
+
+class _Var:
+    """A stand-in StringVar: tells its traces about every set."""
+
+    def __init__(self, value=""):
+        self.value = value
+        self.traces = []
+
+    def get(self):
+        return self.value
+
+    def set(self, value):
+        self.value = value
+        for trace in self.traces:
+            trace()
+
+    def trace_add(self, _mode, callback):
+        self.traces.append(callback)
+
+
+class _Widget(dict):
+    """A stand-in widget that remembers its options and bindings."""
+
+    def bind(self, event, handler):
+        self[event] = handler
+
+    def configure(self, **options):
+        self.update(options)
+
+
+class TestModelCatalog(unittest.TestCase):
+    TODAY = date(2026, 12, 25)
+
+    def test_shipped_catalog_is_complete_and_names_working_replacements(self):
+        from bookmark_organizer_pro.ai import AI_PROVIDERS
+        from bookmark_organizer_pro.model_catalog import CATALOG_PATH, parse_catalog
+
+        payload = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        catalog = parse_catalog(payload)
+        self.assertEqual(set(catalog.providers), set(AI_PROVIDERS))
+        self.assertGreater(catalog.stale_after_days, 0)
+        fields = {"id", "context_tokens", "runs", "status", "retires_on", "replacement", "reasoning_effort"}
+        for provider, info in AI_PROVIDERS.items():
+            models = catalog.models(provider)
+            ids = [model.id for model in models]
+            self.assertEqual(len(ids), len(set(ids)), provider)
+            self.assertIsNotNone(catalog.find(provider, info.default_model), provider)
+            self.assertEqual(info.models, ids)
+            for entry, model in zip(payload["providers"][provider], models):
+                with self.subTest(model=model.id):
+                    self.assertLessEqual(set(entry), fields)
+                    self.assertGreater(model.context_tokens, 0)
+                    self.assertEqual(model.local, info.local)
+                    if model.status != "active":
+                        replacement = catalog.find(provider, model.replacement)
+                        self.assertIsNotNone(replacement)
+                        self.assertEqual(replacement.status, "active")
+
+    def test_picker_warns_about_retired_and_typed_models_before_saving(self):
+        from bookmark_organizer_pro.app_mixins.ai_settings import ModelPicker
+        from bookmark_organizer_pro.model_catalog import ModelChoice, parse_catalog
+
+        catalog = parse_catalog({
+            "schema": 1, "checked": "2026-12-01", "stale_after_days": 60,
+            "providers": {"google": [
+                {"id": "old", "context_tokens": 8192, "runs": "provider", "status": "retired",
+                 "retires_on": "2026-06-01", "replacement": "new"},
+                {"id": "new", "context_tokens": 1048576, "runs": "provider", "status": "active"},
+                {"id": "soon", "context_tokens": 128000, "runs": "provider", "status": "retiring",
+                 "retires_on": "2027-01-14", "replacement": "new"},
+            ]},
+        })
+        choice = ModelChoice("google", "Google Gemini", "new", catalog=catalog, today=self.TODAY)
+        combo, note, label, typed = _Widget(), _Widget(), _Var(), _Var()
+        theme = SimpleNamespace(accent_warning="amber", text_muted="grey")
+        picker = ModelPicker(choice, combo, label, typed, note, theme)
+        picker.refresh()
+
+        self.assertEqual(label.get(), "new · 1M context · sends data to provider")
+        self.assertIn("Sends bookmark data to Google Gemini.", note["text"])
+        self.assertEqual(note["fg"], "grey")
+
+        label.value = combo["values"][0]
+        combo["<<ComboboxSelected>>"]()
+        self.assertEqual(choice.model, "old")
+        self.assertTrue(label.get().endswith("retired"))
+        self.assertIn("Pick new instead", note["text"])
+        self.assertEqual(note["fg"], "amber")
+
+        typed.set("my-own-model")
+        self.assertEqual(choice.model, "my-own-model")
+        self.assertEqual((label.get(), typed.get()), ("", "my-own-model"))
+        self.assertIn("unverified", note["text"])
+        typed.set("")
+        self.assertEqual(choice.model, "old")
+
+        self.assertFalse(catalog.find("google", "soon").is_retired(self.TODAY))
+        self.assertTrue(catalog.find("google", "soon").is_retired(date(2027, 1, 14)))
+        self.assertFalse(choice.catalog_age()[1])
+        choice.today = date(2027, 3, 1)
+        self.assertIn("may be out of date", choice.catalog_age()[0])
+
+    def test_ollama_models_only_count_as_local_on_this_pc(self):
+        from bookmark_organizer_pro.model_catalog import ModelChoice
+
+        choice = ModelChoice("ollama", "Ollama (Local)", "qwen3.5", today=self.TODAY)
+        choice.server_url = "http://localhost:11434"
+        choice.set_installed(["qwen3.5:latest", "gpt-oss:120b-cloud"])
+        self.assertEqual(
+            choice.labels()[:2],
+            ["qwen3.5:latest · 256K context · runs locally · installed",
+             "gpt-oss:120b-cloud · sends data to server · installed"],
+        )
+        self.assertIn("stays here", choice.details()[0])
+        choice.server_url = "http://192.168.1.20:11434"
+        self.assertIn("Sends bookmark data to the Ollama server at", choice.details()[0])
+
+    def test_reasoning_models_get_the_request_shape_they_accept(self):
+        from bookmark_organizer_pro.ai import OpenAIClient
+
+        for model, expected in (
+            ("gpt-6-luna", {"reasoning_effort": "none", "max_completion_tokens": 50}),
+            ("gpt-4o-mini", {"temperature": 0.2, "max_tokens": 50}),
+        ):
+            with self.subTest(model=model):
+                client = OpenAIClient("key", model)
+                client._client = MagicMock()
+                client._client.chat.completions.create.return_value = _json_response("ok")
+                self.assertEqual(client.complete("hi", max_tokens=50), "ok")
+                sent = client._client.chat.completions.create.call_args.kwargs
+                self.assertEqual(
+                    {key: value for key, value in sent.items() if key not in ("model", "messages")},
+                    expected,
+                )
 
 
 if __name__ == "__main__":

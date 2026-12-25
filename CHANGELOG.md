@@ -19,6 +19,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Assistant Settings has a real model list. Every model shows its context window,
+  whether it runs locally or sends data to the provider, and whether it's been
+  retired. Pick a retired one and you're told the date and what to use instead
+  before you save. You can still type a name that isn't listed, marked as
+  unverified. The list ships with the app, says when it was last checked, and
+  never goes online by itself. It also adds current models for every hosted provider.
 - Smart collections can be built in the app. The Tools menu entry used to list them
   and send you to the command line. Now you can create, edit and delete them, count
   what a filter matches before you save it, undo a delete, and show a collection in
