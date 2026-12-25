@@ -217,6 +217,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   `bop epub-export --language` sets it outright.
 - Marking a bookmark as needing review used to add "[Marked as potentially
   broken]" to its notes every time. It sets the flag and leaves your notes alone.
+- Arc imports read the sidebar file Arc really writes. Before, a real
+  `StorableSidebar.json` imported nothing and didn't say so. Each link now lands
+  in a category named after its space and folders (Today tabs go under
+  "Space / Today"), and a file with no links in it says that plainly. On
+  Windows the Import Center finds the file in Arc's package folder and imports
+  it without asking where it is.
 - The MCP server and the local API now answer from the library as it is on
   disk. Before, they kept answering from the copy they read at startup until
   they saved something, so a bookmark added in the desktop app didn't show up

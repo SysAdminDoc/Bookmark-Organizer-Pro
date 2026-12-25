@@ -1705,40 +1705,115 @@ class TestWallabagImporter(_IsolatedTestBase):
 
 # ── 13. ArcBrowserImporter ──────────────────────────────────────────
 
+def _arc_sidebar(items):
+    """A StorableSidebar.json laid out the way Arc writes it.
+
+    ``sidebar.containers`` holds a ``{"global": {}}`` marker and then the real
+    container. Spaces and items are Swift dictionaries: flat lists alternating
+    an ID string and its object. One space uses ``newContainerIDs`` (marker
+    objects), the other the older ``containerIDs`` (plain role strings).
+    """
+    return {"sidebar": {"containers": [
+        {"global": {}},
+        {
+            "spaces": [
+                "space-work",
+                {"id": "space-work", "title": "Work", "newContainerIDs": [
+                    {"pinned": {}}, "pin-work", {"unpinned": {"_0": {"shared": {}}}}, "today-work",
+                ]},
+                "space-read",
+                {"id": "space-read", "title": "Reading", "containerIDs": [
+                    "pinned", "pin-read", "unpinned", "today-read",
+                ]},
+            ],
+            "items": items,
+        },
+    ]}}
+
+
+def _arc_tab(item_id, url, saved_title, parent=None, **extra):
+    item = {"id": item_id, "childrenIds": [], "title": None,
+            "data": {"tab": {"savedURL": url, "savedTitle": saved_title}}, **extra}
+    if parent:
+        item["parentID"] = parent
+    return [item_id, item]
+
+
 class TestArcImporter(_IsolatedTestBase):
     """Tests for the Arc Browser sidebar importer."""
 
-    def test_import_basic(self):
-        from bookmark_organizer_pro.importers_extra import ArcBrowserImporter
-        data = [
-            {"data": {"tab": {
-                "savedURL": "https://example.com",
-                "savedTitle": "Example",
-            }}},
-            {"data": {"tab": {
-                "savedURL": "https://github.com",
-                "savedTitle": "GitHub",
-            }}},
-        ]
-        p = Path(self._tmp) / "StorableSidebar.json"
-        p.write_text(json.dumps(data), encoding="utf-8")
-        bms = list(ArcBrowserImporter().from_path(str(p)))
-        self.assertEqual(len(bms), 2)
-        self.assertEqual(bms[0].title, "Example")
-        self.assertEqual(bms[1].url, "https://github.com")
+    def _write(self, data, name="StorableSidebar.json"):
+        path = Path(self._tmp) / name
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
 
-    def test_import_nested_format(self):
+    def test_every_link_lands_under_its_space_and_folders(self):
+        from bookmark_organizer_pro.importers import local_import_date
         from bookmark_organizer_pro.importers_extra import ArcBrowserImporter
-        data = {"sidebarItems": [
-            {"data": {"tab": {
-                "savedURL": "https://nested.example.com",
-                "savedTitle": "Nested",
-            }}},
-        ]}
-        p = Path(self._tmp) / "arc_nested.json"
-        p.write_text(json.dumps(data), encoding="utf-8")
-        bms = list(ArcBrowserImporter().from_path(str(p)))
-        self.assertEqual(len(bms), 1)
+
+        items = [
+            "pin-work", {"id": "pin-work", "title": None, "childrenIds": ["folder-clients", "tab-docs"],
+                         "data": {"itemContainer": {"containerType": {"spaceItems": {"_0": "space-work"}}}}},
+            "folder-clients", {"id": "folder-clients", "parentID": "pin-work", "title": "Clients",
+                               "childrenIds": ["split-review"], "data": {"list": {}}},
+            "split-review", {"id": "split-review", "parentID": "folder-clients", "title": "Review",
+                             "childrenIds": ["tab-pr"], "data": {"splitView": {"layoutOrientation": "horizontal"}}},
+            *_arc_tab("tab-pr", "https://github.com/acme/app/pull/7", "PR 7", "split-review",
+                      createdAt=1764913600),
+            # Only the folder's childrenIds name this tab's parent.
+            *_arc_tab("tab-docs", "https://docs.example.com/", "Saved title", title="Docs"),
+            *_arc_tab("tab-news", "https://news.example.com/", "News", "today-work"),
+            *_arc_tab("tab-read", "https://read.example.com/a", "Article", "pin-read", createdAt=7.5e8),
+            *_arc_tab("tab-new", "arc://newtab", "New Tab", "pin-work"),
+            "dangling-key-with-no-value",
+        ]
+        importer = ArcBrowserImporter()
+
+        bookmarks = list(importer.from_path(str(self._write(_arc_sidebar(items)))))
+
+        self.assertEqual(
+            [(bm.url, bm.title, bm.category) for bm in bookmarks],
+            [
+                ("https://github.com/acme/app/pull/7", "PR 7", "Work / Clients / Review"),
+                ("https://docs.example.com/", "Docs", "Work"),
+                ("https://news.example.com/", "News", "Work / Today"),
+                ("https://read.example.com/a", "Article", "Reading"),
+            ],
+        )
+        self.assertEqual(bookmarks[0].created_at, local_import_date(1764913600))
+        # 7.5e8 counts from 2001-01-01, Apple's epoch.
+        self.assertEqual(bookmarks[3].created_at, local_import_date(750_000_000 + 978_307_200))
+        self.assertEqual(importer.stats.skipped, 1)
+
+    def test_a_file_with_no_links_says_so(self):
+        from bookmark_organizer_pro.importers_extra import ArcBrowserImporter
+
+        only_internal = self._write(_arc_sidebar(_arc_tab("tab-new", "arc://newtab", "New", "pin-work")))
+        with self.assertRaisesRegex(ValueError, "No links were found in StorableSidebar.json"):
+            list(ArcBrowserImporter().from_path(str(only_internal)))
+
+        invented = self._write([{"data": {"tab": {"savedURL": "https://x.example"}}}], "other.json")
+        with self.assertRaisesRegex(ValueError, "has no Arc sidebar in it"):
+            list(ArcBrowserImporter().from_path(str(invented)))
+
+    def test_import_center_finds_the_sidebar_in_arcs_package_folder(self):
+        from bookmark_organizer_pro.importers_extra import arc_sidebar_candidates
+        from bookmark_organizer_pro.ui.import_center import build_import_sources
+
+        local = Path(self._tmp) / "Local"
+        folder = local / "Packages" / "TheBrowserCompany.Arc_ttt1ap7aakyb4" / "LocalCache" / "Local" / "Arc"
+        folder.mkdir(parents=True)
+        (folder / "StorableSidebar.json").write_text("{}", encoding="utf-8")
+
+        found = arc_sidebar_candidates(local_appdata=local, home=Path(self._tmp) / "home")
+        self.assertEqual(found, [folder / "StorableSidebar.json"])
+        card = {s.key: s for s in build_import_sources([], arc_sidebars=found)}["arc"]
+        self.assertEqual(card.action_label, "Import Arc Sidebar")
+        self.assertIn(str(found[0]), card.description)
+
+        missing = {s.key: s for s in build_import_sources([])}["arc"]
+        self.assertIn("TheBrowserCompany.Arc_*", missing.description)
+        self.assertEqual(missing.action_label, "Choose Arc JSON")
 
 
 # ── 14. FirefoxBookmarkBackupImporter ───────────────────────────────

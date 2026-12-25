@@ -430,8 +430,12 @@ class ImportExportMixin:
     
     def _show_import_dialog(self):
         """Show the guided import center."""
+        from bookmark_organizer_pro.importers_extra import arc_sidebar_candidates
+
         importer = BrowserProfileImporter()
-        sources = build_import_sources(importer.get_available_browsers())
+        sources = build_import_sources(
+            importer.get_available_browsers(), arc_sidebars=arc_sidebar_candidates()
+        )
         ImportCenterDialog(self.root, sources, self._handle_import_center_source)
 
     def _handle_import_center_source(self, source: ImportSource):
@@ -1076,7 +1080,20 @@ class ImportExportMixin:
                                   [("JSON", "*.json"), ("All", "*.*")])
 
     def _import_service_arc(self):
-        from bookmark_organizer_pro.importers_extra import ArcBrowserImporter
+        from bookmark_organizer_pro.importers_extra import ArcBrowserImporter, arc_sidebar_candidates
+
+        # Arc can't rewrite its sidebar anymore, so the file it left in its
+        # package folder is read as it is, without asking where it lives.
+        sidebars = arc_sidebar_candidates()
+        if sidebars:
+            self._begin_import_session(
+                "Arc Browser",
+                ArcBrowserImporter(),
+                str(sidebars[0]),
+                source="arcbrowser",
+                next_action=_("Review the imported rows and resolve any reported losses."),
+            )
+            return
         self._import_service_file(ArcBrowserImporter, "Arc Browser",
                                   [("JSON", "*.json"), ("All", "*.*")])
 

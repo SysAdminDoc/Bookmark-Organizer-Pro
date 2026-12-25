@@ -609,49 +609,209 @@ class WallabagJSONImporter:
 
 
 # ---------------------------------------------------------------------------
-class ArcBrowserImporter:
-    """Arc Browser sidebar export (StorableSidebar.json).
+ARC_SIDEBAR_FILE = "StorableSidebar.json"
 
-    Arc stores its sidebar state in StorableSidebar.json. Each item has
-    a ``data`` dict with ``tab`` containing ``savedURL`` and ``savedTitle``.
+
+def arc_sidebar_candidates(local_appdata: str | Path | None = None,
+                           home: str | Path | None = None) -> List[Path]:
+    """Arc sidebar files on this computer, newest first.
+
+    Windows keeps the file in the Store package folder
+    ``%LOCALAPPDATA%\\Packages\\TheBrowserCompany.Arc_<id>\\LocalCache\\Local\\Arc``,
+    macOS in ``~/Library/Application Support/Arc``.
+    """
+    import os
+
+    found: List[Path] = []
+    appdata = local_appdata if local_appdata is not None else os.environ.get("LOCALAPPDATA", "")
+    if appdata:
+        packages = Path(appdata) / "Packages"
+        try:
+            found.extend(
+                package / "LocalCache" / "Local" / "Arc" / ARC_SIDEBAR_FILE
+                for package in packages.glob("TheBrowserCompany.Arc_*")
+            )
+        except OSError:
+            pass
+    home_dir = Path(home) if home is not None else Path.home()
+    found.append(home_dir / "Library" / "Application Support" / "Arc" / ARC_SIDEBAR_FILE)
+
+    existing = []
+    for path in found:
+        try:
+            if path.is_file():
+                existing.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    return [path for _mtime, path in sorted(existing, key=lambda pair: pair[0], reverse=True)]
+
+
+def _arc_pairs(values) -> List[Tuple[str, dict]]:
+    """Read one of Arc's Swift dictionaries as (id, object) pairs.
+
+    Swift encodes a dictionary as a flat list that alternates keys and values,
+    some builds write a plain list of objects, and the last key can be left
+    without a value. All three shapes, and a real JSON object, are accepted.
+    """
+    if isinstance(values, dict):
+        return [(str(key), value) for key, value in values.items() if isinstance(value, dict)]
+    if not isinstance(values, list):
+        return []
+    pairs: List[Tuple[str, dict]] = []
+    pending = ""
+    for value in values:
+        if isinstance(value, dict):
+            pairs.append((str(value.get("id") or pending), value))
+            pending = ""
+        elif isinstance(value, str):
+            pending = value
+    return pairs
+
+
+def _arc_space_roots(space: dict) -> dict:
+    """Map a space's root container IDs to "pinned" or "unpinned" (Today)."""
+    roots: dict = {}
+    for key in ("newContainerIDs", "containerIDs"):
+        values = space.get(key)
+        if not isinstance(values, list):
+            continue
+        for marker, value in zip(values[::2], values[1::2]):
+            role = next(iter(marker), "") if isinstance(marker, dict) else str(marker)
+            if isinstance(value, str) and role in {"pinned", "unpinned"}:
+                roots.setdefault(value, role)
+    return roots
+
+
+def _arc_created_at(value) -> str:
+    """Arc's ``createdAt``: Unix seconds or milliseconds, or Apple's 2001 epoch."""
+    from bookmark_organizer_pro.importers import local_import_date
+
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if 4e8 <= number < 1e9:
+        number += 978_307_200
+    return local_import_date(int(number))
+
+
+class ArcBrowserImporter:
+    """Arc Browser sidebar file (StorableSidebar.json).
+
+    The file is a Swift object graph, not a bookmark list. ``sidebar.containers``
+    holds a ``{"global": {}}`` marker and the container that matters, whose
+    ``spaces`` and ``items`` are Swift dictionaries. A space names its Pinned
+    and Today roots; every item points at its parent with ``parentID`` and
+    lists its children in ``childrenIds``. A tab keeps its address in
+    ``data.tab.savedURL``. Each link is filed under its space and folders.
     """
 
+    #: Category for a link whose root is not one of the file's spaces.
+    FALLBACK_CATEGORY = "Imported from Arc"
+    _MAX_DEPTH = 64
+
+    def __init__(self):
+        self.stats = SessionImportStats()
+
     def from_path(self, path: str) -> Iterator[Bookmark]:
+        self.stats = SessionImportStats()
         p = Path(path)
-        if not p.exists():
-            return iter(())
         try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return iter(())
+            data = json.loads(p.read_text(encoding="utf-8-sig"))
+        except FileNotFoundError:
+            raise ValueError(f"Arc sidebar file was not found: {p}") from None
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"{p.name} could not be read as JSON: {str(exc)[:160]}") from None
+
+        sidebar = data.get("sidebar") if isinstance(data, dict) else None
+        containers = sidebar.get("containers") if isinstance(sidebar, dict) else None
+        containers = [
+            container for container in (containers if isinstance(containers, list) else [])
+            if isinstance(container, dict) and ("items" in container or "spaces" in container)
+        ]
+        if not containers:
+            raise ValueError(
+                f"{p.name} has no Arc sidebar in it (no sidebar.containers with spaces and items). "
+                f"Choose the {ARC_SIDEBAR_FILE} file from Arc's folder."
+            )
+
         out: List[Bookmark] = []
-        items = data if isinstance(data, list) else data.get("sidebarItems", data.get("items", []))
-        self._walk(items, out, "Imported from Arc")
+        for container in containers:
+            out.extend(self._container_links(container))
+        if not out:
+            detail = next(iter(self.stats.causes), "the sidebar holds no saved tabs")
+            raise ValueError(f"No links were found in {p.name} ({detail}); nothing was imported")
         return iter(out)
 
-    def _walk(self, items, out: list, category: str):
-        if not isinstance(items, list):
-            return
-        for item in items:
-            if not isinstance(item, dict):
+    def _container_links(self, container: dict) -> List[Bookmark]:
+        roots: dict = {}
+        unnamed = 0
+        for space_id, space in _arc_pairs(container.get("spaces")):
+            title = str(space.get("title") or "").strip()
+            if not title:
+                unnamed += 1
+                title = f"Space {unnamed}"
+            for root_id, role in _arc_space_roots(space).items():
+                roots.setdefault(root_id, title if role == "pinned" else f"{title} / Today")
+
+        items = {item_id: item for item_id, item in _arc_pairs(container.get("items")) if item_id}
+        parents: dict = {}
+        for item_id, item in items.items():
+            children = item.get("childrenIds")
+            for child in children if isinstance(children, list) else []:
+                if isinstance(child, str):
+                    parents.setdefault(child, item_id)
+
+        out: List[Bookmark] = []
+        for item_id, item in items.items():
+            payload = item.get("data")
+            tab = payload.get("tab") if isinstance(payload, dict) else None
+            if not isinstance(tab, dict):
                 continue
-            item_data = item.get("data", item)
-            tab = item_data.get("tab", {})
-            url = (tab.get("savedURL") or tab.get("url") or "").strip()
-            title = (tab.get("savedTitle") or tab.get("title") or "").strip()
-            if url and url.startswith(("http://", "https://")):
-                out.append(Bookmark(
-                    id=None, url=url,
-                    title=html_module.unescape(title or url),
-                    category=category,
-                    source_file="arc-browser",
-                ))
-            children = item.get("childrenIds") or item.get("children", [])
-            if isinstance(children, list) and children:
-                child_title = title or category
-                for child in children:
-                    if isinstance(child, dict):
-                        self._walk([child], out, child_title)
+            url = str(tab.get("savedURL") or "").strip()
+            if not url.startswith(("http://", "https://")):
+                self.stats.record("Arc tab was not a web page (empty, arc:// or a browser page)")
+                continue
+            title = str(item.get("title") or tab.get("savedTitle") or "").strip()
+            bookmark = Bookmark(
+                id=None,
+                url=url,
+                title=html_module.unescape(title or url),
+                category=self._category(item_id, items, parents, roots),
+                source_file="arc-browser",
+            )
+            created = _arc_created_at(item.get("createdAt"))
+            if created:
+                bookmark.created_at = created
+                bookmark.modified_at = created
+            out.append(bookmark)
+        return out
+
+    def _category(self, item_id: str, items: dict, parents: dict, roots: dict) -> str:
+        folders: List[str] = []
+        space = ""
+        seen = {item_id}
+        current = item_id
+        for _depth in range(self._MAX_DEPTH):
+            item = items.get(current) or {}
+            parent = str(item.get("parentID") or parents.get(current) or "")
+            if not parent or parent in seen:
+                break
+            if parent in roots:
+                space = roots[parent]
+                break
+            seen.add(parent)
+            node = items.get(parent)
+            if node is None:
+                break
+            payload = node.get("data")
+            if isinstance(payload, dict) and "itemContainer" in payload:
+                break
+            name = str(node.get("title") or "").strip()
+            if name:
+                folders.insert(0, html_module.unescape(name))
+            current = parent
+        return " / ".join([space or self.FALLBACK_CATEGORY, *folders])
 
 
 def import_into(manager, importer, path: str) -> Tuple[int, int]:

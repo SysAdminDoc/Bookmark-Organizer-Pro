@@ -106,13 +106,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Reads from the UI return during a purge of a large library. An injected save failure loses no files. One foreign path is skipped and reported while the rest purge. Only the last five purge bundles are kept, and each holds only the purged records and their files.
   Complexity: M
 
-- [ ] P1: R-227: Read real Arc sidebar files
-  Why: Arc has shut down, its users are looking for a way out, and the importer here returns nothing from a real file without saying so.
-  Evidence: "Arc was sunset on December 22, 2026" (https://resources.arc.net/hc/en-us/articles/44412972248471-Arc-Sunset-Key-Dates-and-What-to-Expect). A real `StorableSidebar.json` nests links under `sidebar.containers[]`, with items that alternate id strings and objects and folders linked by `parentID` and `childrenIds` (https://dev.to/linkguardtools/arc-shuts-down-on-22-december-and-its-sidebar-is-a-swift-dictionary-dump-not-a-bookmark-file-3ejp, and `main.py` in https://github.com/ivnvxd/arc-export). `bookmark_organizer_pro/importers_extra.py:628` reads only a top-level `sidebarItems` or `items`, and the fixtures in `tests/test_services.py` use invented shapes.
-  Touches: `importers_extra.py`, `ui/import_center.py`, `tests/test_services.py`, the README import list
-  Acceptance: A fixture built to the documented layout imports every link with its Space and folder as the category. A file that parses to zero links reports that plainly. The Import Center looks for the file under `%LOCALAPPDATA%\Packages\TheBrowserCompany.Arc_*`. The README stops listing Arc among shut-down services with wrong dates.
-  Complexity: S
-
 - [ ] P1: R-228: Import Edge Collections
   Why: Microsoft removed Collections and carries only plain URLs into Favorites, and people are asking how to get the rest back.
   Evidence: "Collections is no longer available starting with Microsoft Edge version 149, released on June 04th, 2026" (https://support.microsoft.com/en-us/edge/organize-your-ideas-with-collections-in-microsoft-edge). A recovery question shows "Same question (80+)" (https://learn.microsoft.com/en-us/answers/questions/5912670/how-do-i-recover-all-of-my-collections-in-microsof). The data usually remains in `%LOCALAPPDATA%\Microsoft\Edge\User Data\<profile>\Collections\collectionsSQLite`, with tables `collections`, `items` and `collections_items_relationship` (https://contextbolt.com/blog/edge-collections-gone/, one vendor's inspection). Nothing in this repository reads it.

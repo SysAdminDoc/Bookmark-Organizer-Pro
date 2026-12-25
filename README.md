@@ -423,6 +423,10 @@ Pocket shut down on 2025-07-08 and deleted exported data on 2025-11-12.
 Pinboard's domain lapsed on 2026-06-16 with its archiving already broken.
 Omnivore closed in November 2024. If you are carrying an export around from any
 of them, it imports here without an account, and nothing leaves your machine.
+Arc stopped on 2026-12-22. Nothing rewrites its sidebar file now, so the copy on
+your disk is the last one. On Windows the Import Center finds it in Arc's
+package folder by itself, and every link keeps its space and folders as the
+category.
 
 Every path is the same three steps. Export from the old service, run the
 matching import, then check the reported counts against what you expected.
@@ -705,7 +709,7 @@ Supported paths:
 - Firefox bookmark backups: `bookmarkbackups/*.json` or `.jsonlz4`, preserving nested folders and Firefox tags
 - Safari: Bookmark HTML export from File menu
 - Pocket: HTML or JSON export
-- Arc: `StorableSidebar.json`
+- Arc: `StorableSidebar.json`, found under `%LOCALAPPDATA%\Packages\TheBrowserCompany.Arc_*` when it's there
 - Raindrop: CSV export with collections, tags, and notes
 - Readwise-compatible CSV: URL/title/tag/note/date columns
 - Chrome Reading List: Browser extension side panel > Add > Reading List

@@ -76,7 +76,38 @@ def _browser_source(browser: str, detected: bool) -> ImportSource:
     )
 
 
-def build_import_sources(detected_browsers: Iterable[str] = ()) -> List[ImportSource]:
+def _arc_source(sidebars: List[str]) -> ImportSource:
+    if sidebars:
+        description = format_message(
+            "Arc's sidebar file was found on this computer: {path}", path=sidebars[0]
+        )
+        accepted = "Detected StorableSidebar.json"
+        action_label = "Import Arc Sidebar"
+    else:
+        description = (
+            "Arc's sidebar file wasn't found under "
+            "%LOCALAPPDATA%\\Packages\\TheBrowserCompany.Arc_*. Choose a copy of StorableSidebar.json."
+        )
+        accepted = "StorableSidebar.json"
+        action_label = "Choose Arc JSON"
+    return ImportSource(
+        key="arc",
+        title=_("Arc Browser sidebar"),
+        description=description,
+        accepted_formats=accepted,
+        privacy_note="The local JSON file is parsed without modifying Arc data.",
+        duplicate_policy="Existing normalized URLs are skipped.",
+        import_summary="Result shows added bookmarks, skipped duplicates and tabs that weren't web pages.",
+        next_action="Each link lands in a category named after its space and folders. Review them.",
+        action_label=action_label,
+        action_kind="service",
+        action_arg="arc",
+    )
+
+
+def build_import_sources(
+    detected_browsers: Iterable[str] = (), arc_sidebars: Iterable[str] = ()
+) -> List[ImportSource]:
     """Return the source cards shown by the import center."""
     detected = {str(name).lower() for name in detected_browsers}
     sources = [
@@ -157,19 +188,7 @@ def build_import_sources(detected_browsers: Iterable[str] = ()) -> List[ImportSo
             action_kind="service",
             action_arg="pocket",
         ),
-        ImportSource(
-            key="arc",
-            title=_("Arc Browser sidebar"),
-            description="Import Arc StorableSidebar exports into a local category.",
-            accepted_formats="StorableSidebar.json",
-            privacy_note="The local JSON file is parsed without modifying Arc data.",
-            duplicate_policy="Existing normalized URLs are skipped.",
-            import_summary="Result shows added bookmarks and skipped duplicates.",
-            next_action="Review spaces/folders that were mapped into imported categories.",
-            action_label="Choose Arc JSON",
-            action_kind="service",
-            action_arg="arc",
-        ),
+        _arc_source([str(path) for path in arc_sidebars]),
         ImportSource(
             key="linkwarden",
             title=_("Linkwarden export"),
