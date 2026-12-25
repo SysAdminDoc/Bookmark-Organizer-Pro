@@ -16,6 +16,9 @@ import importlib
 import importlib.metadata
 import importlib.util
 import json
+import os
+import shutil
+import tempfile
 import threading
 import unicodedata
 from pathlib import Path
@@ -214,6 +217,8 @@ class EmbeddingService:
         if TextEmbedding is None:
             return False
         local = {"local_files_only": True} if self.offline else {}
+        if not os.environ.get("FASTEMBED_CACHE_PATH"):
+            local["cache_dir"] = str(self._fastembed_models_dir())
         self._embedder = TextEmbedding(model_name=self.model_name, **local)
         # Probe
         sample = list(self._embedder.embed(["probe"]))[0]
@@ -222,6 +227,23 @@ class EmbeddingService:
         self.resolved_model_name = self.model_name
         log.info(f"Embeddings: fastembed ({self.model_name}, dim={self._dim})")
         return True
+
+    def _fastembed_models_dir(self) -> Path:
+        """Keep fastembed's models beside the index, not in its default %TEMP% cache.
+
+        Disk Cleanup empties %TEMP%, which forced a re-download and left offline
+        search with no model. Models an older version left there are copied over
+        once, so an upgrade doesn't download them again.
+        """
+        target = self.cache_dir / "models"
+        legacy = Path(tempfile.gettempdir()) / "fastembed_cache"
+        if not target.exists() and legacy.is_dir():
+            try:
+                shutil.copytree(legacy, target)
+            except OSError as exc:
+                shutil.rmtree(target, ignore_errors=True)
+                log.info(f"Search models in {legacy} weren't copied, so they'll download again: {exc}")
+        return target
 
     def _load_model2vec(self) -> bool:
         m2v = _try_import("model2vec")

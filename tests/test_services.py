@@ -3627,6 +3627,37 @@ def test_explicit_embedding_model_applies_to_model2vec_and_sentence_transformers
     assert sentence_calls == ["custom/embedding-model"]
 
 
+def test_fastembed_keeps_models_beside_the_index_and_adopts_the_old_temp_cache(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from bookmark_organizer_pro.services import embeddings
+
+    temp_root = tmp_path / "temp"
+    old_model = temp_root / "fastembed_cache" / "models--some--model"
+    old_model.mkdir(parents=True)
+    (old_model / "model.onnx").write_bytes(b"weights")
+    monkeypatch.setattr(embeddings.tempfile, "gettempdir", lambda: str(temp_root))
+    monkeypatch.delenv("FASTEMBED_CACHE_PATH", raising=False)
+    calls = []
+
+    class FakeTextEmbedding:
+        def __init__(self, model_name, **kwargs):
+            calls.append(kwargs)
+
+        @staticmethod
+        def embed(texts):
+            return iter([[0.1, 0.2, 0.3]])
+
+    monkeypatch.setattr(
+        embeddings, "_try_import", lambda name: SimpleNamespace(TextEmbedding=FakeTextEmbedding))
+    store = tmp_path / "embeddings"
+    service = embeddings.EmbeddingService("some/model", store, offline=True)
+
+    assert service._load_fastembed()
+    assert calls == [{"local_files_only": True, "cache_dir": str(store / "models")}]
+    assert (store / "models" / "models--some--model" / "model.onnx").read_bytes() == b"weights"
+
+
 def test_stdlib_rss_fallback_rejects_complex_dtd_and_entity_subsets():
     from bookmark_organizer_pro.services.rss_feeds import _stdlib_safe_xml_fromstring
 

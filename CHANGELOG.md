@@ -388,6 +388,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Semantic search kept its fastembed models in the system temp folder, so
+  Disk Cleanup could delete them. They downloaded again on the next index,
+  and offline search found nothing in the meantime. Models now live in the
+  `embeddings/models` folder beside the index, and ones already in the temp
+  folder are copied over once. Set `FASTEMBED_CACHE_PATH` to keep them
+  somewhere else.
 - Installing the `ai` extra (or `all`, which `requirements.txt` uses) on
   Python 3.15 stopped with "no solution found", because lingua and fastembed's
   ONNX Runtime don't publish 3.15 builds yet. On 3.15 the extra now installs
