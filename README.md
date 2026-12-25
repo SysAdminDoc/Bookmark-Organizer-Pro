@@ -717,7 +717,9 @@ default extraction untouched.
   `LANCE_LANGUAGE_MODEL_HOME` points). Nothing downloads them, and `bop doctor`
   tells you when one is missing. A switch builds a new index generation and
   moves to it only after it passes a check. Searches keep using the old index
-  while the new one builds
+  while the new one builds. The old copy is deleted the next time the index
+  opens, once two minutes have passed, and until then `bop doctor` shows how
+  much room it takes
 - **Search Models**: Semantic search runs on BGE Small (English, about 67 MB)
   unless you pick another under Assistant Settings, Search Model. Granite
   Embedding Small R2 is a newer English model trained for search (about 180
@@ -1232,8 +1234,8 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
 - **Tools > Library Doctor** (or `bop doctor`) looks for bookmarks pointing at
   page copies, screenshots, extracted text or transcripts that are gone, saved
   files no bookmark owns, and dead-link records for bookmarks that were deleted
-  or moved. It also shows the search index's state and how much room each
-  backup folder takes. Fix these clears missing paths after a safepoint (Undo
+  or moved. It also shows the search index's state, the room old copies of it
+  still take, and how much room each backup folder takes. Fix these clears missing paths after a safepoint (Undo
   works too), moves stray files into `backups/doctor`, and copies the dead-link
   file there before dropping old records. `bop doctor` exits 1 while a problem
   remains, so a script can check it.

@@ -121,7 +121,7 @@ msgstr ""
 msgid "101 languages. Quick to build, so it suits large libraries."
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:83
+#: bookmark_organizer_pro/services/vector_store.py:85
 msgid "2 and 3 character pieces, finds parts of words and identifiers"
 msgstr ""
 
@@ -154,7 +154,7 @@ msgstr ""
 msgid "A catalog that ebook reader apps can browse."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1317
+#: bookmark_organizer_pro/managers/bookmarks.py:1318
 msgid "A category named '{name}' already exists, so nothing was renamed."
 msgstr ""
 
@@ -781,7 +781,7 @@ msgstr ""
 msgid "Audio"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:55
+#: bookmark_organizer_pro/services/vector_store.py:57
 msgid "Auto"
 msgstr ""
 
@@ -1230,7 +1230,7 @@ msgstr ""
 msgid "Checks"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:70
+#: bookmark_organizer_pro/services/vector_store.py:72
 msgid "Chinese"
 msgstr ""
 
@@ -2699,15 +2699,15 @@ msgstr ""
 msgid "How words are split when you search by keyword. Pick the profile that fits the languages your bookmarks are in."
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:65
+#: bookmark_organizer_pro/services/vector_store.py:67
 msgid "ICU"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:66
+#: bookmark_organizer_pro/services/vector_store.py:68
 msgid "ICU dictionary word breaks, no stemming or stop words"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:56
+#: bookmark_organizer_pro/services/vector_store.py:58
 msgid "ICU word breaks for every script, with stemming and stop words"
 msgstr ""
 
@@ -3048,11 +3048,11 @@ msgstr ""
 msgid "JSON files"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:76
+#: bookmark_organizer_pro/services/vector_store.py:78
 msgid "Japanese"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:71
+#: bookmark_organizer_pro/services/vector_store.py:73
 msgid "Jieba word segmentation (needs the jieba/default model)"
 msgstr ""
 
@@ -3164,7 +3164,7 @@ msgstr ""
 msgid "Latest preview"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:60
+#: bookmark_organizer_pro/services/vector_store.py:62
 msgid "Latin"
 msgstr ""
 
@@ -3231,7 +3231,7 @@ msgstr ""
 msgid "Light"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:77
+#: bookmark_organizer_pro/services/vector_store.py:79
 msgid "Lindera IPADIC segmentation (needs the lindera/ipadic model)"
 msgstr ""
 
@@ -3574,7 +3574,7 @@ msgstr ""
 msgid "My Custom Theme"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:82
+#: bookmark_organizer_pro/services/vector_store.py:84
 msgid "N-gram"
 msgstr ""
 
@@ -6250,7 +6250,7 @@ msgstr ""
 msgid "Sorted: {column} {direction}"
 msgstr ""
 
-#: bookmark_organizer_pro/services/vector_store.py:61
+#: bookmark_organizer_pro/services/vector_store.py:63
 msgid "Splits on spaces and punctuation, with stemming and stop words"
 msgstr ""
 
@@ -6763,7 +6763,7 @@ msgstr ""
 msgid "The requests package is required to download favicon URLs."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1313
+#: bookmark_organizer_pro/managers/bookmarks.py:1314
 msgid "The review category can't be renamed."
 msgstr ""
 
@@ -6943,7 +6943,7 @@ msgstr ""
 msgid "There's no assistant action to undo"
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1311
+#: bookmark_organizer_pro/managers/bookmarks.py:1312
 msgid "There's no category named '{name}'."
 msgstr ""
 
@@ -7161,7 +7161,7 @@ msgstr ""
 msgid "Type a different address first."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1315
+#: bookmark_organizer_pro/managers/bookmarks.py:1316
 msgid "Type a new name with at least one visible character."
 msgstr ""
 

@@ -394,6 +394,14 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   `embeddings/models` folder beside the index, and ones already in the temp
   folder are copied over once. Set `FASTEMBED_CACHE_PATH` to keep them
   somewhere else.
+- Every switch of the keyword search profile or the search model left a full
+  copy of the old search index, vectors and all, in the embeddings folder. The
+  old copy is now deleted the next time the index opens. It waits two minutes
+  after the switch first, so a search already running on it can finish, and
+  `bop doctor` shows how much room is waiting to be freed. A program that still
+  had the old index open, like the desktop's chat panel, moves to the new one at
+  its next search instead of coming up empty. Copies left by earlier switches
+  or by a build that crashed go too, once nothing has touched them for a day.
 - Installing the `ai` extra (or `all`, which `requirements.txt` uses) on
   Python 3.15 stopped with "no solution found", because lingua and fastembed's
   ONNX Runtime don't publish 3.15 builds yet. On 3.15 the extra now installs

@@ -181,6 +181,7 @@ def _vector_index_state(root: Path, bookmark_count: int) -> Dict[str, Any]:
         FTS_ANALYZER_VERSION,
         FTS_PROFILES,
         fts_profile_availability,
+        leftover_index_tables,
     )
 
     indexed = int(manifest.get("bookmark_count", 0) or 0)
@@ -211,6 +212,18 @@ def _vector_index_state(root: Path, bookmark_count: int) -> Dict[str, Any]:
         )
     elif state["keyword_analyzer_version"] not in (0, FTS_ANALYZER_VERSION):
         notes.append("Keyword search was built by an older version. Its next search rebuilds it.")
+    try:
+        leftovers = leftover_index_tables(manifest_path.parent, manifest)
+    except OSError as exc:
+        log.warning("Library doctor could not measure old search index copies: %s", exc)
+        leftovers = []
+    state["reclaimable_bytes"] = sum(entry["bytes"] for entry in leftovers)
+    if leftovers:
+        notes.append(
+            f"Old copies of the search index left by earlier switches: {len(leftovers)}, "
+            f"{_format_size(state['reclaimable_bytes'])}. The next bop embed or semantic search "
+            "deletes them, as long as the switch was more than two minutes ago."
+        )
     if notes:
         state["note"] = " ".join(notes)
     return state

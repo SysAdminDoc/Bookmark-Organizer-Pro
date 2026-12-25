@@ -55,13 +55,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P3
 
-- [ ] P3: R-346: Drop the LanceDB tables an index switch leaves behind
-  Why: Each keyword profile switch copies the whole search index, vectors included, into a new table and never deletes the old one, so switching back and forth grows the embeddings folder by a full copy each time.
-  Evidence: `VectorStore.rebuild_fts()` in `bookmark_organizer_pro/services/vector_store.py` calls `drop_table` only for a build that failed. Nothing else in the package drops a table. Another store that read the old manifest (the desktop's chat service keeps one for the whole session) still queries the old table, so it can't simply go at the switch.
-  Touches: `services/vector_store.py` (a cleanup of tables no manifest names, run at a safe point such as the next `bop embed` or store open), `bop doctor` reporting the reclaimable size, `tests/test_hybrid_pagination.py`
-  Acceptance: After two profile switches and a store reopen, only the active generation's table is left. A store still holding the previous manifest reloads it instead of failing, and `bop doctor` shows space it can free before the cleanup runs.
-  Complexity: S
-
 - [ ] P3: R-266: Add Python 3.15 to the supported list once the whole suite passes on it
   Why: 3.15 has been out since 2026-10-09 and is absent from the supported list.
   Evidence: On CPython 3.15.3 (2026-12-25) every runtime, release-extra and dev requirement installs now that lingua and fastembed carry a `python_version < '3.15'` marker (lz4 builds from its sdist). `tests/test_packaging.py` (every module imports), `tests/test_package_manifest_acceptance.py`, `tests/test_release_artifact_smoke.py`, `tests/test_dependency_vulnerability_audit.py` and `tests/test_extension_e2e_smoke.py` pass there. The whole suite hasn't run on 3.15. Freezing the release on 3.15 is blocked on upstream wheels (R-340 in `Roadmap_Blocked.md`). The release keeps freezing on the verified 3.14 lock, so the support claim is for source installs, which is what `unlocked_supported_environments` means.

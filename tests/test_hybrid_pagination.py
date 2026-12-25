@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List
@@ -228,7 +229,7 @@ class TestKeywordProfiles(unittest.TestCase):
     def _store(self, **kwargs):
         from bookmark_organizer_pro.services.vector_store import VectorStore
 
-        return VectorStore(_ConstantEmbedder(), store_dir=self.root / "vectors", **kwargs)
+        return VectorStore(_ConstantEmbedder(), store_dir=self.root / "embeddings", **kwargs)
 
     def _filled_store(self):
         from bookmark_organizer_pro.services.embeddings import EmbeddingService
@@ -240,7 +241,10 @@ class TestKeywordProfiles(unittest.TestCase):
         return store
 
     def _manifest(self):
-        return json.loads((self.root / "vectors" / "vector-index-manifest.json").read_text(encoding="utf-8"))
+        return json.loads((self.root / "embeddings" / "vector-index-manifest.json").read_text(encoding="utf-8"))
+
+    def _tables(self):
+        return sorted(path.stem for path in (self.root / "embeddings" / "lancedb").glob("*.lance"))
 
     def test_auto_finds_accented_cjk_url_and_identifier_text_and_keeps_english(self):
         from bookmark_organizer_pro.services.vector_store import FTS_ANALYZER_VERSION
@@ -352,6 +356,79 @@ class TestKeywordProfiles(unittest.TestCase):
         self.assertEqual(requested.index_status()["keyword_index"]["state"], "unavailable")
         self.assertEqual(self._manifest(), before)
         self.assertEqual(list(self.model_home.iterdir()), [])
+
+    def test_replaced_generations_are_dropped_and_a_stale_store_follows_the_switch(self):
+        from bookmark_organizer_pro.services import vector_store
+        from bookmark_organizer_pro.services.library_doctor import _vector_index_state
+
+        store = self._filled_store()
+        stale = self._store()  # keeps the Auto manifest it read, like the chat service
+        self.assertEqual(stale.fts_search("run"), [1])
+        self.assertTrue(store.rebuild_fts("ngram")["ok"])
+        self.assertTrue(store.rebuild_fts("latin")["ok"])
+        active = self._manifest()["table_name"]
+        self.assertEqual(len(self._tables()), 3)
+
+        # A reopen right after the switch leaves searches already running alone.
+        self._store()
+        self.assertEqual(len(self._tables()), 3)
+        before = _vector_index_state(self.root, len(self.DOCS))
+        self.assertGreater(before["reclaimable_bytes"], 0)
+        self.assertIn("Old copies of the search index left by earlier switches: 2", before["note"])
+
+        with patch.object(vector_store, "RETIRED_TABLE_GRACE_SECONDS", 0):
+            self._store()
+        self.assertEqual(self._tables(), [active])
+        self.assertNotIn("retired_tables", self._manifest())
+        self.assertEqual(_vector_index_state(self.root, len(self.DOCS))["reclaimable_bytes"], 0)
+
+        # The store still holding the Auto manifest reloads instead of failing.
+        self.assertEqual(stale.fts_search("run"), [1])
+        self.assertEqual(stale.diagnostics, ())
+        self.assertEqual(stale.index_status()["keyword_index"]["profile"], "latin")
+
+
+class TestLeftoverIndexTables(unittest.TestCase):
+    """Which index tables the cleanup at store open may drop."""
+
+    def test_only_replaced_and_long_idle_generation_tables_are_listed(self):
+        from bookmark_organizer_pro.services.vector_store import leftover_index_tables
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
+            store_dir = Path(name)
+            now = time.time()
+            names = {
+                "active": "bookmarks_" + "a" * 16, "retired": "bookmarks_" + "b" * 16,
+                "just_retired": "bookmarks_" + "c" * 16, "crashed": "bookmarks_" + "d" * 16,
+                "building": "bookmarks_" + "e" * 16, "legacy": "bookmarks",
+            }
+            for key, table in names.items():
+                data = store_dir / "lancedb" / f"{table}.lance" / "data" / "part.lance"
+                data.parent.mkdir(parents=True)
+                data.write_bytes(b"x" * 100)
+                if key != "building":
+                    os.utime(data, (now - 2 * 86_400, now - 2 * 86_400))
+            models = store_dir / "models" / "bookmarks_ffffffffffffffff.lance"
+            models.mkdir(parents=True)
+            manifest = {
+                "table_name": names["active"],
+                "retired_tables": [
+                    {"table_name": names["retired"], "retired_at": "2026-01-01T00:00:00+00:00"},
+                    {"table_name": names["just_retired"],
+                     "retired_at": datetime.now(timezone.utc).isoformat()},
+                ],
+            }
+
+            found = {entry["table_name"]: entry for entry in leftover_index_tables(store_dir, manifest, now=now)}
+
+        self.assertEqual(
+            {table: (entry["reason"], entry["ready"], entry["bytes"]) for table, entry in found.items()},
+            {
+                names["retired"]: ("retired", True, 100),
+                names["just_retired"]: ("retired", False, 100),
+                names["crashed"]: ("orphan", True, 100),
+            },
+        )
 
 
 class _StandInRoot:

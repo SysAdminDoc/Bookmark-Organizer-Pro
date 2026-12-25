@@ -15,8 +15,10 @@ import json
 import math
 import os
 import re
+import stat
 import sys
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -91,6 +93,16 @@ FTS_PROFILES: Dict[str, Dict[str, Any]] = {
     },
 }
 FTS_PROFILE_NAMES = tuple(FTS_PROFILES)
+
+#: A table a switch replaced stays this long, so a search another program
+#: started on it just before the switch can finish before it is dropped.
+RETIRED_TABLE_GRACE_SECONDS = 120.0
+#: A generation table no manifest names is left by a build that crashed. A
+#: build still running writes to its table all the time, so one nothing has
+#: touched for a day is dropped.
+ORPHAN_TABLE_IDLE_SECONDS = 86_400.0
+_GENERATION_TABLE = re.compile(r"^bookmarks_[0-9a-f]{16}$")
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 def language_model_home() -> Path:
@@ -195,6 +207,71 @@ def _lance_table_names(database) -> list:
         except Exception as exc:
             log.debug(f"LanceDB {attribute}() failed: {exc}")
     return []
+
+
+def _table_folder_stats(folder: Path) -> Tuple[int, float]:
+    """Total bytes of one table's folder and when a file in it last changed."""
+    total, newest = 0, 0.0
+    for item in folder.rglob("*"):
+        try:
+            info = item.stat()
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode):
+            total += info.st_size
+            newest = max(newest, info.st_mtime)
+    return total, newest or folder.stat().st_mtime
+
+
+def _epoch_seconds(stamp: Any) -> Optional[float]:
+    try:
+        parsed = datetime.fromisoformat(str(stamp))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return (parsed - _EPOCH).total_seconds()
+
+
+def leftover_index_tables(
+    store_dir: Path,
+    manifest: Optional[Dict[str, Any]],
+    *,
+    now: Optional[float] = None,
+) -> List[Dict[str, Any]]:
+    """Index tables in ``store_dir`` that a switch replaced or a crashed build left.
+
+    Reads only the folder and the manifest, so it needs neither LanceDB nor a
+    model. The table the manifest names is never listed. Each entry has the
+    table's size and whether the cleanup a store runs when it opens would drop
+    it now (``ready``) or once the grace after its switch has passed.
+    """
+    folder = Path(store_dir) / "lancedb"
+    if not isinstance(manifest, dict) or not folder.is_dir():
+        return []
+    now = time.time() if now is None else float(now)
+    active = str(manifest.get("table_name") or "")
+    retired: Dict[str, Optional[float]] = {}
+    for entry in manifest.get("retired_tables") or []:
+        if isinstance(entry, dict) and entry.get("table_name"):
+            retired[str(entry["table_name"])] = _epoch_seconds(entry.get("retired_at"))
+    leftovers: List[Dict[str, Any]] = []
+    for path in sorted(folder.glob("*.lance")):
+        name = path.name[: -len(".lance")]
+        if name == active or not _GENERATION_TABLE.match(name) or not path.is_dir():
+            continue
+        size, newest = _table_folder_stats(path)
+        if name in retired:
+            since = retired[name]
+            ready = since is None or now - since >= RETIRED_TABLE_GRACE_SECONDS
+            reason = "retired"
+        elif now - newest >= ORPHAN_TABLE_IDLE_SECONDS:
+            ready, reason = True, "orphan"
+        else:
+            # Most likely a build that is still running.
+            continue
+        leftovers.append({"table_name": name, "bytes": size, "ready": ready, "reason": reason})
+    return leftovers
 
 
 def _cosine(a: List[float], b: List[float]) -> float:
@@ -360,10 +437,13 @@ class VectorStore:
                 self._manifest = self._load_manifest_file()
                 if self._manifest is None:
                     self._legacy_detected = "bookmarks" in _lance_table_names(self._lance_db)
-                log.info("Vector store: LanceDB")
-                return
             except Exception as exc:
                 log.debug(f"LanceDB init failed: {exc}")
+            else:
+                if self._manifest is not None:
+                    self._drop_leftover_tables()
+                log.info("Vector store: LanceDB")
+                return
         self._backend = "memory"
         if self._memory_path.exists():
             try:
@@ -382,6 +462,92 @@ class VectorStore:
             except (OSError, json.JSONDecodeError, TypeError):
                 self._diagnostics = ["index_unreadable"]
         log.info("Vector store: in-memory JSON fallback")
+
+    def _follow_disk_manifest(self) -> None:
+        """Adopt a generation another store published since this one read the manifest.
+
+        A long-lived store (the desktop's chat service keeps one all session)
+        would otherwise go on querying, or writing into, a table a switch
+        replaced, and a later store open drops those tables.
+        """
+        if self._backend != "lancedb" or not self.changed_on_disk():
+            return
+        manifest = None
+        if self._manifest_path.exists():
+            manifest = self._load_manifest_file()
+            if manifest is None:
+                return  # Unreadable right now; the next call looks again.
+        self._loaded_signature = self._disk_signature()
+        if manifest != self._manifest:
+            self._manifest = manifest
+            self._lance_table = None
+
+    def _carry_retired(self, next_manifest: Dict[str, Any]) -> None:
+        """Note the table ``next_manifest`` replaces, so a later store open drops it."""
+        previous = self._manifest or {}
+        upcoming = next_manifest.get("table_name")
+        retired = [
+            {"table_name": str(entry["table_name"]), "retired_at": entry.get("retired_at")}
+            for entry in previous.get("retired_tables") or []
+            if isinstance(entry, dict) and entry.get("table_name")
+        ]
+        replaced = str(previous.get("table_name") or "")
+        if replaced and replaced not in {entry["table_name"] for entry in retired}:
+            retired.append({"table_name": replaced, "retired_at": self._utc_now()})
+        retired = [entry for entry in retired if entry["table_name"] != upcoming]
+        if retired:
+            next_manifest["retired_tables"] = retired
+        else:
+            next_manifest.pop("retired_tables", None)
+
+    def _drop_leftover_tables(self) -> None:
+        """Drop the tables a switch replaced or a crashed build left, once that's safe.
+
+        Runs when a store opens. The table the manifest names is never touched.
+        A replaced table waits out ``RETIRED_TABLE_GRACE_SECONDS`` so a search
+        another program started on it can finish, and a store still holding
+        the old manifest reloads it before its next query or write.
+        """
+        manifest = self._manifest
+        if self._lance_db is None or not isinstance(manifest, dict):
+            return
+        with self._lock:
+            try:
+                leftovers = leftover_index_tables(self.store_dir, manifest)
+            except OSError as exc:
+                log.debug(f"Could not list leftover index tables: {exc}")
+                return
+            on_disk = {entry["table_name"] for entry in leftovers}
+            dropped = set()
+            for entry in leftovers:
+                if not entry["ready"]:
+                    continue
+                try:
+                    self._lance_db.drop_table(entry["table_name"])
+                except Exception as exc:
+                    log.debug(f"Could not drop index table {entry['table_name']}: {exc}")
+                    continue
+                dropped.add(entry["table_name"])
+            if dropped:
+                log.info(f"Dropped {len(dropped)} old search index table(s)")
+            retired = manifest.get("retired_tables") or []
+            kept = [
+                entry for entry in retired
+                if isinstance(entry, dict)
+                and entry.get("table_name") in on_disk
+                and entry.get("table_name") not in dropped
+            ]
+            if kept == retired or self.changed_on_disk():
+                # Another store published meanwhile; it carries the list on.
+                return
+            if kept:
+                manifest["retired_tables"] = kept
+            else:
+                manifest.pop("retired_tables", None)
+            try:
+                self._persist_manifest()
+            except OSError as exc:
+                log.debug(f"Could not update the index manifest after a cleanup: {exc}")
 
     @property
     def backend(self) -> str:
@@ -586,6 +752,7 @@ class VectorStore:
             raise
 
         with self._lock:
+            self._follow_disk_manifest()
             compatible = (
                 self._manifest is not None
                 and self._vector_contract(self._manifest.get("contract")) == contract
@@ -626,6 +793,7 @@ class VectorStore:
                         len(rows),
                         table_name,
                     )
+                    self._carry_retired(next_manifest)
                     # Publish only after the complete replacement table exists.
                     atomic_json_write(self._manifest_path, next_manifest)
                     self._loaded_signature = self._disk_signature()
@@ -743,6 +911,7 @@ class VectorStore:
                 result["status"] = "empty"
                 return result
             with self._lock:
+                self._follow_disk_manifest()
                 kept = self._fts_contract().get("profile")
                 if kept in FTS_PROFILES:
                     contract = dict(contract, fts={"profile": kept})
@@ -757,6 +926,7 @@ class VectorStore:
                     bookmark_count=len(sources),
                 )
                 if self._backend == "lancedb":
+                    self._carry_retired(manifest)
                     # Publish only after the complete replacement table exists.
                     atomic_json_write(self._manifest_path, manifest)
                     self._loaded_signature = self._disk_signature()
@@ -798,6 +968,7 @@ class VectorStore:
 
     def delete_bookmark(self, bookmark_id: int) -> int:
         with self._lock:
+            self._follow_disk_manifest()
             if self._manifest is None:
                 return 0
             removed = self._delete_bookmark_rows(bookmark_id)
@@ -901,6 +1072,7 @@ class VectorStore:
             else None
         )
         with self._lock:
+            self._follow_disk_manifest()
             if not self._set_validation_diagnostics():
                 return []
             qvec = self.embedder.embed_one(query)
@@ -965,6 +1137,7 @@ class VectorStore:
         """
         target = int(bookmark_id)
         with self._lock:
+            self._follow_disk_manifest()
             manifest = self._manifest
             if manifest is None:
                 return ("stale" if self._legacy_detected else "missing"), []
@@ -1168,6 +1341,7 @@ class VectorStore:
             result["reason"] = "lancedb_unavailable"
             return result
         with self._lock:
+            self._follow_disk_manifest()
             if not self._set_validation_diagnostics():
                 result["reason"] = "index_not_ready"
                 return result
@@ -1212,7 +1386,8 @@ class VectorStore:
             result["reason"] = "build_failed"
             return result
         with self._lock:
-            if self._digest_json(self._manifest) != based_on:
+            # Another store may have published or written since the copy.
+            if self.changed_on_disk() or self._digest_json(self._manifest) != based_on:
                 discard()
                 result["reason"] = "index_changed"
                 return result
@@ -1223,6 +1398,7 @@ class VectorStore:
                 updated_at=self._utc_now(),
             )
             next_manifest["contract"]["fts"] = self._fts_record(name, analyzer, next_manifest)
+            self._carry_retired(next_manifest)
             atomic_json_write(self._manifest_path, next_manifest)
             self._loaded_signature = self._disk_signature()
             self._manifest = next_manifest
@@ -1272,6 +1448,7 @@ class VectorStore:
         if not query or self._backend != "lancedb":
             return []
         with self._lock:
+            self._follow_disk_manifest()
             if not self._set_validation_diagnostics():
                 return []
             table = self._table()
@@ -1319,6 +1496,7 @@ class VectorStore:
     def index_status(self) -> Dict[str, Any]:
         """Return content-free index health suitable for CLI/UI diagnostics."""
         with self._lock:
+            self._follow_disk_manifest()
             codes = self._manifest_validation_codes()
             if not codes and self._diagnostics:
                 # Keyword-index problems never make the vectors stale.
