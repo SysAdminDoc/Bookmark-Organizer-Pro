@@ -529,7 +529,8 @@ class VectorStore:
                     continue
                 dropped.add(entry["table_name"])
             if dropped:
-                log.info(f"Dropped {len(dropped)} old search index table(s)")
+                log.info(f"Dropped {len(dropped)} old search index "
+                         f"{'table' if len(dropped) == 1 else 'tables'}")
             retired = manifest.get("retired_tables") or []
             kept = [
                 entry for entry in retired
