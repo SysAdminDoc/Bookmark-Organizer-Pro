@@ -868,11 +868,33 @@ def assert_actionable_controls_inside(window) -> None:
         if horizontal_clip or (vertical_clip and not inside_scroll_viewport):
             text = str(widget.cget("text")) if "text" in widget.keys() else ""
             failures.append(
-                f"{widget.winfo_class()}:{widget.winfo_name()}:{text!r} "
+                f"{widget} {widget.winfo_class()}:{text!r} "
                 f"({widget_left - left},{widget_top - top},{widget.winfo_width()}x{widget.winfo_height()})"
+                f"{_outermost_overflow(window, widget, left, right)}"
             )
     if failures:
-        raise VisualSmokeError("actionable controls clipped: " + ", ".join(failures[:8]))
+        raise VisualSmokeError(
+            f"actionable controls clipped in a {window.winfo_width()}x{window.winfo_height()} window: "
+            + ", ".join(failures[:8])
+        )
+
+
+def _outermost_overflow(window, widget, left: int, right: int) -> str:
+    """Name the highest container that already runs past the window's sides,
+    which is where an overflow starts."""
+    culprit = None
+    ancestor = widget.master
+    while ancestor is not None and ancestor is not window:
+        a_left = ancestor.winfo_rootx()
+        if a_left < left or a_left + ancestor.winfo_width() > right:
+            culprit = ancestor
+        ancestor = getattr(ancestor, "master", None)
+    if culprit is None:
+        return ""
+    return (
+        f" inside {culprit} ({culprit.winfo_manager()}, x={culprit.winfo_rootx() - left}, "
+        f"width={culprit.winfo_width()}, reqwidth={culprit.winfo_reqwidth()})"
+    )
 
 
 def assert_named_controls_visible(window, expected_labels: Iterable[str]) -> None:
