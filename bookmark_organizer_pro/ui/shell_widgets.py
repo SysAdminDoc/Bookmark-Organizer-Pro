@@ -19,7 +19,7 @@ from .widget_runtime import get_theme
 # =============================================================================
 class CommandPalette(tk.Toplevel, ThemedWidget):
     """
-        Quick command palette (Ctrl+P).
+        Quick command palette (View or More > Command Palette).
         
         Fuzzy-searchable list of all application commands
         for keyboard-driven navigation.

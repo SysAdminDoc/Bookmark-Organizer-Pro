@@ -53,10 +53,10 @@ class AppShellMixin:
         
         # File menu
         file_menu = tk.Menu(menubar, tearoff=0, bg=theme.bg_secondary, fg=theme.text_primary)
-        file_menu.add_command(label=_("New Bookmark"), accelerator="Ctrl+N", command=self._add_bookmark)
+        file_menu.add_command(label=_("New Bookmark"), command=self._add_bookmark)
         file_menu.add_separator()
-        file_menu.add_command(label=_("Import…"), accelerator="Ctrl+I", command=self._show_import_dialog)
-        file_menu.add_command(label=_("Export…"), accelerator="Ctrl+S", command=self._show_export_dialog)
+        file_menu.add_command(label=_("Import…"), command=self._show_import_dialog)
+        file_menu.add_command(label=_("Export…"), command=self._show_export_dialog)
         file_menu.add_separator()
         file_menu.add_command(label=_("Restore from Backup…"), command=self._show_restore_dialog)
         file_menu.add_command(label=_("Trash…"), command=self._show_trash)
@@ -66,10 +66,10 @@ class AppShellMixin:
 
         # Edit menu
         edit_menu = tk.Menu(menubar, tearoff=0, bg=theme.bg_secondary, fg=theme.text_primary)
-        edit_menu.add_command(label=_("Undo"), accelerator="Ctrl+Z", command=self._undo)
-        edit_menu.add_command(label=_("Redo"), accelerator="Ctrl+Y", command=self._redo)
+        edit_menu.add_command(label=_("Undo"), command=self._undo)
+        edit_menu.add_command(label=_("Redo"), command=self._redo)
         edit_menu.add_separator()
-        edit_menu.add_command(label=_("Select All"), accelerator="Ctrl+A", command=self._select_all_bookmarks)
+        edit_menu.add_command(label=_("Select All"), command=self._select_all_bookmarks)
         menubar.add_cascade(label=_("Edit"), menu=edit_menu)
 
         # View menu
@@ -82,14 +82,14 @@ class AppShellMixin:
             command=self._toggle_right_rail,
         )
         view_menu.add_separator()
-        view_menu.add_command(label=_("Command Palette"), accelerator="Ctrl+P", command=self._show_command_palette)
+        view_menu.add_command(label=_("Command Palette"), command=self._show_command_palette)
         view_menu.add_separator()
-        view_menu.add_command(label=_("Refresh"), accelerator="F5", command=self._refresh_all)
+        view_menu.add_command(label=_("Refresh"), command=self._refresh_all)
         menubar.add_cascade(label=_("View"), menu=view_menu)
 
         help_menu = tk.Menu(menubar, tearoff=0, bg=theme.bg_secondary, fg=theme.text_primary)
         help_menu.add_command(label=_("Search Syntax"), command=self._show_search_syntax_help)
-        help_menu.add_command(label=_("Keyboard Shortcuts"), command=self._show_keyboard_shortcuts)
+        help_menu.add_command(label=_("Keyboard Navigation"), command=self._show_keyboard_navigation)
         help_menu.add_separator()
         help_menu.add_command(label=_("About"), command=self._show_about_dialog)
         menubar.add_cascade(label=_("Help"), menu=help_menu)
@@ -114,33 +114,27 @@ class AppShellMixin:
         text.configure(state=tk.DISABLED)
         text.pack(fill=tk.BOTH, expand=True)
 
-    def _show_keyboard_shortcuts(self):
-        shortcuts = [
-            ("Ctrl+N", N_("New bookmark")),
-            ("Ctrl+I", N_("Import bookmarks")),
-            ("Ctrl+S", N_("Export bookmarks")),
-            ("Ctrl+F", N_("Focus search bar")),
-            ("Ctrl+K", N_("Focus search bar")),
-            ("Ctrl+P", N_("Command palette")),
-            ("Ctrl+Z", N_("Undo")),
-            ("Ctrl+Y", N_("Redo")),
-            ("Ctrl+A", N_("Select all")),
-            ("Ctrl++", N_("Zoom in")),
-            ("Ctrl+-", N_("Zoom out")),
-            ("F5", N_("Refresh")),
-            ("Delete", N_("Delete selected")),
-            ("Escape", N_("Close dialog")),
+    def _show_keyboard_navigation(self):
+        # The app has no shortcut keys. These are the only keys it answers to,
+        # and every action they don't reach sits on a button or a menu.
+        keys = [
+            ("Tab", N_("Move to the next control")),
+            ("Shift+Tab", N_("Move to the previous control")),
+            ("↑ ↓ ← →", N_("Move through lists and menus")),
+            ("Enter", N_("Open the selected bookmark or press the focused button")),
+            ("Space", N_("Pin or unpin the selected bookmark")),
+            ("Escape", N_("Clear the search, or close a window")),
         ]
         win = tk.Toplevel(self.root)
-        win.title(_("Keyboard Shortcuts"))
-        win.geometry("400x400")
+        win.title(_("Keyboard Navigation"))
+        win.geometry("560x260")
         win.transient(self.root)
         win.grab_set()
         win.focus_set()
         win.bind("<Escape>", lambda e: win.destroy())
         theme = get_theme()
         win.configure(bg=theme.bg_primary)
-        for key, desc in shortcuts:
+        for key, desc in keys:
             row = tk.Frame(win, bg=theme.bg_primary)
             row.pack(fill=tk.X, padx=16, pady=3)
             tk.Label(row, text=key, font=FONTS.body(bold=True), width=12, anchor="w",
@@ -270,15 +264,6 @@ class AppShellMixin:
         )
         Tooltip(self.saved_search_btn, _("Saved and recent searches"))
 
-        search_shortcut = tk.Label(
-            search_frame, text=_("Ctrl+K"), bg=theme.bg_secondary,
-            fg=theme.text_muted, font=FONTS.tiny(),
-            padx=7, pady=3, cursor="hand2",
-        )
-        search_shortcut.pack(side=tk.RIGHT, padx=(8, 4))
-        make_keyboard_activatable(search_shortcut, self._focus_search, accessible_name=_("Focus library search"))
-        Tooltip(search_shortcut, _("Focus library search"))
-        
         # ===== TOOLBAR BUTTONS =====
         toolbar = tk.Frame(header, bg=theme.bg_dark)
         toolbar.pack(side=tk.RIGHT, padx=(0, 14))
@@ -632,20 +617,15 @@ class AppShellMixin:
             bg=theme.bg_primary, fg=theme.text_muted,
             font=FONTS.tiny(), anchor="w",
         )
-        self.library_actions_label = tk.Label(
-            table_footer,
-            text=_("Keyboard: Enter · Space · Shift+F10"),
-            bg=theme.bg_primary, fg=theme.text_muted,
-            font=FONTS.tiny(), anchor="e",
+        # The row menu (open, move, sort, delete and the rest) used to be
+        # reachable from the keyboard only through Shift+F10. This button puts
+        # it in the Tab order.
+        self.row_actions_btn = ModernButton(
+            table_footer, text=_("Row actions"),
+            command=self._show_context_menu, padx=9, pady=3, font=FONTS.tiny(),
+            tooltip=_("Actions and sorting for the selected bookmarks"),
         )
-        self.library_actions_label.pack(side=tk.RIGHT, padx=10, pady=8)
-        Tooltip(
-            self.library_actions_label,
-            _(
-                "Enter opens. Space toggles Pinned. "
-                "Shift+F10 opens actions and sorting."
-            ),
-        )
+        self.row_actions_btn.pack(side=tk.RIGHT, padx=10, pady=4)
         self.library_footer_label.pack(
             side=tk.LEFT,
             fill=tk.X,
@@ -747,6 +727,14 @@ class AppShellMixin:
             activebackground=theme.selection, activeforeground=theme.text_primary,
             borderwidth=0,
         )
+        # The menu bar needs Alt to reach, so everything the old shortcut keys
+        # did is also here, one Tab stop away.
+        menu.add_command(label=_("Undo"), command=self._undo)
+        menu.add_command(label=_("Redo"), command=self._redo)
+        menu.add_command(label=_("Select All"), command=self._select_all_bookmarks)
+        menu.add_command(label=_("Refresh"), command=self._refresh_all)
+        menu.add_command(label=_("Command Palette"), command=self._show_command_palette)
+        menu.add_separator()
         menu.add_command(label=_("Export bookmarks…"), command=self._show_export_dialog)
         menu.add_command(label=_("Ask your library"), command=self._show_right_rail_assistant)
         menu.add_command(label=_("Assistant tools…"), command=self._show_ai_menu)

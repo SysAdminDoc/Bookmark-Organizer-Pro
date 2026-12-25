@@ -282,9 +282,9 @@ def test_reader_reports_a_highlight_export_that_could_not_be_written(tmp_path, m
     assert dialog.status.config["text"].startswith("Could not export the highlights: ")
 
 
-def test_reader_undo_keyboard_contract_is_bound_to_session_action():
+def test_reader_undo_is_a_button_not_a_shortcut_key():
     source = (ROOT / "bookmark_organizer_pro/ui/reader_view.py").read_text(encoding="utf-8")
-    assert 'self.bind("<Control-z>", self._undo_deleted_highlight)' in source
-    assert 'self.bind("<Command-z>", self._undo_deleted_highlight)' in source
+    assert "command=self._undo_deleted_highlight" in source
+    assert "<Control-z>" not in source and "<Command-z>" not in source
     assert 'text=_("Undo")' in source
     assert 'state="disabled"' in source

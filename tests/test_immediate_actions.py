@@ -360,5 +360,166 @@ def test_highlights_workspace_copies_a_public_link_and_reports_an_import():
     assert "unsupported annotation export schema" in dialog.status.text
 
 
+# ── R-212: no window-level accelerators ──────────────────────────────────────
+#
+# A binding on a window fires in every child, text boxes included, so the old
+# root Ctrl+A then Delete in the search box trashed every visible bookmark. The
+# product answers only to Tab, Enter, Escape and the arrow keys at that level.
+
+WINDOW_NAMES = {"root", "dialog", "dlg", "win", "window", "form", "preview_window", "top", "toplevel", "popup"}
+WINDOW_KEYS_ALLOWED = {
+    "Escape", "Return", "KP_Enter", "Tab", "Shift-Tab", "ISO_Left_Tab",
+    "Up", "Down", "Left", "Right", "Prior", "Next", "Home", "End",
+}
+NON_KEY_EVENTS = {
+    "Button", "ButtonPress", "ButtonRelease", "Motion", "MouseWheel", "Enter",
+    "Leave", "Configure", "FocusIn", "FocusOut", "Destroy", "Map", "Unmap",
+    "Visibility", "Expose", "Activate", "Deactivate",
+}
+
+
+def _is_key_sequence(sequence: str) -> bool:
+    if sequence.startswith("<<"):
+        return False
+    parts = sequence.strip("<>").split("-")
+    if any(part in NON_KEY_EVENTS for part in parts):
+        return False
+    return not parts[-1].isdigit()
+
+
+def _window_receiver(func, in_window_class: bool) -> bool:
+    import ast
+
+    if func.attr in {"bind_all", "bind_class"}:
+        return True
+    target = func.value
+    if isinstance(target, ast.Name):
+        return (target.id == "self" and in_window_class) or target.id in WINDOW_NAMES
+    return isinstance(target, ast.Attribute) and target.attr == "root"
+
+
+def _window_classes(trees) -> set:
+    """Class names that are a Toplevel, directly or through another class here."""
+    import ast
+
+    bases = {}
+    for tree in trees:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                bases[node.name] = {ast.unparse(base).rsplit(".", 1)[-1] for base in node.bases}
+    windows = {"Toplevel"}
+    while True:
+        grown = windows | {name for name, parents in bases.items() if parents & windows}
+        if grown == windows:
+            return windows
+        windows = grown
+
+
+def _window_key_bindings():
+    import ast
+
+    sources = sorted(PACKAGE.rglob("*.py"))
+    trees = [ast.parse(source.read_text(encoding="utf-8")) for source in sources]
+    windows = _window_classes(trees)
+    found = []
+
+    def visit(node, path, in_window_class):
+        if isinstance(node, ast.ClassDef):
+            in_window_class = node.name in windows
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in {"bind", "bind_all", "bind_class"}
+        ):
+            index = 1 if node.func.attr == "bind_class" else 0
+            if len(node.args) > index and isinstance(node.args[index], ast.Constant):
+                sequence = node.args[index].value
+                if (
+                    isinstance(sequence, str)
+                    and _is_key_sequence(sequence)
+                    and _window_receiver(node.func, in_window_class)
+                ):
+                    found.append((path, node.lineno, sequence))
+        for child in ast.iter_child_nodes(node):
+            visit(child, path, in_window_class)
+
+    for source, tree in zip(sources, trees):
+        visit(tree, source.relative_to(PACKAGE).as_posix(), False)
+    return found
+
+
+def test_no_window_level_key_binding_beyond_escape_and_navigation():
+    offenders = [
+        (path, line, sequence)
+        for path, line, sequence in _window_key_bindings()
+        if sequence.strip("<>") not in WINDOW_KEYS_ALLOWED
+    ]
+    assert offenders == [], f"window-level accelerators: {offenders}"
+    root_keys = {
+        sequence for path, _line, sequence in _window_key_bindings() if path == "app.py"
+    }
+    assert root_keys == {"<Escape>"}
+    # The detector itself must see the shape that caused the bug.
+    import ast
+
+    call = ast.parse('self.root.bind("<Control-a>", f)').body[0].value
+    assert _window_receiver(call.func, False) and _is_key_sequence("<Control-a>")
+    assert "ReaderViewDialog" in _window_classes(
+        [ast.parse((PACKAGE / "ui/reader_view.py").read_text(encoding="utf-8"))]
+    )
+    assert not _is_key_sequence("<Control-MouseWheel>")
+    assert not _is_key_sequence("<Double-1>")
+
+
+def test_menus_print_no_accelerator_text_and_manifests_suggest_no_key():
+    import json
+    import re
+
+    for source in sorted(PACKAGE.rglob("*.py")):
+        text = source.read_text(encoding="utf-8")
+        assert "accelerator=" not in text, source
+        assert not re.search(r'"Ctrl\+', text), source
+    for name in ("manifest.json", "manifest.firefox.json"):
+        manifest = json.loads((ROOT / "browser-extension" / name).read_text(encoding="utf-8"))
+        assert manifest.get("commands", {}) == {}, name
+
+
+def test_every_action_the_keys_reached_is_one_tab_stop_away(monkeypatch):
+    """Undo, Redo, Select All, Refresh and the palette sit in the More menu."""
+    import tkinter
+    from types import SimpleNamespace
+
+    from bookmark_organizer_pro.app_mixins.app_shell import AppShellMixin
+
+    labels = []
+
+    class _Menu:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def add_command(self, label, command):
+            assert callable(command)
+            labels.append(label)
+
+        def add_separator(self):
+            pass
+
+        def tk_popup(self, *_args):
+            pass
+
+    monkeypatch.setattr(tkinter, "Menu", _Menu)
+    button = SimpleNamespace(winfo_rootx=lambda: 0, winfo_rooty=lambda: 0, winfo_height=lambda: 20)
+    app = SimpleNamespace(root=None, more_btn=button)
+    for name in (
+        "_undo", "_redo", "_select_all_bookmarks", "_refresh_all", "_show_command_palette",
+        "_show_export_dialog", "_show_right_rail_assistant", "_show_ai_menu",
+        "_show_tools_menu", "_show_settings_menu",
+    ):
+        setattr(app, name, lambda: None)
+    AppShellMixin._show_shell_actions_menu(app)
+    for label in ("Undo", "Redo", "Select All", "Refresh", "Command Palette", "Export bookmarks…"):
+        assert label in labels
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__]))

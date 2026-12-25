@@ -158,8 +158,6 @@ class ReaderViewDialog(tk.Toplevel):
         self._load_highlights(select_id=self.highlight_id or None)
         self._update_progress_display()
         self.bind("<Escape>", lambda _event: self._close())
-        self.bind("<Control-z>", self._undo_deleted_highlight)
-        self.bind("<Command-z>", self._undo_deleted_highlight)
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.after(50, self.text.focus_set)
         self.after_idle(self._restore_reader_position)
@@ -404,7 +402,7 @@ class ReaderViewDialog(tk.Toplevel):
             padx=10,
             pady=4,
             font=FONTS.small(),
-            tooltip=_("Restore the last deleted highlight (Ctrl+Z)"),
+            tooltip=_("Restore the last deleted highlight"),
         )
         self.undo_delete_button.pack(side=tk.LEFT)
         self._show_notice()
@@ -908,7 +906,7 @@ class ReaderViewDialog(tk.Toplevel):
         self._load_highlights()
         self.undo_delete_button.set_state("normal")
         self.undo_delete_button.focus_set()
-        self.status.configure(text=_("Highlight deleted. Undo is available (Ctrl+Z)."))
+        self.status.configure(text=_("Highlight deleted. Press Undo to restore it."))
 
     def _undo_deleted_highlight(self, _event=None):
         deleted = self._deleted_highlight

@@ -32,9 +32,6 @@
   "find": {
     "message": "Find"
   },
-  "commandDescription": {
-    "message": "Save current tab to Bookmark Organizer Pro"
-  },
   "popupTitle": {
     "message": "Save to Bookmark Organizer Pro"
   },

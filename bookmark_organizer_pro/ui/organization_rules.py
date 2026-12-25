@@ -272,7 +272,6 @@ class OrganizationRulesDialog(tk.Toplevel):
         self._refresh_rules()
         self.bind("<Escape>", lambda _event: self.destroy())
         self.bind("<Return>", self._on_return)
-        self.bind("<Delete>", lambda _event: self._delete_rule() or "break")
 
     def _build(self) -> None:
         theme = get_theme()

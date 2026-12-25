@@ -95,15 +95,9 @@ class FinalBookmarkOrganizerApp(
             _search(query): Perform search
             _show_settings(): Open settings dialog
         
-        Keyboard Shortcuts:
-            Ctrl+N: New bookmark
-            Ctrl+F: Focus search
-            Ctrl+I: Import
-            Ctrl+S: Export
-            Ctrl+Z: Undo
-            Ctrl+Y: Redo
-            Delete: Delete selected
-            F5: Refresh
+        Keyboard:
+            Only Tab, Enter, Escape and the arrow keys. Escape clears the
+            search; every other action sits on a button or a menu.
         """
     
     def __init__(self, root: tk.Tk):
@@ -194,24 +188,11 @@ class FinalBookmarkOrganizerApp(
             callback_scheduler=self.ui_dispatcher.post,
         )
         
-        # Keyboard shortcuts - comprehensive set
-        self.root.bind("<Control-f>", lambda e: self._focus_search())
-        self.root.bind("<Control-l>", lambda e: self._focus_search())  # Also Ctrl+L
-        self.root.bind("<Control-k>", lambda e: self._focus_search())  # Command-bar convention
-        self.root.bind("<Control-n>", lambda e: self._add_bookmark())
-        self.root.bind("<Control-i>", lambda e: self._show_import_dialog())
-        self.root.bind("<Control-o>", lambda e: self._show_import_dialog())  # Also Ctrl+O
-        self.root.bind("<Control-a>", lambda e: self._select_all_bookmarks())
-        self.root.bind("<Control-z>", lambda e: self._undo())
-        self.root.bind("<Control-y>", lambda e: self._redo())
-        self.root.bind("<Control-s>", lambda e: self._show_export_dialog())
-        self.root.bind("<Control-e>", lambda e: self._edit_selected())
-        self.root.bind("<Control-p>", lambda e: self._show_command_palette())
+        # The only window-wide key is Escape. A root binding fires in every
+        # child, the search box included, so Ctrl+A then Delete there used to
+        # trash every visible bookmark. Each action has a button or menu item.
         self.root.bind("<Escape>", lambda e: self._clear_search())
-        self.root.bind("<F5>", lambda e: self._refresh_all())
-        self.root.bind("<Delete>", lambda e: self._delete_selected())
-        self.root.bind("<F6>", lambda e: self._cycle_focus_section())
-    
+
         # Window events
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 

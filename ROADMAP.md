@@ -99,13 +99,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P1
 
-- [ ] P1: R-212: Remove the root-level accelerators
-  Why: Ctrl+A then Delete in the search box trashes every visible bookmark, and the product's own input rule allows only Tab, Enter, Escape and the arrow keys.
-  Evidence: `bookmark_organizer_pro/app.py:194-209` binds sixteen accelerators on the root window with no focus check, including `<Control-a>` at `:200` and `<Delete>` at `:208`. `_delete_selected` (`app_mixins/bookmark_crud.py:139`) acts at once. Both extension manifests suggest Ctrl+Shift+B (`browser-extension/manifest.json:41-47`), and the README carries a shortcut table.
-  Touches: `app.py`, menu labels in `ui/` that print accelerator text, both extension manifests, the README shortcut table, `tests/test_immediate_actions.py`
-  Acceptance: With focus in the search box, Ctrl+A and Delete change only the text. No root-level key binding remains apart from Escape and the navigation keys. Every action those keys reached is still reachable by Tab and Enter through a menu or a button. The manifests carry no suggested key. A source test fails on a new root-level accelerator.
-  Complexity: S
-
 - [ ] P1: R-220: Keep the MCP and REST servers on the current library
   Why: The servers answer from a stale copy until they write, some of their edits raise a conflict, and the desktop drops a conflicting edit behind a generic crash toast.
   Evidence: Only the desktop starts the file watcher (`bookmark_organizer_pro/app.py:188`). Six MCP tools change a live object and call `save_bookmarks()` with no sync (`mcp_server.py:812`, `:1570`, `:1588`, `:1598`, `:1608`, `:1621`). `add_bookmark_result` checks duplicates before the sync (`managers/bookmarks.py:1502-1516`), so two processes can store one URL twice. No desktop code catches `StorageConflictError`.

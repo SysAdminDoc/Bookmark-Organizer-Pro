@@ -244,10 +244,12 @@ def test_highlights_workspace_exposes_keyboard_actions_and_bounded_source_loadin
     for sequence in (
         'self.bind("<Escape>"',
         'self.bind("<Return>"',
-        'self.bind("<Delete>"',
+        'command=self._delete_selected',
         'self.tree.bind("<Double-1>"',
     ):
         assert sequence in workspace_source
+    # A window-level Delete also fired in the filter boxes.
+    assert '"<Delete>"' not in workspace_source
     assert 'selectmode="extended"' in workspace_source
     assert "highlight_id=item.id" in workspace_source
     assert "read_extracted_text" not in workspace_source
@@ -260,7 +262,7 @@ def test_organization_rules_workspace_exposes_preview_and_keyboard_actions():
     for sequence in (
         'self.bind("<Escape>"',
         'self.bind("<Return>"',
-        'self.bind("<Delete>"',
+        '_("Delete"), self._delete_rule',
         'text=_("Preview")',
         'text=_("Apply preview")',
     ):

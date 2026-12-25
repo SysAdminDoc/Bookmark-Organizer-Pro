@@ -580,8 +580,8 @@ default extraction untouched.
 - **10+ Built-in Themes**: GitHub Dark/Light, Dracula, Nord, Monokai, Tokyo Night, and more
 - **Custom Themes**: Create, import, and export custom color schemes
 - **High DPI Support**: Crisp rendering on high-resolution displays
-- **Keyboard Shortcuts**: Complete keyboard navigation
-- **Command Palette**: Quick access to all commands (Ctrl+P)
+- **Keyboard navigation**: Tab, Enter, Escape and the arrow keys reach every action. There are no shortcut keys to learn or trip over.
+- **Command Palette**: Quick access to all commands from **View** or **More**
 
 ### Data Management
 - **Automatic Backups**: Timestamped backups with easy restore
@@ -669,14 +669,14 @@ Bookmark Organizer Pro never starts pip or another installer at runtime.
 ### Basic Operations
 
 #### Adding Bookmarks
-1. Click the **+ Add** button or press `Ctrl+N`
+1. Click the **+ Add** button
 2. Enter the URL (title auto-fetched)
 3. Select a category or let AI suggest one
 4. Add tags (optional)
 5. Click Save
 
 #### Importing Bookmarks
-1. Click **Import** or press `Ctrl+I`
+1. Click **Import**
 2. Choose the source card that matches your export or browser
 3. Review the accepted file type, privacy note, duplicate policy, and next step
 4. Select the file/profile and review the import summary
@@ -810,25 +810,19 @@ the detail panel.
 }
 ```
 
-### Keyboard Shortcuts
+### Keyboard Navigation
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+N` | Add new bookmark |
-| `Ctrl+F` | Focus search |
-| `Ctrl+K` | Focus search (command-bar convention) |
-| `Ctrl+L` | Focus search (alternative) |
-| `Ctrl+I` | Import bookmarks |
-| `Ctrl+O` | Import bookmarks (alternative) |
-| `Ctrl+S` | Export bookmarks |
-| `Ctrl+E` | Edit selected |
-| `Ctrl+A` | Select all |
-| `Ctrl+Z` | Undo |
-| `Ctrl+Y` | Redo |
-| `Ctrl+P` | Command palette |
-| `Delete` | Delete selected |
-| `F5` | Refresh |
-| `Escape` | Clear search / Close dialog |
+The app has no shortcut keys. A key that fires anywhere in the window also fires while you type, and Ctrl+A then Delete in the search box once trashed every bookmark in view. These are the keys it answers to:
+
+| Key | What it does |
+|-----|--------------|
+| `Tab` / `Shift+Tab` | Move between controls |
+| Arrow keys | Move through lists and menus |
+| `Enter` | Open the selected bookmark, or press the focused button |
+| `Space` | Pin or unpin the selected bookmark |
+| `Escape` | Clear the search, or close a window |
+
+Undo, Redo, Select All, Refresh and the Command Palette sit in the **More** menu next to Import. **Row actions** in the table footer opens the same menu a right-click does.
 
 ### AI Configuration
 
@@ -1119,10 +1113,10 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
   and virtual modes share typed date/status/pin sorting, deterministic ties,
   named Site and Pinned columns, selected-row position and sort announcements,
   and explicit empty/loading/error state. Use **Enter** to open, **Space** to
-  toggle Pinned, and **Shift+F10** for row actions and keyboard sorting.
+  toggle Pinned, and **Row actions** in the footer for row actions and sorting.
 - Both tables load 200 rows at a time. Scrolling to the end brings in the next
   page, and so does **Show more** in the table footer. Counts, sorting and
-  **Ctrl+A** always cover every bookmark in the view.
+  **More > Select All** always cover every bookmark in the view.
 - The contextual Focus rail collapses automatically at laptop widths and can
   be shown or hidden from **View > Focus rail**; the assistant opens on demand
   from **More > Ask your library**.

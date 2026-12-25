@@ -74,7 +74,6 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
         self._refresh()
         self.bind("<Escape>", lambda _event: self.destroy())
         self.bind("<Return>", self._on_return)
-        self.bind("<Delete>", lambda _event: self._delete_selected() or "break")
 
     def _build(self) -> None:
         theme = get_theme()

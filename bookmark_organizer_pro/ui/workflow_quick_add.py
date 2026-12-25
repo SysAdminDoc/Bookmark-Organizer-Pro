@@ -217,8 +217,8 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
             style="primary"
         ).pack(side=tk.RIGHT)
         
-        # Keyboard shortcuts
-        self.bind("<Control-Return>", lambda e: self._add())
+        # Enter in the address field adds; Tab reaches the buttons.
+        self.url_entry.bind("<Return>", lambda e: self._add())
         self.bind("<Escape>", lambda e: self.destroy())
         
         # Focus URL entry

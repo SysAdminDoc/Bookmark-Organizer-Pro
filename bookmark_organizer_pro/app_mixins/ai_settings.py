@@ -738,4 +738,3 @@ class AiSettingsMixin:
         ModernButton(footer, text=_("Save Settings"), command=save, style="success", padx=20, pady=7).pack(side=tk.RIGHT)
         ModernButton(footer, text=_("Cancel"), command=dialog.destroy, padx=16, pady=7).pack(side=tk.RIGHT, padx=(0, 8))
         dialog.bind("<Escape>", lambda e: dialog.destroy())
-        dialog.bind("<Control-Return>", lambda e: save())

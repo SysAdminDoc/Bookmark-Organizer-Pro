@@ -275,8 +275,8 @@ SURFACES = (
         lambda f: f.app._show_search_syntax_help(),
     ),
     Surface(
-        "keyboard-shortcuts", "app_mixins/app_shell.py:AppShellMixin._show_keyboard_shortcuts",
-        lambda f: f.app._show_keyboard_shortcuts(),
+        "keyboard-navigation", "app_mixins/app_shell.py:AppShellMixin._show_keyboard_navigation",
+        lambda f: f.app._show_keyboard_navigation(),
     ),
     Surface(
         "collection-new", "app_mixins/categories.py:CategoryActionsMixin._add_new_category_dialog",

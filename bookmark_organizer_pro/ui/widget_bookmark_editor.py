@@ -283,7 +283,6 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
         content.columnconfigure(1, weight=1)
         
         self.bind("<Escape>", lambda e: self.destroy())
-        self.bind("<Control-Return>", lambda e: self._save())
         self.center_window()
         self.url_entry.focus_set()
     

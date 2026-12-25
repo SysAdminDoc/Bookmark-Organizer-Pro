@@ -6,6 +6,14 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- The desktop app has no shortcut keys anymore. They fired anywhere in the
+  window, so Ctrl+A and then Delete while typing in the search box sent every
+  bookmark in view to the Trash. Tab, Enter, Escape and the arrow keys still do
+  what you'd expect. Undo, Redo, Select All, Refresh and the Command Palette are
+  in the **More** menu, and a **Row actions** button in the table footer opens the
+  right-click menu. Delete in Highlights or Organization Rules no longer removes
+  the selected row while you're typing in a filter box. The browser extension
+  stops suggesting Ctrl+Shift+B.
 - The built-in categories drop a batch of niche vendor, clinic and benefits-portal domains that came in with a personal bookmark export. The general health sites and keywords are still there.
 - The bookmarklet script is gone. The local API turns away requests that come
   from web pages, so the bookmarklet couldn't save anything, and it carried your
