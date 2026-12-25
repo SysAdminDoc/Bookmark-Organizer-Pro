@@ -344,6 +344,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Undo Last Assistant Action takes back assistant summaries and accepted title
+  suggestions now. Neither kept an undo record, so the undo skipped past them
+  and reverted the assistant run before instead.
 - Importing a Zotero RDF file keeps each item's abstract and date now, and
   Zotero's automatic tags come in with the manual ones. The abstract and date
   were dropped, so even a file the app exported lost them on the way back.

@@ -6,7 +6,7 @@ import json
 import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 
@@ -18,6 +18,7 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.ai_audit_log import log_title_improvement
+from bookmark_organizer_pro.services.ai_snapshot import create_snapshot, record_snapshot_result
 from bookmark_organizer_pro.services.ai_operation import (
     AIBudgetExceeded,
     AIOperation,
@@ -234,23 +235,9 @@ Respond with ONLY valid JSON in this exact format:
         btn_frame.pack(fill=tk.X, side=tk.BOTTOM)
         
         def apply_changes():
-            applied = 0
-            provider = self.ai_config.get_provider()
-            model = self.ai_config.get_model()
-            for bm, new_title, var in check_vars:
-                if var.get():
-                    old_title = bm.title
-                    bm.title = new_title
-                    bm.modified_at = datetime.now().isoformat()
-                    applied += 1
-                    log_title_improvement(
-                        provider=provider, model=model,
-                        bookmark_id=bm.id, url=bm.url,
-                        old_title=old_title, new_title=new_title,
-                        applied=True,
-                    )
-            
-            self.bookmark_manager.save_bookmarks()
+            applied = self._apply_title_changes(
+                [(bm, new_title) for bm, new_title, var in check_vars if var.get()]
+            )
             self._refresh_bookmark_list()
             dialog.destroy()
             
@@ -277,3 +264,31 @@ Respond with ONLY valid JSON in this exact format:
         ModernButton(btn_frame, text=_("Apply selected"), command=apply_changes, style="success", padx=20, pady=8).pack(side=tk.RIGHT, padx=20)
         ModernButton(btn_frame, text=_("Cancel"), command=dialog.destroy, padx=16, pady=8).pack(side=tk.RIGHT)
         dialog.bind("<Escape>", lambda e: dialog.destroy())
+
+    def _apply_title_changes(self, changes: List[Tuple[Bookmark, str]]) -> int:
+        """Write the accepted titles in one save, with an undo snapshot first."""
+        if not changes:
+            return 0
+        touched = [bm for bm, _new_title in changes]
+        snap_id = None
+        # Undo Last Assistant Action has to reach this change, not the run before it.
+        try:
+            snap_id = create_snapshot("ai_titles", touched)
+        except Exception as snap_err:
+            log.warning(f"AI snapshot failed (continuing): {snap_err}")
+        provider = self.ai_config.get_provider()
+        model = self.ai_config.get_model()
+        for bm, new_title in changes:
+            old_title = bm.title
+            bm.title = new_title
+            bm.modified_at = datetime.now().isoformat()
+            log_title_improvement(
+                provider=provider, model=model,
+                bookmark_id=bm.id, url=bm.url,
+                old_title=old_title, new_title=new_title,
+                applied=True,
+            )
+        self.bookmark_manager.save_bookmarks()
+        if snap_id:
+            record_snapshot_result(snap_id, touched)
+        return len(changes)

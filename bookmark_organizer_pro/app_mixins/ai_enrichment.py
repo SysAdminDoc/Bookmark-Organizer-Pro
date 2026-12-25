@@ -278,6 +278,7 @@ class AiEnrichmentMixin:
             self.root, title=_("AI Summaries"), total=len(bookmarks),
             width=680, height=520,
         )
+        snapshot_ids = []
 
         def _worker():
             operation = AIOperation(
@@ -292,6 +293,10 @@ class AiEnrichmentMixin:
                 dialog.signal_finish("Cancelled. No partial AI output was cached.", outcome="warning")
             except AIBudgetExceeded as exc:
                 dialog.signal_finish(format_message("Stopped: {error}", error=str(exc)), outcome="error")
+            finally:
+                # What the run wrote, so its undo leaves later edits alone.
+                for snap_id in snapshot_ids:
+                    record_snapshot_result(snap_id, bookmarks)
 
         def _run_operation(operation: AIOperation):
             client = self._get_ai_client()
@@ -300,6 +305,11 @@ class AiEnrichmentMixin:
                 dialog.signal_finish("Stopped: AI client unavailable")
                 operation.fail("AI client unavailable", retryable=False)
                 return
+            # Undo Last Assistant Action has to reach this run, not the one before it.
+            try:
+                snapshot_ids.append(create_snapshot("ai_summaries", bookmarks))
+            except Exception as snap_err:
+                log.warning(f"AI snapshot failed (continuing): {snap_err}")
 
             provider = self.ai_config.get_provider()
             model = self.ai_config.get_model()
