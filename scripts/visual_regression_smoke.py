@@ -830,6 +830,20 @@ def destroy_window(window) -> None:
     gc.collect()
 
 
+def _shown(widget, window) -> bool:
+    """True when a widget and every container up to `window` are mapped.
+
+    winfo_ismapped reads only the widget's own flag, so the buttons of a
+    container that was packed away (the right rail at laptop widths) still
+    answer True there and sit wherever the container was last drawn.
+    """
+    while widget is not None and widget is not window:
+        if not widget.winfo_ismapped():
+            return False
+        widget = getattr(widget, "master", None)
+    return True
+
+
 def assert_actionable_controls_inside(window) -> None:
     """Fail when a visible actionable widget is partially clipped by the client area."""
     window.update_idletasks()
@@ -842,7 +856,7 @@ def assert_actionable_controls_inside(window) -> None:
     while stack:
         widget = stack.pop()
         stack.extend(widget.winfo_children())
-        if not widget.winfo_ismapped() or widget.winfo_width() <= 1 or widget.winfo_height() <= 1:
+        if not _shown(widget, window) or widget.winfo_width() <= 1 or widget.winfo_height() <= 1:
             continue
         widget_left = widget.winfo_rootx()
         widget_top = widget.winfo_rooty()
@@ -926,7 +940,7 @@ def assert_named_controls_visible(window, expected_labels: Iterable[str]) -> Non
                 f"at {widget.winfo_rootx() - left},{widget.winfo_rooty() - top} "
                 f"size {widget.winfo_width()}x{widget.winfo_height()}"
             )
-            if not widget.winfo_ismapped() or widget.winfo_width() <= 1 or widget.winfo_height() <= 1:
+            if not _shown(widget, window) or widget.winfo_width() <= 1 or widget.winfo_height() <= 1:
                 continue
             widget_left = widget.winfo_rootx()
             widget_top = widget.winfo_rooty()
@@ -968,7 +982,7 @@ def assert_no_horizontal_overflow(window) -> None:
     while stack:
         widget = stack.pop()
         stack.extend(widget.winfo_children())
-        if not widget.winfo_ismapped() or widget.winfo_width() <= 1:
+        if not _shown(widget, window) or widget.winfo_width() <= 1:
             continue
         widget_left = widget.winfo_rootx()
         widget_right = widget_left + widget.winfo_width()
@@ -1085,7 +1099,7 @@ def _widget_bounds(widget) -> tuple[int, int, int, int]:
 def assert_widget_inside(window, widget, label: str) -> None:
     """Require a mapped widget to remain inside its top-level client area."""
     window.update_idletasks()
-    if not widget.winfo_ismapped() or widget.winfo_width() <= 1 or widget.winfo_height() <= 1:
+    if not _shown(widget, window) or widget.winfo_width() <= 1 or widget.winfo_height() <= 1:
         raise VisualSmokeError(f"{label} is not mapped with usable geometry")
     window_left, window_top, window_right, window_bottom = _widget_bounds(window)
     widget_left, widget_top, widget_right, widget_bottom = _widget_bounds(widget)
@@ -1179,7 +1193,7 @@ def focusable_widgets(window) -> list:
     while stack:
         widget = stack.pop()
         stack.extend(widget.winfo_children())
-        if not widget.winfo_ismapped():
+        if not _shown(widget, window):
             continue
         if widget.winfo_width() <= 1 or widget.winfo_height() <= 1:
             continue
@@ -1263,7 +1277,7 @@ def _painted_background(window) -> str:
     while stack:
         widget = stack.pop()
         stack.extend(widget.winfo_children())
-        if not widget.winfo_ismapped() or "background" not in widget.keys():
+        if not _shown(widget, window) or "background" not in widget.keys():
             continue
         area = widget.winfo_width() * widget.winfo_height()
         if area > best_area:

@@ -144,7 +144,8 @@ def test_desktop_gate_walks_the_tab_ring_not_just_single_controls():
     assert "did not return to its starting point" in ring
 
     picker = inspect.getsource(smoke.focusable_widgets)
-    assert "winfo_ismapped" in picker
+    assert "_shown(widget, window)" in picker
+    assert "winfo_ismapped" in inspect.getsource(smoke._shown)
     assert "takefocus" in picker
 
     desktop = inspect.getsource(smoke.verify_desktop_viewports)
@@ -880,6 +881,77 @@ def test_expanded_text_gate_fails_once_a_container_is_too_narrow(monkeypatch):
     monkeypatch.setattr(smoke, "assert_expanded_text_fits", lambda _window: None)
     with unittest.TestCase().assertRaisesRegex(smoke.VisualSmokeError, "the gate passed it"):
         smoke.assert_gate_sees_overflow(window, container)
+
+
+class _Placed:
+    """A widget at a fixed spot whose own map flag outlives its container's."""
+
+    def __init__(self, master, x, width, *, mapped=True, takefocus=""):
+        self.master = master
+        self.x = x
+        self.width = width
+        self.mapped = mapped
+        self.takefocus = takefocus
+        self.children = []
+        if master is not None:
+            master.children.append(self)
+
+    def keys(self):
+        return ("takefocus",) if self.takefocus else ()
+
+    def cget(self, option):
+        return self.takefocus
+
+    def winfo_rootx(self):
+        return self.x
+
+    def winfo_rooty(self):
+        return 0
+
+    def winfo_width(self):
+        return self.width
+
+    winfo_reqwidth = winfo_width
+
+    def winfo_height(self):
+        return 40
+
+    def winfo_ismapped(self):
+        return self.mapped
+
+    def winfo_manager(self):
+        return "pack" if self.mapped else ""
+
+    def winfo_class(self):
+        return "Frame"
+
+    def winfo_name(self):
+        return "placed"
+
+    def winfo_children(self):
+        return list(self.children)
+
+    def update_idletasks(self):
+        """Nothing is pending."""
+
+
+def test_viewport_gates_skip_controls_inside_a_container_packed_away():
+    window = _Placed(None, 0, 1280)
+    # The right rail at a laptop width: packed away, while its button keeps
+    # its own map flag and the spot where the rail was last drawn.
+    rail = _Placed(window, 1249, 420, mapped=False)
+    _Placed(_Placed(rail, 1266, 374), 1266, 374, takefocus="1")
+
+    smoke.assert_actionable_controls_inside(window)
+    smoke.assert_no_horizontal_overflow(window)
+
+    rail.mapped = True
+    with unittest.TestCase().assertRaisesRegex(
+        smoke.VisualSmokeError, r"clipped in a 1280x40 window: .*inside .* x=1249, width=420"
+    ):
+        smoke.assert_actionable_controls_inside(window)
+    with unittest.TestCase().assertRaisesRegex(smoke.VisualSmokeError, "horizontal overflow"):
+        smoke.assert_no_horizontal_overflow(window)
 
 
 def test_pseudo_locale_phase_opens_every_modal_dialog():
