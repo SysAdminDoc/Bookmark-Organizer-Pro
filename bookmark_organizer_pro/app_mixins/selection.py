@@ -355,10 +355,8 @@ class SelectionActionsMixin:
         for bm_id in self.selected_bookmarks:
             bookmark = self.bookmark_manager.get_bookmark(bm_id)
             if bookmark:
-                changes[bookmark.id] = {
-                    "is_valid": False,
-                    "notes": (bookmark.notes or "") + "\n[Marked as potentially broken]",
-                }
+                # The flag is the state. The notes belong to the user.
+                changes[bookmark.id] = {"is_valid": False}
         if not changes:
             return
         message = format_plural(

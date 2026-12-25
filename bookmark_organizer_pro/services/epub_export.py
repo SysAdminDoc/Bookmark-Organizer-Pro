@@ -8,22 +8,47 @@ the EPUB 3.0 spec — no external dependency.
 from __future__ import annotations
 
 import html
+import re
 import uuid
 import zipfile
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import Iterable, List, Optional
 
 from bookmark_organizer_pro.constants import APP_DIR, EXPORTS_DIR
+from bookmark_organizer_pro.i18n import active_language
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
+
+# A BCP 47 tag the way readers use it: a 2-3 letter language, then optional
+# script, region or variant subtags ("en", "pt-BR", "zh-Hant").
+_LANGUAGE_TAG = re.compile(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*")
 
 
 def _safe_xhtml(text: str) -> str:
     return html.escape(text or "", quote=True)
 
 
-def _chapter_xhtml(bookmark: Bookmark, text: str) -> str:
+def _language_tag(value: object) -> str:
+    """The value as a BCP 47 tag, or "" when it isn't one."""
+    tag = str(value or "").strip().replace("_", "-")
+    return tag if _LANGUAGE_TAG.fullmatch(tag) else ""
+
+
+def _book_language(bookmarks: Iterable[Bookmark], requested: Optional[str]) -> str:
+    """The language asked for, else the pages' most common one, else the app's."""
+    tag = _language_tag(requested)
+    if tag:
+        return tag
+    counts = Counter(t for bm in bookmarks if (t := _language_tag(bm.language)))
+    if counts:
+        return counts.most_common(1)[0][0]
+    return _language_tag(active_language()) or "en"
+
+
+def _chapter_xhtml(bookmark: Bookmark, text: str, book_language: str = "en") -> str:
+    language = _language_tag(bookmark.language) or book_language
     safe_title = _safe_xhtml(bookmark.title)
     safe_url = _safe_xhtml(bookmark.url)
     body = ""
@@ -39,7 +64,7 @@ def _chapter_xhtml(bookmark: Bookmark, text: str) -> str:
 
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="{language}" lang="{language}">
 <head><title>{safe_title}</title></head>
 <body>
 <h1>{safe_title}</h1>
@@ -51,8 +76,15 @@ def _chapter_xhtml(bookmark: Bookmark, text: str) -> str:
 
 def export_epub(bookmarks: List[Bookmark], output_path: Optional[Path] = None,
                 title: str = "Bookmark Collection",
-                include_text: bool = True) -> Path:
-    """Export a list of bookmarks as an EPUB file."""
+                include_text: bool = True,
+                language: Optional[str] = None) -> Path:
+    """Export a list of bookmarks as an EPUB file.
+
+    ``language`` sets the book's language. Without it the book takes the most
+    common language detected on its pages, then the app's own language. Each
+    chapter is tagged with its page's language when that is known.
+    """
+    book_language = _book_language(bookmarks, language)
     if output_path is None:
         EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
         safe = "".join(c if c.isalnum() or c in "-_ " else "_" for c in title)[:60]
@@ -72,7 +104,7 @@ def export_epub(bookmarks: List[Bookmark], output_path: Optional[Path] = None,
             except OSError:
                 pass
         chapter_file = f"chapter_{i:04d}.xhtml"
-        chapters.append((chapter_file, bm.title or bm.url, _chapter_xhtml(bm, text)))
+        chapters.append((chapter_file, bm.title or bm.url, _chapter_xhtml(bm, text, book_language)))
 
     toc_items = "\n".join(
         f'    <li><a href="{fn}">{_safe_xhtml(title)}</a></li>'
@@ -99,7 +131,7 @@ def export_epub(bookmarks: List[Bookmark], output_path: Optional[Path] = None,
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="uid">urn:uuid:{book_id}</dc:identifier>
     <dc:title>{_safe_xhtml(title)}</dc:title>
-    <dc:language>en</dc:language>
+    <dc:language>{book_language}</dc:language>
     <dc:date>{now}</dc:date>
     <dc:creator>Bookmark Organizer Pro</dc:creator>
     <meta property="dcterms:modified">{now}</meta>
@@ -115,7 +147,7 @@ def export_epub(bookmarks: List[Bookmark], output_path: Optional[Path] = None,
 
     toc_xhtml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="{book_language}" lang="{book_language}">
 <head><title>Table of Contents</title></head>
 <body>
 <nav epub:type="toc">

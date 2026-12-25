@@ -134,7 +134,7 @@ msgstr ""
 msgid "A SQLite file was already there. Its backup: {path}"
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1205
+#: bookmark_organizer_pro/managers/bookmarks.py:1221
 msgid "A category named '{name}' already exists, so nothing was renamed."
 msgstr ""
 
@@ -1073,7 +1073,7 @@ msgstr ""
 msgid "Choose"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:258
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:265
 msgid "Choose Categories"
 msgstr ""
 
@@ -1089,7 +1089,7 @@ msgstr ""
 msgid "Choose a built-in theme or create a custom look that fits your workspace."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:409
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:417
 msgid "Choose a category"
 msgstr ""
 
@@ -1121,7 +1121,7 @@ msgstr ""
 msgid "Choose an orphaned highlight before relinking it."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:257
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:264
 msgid "Choose at least one category before exporting."
 msgstr ""
 
@@ -1471,7 +1471,7 @@ msgstr ""
 msgid "Could not create this theme:\n\n{error}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:486
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:501
 msgid "Could not export bookmarks:\n\n{value_0}"
 msgstr ""
 
@@ -1927,7 +1927,7 @@ msgstr ""
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:44
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:66
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:84
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:437
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:445
 msgid "Export Bookmarks"
 msgstr ""
 
@@ -1960,13 +1960,13 @@ msgstr ""
 msgid "Export bookmarks…"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:468
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:492
 msgid "Export complete"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/highlights_workspace.py:493
 #: bookmark_organizer_pro/ui/organization_rules.py:648
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:485
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:500
 msgid "Export failed"
 msgstr ""
 
@@ -1991,7 +1991,7 @@ msgstr ""
 msgid "Export selected"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:280
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:287
 msgid "Export {count}"
 msgstr ""
 
@@ -2737,6 +2737,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:408
 msgid "Learned patterns imported.\n\nNew categories: {value_0}\nPatterns added: {value_1}"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:230
+msgid "Leave out javascript: and data: links (HTML)"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/graph_view.py:238
@@ -3519,11 +3523,11 @@ msgstr ""
 msgid "Nothing selected. Choose at least one group to continue."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:266
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:273
 msgid "Nothing to Export"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:419
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:427
 msgid "Nothing to export"
 msgstr ""
 
@@ -3802,7 +3806,7 @@ msgstr ""
 msgid "Or type a model name (unverified)"
 msgstr ""
 
-#: bookmark_organizer_pro/cli.py:907
+#: bookmark_organizer_pro/cli.py:911
 msgid "Organization preview: {counts}"
 msgstr ""
 
@@ -3817,7 +3821,7 @@ msgstr ""
 msgid "Organization rules"
 msgstr ""
 
-#: bookmark_organizer_pro/cli.py:921
+#: bookmark_organizer_pro/cli.py:925
 msgid "Organization run {status}: {counts}"
 msgstr ""
 
@@ -5074,7 +5078,7 @@ msgstr ""
 msgid "Select at least one bookmark to restore."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:410
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:418
 msgid "Select at least one category to export."
 msgstr ""
 
@@ -5771,7 +5775,7 @@ msgstr ""
 msgid "The requests package is required to download favicon URLs."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1201
+#: bookmark_organizer_pro/managers/bookmarks.py:1217
 msgid "The review category can't be renamed."
 msgstr ""
 
@@ -5811,7 +5815,7 @@ msgstr ""
 msgid "The secret is shown once. Bookmark Organizer Pro stores only a salted verifier and cannot reveal it later."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:420
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:428
 msgid "The selected categories do not contain any bookmarks."
 msgstr ""
 
@@ -5923,7 +5927,7 @@ msgstr ""
 msgid "There is no saved search named {name}."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1199
+#: bookmark_organizer_pro/managers/bookmarks.py:1215
 msgid "There's no category named '{name}'."
 msgstr ""
 
@@ -6095,7 +6099,7 @@ msgstr ""
 msgid "Type a different address first."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1203
+#: bookmark_organizer_pro/managers/bookmarks.py:1219
 msgid "Type a new name with at least one visible character."
 msgstr ""
 
@@ -6586,7 +6590,7 @@ msgstr ""
 msgid "{bookmarks} organized across {categories}."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:269
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:276
 msgid "{bookmarks} selected across {categories} as {format}."
 msgstr ""
 
@@ -6630,7 +6634,7 @@ msgstr ""
 msgid "{domain} to {category} ({support} of {total} agree)"
 msgstr ""
 
-#: bookmark_organizer_pro/cli.py:1278
+#: bookmark_organizer_pro/cli.py:1282
 msgid "{entries} merged to {urls} ({merged} collapsed, {conflicts})"
 msgstr ""
 
@@ -7107,7 +7111,7 @@ msgid_plural "Cleared tags from {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1969
+#: bookmark_organizer_pro/cli.py:1977
 #, python-brace-format
 msgid "Cleared {count} local job record."
 msgid_plural "Cleared {count} local job records."
@@ -7184,7 +7188,7 @@ msgid_plural "Edit tags for {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:469
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:478
 #, python-brace-format
 msgid "Exported {count} bookmark to {name}."
 msgid_plural "Exported {count} bookmarks to {name}."
@@ -7226,7 +7230,7 @@ msgid_plural "Imported {count} highlights."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:959
+#: bookmark_organizer_pro/cli.py:963
 #, python-brace-format
 msgid "Imported {count} organization rule."
 msgid_plural "Imported {count} organization rules."
@@ -7261,6 +7265,13 @@ msgid_plural "Importing {count} bookmarks from {source}"
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:486
+#, python-brace-format
+msgid "Left out {count} javascript: or data: link."
+msgid_plural "Left out {count} javascript: or data: links."
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/app_mixins/tools.py:460
 #, python-brace-format
 msgid "Link checks skip {count} site"
@@ -7289,7 +7300,7 @@ msgid_plural "Loaded {count} snapshot failure records"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/selection.py:364
+#: bookmark_organizer_pro/app_mixins/selection.py:362
 #, python-brace-format
 msgid "Marked {count} bookmark as broken"
 msgid_plural "Marked {count} bookmarks as broken"
@@ -7373,14 +7384,14 @@ msgid_plural "Nothing needs a decision. {count} links are waiting to be tried ag
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:934
+#: bookmark_organizer_pro/cli.py:938
 #, python-brace-format
 msgid "Organization undo {status}: {count} bookmark"
 msgid_plural "Organization undo {status}: {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1100
+#: bookmark_organizer_pro/cli.py:1104
 #, python-brace-format
 msgid "Permanently purged {count} bookmark from Trash"
 msgid_plural "Permanently purged {count} bookmarks from Trash"
@@ -7552,7 +7563,7 @@ msgid_plural "Saved {count} pages again without media and freed {size}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:878
+#: bookmark_organizer_pro/cli.py:882
 #, python-brace-format
 msgid "Saved {count} rule. Run 'rules preview' before applying."
 msgid_plural "Saved {count} rules. Run 'rules preview' before applying."
@@ -7566,7 +7577,7 @@ msgid_plural "Saved. That one comes back in about {count} days."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1264
+#: bookmark_organizer_pro/cli.py:1268
 #, python-brace-format
 msgid "Scanned {count} file in {folder}"
 msgid_plural "Scanned {count} files in {folder}"
@@ -7713,35 +7724,35 @@ msgid_plural "Updated {count} titles"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2147
+#: bookmark_organizer_pro/cli.py:2155
 #, python-brace-format
 msgid "Wrote {count} rejected row: {path}"
 msgid_plural "Wrote {count} rejected rows: {path}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2082
+#: bookmark_organizer_pro/cli.py:2090
 #, python-brace-format
 msgid "added {count} item"
 msgid_plural "added {count} items"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1808
+#: bookmark_organizer_pro/cli.py:1816
 #, python-brace-format
 msgid "checked {count} time"
 msgid_plural "checked {count} times"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2044
+#: bookmark_organizer_pro/cli.py:2052
 #, python-brace-format
 msgid "indexed {count} chunk"
 msgid_plural "indexed {count} chunks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:3032
+#: bookmark_organizer_pro/cli.py:3040
 #, python-brace-format
 msgid "refused {count} time"
 msgid_plural "refused {count} times"
@@ -7776,7 +7787,7 @@ msgstr[1] ""
 #: bookmark_organizer_pro/ui/management_dialogs.py:228
 #: bookmark_organizer_pro/ui/shell_widgets.py:300
 #: bookmark_organizer_pro/ui/view_models.py:225
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:271
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:278
 #, python-brace-format
 msgid "{count} bookmark"
 msgid_plural "{count} bookmarks"
@@ -7826,7 +7837,7 @@ msgid_plural "{count} bookmarks selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1182
+#: bookmark_organizer_pro/cli.py:1186
 #, python-brace-format
 msgid "{count} candidate flagged suspect as search-engine/portal or sensitive reclassification"
 msgid_plural "{count} candidates flagged suspect as search-engine/portal or sensitive reclassification"
@@ -7835,14 +7846,14 @@ msgstr[1] ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:411
 #: bookmark_organizer_pro/ui/view_models.py:228
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:274
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:281
 #, python-brace-format
 msgid "{count} category"
 msgid_plural "{count} categories"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/workflow_selective_export.py:261
+#: bookmark_organizer_pro/ui/workflow_selective_export.py:268
 #, python-brace-format
 msgid "{count} category selected, but no bookmarks match."
 msgid_plural "{count} categories selected, but no bookmarks match."
@@ -7936,7 +7947,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:982
-#: bookmark_organizer_pro/cli.py:1280
+#: bookmark_organizer_pro/cli.py:1284
 #, python-brace-format
 msgid "{count} entry"
 msgid_plural "{count} entries"
@@ -7978,14 +7989,14 @@ msgid_plural "{count} failed snapshots on file; {retryable} retryable."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1908
+#: bookmark_organizer_pro/cli.py:1916
 #, python-brace-format
 msgid "{count} feed failed to fetch"
 msgid_plural "{count} feeds failed to fetch"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1289
+#: bookmark_organizer_pro/cli.py:1293
 #, python-brace-format
 msgid "{count} field conflict"
 msgid_plural "{count} field conflicts"
@@ -8006,21 +8017,21 @@ msgid_plural "{count} groups selected. A safepoint will be created before change
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2582
+#: bookmark_organizer_pro/cli.py:2590
 #, python-brace-format
 msgid "{count} highlight due for review:"
 msgid_plural "{count} highlights due for review:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2692
+#: bookmark_organizer_pro/cli.py:2700
 #, python-brace-format
 msgid "{count} highlight imported, {present} already in the library"
 msgid_plural "{count} highlights imported, {present} already in the library"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2698
+#: bookmark_organizer_pro/cli.py:2706
 #, python-brace-format
 msgid "{count} highlight kept extra fields that will be written back on a JSON-LD export"
 msgid_plural "{count} highlights kept extra fields that will be written back on a JSON-LD export"
@@ -8062,7 +8073,7 @@ msgid_plural "{count} links listed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2503
+#: bookmark_organizer_pro/cli.py:2511
 #, python-brace-format
 msgid "{count} matching highlight; showing {first}-{last}"
 msgid_plural "{count} matching highlights; showing {first}-{last}"
@@ -8132,8 +8143,8 @@ msgid_plural "{count} requests to the local API or MCP server were refused. Last
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1529
-#: bookmark_organizer_pro/cli.py:1643
+#: bookmark_organizer_pro/cli.py:1537
+#: bookmark_organizer_pro/cli.py:1651
 #, python-brace-format
 msgid "{count} requested bookmark was not found"
 msgid_plural "{count} requested bookmarks were not found"
@@ -8161,7 +8172,7 @@ msgid_plural "{count} saved copies use {total}. The median is {median} and 95% a
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1799
+#: bookmark_organizer_pro/cli.py:1807
 #, python-brace-format
 msgid "{count} saved dead-link result:"
 msgid_plural "{count} saved dead-link results:"
@@ -8196,7 +8207,7 @@ msgid_plural "{count} smart collections."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1284
+#: bookmark_organizer_pro/cli.py:1288
 #, python-brace-format
 msgid "{count} unique URL"
 msgid_plural "{count} unique URLs"
@@ -8259,7 +8270,7 @@ msgid_plural "{total} bookmarks · {pinned} pinned · {read_later} read later"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1268
+#: bookmark_organizer_pro/cli.py:1272
 #, python-brace-format
 msgid "{unique} unique, {count} byte-identical duplicate skipped"
 msgid_plural "{unique} unique, {count} byte-identical duplicates skipped"

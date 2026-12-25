@@ -180,6 +180,7 @@ complete -c bop -f -n "__fish_seen_subcommand_from migration" -a "raindrop" -d "
 complete -c bop -f -n "__fish_seen_subcommand_from migration" -a "readwise" -d ""
 complete -c bop -n "__fish_seen_subcommand_from export" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from export" -l help -d "show this help message and exit"
+complete -c bop -n "__fish_seen_subcommand_from export" -l skip-unsafe-links -d "HTML only: leave out javascript: and data: links"
 complete -c bop -n "__fish_seen_subcommand_from categories" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from categories" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from tags" -s h -d "show this help message and exit"
@@ -322,6 +323,7 @@ complete -c bop -n "__fish_seen_subcommand_from epub-export" -l help -d "show th
 complete -c bop -n "__fish_seen_subcommand_from epub-export" -l title -d "EPUB title" -r
 complete -c bop -n "__fish_seen_subcommand_from epub-export" -l output -d "Output path" -r
 complete -c bop -n "__fish_seen_subcommand_from epub-export" -l tag -d "Filter by tag" -r
+complete -c bop -n "__fish_seen_subcommand_from epub-export" -l language -d "Book language tag such as en or pt-BR (default: the pages' most common language)" -r
 complete -c bop -n "__fish_seen_subcommand_from atom-export" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from atom-export" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from atom-export" -l title -d "Feed title" -r

@@ -349,13 +349,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: The suite and the frozen-artifact smoke pass on 3.15 and it joins the supported list, or the exact failure is recorded in `Roadmap_Blocked.md`. Follows R-189.
   Complexity: S
 
-- [ ] P3: R-267: Fix three small export and notes defects
-  Why: Each one writes something the user did not ask for.
-  Evidence: EPUB export hard-codes `xml:lang="en"` (`bookmark_organizer_pro/services/epub_export.py:42`). HTML export writes any URL scheme (`managers/bookmarks.py:1545`), the pattern behind GHSA-4vx2-9j8p-jg8v in Karakeep. `_mark_as_broken` (`app_mixins/selection.py:355`) appends "[Marked as potentially broken]" to the user's notes on every use.
-  Touches: `services/epub_export.py`, `managers/bookmarks.py`, `app_mixins/selection.py`, `tests/test_core.py`
-  Acceptance: EPUB export sets the language from the page or a library setting. HTML export has an option that leaves out `javascript:` and `data:` links and reports how many. Marking a link broken sets a state and writes nothing into the notes.
-  Complexity: S
-
 - [ ] P3: R-268: Render search results as an MCP App card
   Why: Clients that support MCP Apps can show results as cards, and a small Python bookmark server already does it.
   Evidence: https://raw.githubusercontent.com/rossshannon/pinboard-bookmarks-mcp-server/main/docs/mcp-apps-ui.md shows the pattern, with hosts that lack support ignoring the card. Support by client is listed at https://modelcontextprotocol.io/extensions/client-matrix.

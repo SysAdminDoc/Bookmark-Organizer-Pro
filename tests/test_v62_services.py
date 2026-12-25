@@ -299,6 +299,36 @@ class TestEpubExportThreeBookmarks(_IsolatedTestBase):
             shutil.rmtree(out_dir, ignore_errors=True)
 
 
+class TestEpubLanguage(_IsolatedTestBase):
+    """The book and each chapter carry the pages' language, not a fixed "en"."""
+
+    def test_book_takes_the_pages_language_and_each_chapter_its_own(self):
+        from bookmark_organizer_pro.services.epub_export import export_epub
+
+        bookmarks = [
+            _make_bookmark(url="https://a.example", title="A", language="de"),
+            _make_bookmark(url="https://b.example", title="B", language="de"),
+            _make_bookmark(url="https://c.example", title="C", language="fr"),
+            _make_bookmark(url="https://d.example", title="D", language='"><x'),
+        ]
+        out_dir = Path(tempfile.mkdtemp(prefix="bop_epub_"))
+        try:
+            detected = export_epub(bookmarks, output_path=out_dir / "detected.epub")
+            chosen = export_epub(bookmarks, output_path=out_dir / "chosen.epub", language="pt_BR")
+            with zipfile.ZipFile(detected) as zf:
+                self.assertIn("<dc:language>de</dc:language>", zf.read("OEBPS/content.opf").decode())
+                self.assertIn('xml:lang="fr"', zf.read("OEBPS/chapter_0002.xhtml").decode())
+                unknown = zf.read("OEBPS/chapter_0003.xhtml").decode()
+                self.assertIn('xml:lang="de"', unknown)
+                self.assertNotIn("<x", unknown)
+            with zipfile.ZipFile(chosen) as zf:
+                self.assertIn("<dc:language>pt-BR</dc:language>", zf.read("OEBPS/content.opf").decode())
+                self.assertIn('xml:lang="pt-BR"', zf.read("OEBPS/toc.xhtml").decode())
+                self.assertIn('xml:lang="de"', zf.read("OEBPS/chapter_0000.xhtml").decode())
+        finally:
+            shutil.rmtree(out_dir, ignore_errors=True)
+
+
 class TestEpubMimetypeEntry(_IsolatedTestBase):
     """mimetype must be first entry, stored (not deflated), no extra field."""
 

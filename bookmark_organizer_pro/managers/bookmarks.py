@@ -60,6 +60,22 @@ from bookmark_organizer_pro.utils.url import strip_tracking_params
 
 from .tags import TagManager
 
+_SCRIPT_OR_DATA_SCHEMES = frozenset({"javascript", "data"})
+
+
+def _is_script_or_data_url(url: object) -> bool:
+    """Whether a browser would run or render this link instead of opening a page.
+
+    Browsers drop leading spaces and control characters and ignore tabs and
+    newlines anywhere in the scheme, so "  java\tscript:" still runs.
+    """
+    text = str(url or "")
+    scheme, sep, _rest = text.partition(":")
+    if not sep:
+        return False
+    cleaned = "".join(ch for ch in scheme if ord(ch) > 0x20)
+    return cleaned.lower() in _SCRIPT_OR_DATA_SCHEMES
+
 
 @dataclass(frozen=True)
 class BookmarkAddResult:
@@ -2011,8 +2027,14 @@ class BookmarkManager:
         include_tags: bool = True,
         include_notes: bool = True,
         include_metadata: bool = True,
-    ):
-        """Export bookmarks as a Netscape file with the category tree as folders."""
+        skip_unsafe_links: bool = False,
+    ) -> int:
+        """Export bookmarks as a Netscape file with the category tree as folders.
+
+        With ``skip_unsafe_links`` the file leaves out javascript: and data:
+        links, which run or render in whatever browser opens it.
+        Returns how many links were left out.
+        """
         from bookmark_organizer_pro.importers import NATIVE_EXPORT_MARKER, netscape_timestamp
 
         if bookmarks is None:
@@ -2021,7 +2043,11 @@ class BookmarkManager:
             )
         folders = self._category_folders()
         tree: Dict[str, Any] = {"folders": {}, "bookmarks": []}
+        left_out = 0
         for bm in bookmarks:
+            if skip_unsafe_links and _is_script_or_data_url(bm.url):
+                left_out += 1
+                continue
             node = tree
             for name in self._folder_path(bm, folders):
                 node = node["folders"].setdefault(name, {"folders": {}, "bookmarks": []})
@@ -2071,6 +2097,7 @@ class BookmarkManager:
         write_contents(tree, 1)
         lines.append('</DL><p>')
         self._replace_export(filepath, "\n".join(lines) + "\n")
+        return left_out
 
     def library_extras(self, bookmarks: Optional[Iterable[Bookmark]] = None) -> Dict[str, Any]:
         """What a native JSON export carries besides its bookmark rows.

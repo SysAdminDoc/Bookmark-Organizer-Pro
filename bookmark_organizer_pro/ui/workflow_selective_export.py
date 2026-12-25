@@ -224,7 +224,14 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             opts_frame, text=_("Include metadata (dates, visit count)"),
             variable=self.include_metadata_var
         )).pack(anchor="w")
-        
+
+        self.skip_unsafe_links_var = tk.BooleanVar(value=False)
+        accessible(ttk.Checkbutton(
+            opts_frame, text=_("Leave out javascript: and data: links (HTML)"),
+            variable=self.skip_unsafe_links_var
+        )).pack(anchor="w")
+        self.left_out_links = 0
+
         self.format_var.trace_add('write', lambda *args: self._update_export_summary())
         self.bind("<Escape>", lambda e: self.destroy())
         self._update_export_summary()
@@ -310,12 +317,13 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         return grouped
 
     def _export_selected_html(self, bookmarks: List[Bookmark], filepath: str):
-        self.bookmark_manager.export_html(
+        self.left_out_links = self.bookmark_manager.export_html(
             filepath,
             bookmarks=bookmarks,
             include_tags=self.include_tags_var.get(),
             include_notes=self.include_notes_var.get(),
             include_metadata=self.include_metadata_var.get(),
+            skip_unsafe_links=self.skip_unsafe_links_var.get(),
         )
 
     def _export_selected_json(self, bookmarks: List[Bookmark], filepath: str):
@@ -458,23 +466,30 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             elif fmt == "xbel":
                 XBELHandler.export(bookmarks, filepath)
             
+            left_out = self.left_out_links if fmt == "html" else 0
+            written = len(bookmarks) - left_out
             self.result = {
                 "filepath": filepath,
                 "format": fmt,
-                "count": len(bookmarks)
+                "count": written,
+                "left_out": left_out,
             }
-            
-            messagebox.showinfo(
-                _("Export complete"),
-                format_plural(
-                    "Exported {count} bookmark to {name}.",
-                    "Exported {count} bookmarks to {name}.",
-                    len(bookmarks),
-                    count=len(bookmarks),
-                    name=Path(filepath).name,
-                ),
-                parent=self
+
+            message = format_plural(
+                "Exported {count} bookmark to {name}.",
+                "Exported {count} bookmarks to {name}.",
+                written,
+                count=written,
+                name=Path(filepath).name,
             )
+            if left_out:
+                message += "\n\n" + format_plural(
+                    "Left out {count} javascript: or data: link.",
+                    "Left out {count} javascript: or data: links.",
+                    left_out,
+                    count=left_out,
+                )
+            messagebox.showinfo(_("Export complete"), message, parent=self)
             if callable(self.on_export):
                 self.on_export(self.result)
             self.destroy()

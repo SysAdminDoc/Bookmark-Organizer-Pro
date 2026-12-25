@@ -784,7 +784,7 @@ These have no button in the app yet. Run `bop <command> --help` for the options.
 | Command | What it does |
 |---------|--------------|
 | `bop feed` | Subscribe to RSS and Atom feeds and fetch new items |
-| `bop epub-export` | Write bookmarks to an EPUB book |
+| `bop epub-export` | Write bookmarks to an EPUB book in the language most of the pages use, or the one `--language` names |
 | `bop zotero-export` | Write Zotero RDF. Importing it works in the app too |
 | `bop repairs` | Fix a site the reader extracts badly ([how](#fixing-sites-the-reader-gets-wrong)) |
 | `bop obsidian-export`, `bop zip-export` | Write notes for an Obsidian vault, or a ZIP archive |
@@ -1098,6 +1098,12 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
   folder.
 - A file that isn't valid JSON stops `bop import` with exit code `1` and the
   reason on stderr. A file saved with a byte order mark imports normally.
+
+**Sharing an HTML export:** a `javascript:` or `data:` link runs or renders in
+whatever browser opens the file. Tick **Leave out javascript: and data: links**
+in the export window, or add `--skip-unsafe-links` to `bop export file.html`, to
+keep them out. Either way you're told how many were left out. Your bookmarklets
+stay in the library.
 
 **Portable recovery bundles:**
 - Include the library, categories/tags, settings, annotations/reviews, flows,

@@ -250,6 +250,7 @@ _bop_completions() {
             local -a options=(
                 -h
                 --help
+                --skip-unsafe-links
             )
             case "$prev" in
             esac
@@ -1004,6 +1005,7 @@ _bop_completions() {
                 --title
                 --output
                 --tag
+                --language
             )
             case "$prev" in
                 --title)
@@ -1015,6 +1017,9 @@ _bop_completions() {
                     return 0
                     ;;
                 --tag)
+                    return 0
+                    ;;
+                --language)
                     return 0
                     ;;
             esac

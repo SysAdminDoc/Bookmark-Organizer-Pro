@@ -168,6 +168,8 @@ class BookmarkCLI:
         p = sub.add_parser("export", help="Export bookmarks to file")
         p.add_argument("file", help="Output file path; the extension picks the format "
                                     "(.html, .json, .csv, .md, .xbel)")
+        p.add_argument("--skip-unsafe-links", action="store_true",
+                       help="HTML only: leave out javascript: and data: links")
         p.set_defaults(func=self._cmd_export)
 
         p = sub.add_parser("categories", help="List all categories")
@@ -373,6 +375,8 @@ class BookmarkCLI:
         p.add_argument("--title", default="Bookmark Collection", help="EPUB title")
         p.add_argument("--output", help="Output path")
         p.add_argument("--tag", help="Filter by tag")
+        p.add_argument("--language", help="Book language tag such as en or pt-BR "
+                                          "(default: the pages' most common language)")
         p.set_defaults(func=self._cmd_epub_export)
 
         p = sub.add_parser("atom-export", help="Export Atom feed")
@@ -1311,9 +1315,11 @@ Examples:
     def _cmd_export(self, ns: argparse.Namespace):
         """Export bookmarks"""
         filepath = ns.file
+        skip_unsafe = bool(getattr(ns, "skip_unsafe_links", False))
+        left_out = 0
 
         if filepath.endswith(".html"):
-            self.bookmark_manager.export_html(filepath)
+            left_out = self.bookmark_manager.export_html(filepath, skip_unsafe_links=skip_unsafe)
         elif filepath.endswith(".json"):
             self.bookmark_manager.export_json(filepath)
         elif filepath.endswith(".csv"):
@@ -1326,10 +1332,12 @@ Examples:
         else:
             print(f"Note: unrecognized extension; writing HTML to {filepath}.html")
             filepath += ".html"
-            self.bookmark_manager.export_html(filepath)
+            left_out = self.bookmark_manager.export_html(filepath, skip_unsafe_links=skip_unsafe)
 
-        count = len(self.bookmark_manager.get_all_bookmarks())
+        count = len(self.bookmark_manager.get_all_bookmarks()) - left_out
         print(f"✓ Exported {count} bookmarks to {filepath}")
+        if left_out:
+            print(f"  left out {left_out} javascript: or data: link(s)")
         return 0
 
     def _cmd_migration(self, ns: argparse.Namespace):
@@ -3212,7 +3220,7 @@ Top Domains:
             tag_l = ns.tag.lower()
             bms = [b for b in bms if any(t.lower() == tag_l for t in b.tags)]
         output = Path(ns.output) if ns.output else None
-        path = export_epub(bms, output_path=output, title=ns.title)
+        path = export_epub(bms, output_path=output, title=ns.title, language=ns.language)
         print(f"EPUB exported: {path} ({len(bms)} bookmarks)")
 
     def _cmd_atom_export(self, ns: argparse.Namespace):

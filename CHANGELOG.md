@@ -45,6 +45,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- An HTML export can leave out `javascript:` and `data:` links, which run in
+  whatever browser opens the file. There's a check box for it in the export
+  window and `--skip-unsafe-links` on `bop export`, and both tell you how many
+  links stayed out.
 - The desktop app can take saves from the browser extension by itself. Turn on
   **Accept saves from the browser** in the Settings menu and a page you save
   shows up in the open window, with no terminal and no `bop api-server`. It's
@@ -195,6 +199,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- EPUB exports said every book was English. Each chapter now carries its page's
+  language, the book takes the language most pages share, and
+  `bop epub-export --language` sets it outright.
+- Marking a bookmark as needing review used to add "[Marked as potentially
+  broken]" to its notes every time. It sets the flag and leaves your notes alone.
 - The MCP server and the local API now answer from the library as it is on
   disk. Before, they kept answering from the copy they read at startup until
   they saved something, so a bookmark added in the desktop app didn't show up

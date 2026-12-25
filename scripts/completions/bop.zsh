@@ -193,7 +193,8 @@ _bop() {
             fi
             _arguments -s \
                 '-h[show this help message and exit]' \
-                '--help[show this help message and exit]'
+                '--help[show this help message and exit]' \
+                '--skip-unsafe-links[HTML only: leave out javascript: and data: links]'
             return
             ;;
         categories)
@@ -657,7 +658,8 @@ _bop() {
                 '--help[show this help message and exit]' \
                 '--title[EPUB title]:title:' \
                 '--output[Output path]:output:_files' \
-                '--tag[Filter by tag]:tag:'
+                '--tag[Filter by tag]:tag:' \
+                '--language[Book language tag such as en or pt-BR (default: the pages'"'"' most common language)]:language:'
             return
             ;;
         atom-export)

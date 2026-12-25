@@ -593,6 +593,24 @@ def test_undo_in_the_toast_puts_fifty_moved_bookmarks_back_in_one_save(tmp_path)
     assert {bm.id: bm.category for bm in reloaded.get_all_bookmarks()} == before
 
 
+def test_marking_a_link_broken_sets_the_flag_and_leaves_the_notes_alone(tmp_path):
+    from bookmark_organizer_pro.models import Bookmark
+
+    manager = _library_manager(tmp_path)
+    manager.add_bookmark(Bookmark(
+        id=1, url="https://example.com/a", title="A", notes="My own words",
+    ))
+    app = _edit_harness(manager)
+    app.selected_bookmarks = [1]
+
+    with mock.patch("bookmark_organizer_pro.app_mixins.bookmarks.ToastNotification.show"):
+        app._mark_as_broken()
+
+    bookmark = manager.get_bookmark(1)
+    assert bookmark.is_valid is False
+    assert bookmark.notes == "My own words"
+
+
 def test_a_failed_undo_keeps_its_step_to_try_again():
     from bookmark_organizer_pro.commands import Command, CommandStack
 

@@ -1950,6 +1950,29 @@ class TestMainAppManagers(_LocalAPIServerMixin, unittest.TestCase):
             self.assertIn('TAGS="a&quot;b"', output)
             self.assertIn("&lt;Title&gt;", output)
 
+    def test_html_export_can_leave_out_script_and_data_links_and_counts_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = self._make_manager(tmp)
+            rows = [
+                Bookmark(id=1, url="https://example.com/page", title="Page"),
+                Bookmark(id=2, url="javascript:alert(1)", title="Bookmarklet"),
+                Bookmark(id=3, url=" Java\tScript:alert(2)", title="Disguised scheme"),
+                Bookmark(id=4, url="data:text/html,<b>x</b>", title="Inline page"),
+            ]
+            everything = Path(tmp) / "all.html"
+            safe = Path(tmp) / "safe.html"
+
+            self.assertEqual(manager.export_html(str(everything), bookmarks=rows), 0)
+            self.assertEqual(
+                manager.export_html(str(safe), bookmarks=rows, skip_unsafe_links=True), 3
+            )
+
+            self.assertIn("Bookmarklet", everything.read_text(encoding="utf-8"))
+            output = safe.read_text(encoding="utf-8")
+            self.assertIn('HREF="https://example.com/page"', output)
+            for title in ("Bookmarklet", "Disguised scheme", "Inline page"):
+                self.assertNotIn(title, output)
+
     def _library_worth_backing_up(self, tmp):
         """Three nested folders, an empty one, and every field a user can set."""
         from bookmark_organizer_pro.models import Category
