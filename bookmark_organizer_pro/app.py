@@ -219,3 +219,6 @@ class FinalBookmarkOrganizerApp(
 
         # Start analytics polling (update every 30 seconds)
         self._start_analytics_polling()
+
+        # Say so when a local client keeps being refused.
+        self._start_credential_watch()

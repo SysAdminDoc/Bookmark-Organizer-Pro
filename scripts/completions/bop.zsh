@@ -64,6 +64,7 @@ _bop() {
         'read-later:Manage read-later queue'
         'reader:Manage reader highlights/notes'
         'api-server:Run the local HTTP API'
+        'credentials:List, rotate, or revoke local access credentials'
         'mcp-server:Run the MCP server (stdio)'
         'mcp-status:Report which MCP transport would be used'
         'mcp-http-server:Run the MCP Streamable HTTP server'
@@ -819,6 +820,25 @@ _bop() {
                 '-h[show this help message and exit]' \
                 '--help[show this help message and exit]' \
                 '--port[Port number (default 8765)]:port:'
+            return
+            ;;
+        credentials)
+            if [[ "$words[CURRENT]" != -* ]]; then
+                case $CURRENT in
+                    2)
+                        local -a values=(
+                            list
+                            rotate
+                            revoke
+                        )
+                        _describe 'argument' values
+                        return
+                        ;;
+                esac
+            fi
+            _arguments -s \
+                '-h[show this help message and exit]' \
+                '--help[show this help message and exit]'
             return
             ;;
         mcp-server)

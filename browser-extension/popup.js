@@ -156,7 +156,14 @@ async function saveBookmark() {
       payload.browser_snapshot = await captureSanitizedPage(activeTab.id);
     }
     const result = await saveBookmarkPayload(payload, values, { source: "popup" });
-    if (result.queued) {
+    if (result.status === 401) {
+      // Checked before the queue outcome: retrying cannot fix a replaced token,
+      // so naming the token matters more than naming the journal.
+      setStatus(result.queued
+        ? extensionMessage("tokenRejectedSaveKept", [], "The API token was rejected. This save is kept in the retry journal. Paste the current token in Options, then retry.")
+        : extensionMessage("invalidToken", [], "Invalid API token. Check Options."), "error");
+      await refreshPendingPanel();
+    } else if (result.queued) {
       setStatus(extensionMessage("queuedSave", [], "API unavailable. Save added to the retry journal."), "warning");
       await refreshPendingPanel();
     } else if (result.dropped) {
@@ -178,8 +185,6 @@ async function saveBookmark() {
           : extensionMessage("savedToLibrary", [], "Saved to your library."), "success");
     } else if (result.status === 409) {
       setStatus(extensionMessage("alreadyInLibrary", [], "Already in your library."), "success");
-    } else if (result.status === 401) {
-      setStatus(extensionMessage("invalidToken", [], "Invalid API token. Check Options."), "error");
     } else {
       setStatus(extensionMessage("saveFailed", [String(result.status)], `Save failed (${result.status}).`), "error");
     }

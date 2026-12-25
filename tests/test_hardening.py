@@ -331,6 +331,70 @@ class TestMcpTokenAuth(unittest.TestCase):
         persisted = mgr.filepath.read_text(encoding="utf-8")
         self.assertNotIn(attempted, persisted)
 
+    def test_a_failure_burst_is_one_write_that_successes_cannot_evict(self):
+        from bookmark_organizer_pro.services import mcp_auth
+
+        mgr = self._manager()
+        good = mgr.create_credential(
+            "Reader", audience="rest", scopes=[mcp_auth.REST_READ_SCOPE],
+        )
+        writes = []
+        update = mgr._store.update
+
+        def counted(mutate):
+            writes.append(1)
+            return update(mutate)
+
+        with mock.patch.object(mcp_auth, "MAX_AUDIT_EVENTS", 5), \
+             mock.patch.object(mgr._store, "update", counted):
+            for _attempt in range(500):
+                refused = mgr.authorize(
+                    "wrong", mcp_auth.REST_READ_SCOPE,
+                    operation="rest:GET:bookmarks", audience="rest", peer="client:127.0.0.1",
+                )
+                self.assertFalse(refused.allowed)
+            self.assertEqual(len(writes), 0)
+            self.assertTrue(mgr.flush_failures())
+            self.assertEqual(len(writes), 1)
+            for _use in range(7):
+                self.assertTrue(mgr.authorize(
+                    good.token, mcp_auth.REST_READ_SCOPE,
+                    operation="rest:GET:bookmarks", audience="rest",
+                ).allowed)
+
+            fresh = mcp_auth.MCPTokenManager(mgr.filepath)
+            self.assertEqual(len(fresh._document["audit"]), 5)
+            self.assertEqual(
+                [(burst["count"], burst["peer"]) for burst in fresh.list_failures()],
+                [(500, "client:127.0.0.1")],
+            )
+            # The desktop reads the same file, and only announces a burst once.
+            self.assertEqual(fresh.failure_notice()["count"], 500)
+            fresh.acknowledge_failures()
+            self.assertIsNone(fresh.failure_notice())
+
+    def test_failed_attempts_climb_to_a_refusal_and_a_success_starts_over(self):
+        from bookmark_organizer_pro.services.mcp_auth import AuthFailureThrottle
+
+        now = [0.0]
+        throttle = AuthFailureThrottle(clock=lambda: now[0], sleep=lambda _seconds: None)
+        ladder = [throttle.failed("script") for _attempt in range(11)]
+        self.assertEqual(
+            [step.delay_seconds for step in ladder],
+            [0, 0, 0, 0.25, 0.5, 1.0, 2.0, 2.0, 2.0, 2.0, 0],
+        )
+        self.assertEqual([step.blocked for step in ladder], [False] * 10 + [True])
+        self.assertEqual(ladder[-1].retry_after_seconds, 30)
+        now[0] = 20.0
+        self.assertEqual(throttle.failed("script").retry_after_seconds, 10)
+        now[0] = 31.0
+        self.assertEqual(throttle.failed("script").retry_after_seconds, 60)
+        self.assertFalse(throttle.failed("extension").blocked)
+
+        throttle.succeeded("script")
+        self.assertEqual(throttle.failed("script").delay_seconds, 0)
+        self.assertFalse(throttle.failed("script").blocked)
+
     def test_legacy_rest_token_import_is_idempotent_and_preserves_privileges(self):
         from bookmark_organizer_pro.services.mcp_auth import (
             REST_EXTENSION_SCOPE,

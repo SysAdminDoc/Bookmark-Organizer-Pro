@@ -112,8 +112,10 @@ function isSavedStatus(status) {
   return status === 200 || status === 201;
 }
 
+// 401 is here because a rotated token says nothing about the page being saved.
+// The capture waits in the journal until Options holds the current token.
 function isRetryableSaveStatus(status) {
-  return status === 408 || status === 425 || status === 429 || status >= 500;
+  return status === 401 || status === 408 || status === 425 || status === 429 || status >= 500;
 }
 
 async function saveBookmarkPayload(payload, config, { source = "unknown", journal = true } = {}) {
@@ -135,6 +137,7 @@ async function saveBookmarkPayload(payload, config, { source = "unknown", journa
     let outcome = { queued: false, dropped: false, message: "" };
     if (retryable) {
       outcome = await enqueuePendingSave(normalizedPayload, `HTTP ${response.status}`, source);
+      if (response.status === 401 && outcome.queued) await flagRejectedToken(normalizedPayload.url);
     } else if (isSavedStatus(response.status) || response.status === 409) {
       // Only write when there is something to clear. A successful save is the
       // common path and should not touch storage just to rewrite a null.
@@ -725,6 +728,32 @@ async function getPendingAlert() {
 
 async function setPendingAlert(alert) {
   await storageSet({ [PENDING_ALERT_KEY]: alert });
+}
+
+async function flagRejectedToken(url) {
+  // A context-menu save has no panel to report into, and retrying cannot fix a
+  // replaced token, so the badge has to say what will.
+  try {
+    await setPendingAlert({
+      schema: "bookmark-organizer-pro/pending-alert",
+      kind: "token",
+      message: "The API token was rejected. Paste the current token in Options, then retry the waiting saves.",
+      url,
+      at: new Date().toISOString()
+    });
+    await refreshPendingBadge();
+  } catch { /* the capture itself is already in the journal */ }
+}
+
+async function clearRejectedTokenAlert() {
+  // A pairing that just succeeded proved the new token, so the warning about
+  // the old one is stale. Anything else on the badge still stands.
+  try {
+    const alert = await getPendingAlert();
+    if (alert?.kind !== "token") return;
+    await clearPendingAlert();
+    await refreshPendingBadge();
+  } catch { /* the next successful save clears it instead */ }
 }
 
 async function clearPendingAlert() {

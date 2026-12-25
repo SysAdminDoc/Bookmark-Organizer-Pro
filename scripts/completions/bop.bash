@@ -84,6 +84,7 @@ _bop_completions() {
         read-later
         reader
         api-server
+        credentials
         mcp-server
         mcp-status
         mcp-http-server
@@ -1382,6 +1383,28 @@ _bop_completions() {
             esac
             if [[ "$cur" == -* ]]; then
                 _bop_complete_array "$cur" "${options[@]}"
+                return 0
+            fi
+            return 0
+            ;;
+        credentials)
+            local -a options=(
+                -h
+                --help
+            )
+            case "$prev" in
+            esac
+            if [[ "$cur" == -* ]]; then
+                _bop_complete_array "$cur" "${options[@]}"
+                return 0
+            fi
+            if (( COMP_CWORD == 2 )); then
+                local -a values=(
+                    list
+                    rotate
+                    revoke
+                )
+                _bop_complete_array "$cur" "${values[@]}"
                 return 0
             fi
             return 0

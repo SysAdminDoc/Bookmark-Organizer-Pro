@@ -3567,6 +3567,54 @@ class TestSnapshotScheduler:
         scheduler.stop.assert_called_once()
         assert harness.root.destroyed is True
 
+    def test_a_burst_of_refused_requests_raises_one_desktop_notice(self, tmp_path):
+        from bookmark_organizer_pro.app_mixins import lifecycle
+        from bookmark_organizer_pro.services.mcp_auth import (
+            REST_READ_SCOPE,
+            MCPTokenManager,
+        )
+
+        class Harness(lifecycle.LifecycleActionsMixin):
+            def __init__(self):
+                self.toasts = []
+                self.statuses = []
+                self.root = self
+                self.task_runner = self
+
+            def after(self, delay, _callback):
+                return f"after-{delay}"
+
+            def run_task(self, _name, work, *, on_complete, on_error):
+                on_complete(work())
+
+            def _show_toast(self, message, style):
+                self.toasts.append((message, style))
+
+            def _set_status(self, message):
+                self.statuses.append(message)
+
+        # The API server is another process, so it has its own manager.
+        store = tmp_path / "mcp_tokens.json"
+        server = MCPTokenManager(store)
+        for _attempt in range(12):
+            server.authorize(
+                "wrong", REST_READ_SCOPE, operation="rest:GET:bookmarks", audience="rest",
+            )
+        server.flush_failures()
+
+        app = Harness()
+        with patch.object(lifecycle, "MCP_TOKENS_FILE", store), \
+             patch.object(lifecycle, "MCPTokenManager", lambda: MCPTokenManager(store)):
+            app._start_credential_watch()
+            app._poll_credential_failures()
+
+        assert app._credential_poll_id == "after-15000"
+        [(message, style)] = app.toasts
+        assert style == "warning"
+        assert message.startswith("12 requests to the local API or MCP server were refused.")
+        assert "Last attempt: " in message
+        assert app.statuses == [message]
+
 
 class TestYouTubeTranscriptService:
     def test_capture_persists_language_provenance_and_job_metadata(self, tmp_path):

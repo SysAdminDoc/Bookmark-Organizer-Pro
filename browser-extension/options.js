@@ -122,6 +122,7 @@ async function saveOptions({ replacePairing = false } = {}) {
       : extensionMessage("pairingStorageFailed", [], "Pairing succeeded, but settings could not be stored or restored. Reopen Options before saving bookmarks."), "error");
     return;
   }
+  await clearRejectedTokenAlert();
   setStatus(replacePairing
     ? extensionMessage("pairingReplaced", [], "Settings saved and pairing replaced.")
     : extensionMessage("settingsSavedPaired", [], "Settings saved and extension paired."), "success");
@@ -156,6 +157,9 @@ async function testConnection() {
       setStatus(extensionMessage("connectedUnpaired", [], "Connected, but this extension is not paired. Save Settings to pair it."), "error");
     } else if (response.status === 401) {
       setStatus(extensionMessage("serverInvalidToken", [], "Server reached but token is invalid."), "error");
+    } else if (response.status === 429) {
+      const seconds = String(body.retry_after || 30);
+      setStatus(extensionMessage("tooManyAttempts", [seconds], `Too many refused attempts. Wait ${seconds} seconds, then try again.`), "error");
     } else {
       setStatus(extensionMessage("unexpectedResponse", [String(response.status)], `Unexpected response: ${response.status}`), "error");
     }

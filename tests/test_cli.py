@@ -384,6 +384,45 @@ class TestCLIExportSubcommands(CLITestBase):
             os.unlink(tmp) if os.path.exists(tmp) else None
 
 
+class TestCLICredentials(CLITestBase):
+    def test_rotating_the_api_token_replaces_every_copy_and_revoking_ends_it(self):
+        from types import SimpleNamespace
+
+        from bookmark_organizer_pro.services import api, mcp_auth
+
+        saved = {"token": "original-api-token-value-0123456789"}
+        keyring = SimpleNamespace(
+            get_password=lambda _service, _key: saved.get("token"),
+            set_password=lambda _service, _key, value: saved.update(token=value),
+            delete_password=lambda _service, _key: saved.pop("token"),
+        )
+        store = Path(self._tmp) / "credentials-under-test" / "mcp_tokens.json"
+        manager = mcp_auth.MCPTokenManager(store)
+        manager.import_legacy_rest_token(saved["token"])
+
+        def allowed(token):
+            return manager.authorize(
+                token, mcp_auth.REST_READ_SCOPE,
+                operation="rest:GET:bookmarks", audience="rest",
+            ).allowed
+
+        self.assertTrue(allowed("original-api-token-value-0123456789"))
+        with patch.dict(sys.modules, {"keyring": keyring}), \
+             patch.object(api, "_TOKEN_FILE", store.with_name("api_token.txt")), \
+             patch.object(api, "credential_store_path", return_value=store):
+            rotated = self._run(["credentials", "rotate"])
+            replacement = saved["token"]
+            self.assertIn(replacement, rotated.splitlines())
+            self.assertIn("old value stopped working", rotated)
+            self.assertFalse(allowed("original-api-token-value-0123456789"))
+            self.assertTrue(allowed(replacement))
+
+            self.assertIn("Revoked", self._run(["credentials", "revoke"]))
+            self.assertFalse(allowed(replacement))
+            self.assertEqual(saved, {})
+            self.assertIn("revoked", self._run(["credentials"]))
+
+
 class TestCLIReader(CLITestBase):
     def test_reader_add_list_and_export(self):
         from bookmark_organizer_pro.cli import BookmarkCLI

@@ -42,6 +42,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - `lint-tags` now says why each group of tags belongs together. It also shows
   how many bookmarks a merge would change, and Tag Cleanup Review shows that
   number too. It used to count bookmarks that already had the right tag.
+- The local API credential can be replaced or turned off, from **Settings >
+  Access Credentials** or with the new `bop credentials` command. The old value
+  stops working right away, even on a server that's already running, and both
+  tell you how to give the browser extension the new one.
+- The desktop app now tells you when something keeps getting refused by the local
+  API or the MCP server. The notice says how many requests were turned away and
+  when the last one came in.
 - Deletion now has one persistent Trash contract in the desktop app, command
   line, REST API, and MCP server. A deleted bookmark gets its own timestamp and
   disappears from normal views, while its archive state, saved pages, extracted
@@ -90,6 +97,20 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   ZIP bundles and cached favicons all name their files through one helper now.
   It puts an underscore in front of a device name, drops trailing dots and
   spaces, and falls back to a plain name when nothing usable is left.
+- Someone guessing at the local API's credential is now slowed down, then refused
+  with a wait time. Each client is counted on its own, so a broken script can't
+  lock the browser extension out.
+- A flood of refused requests no longer erases its own trail or rewrites the
+  credential file every time. Refusals are kept in their own list, one entry per
+  burst.
+- The local API now ignores requests that weren't addressed to this computer, and
+  turns down browser requests that change your library without saying where they
+  came from. Both close off a way for a web page to reach it.
+- Rotating or revoking a credential in the desktop app happens as soon as you
+  click. There's no second question first.
+- Saving a page while the browser extension holds an old token keeps the page in
+  the retry journal and says the token needs replacing. A save from the
+  right-click menu used to vanish.
 - Clearing the browser extension's offline queue no longer stops to ask. It
   clears, says how many it cleared, and points at the Restore button sitting
   right below it.

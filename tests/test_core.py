@@ -3082,6 +3082,100 @@ class TestRESTAPIEndpoints(_LocalAPIServerMixin, unittest.TestCase):
             finally:
                 api.stop()
 
+    def test_one_bad_client_is_throttled_without_locking_out_the_extension(self):
+        from bookmark_organizer_pro.services.mcp_auth import (
+            REST_EXTENSION_SCOPE,
+            REST_READ_SCOPE,
+            AuthFailureThrottle,
+            MCPTokenManager,
+        )
+
+        origin = "chrome-extension://" + "b" * 32
+        with tempfile.TemporaryDirectory() as tmp:
+            credentials = MCPTokenManager(Path(tmp) / "credentials.json")
+            extension = credentials.create_credential(
+                "Browser extension", audience="rest",
+                scopes=[REST_EXTENSION_SCOPE, REST_READ_SCOPE],
+            )
+            api = self._start_api(
+                self._make_manager(tmp),
+                tmp,
+                credential_manager=credentials,
+                bootstrap_legacy_token=False,
+                auth_throttle=AuthFailureThrottle(sleep=lambda _seconds: None),
+            )
+            base = f"http://127.0.0.1:{api.port}"
+            paired = {"Origin": origin}
+            self.assertEqual(self._request_json(
+                base, "/extension/pair", token=extension.token, method="POST",
+                body={}, headers=paired,
+            )[0], 200)
+
+            statuses = [
+                self._get_json(base, "/bookmarks", "wrong")[0] for _attempt in range(12)
+            ]
+            self.assertEqual(statuses, [401] * 10 + [429] * 2)
+            status, body = self._get_json(base, "/bookmarks", "wrong")
+            self.assertEqual(status, 429)
+            self.assertGreater(body["retry_after"], 0)
+
+            # Same address, same moment: the paired extension is still served.
+            self.assertEqual(self._request_json(
+                base, "/bookmarks", token=extension.token, headers=paired,
+            )[0], 200)
+            # The refused client proves itself, which starts its ladder over.
+            self.assertEqual(self._get_json(base, "/bookmarks", extension.token)[0], 200)
+            self.assertEqual(self._get_json(base, "/bookmarks", "wrong")[0], 401)
+
+            # Rotation kills the old value on the running server at once.
+            replacement = credentials.rotate_credential(extension.identifier)
+            self.assertEqual(self._request_json(
+                base, "/bookmarks", token=extension.token, headers=paired,
+            )[0], 401)
+            self.assertEqual(self._request_json(
+                base, "/bookmarks", token=replacement.token, headers=paired,
+            )[0], 200)
+
+    def test_rebound_and_originless_browser_requests_are_refused(self):
+        from bookmark_organizer_pro.services.mcp_auth import (
+            REST_READ_SCOPE,
+            REST_WRITE_SCOPE,
+            MCPTokenManager,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            credentials = MCPTokenManager(Path(tmp) / "credentials.json")
+            writer = credentials.create_credential(
+                "Writer", audience="rest", scopes=[REST_READ_SCOPE, REST_WRITE_SCOPE],
+            )
+            manager = self._make_manager(tmp)
+            api = self._start_api(
+                manager, tmp, credential_manager=credentials, bootstrap_legacy_token=False,
+            )
+            base = f"http://127.0.0.1:{api.port}"
+            save = {"url": "https://rebound.example", "title": "Rebound"}
+
+            # What a rebound page sends: our address, its own name, and a token.
+            self.assertEqual(self._request_json(
+                base, "/bookmarks", token=writer.token,
+                headers={"Host": f"attacker.example:{api.port}"},
+            )[0], 421)
+            for browser_header in (
+                {"Referer": "https://attacker.example/"},
+                {"Sec-Fetch-Site": "same-origin"},
+            ):
+                self.assertEqual(self._request_json(
+                    base, "/bookmarks", token=writer.token, method="POST",
+                    body=save, headers=browser_header,
+                )[0], 403)
+            self.assertEqual(manager.get_all_bookmarks(), [])
+
+            # A script sends neither header and keeps working, by either name.
+            self.assertEqual(self._request_json(
+                base, "/bookmarks", token=writer.token, method="POST", body=save,
+                headers={"Host": f"localhost:{api.port}"},
+            )[0], 201)
+
     def test_api_enforces_named_read_write_and_extension_scopes(self):
         from bookmark_organizer_pro.services.mcp_auth import (
             REST_EXTENSION_SCOPE,

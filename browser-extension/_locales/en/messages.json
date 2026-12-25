@@ -228,6 +228,13 @@
   "invalidToken": {
     "message": "Invalid API token. Check Options."
   },
+  "tooManyAttempts": {
+    "message": "Too many refused attempts. Wait $SECONDS$ seconds, then try again.",
+    "placeholders": { "seconds": { "content": "$1" } }
+  },
+  "tokenRejectedSaveKept": {
+    "message": "The API token was rejected. This save is kept in the retry journal. Paste the current token in Options, then retry."
+  },
   "loading": {
     "message": "Loading..."
   },

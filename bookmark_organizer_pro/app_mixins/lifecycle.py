@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import time
 import tkinter as tk
+from datetime import datetime
 
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.auto_snapshot import SnapshotScheduler
+from bookmark_organizer_pro.services.mcp_auth import MCP_TOKENS_FILE, MCPTokenManager
 from bookmark_organizer_pro.services.settings_store import load_settings, update_settings
 from bookmark_organizer_pro.services.snapshot import SnapshotArchiver
 from bookmark_organizer_pro.ui.foundation import pluralize
@@ -155,6 +158,74 @@ class LifecycleActionsMixin:
         if not getattr(self, "_closing", False):
             self._analytics_poll_id = self.root.after(30000, self._poll_analytics)
 
+    CREDENTIAL_POLL_MS = 15_000
+    # A client that keeps failing should not raise a toast every poll.
+    CREDENTIAL_NOTICE_GAP_SECONDS = 600
+
+    def _start_credential_watch(self):
+        """Watch for refused requests against the local API or MCP server.
+
+        Those servers run in their own processes, so the shared credential file
+        is the only thing the desktop can learn it from.
+        """
+        self._credential_notice_at = None
+        self._poll_credential_failures()
+
+    def _poll_credential_failures(self):
+        """Look for a new burst of refusals off the UI thread, then reschedule."""
+        if getattr(self, "_closing", False):
+            return
+        self.task_runner.run_task(
+            "credential-failures",
+            self._read_credential_failures,
+            on_complete=self._show_credential_failures,
+            on_error=lambda exc: log.warning(
+                "Credential failure check failed: %s", type(exc).__name__,
+            ),
+        )
+        self._credential_poll_id = self.root.after(
+            self.CREDENTIAL_POLL_MS, self._poll_credential_failures,
+        )
+
+    def _read_credential_failures(self):
+        last_shown = self._credential_notice_at
+        if (
+            last_shown is not None
+            and time.monotonic() - last_shown < self.CREDENTIAL_NOTICE_GAP_SECONDS
+        ):
+            return None
+        manager = getattr(self, "_credential_manager", None)
+        if manager is None:
+            if not MCP_TOKENS_FILE.exists():
+                return None
+            manager = self._credential_manager = MCPTokenManager()
+        notice = manager.failure_notice()
+        if notice is not None:
+            manager.acknowledge_failures()
+        return notice
+
+    def _show_credential_failures(self, notice):
+        """Say how many requests were refused and when the last one was."""
+        if not notice or getattr(self, "_closing", False):
+            return
+        self._credential_notice_at = time.monotonic()
+        last_at = datetime.fromisoformat(notice["last_at"]).astimezone()
+        message = format_plural(
+            "{count} request to the local API or MCP server was refused. "
+            "Last attempt: {time}. See Settings > Access Credentials.",
+            "{count} requests to the local API or MCP server were refused. "
+            "Last attempt: {time}. See Settings > Access Credentials.",
+            notice["count"],
+            count=notice["count"],
+            time=f"{last_at:%b} {last_at.day}, {last_at:%I:%M %p}",
+        )
+        log.warning(
+            "Refused credential use: count=%s last=%s",
+            notice["count"], notice["last_at"],
+        )
+        self._show_toast(message, "warning")
+        self._set_status(message)
+
     def _cycle_focus_section(self):
         """Cycle keyboard focus between search, sidebar, and bookmark list (F6)."""
         targets = []
@@ -288,7 +359,9 @@ class LifecycleActionsMixin:
         """Handle close — stop timers and background work before tearing down."""
         self._closing = True
 
-        for attr in ("_analytics_poll_id", "_grid_after_id", "_search_after"):
+        for attr in (
+            "_analytics_poll_id", "_credential_poll_id", "_grid_after_id", "_search_after",
+        ):
             after_id = getattr(self, attr, None)
             if after_id:
                 try:

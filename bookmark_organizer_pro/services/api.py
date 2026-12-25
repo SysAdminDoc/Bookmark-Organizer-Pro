@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
 import re
 import secrets
 import socket
@@ -29,6 +30,8 @@ from bookmark_organizer_pro.services.mcp_auth import (
     REST_EXTENSION_SCOPE,
     REST_READ_SCOPE,
     REST_WRITE_SCOPE,
+    AuthFailureThrottle,
+    CreatedCredential,
     MCPTokenManager,
 )
 from bookmark_organizer_pro.services.private_files import (
@@ -60,6 +63,19 @@ _EXTENSION_ORIGIN_RE = re.compile(
     r"^(?:chrome-extension://[a-p]{32}|moz-extension://[0-9a-f-]{8,64})$",
     re.IGNORECASE,
 )
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _host_is_loopback(value: str) -> bool:
+    """Whether a Host header names this machine, whatever the port.
+
+    A page on a hostile domain can point its own DNS name at 127.0.0.1 and then
+    talk to this server as same-origin. The address it connects to is ours, but
+    the Host it sends is still its own name.
+    """
+    host = str(value or "").strip().lower()
+    name = host[1:].partition("]")[0] if host.startswith("[") else host.partition(":")[0]
+    return name in _LOOPBACK_HOSTS
 
 
 def _write_private_file(path: Path, payload: bytes) -> None:
@@ -218,17 +234,69 @@ def _load_or_create_token() -> str:
 
     # 3. Generate new token — store in keyring, fall back to file
     token = secrets.token_urlsafe(32)
+    _store_token(token)
+    return token
+
+
+def _store_token(token: str) -> None:
+    """Save the original API token in the OS keyring, or the fallback file."""
     try:
         import keyring
         keyring.set_password(_KEYRING_SERVICE, _KEYRING_KEY, token)
         log.info("API token stored in OS keyring")
-        return token
     except Exception:
-        pass
+        atomic_write_private_text(_TOKEN_FILE, token)
+        log.info(f"API token written to {_TOKEN_FILE} (keyring unavailable)")
+        return
+    _TOKEN_FILE.unlink(missing_ok=True)
 
-    atomic_write_private_text(_TOKEN_FILE, token)
-    log.info(f"API token written to {_TOKEN_FILE} (keyring unavailable)")
-    return token
+
+def _forget_token() -> None:
+    """Drop the saved copy of a revoked API token from both places it can be."""
+    with contextlib.suppress(Exception):
+        import keyring
+        keyring.delete_password(_KEYRING_SERVICE, _KEYRING_KEY)
+    _TOKEN_FILE.unlink(missing_ok=True)
+
+
+def credential_store_path(bookmark_manager) -> Path:
+    """Where the credentials for one library live."""
+    filepath = getattr(bookmark_manager, "filepath", None)
+    return (Path(filepath).parent if filepath else DATA_DIR) / "mcp_tokens.json"
+
+
+def rotate_local_credential(
+    manager: MCPTokenManager, identifier: str,
+) -> tuple[CreatedCredential, bool]:
+    """Replace one credential's secret; the old value is dead on return.
+
+    The original API token also has a copy in the OS keyring or the fallback
+    file, which is where the README sends people to look it up, so that copy
+    moves with it. The flag is False when it could not be updated: the rotation
+    still happened, and the caller holds the only copy of the new value.
+    """
+    is_legacy = manager.legacy_rest_credential()[0] == identifier
+    created = manager.rotate_credential(identifier)
+    if is_legacy:
+        try:
+            _store_token(created.token)
+        except OSError as exc:
+            log.error(f"The saved API token copy could not be updated: {type(exc).__name__}")
+            return created, False
+    return created, True
+
+
+def revoke_local_credential(manager: MCPTokenManager, identifier: str) -> bool:
+    """Turn one credential off for good, along with any saved copy of it."""
+    is_legacy = manager.legacy_rest_credential()[0] == identifier
+    changed = manager.revoke_credential(identifier)
+    if changed and is_legacy:
+        try:
+            _forget_token()
+        except OSError as exc:
+            # The credential is already dead; what is left is a useless string.
+            log.warning(f"The revoked API token file could not be removed: {type(exc).__name__}")
+    return changed
 
 
 class _BoundedThreadingHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
@@ -359,6 +427,7 @@ class BookmarkAPI:
         io_timeout_seconds: float = _DEFAULT_IO_TIMEOUT_SECONDS,
         credential_manager: MCPTokenManager | None = None,
         bootstrap_legacy_token: bool = True,
+        auth_throttle: AuthFailureThrottle | None = None,
     ):
         self.bookmark_manager = bookmark_manager
         self.port = port
@@ -368,13 +437,13 @@ class BookmarkAPI:
         self.header_deadline_seconds = max(0.1, float(header_deadline_seconds))
         self.request_deadline_seconds = max(0.1, float(request_deadline_seconds))
         self.io_timeout_seconds = max(0.1, float(io_timeout_seconds))
-        credential_path = (
-            Path(bookmark_manager.filepath).parent / "mcp_tokens.json"
-            if getattr(bookmark_manager, "filepath", None)
-            else DATA_DIR / "mcp_tokens.json"
-        )
         self.credential_manager = (
-            credential_manager or MCPTokenManager(credential_path)
+            credential_manager or MCPTokenManager(credential_store_path(bookmark_manager))
+        )
+        # A delayed refusal holds a worker, so fewer than half may ever be
+        # spent on delays. The rest always answer clients that are doing fine.
+        self.auth_throttle = auth_throttle or AuthFailureThrottle(
+            max_waiters=(self.max_workers - 1) // 2,
         )
         self.bootstrap_legacy_token = bool(bootstrap_legacy_token)
         self.extension_origins = ExtensionOriginRegistry(
@@ -387,7 +456,13 @@ class BookmarkAPI:
             return
         bookmark_manager = self.bookmark_manager
         credential_manager = self.credential_manager
-        if self.bootstrap_legacy_token:
+        auth_throttle = self.auth_throttle
+        if (
+            self.bootstrap_legacy_token
+            # Once revoked, this token never comes back, so minting another
+            # would only leave a saved copy that opens nothing.
+            and credential_manager.legacy_rest_credential()[1] != "revoked"
+        ):
             credential_manager.import_legacy_rest_token(_load_or_create_token())
         extension_origins = self.extension_origins
         header_deadline_seconds = self.header_deadline_seconds
@@ -427,6 +502,14 @@ class BookmarkAPI:
                 if parsed:
                     self._request_deadline = time.monotonic() + request_deadline_seconds
                     self._arm_deadline(request_deadline_seconds)
+                    hosts = self.headers.get_all("Host") or []
+                    if len(hosts) != 1 or not _host_is_loopback(hosts[0]):
+                        self.close_connection = True
+                        self._discard_request_body()
+                        self._send_json(
+                            {"error": "Host header must name this computer"}, 421,
+                        )
+                        return False
                 return parsed
 
             def _arm_deadline(self, seconds: float) -> None:
@@ -568,16 +651,41 @@ class BookmarkAPI:
                     if separator and scheme.lower() == "bearer"
                     else ""
                 )
+                connection = self._connection_peer()
                 result = credential_manager.authorize(
                     bearer,
                     required_scope,
                     operation=operation,
                     audience="rest",
+                    peer=connection,
                 )
+                known = f"credential:{result.credential_id}" if result.credential_id else ""
                 if result.allowed:
+                    auth_throttle.succeeded(known, connection)
                     return True
                 if discard_body:
                     self._discard_request_body()
+                if not result.reason.startswith("credential_store_"):
+                    peer = known or connection
+                    decision = auth_throttle.failed(peer)
+                    retry_after = decision.retry_after_seconds
+                    if decision.delay_seconds and not auth_throttle.wait(
+                        peer, decision.delay_seconds,
+                    ):
+                        retry_after = max(1, math.ceil(decision.delay_seconds))
+                    if retry_after:
+                        self._send_json(
+                            {
+                                "error": (
+                                    "Too many refused requests from this client. "
+                                    f"Try again in {retry_after} seconds."
+                                ),
+                                "retry_after": retry_after,
+                            },
+                            429,
+                            {"Retry-After": retry_after},
+                        )
+                        return False
                 if result.reason == "insufficient_scope":
                     status = 403
                     message = "Credential scope does not permit this operation"
@@ -593,15 +701,48 @@ class BookmarkAPI:
                 self._send_json({"error": message}, status)
                 return False
 
-            def _check_browser_origin(self, *, discard_body: bool = False) -> bool:
-                origin = self.headers.get('Origin', '').strip()
-                if not origin:
-                    return True
+            def _connection_peer(self) -> str:
+                """Name the client behind a request, as finely as it allows.
+
+                Everything local arrives from 127.0.0.1, so the address alone
+                would put a runaway script and the extension in one bucket. A
+                request whose credential is known is throttled under that
+                credential instead of under this name.
+                """
+                origin = self.headers.get('Origin', '').strip().lower()
                 if extension_origins.is_approved(origin):
+                    return origin
+                if origin or self._sent_by_browser():
+                    return "browser"
+                return f"client:{self.client_address[0]}"
+
+            def _sent_by_browser(self) -> bool:
+                """Whether a browser made this request.
+
+                Pages cannot remove these headers. Sec-Fetch-Mode is left out on
+                purpose, since Node sends it from ordinary scripts.
+                """
+                return bool(
+                    self.headers.get('Sec-Fetch-Site') or self.headers.get('Referer')
+                )
+
+            def _check_browser_origin(
+                self, *, discard_body: bool = False, mutating: bool = False,
+            ) -> bool:
+                origin = self.headers.get('Origin', '').strip()
+                if not origin and not (mutating and self._sent_by_browser()):
+                    return True
+                if origin and extension_origins.is_approved(origin):
                     return True
                 if discard_body:
                     self._discard_request_body()
-                self._send_json({"error": "Browser extension Origin is not paired with this API"}, 403)
+                self._send_json({
+                    "error": (
+                        "Browser extension Origin is not paired with this API"
+                        if origin
+                        else "Browser requests that change the library must send an Origin"
+                    ),
+                }, 403)
                 return False
 
             def _discard_request_body(self) -> None:
@@ -1032,7 +1173,7 @@ class BookmarkAPI:
                     self._send_json({**extension_origins.status(origin), "changed": changed})
                     return
 
-                if not self._check_browser_origin(discard_body=True):
+                if not self._check_browser_origin(discard_body=True, mutating=True):
                     return
 
                 if (
@@ -1223,16 +1364,14 @@ class BookmarkAPI:
                 ):
                     return
 
+                if not self._check_browser_origin(mutating=True):
+                    return
+
                 if is_pairing:
-                    if not self._check_browser_origin():
-                        return
                     changed = extension_origins.clear()
                     self._send_json({"paired": False, "pairing_count": 0, "changed": changed})
                     return
 
-                if not self._check_browser_origin():
-                    return
-                
                 if path_parts and path_parts[0] == 'bookmarks' and len(path_parts) > 1:
                     try:
                         bm_id = int(path_parts[1])
@@ -1307,3 +1446,4 @@ class BookmarkAPI:
         if self._thread:
             self._thread.join(timeout=2)
             self._thread = None
+        self.credential_manager.flush_failures()

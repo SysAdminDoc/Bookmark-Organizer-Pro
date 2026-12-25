@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 69 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 45 UI modules, and 53 test files.
+Executable product contract: 70 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 45 UI modules, and 53 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -98,6 +98,39 @@ show their creation/last-use/expiry state, and audit allowed or denied use.
 Rotate or revoke one client without interrupting unrelated integrations.
 Historical local API and MCP credentials migrate into this inventory with their
 existing privileges; migration never grants a broader scope.
+
+Rotating or revoking takes effect at once, on a server that is already running
+too. You can do it in the desktop dialog or from a terminal:
+
+```bash
+bop credentials                  # list credentials and recent refusals
+bop credentials rotate           # replace the API token and print the new one
+bop credentials revoke <id>      # turn one credential off for good
+```
+
+Without an id, `rotate` and `revoke` act on the only active REST credential. If
+there's more than one, they list them and ask which. After rotating the
+credential a browser extension uses, open the extension's Options, paste the new
+value as the API token and choose **Save Settings**. The pairing stays as it was,
+and any page you tried to save in between waits in the retry journal.
+
+A client that keeps sending a wrong credential is slowed down and then turned
+away. The first three failures are answered normally. The next seven wait a
+quarter of a second, doubling up to two seconds. From the eleventh on, the API
+answers `429` with a `Retry-After` header, starting at 30 seconds and doubling up
+to five minutes. A success or 15 minutes without a failure starts the count over.
+Failures are counted per credential when the credential is known, otherwise per
+paired extension or connection, and a request with a valid credential is always
+answered, so one broken script can't lock out the extension.
+
+Refused requests are kept apart from ordinary use, up to 200 bursts, so a flood of
+them can't push out the record of itself. The desktop app shows a notice with the
+count and the time of the last attempt once a burst reaches five.
+
+The API only answers requests addressed to `127.0.0.1`, `localhost` or `::1`, and
+returns `421` for any other `Host`. A browser request that adds, changes or
+deletes something has to carry an `Origin`, or it gets `403`. Scripts and other
+non-browser clients don't need one.
 
 ### Local visual verification
 

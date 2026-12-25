@@ -444,6 +444,16 @@ class BookmarkCLI:
         p.add_argument("--port", type=int, default=8765, help="Port number (default 8765)")
         p.set_defaults(func=self._cmd_api_server)
 
+        p = sub.add_parser("credentials", help="List, rotate, or revoke local access credentials")
+        p.add_argument("action", nargs="?", default="list",
+                        choices=["list", "rotate", "revoke"],
+                        help="Action (default: list)")
+        p.add_argument(
+            "credential_id", nargs="?", default="",
+            help="Credential ID or a unique prefix (default: the only active REST credential)",
+        )
+        p.set_defaults(func=self._cmd_credentials)
+
         p = sub.add_parser("mcp-server", help="Run the MCP server (stdio)")
         p.set_defaults(func=self._cmd_mcp_server)
 
@@ -2822,6 +2832,84 @@ Top Domains:
             return 130
         finally:
             api.stop()
+
+    def _cmd_credentials(self, ns: argparse.Namespace):
+        """Inspect, replace, or turn off the credentials local clients use."""
+        from bookmark_organizer_pro.services.api import (
+            credential_store_path,
+            revoke_local_credential,
+            rotate_local_credential,
+        )
+        from bookmark_organizer_pro.services.atomic_document_store import AtomicDocumentError
+        from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager
+
+        manager = MCPTokenManager(credential_store_path(self.bookmark_manager))
+        rows = manager.list_credentials()
+        if any(row["status"] == "recovery-required" for row in rows):
+            return self._failure("The credential store is damaged and has to be recovered first")
+
+        def describe(row):
+            return (
+                f"  {row['id']}  {row['name']} | {row['audience']} {row['scope']} | "
+                f"{row['status']} | last used {row['last_used_at'][:16] or 'never'} | "
+                f"sha256:{row['fingerprint']}"
+            )
+
+        wanted = str(ns.credential_id or "").strip().lower()
+        if ns.action == "list":
+            if wanted:
+                return self._usage_error("credentials list does not accept an ID")
+            if not rows:
+                print("No credentials yet. Run api-server once, or create one in the desktop app.")
+            for row in rows:
+                print(describe(row))
+            for burst in manager.list_failures(limit=5):
+                print(
+                    f"  refused {burst['count']} time(s), last {burst['last_at'][:16]}: "
+                    f"{burst['name'] or 'unknown credential'} from {burst['peer']} "
+                    f"({burst['reason'].replace('_', ' ')})"
+                )
+            return 0
+
+        if wanted:
+            matches = [row for row in rows if row["id"].startswith(wanted)]
+        else:
+            matches = [
+                row for row in rows
+                if row["audience"] == "rest" and row["status"] == "active"
+            ]
+        if len(matches) != 1:
+            if wanted:
+                return self._failure("Credential not found, or the ID prefix is ambiguous")
+            self._error(
+                f"{len(matches)} active REST credentials. "
+                f"Say which: credentials {ns.action} <id>"
+            )
+            for row in matches:
+                self._error(describe(row))
+            return 2
+        target = matches[0]
+        try:
+            if ns.action == "revoke":
+                if not revoke_local_credential(manager, target["id"]):
+                    return self._failure(f"'{target['name']}' was already revoked")
+                print(f"✓ Revoked '{target['name']}'. Its value no longer works anywhere.")
+                print("Create a replacement in the desktop app under Settings > Access Credentials.")
+                return 0
+            created, saved_copy = rotate_local_credential(manager, target["id"])
+        except (AtomicDocumentError, KeyError, ValueError, OSError) as exc:
+            return self._failure(f"Could not {ns.action} '{target['name']}': {exc}")
+        print(f"✓ Rotated '{target['name']}'. The old value stopped working just now.")
+        print("New value, shown once:")
+        print(created.token)
+        if target["audience"] == "rest":
+            print(
+                "Browser extension: open its Options, paste this as the API token, and "
+                "choose Save Settings. The pairing itself is unchanged."
+            )
+        if not saved_copy:
+            self._error("The saved copy of this token could not be updated. Keep the value above.")
+        return 0
 
     def _cmd_smart_collections(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.smart_collections import (

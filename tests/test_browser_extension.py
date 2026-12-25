@@ -2042,6 +2042,23 @@ vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
         return json.loads(completed.stdout)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the pending-queue harness")
+    def test_a_rejected_token_keeps_the_capture_and_names_the_fix(self):
+        result = self._run("""
+  globalThis.fetch = async (_url, _options) => ({ status: 401, json: async () => ({}) });
+  const saved = await saveBookmarkPayload(
+    { url: "https://example.com/kept" }, { apiPort: 8765, apiToken: "old" }, { source: "selection" }
+  );
+  const rejected = { queue: (await getPendingSaves()).length, ...readBadge() };
+  await clearRejectedTokenAlert();
+  globalThis.result = { saved, rejected, afterPairing: { ...readBadge() } };
+""")
+        self.assertTrue(result["saved"]["queued"])
+        self.assertEqual(result["rejected"]["queue"], 1)
+        self.assertEqual(result["rejected"]["text"], "!")
+        self.assertIn("Options", result["rejected"]["title"])
+        self.assertEqual(result["afterPairing"]["text"], "1")
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the pending-queue harness")
     def test_more_than_fifty_distinct_captures_stay_queued_in_order(self):
         result = self._run("""
   for (let i = 0; i < 120; i += 1) {

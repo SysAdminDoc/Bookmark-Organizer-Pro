@@ -9,6 +9,10 @@ from typing import Callable
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services import FaviconWrapperGenerator
+from bookmark_organizer_pro.services.api import (
+    revoke_local_credential,
+    rotate_local_credential,
+)
 from bookmark_organizer_pro.services.atomic_document_store import AtomicDocumentError
 from bookmark_organizer_pro.services.category_delete_recovery import CategoryDeleteRecovery
 from bookmark_organizer_pro.services.mcp_auth import (
@@ -935,7 +939,15 @@ class CredentialSecurityDialog(tk.Toplevel):
                     event["name"] or _("Unknown credential"),
                     event["audience"].upper(),
                     event["operation"],
-                    event["result"],
+                    (
+                        event["result"]
+                        if event["count"] == 1
+                        else format_message(
+                            "{result} ({count} times)",
+                            result=event["result"],
+                            count=event["count"],
+                        )
+                    ),
                     event["reason"].replace("_", " "),
                 ),
             )
@@ -1089,11 +1101,11 @@ class CredentialSecurityDialog(tk.Toplevel):
         form.bind("<Escape>", lambda _event: form.destroy())
         name_entry.focus_set()
 
-    def _show_one_time_secret(self, created):
+    def _show_one_time_secret(self, created, *, guidance: str = ""):
         dialog = tk.Toplevel(self)
         dialog.title(_("Copy Credential"))
         dialog.configure(bg=self._theme.bg_primary)
-        dialog.geometry("620x280")
+        dialog.geometry("620x360" if guidance else "620x280")
         dialog.resizable(False, False)
         dialog.transient(self)
         dialog.grab_set()
@@ -1126,6 +1138,17 @@ class CredentialSecurityDialog(tk.Toplevel):
             wraplength=560,
             justify=tk.LEFT,
         ).pack(anchor="w", pady=(4, 12))
+
+        if guidance:
+            tk.Label(
+                content,
+                text=guidance,
+                bg=self._theme.bg_primary,
+                fg=self._theme.text_primary,
+                font=FONTS.small(),
+                wraplength=560,
+                justify=tk.LEFT,
+            ).pack(anchor="w", pady=(0, 12))
 
         token_var = tk.StringVar(value=created.token)
         token_entry = tk.Entry(
@@ -1184,45 +1207,48 @@ class CredentialSecurityDialog(tk.Toplevel):
         identifier, row = self._selected()
         if not identifier or row is None:
             return
-        if not messagebox.askyesno(
-            _("Rotate credential?"),
-            _(
-                "The current secret will stop working immediately. "
-                "Continue and show a replacement secret?"
-            ),
-            parent=self,
-        ):
-            return
         try:
-            created = self.credential_manager.rotate_credential(identifier)
+            created, saved_copy = rotate_local_credential(
+                self.credential_manager, identifier,
+            )
         except (AtomicDocumentError, KeyError, ValueError, OSError) as exc:
             messagebox.showerror(_("Credential not rotated"), str(exc), parent=self)
             return
-        self._show_one_time_secret(created)
+        guidance = _("The old value stopped working the moment this one was created.")
+        if REST_EXTENSION_SCOPE in row["scopes"]:
+            guidance += "\n" + _(
+                "In the browser extension, open Options, paste this as the API token, "
+                "and choose Save Settings. The pairing itself is unchanged."
+            )
+        if not saved_copy:
+            guidance += "\n" + _(
+                "The saved copy of this token could not be updated, so keep this value."
+            )
         self._refresh()
+        self.status_var.set(
+            format_message(
+                "Rotated '{name}'. The old value no longer works.",
+                name=row["name"],
+            )
+        )
+        self._show_one_time_secret(created, guidance=guidance)
 
     def _revoke_selected(self):
         identifier, row = self._selected()
         if not identifier or row is None:
             return
-        if not messagebox.askyesno(
-            _("Revoke credential?"),
-            format_message(
-                "Revoke '{value_0}' immediately? This cannot be undone.",
-                value_0=row["name"],
-            ),
-            parent=self,
-        ):
-            return
         try:
-            changed = self.credential_manager.revoke_credential(identifier)
+            changed = revoke_local_credential(self.credential_manager, identifier)
         except (AtomicDocumentError, OSError) as exc:
             messagebox.showerror(_("Credential not revoked"), str(exc), parent=self)
             return
-        if not changed:
-            messagebox.showinfo(
-                _("Credential unchanged"),
-                _("The selected credential was already revoked or no longer exists."),
-                parent=self,
-            )
         self._refresh()
+        self.status_var.set(
+            format_message(
+                "Revoked '{name}'. Its value no longer works. "
+                "Create a new credential to give that client access again.",
+                name=row["name"],
+            )
+            if changed
+            else _("The selected credential was already revoked or no longer exists.")
+        )
