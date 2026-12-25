@@ -299,7 +299,7 @@ vm.runInContext(`(async () => {
     @unittest.skipUnless(importlib.util.find_spec("playwright"), "Playwright is required for search state coverage")
     def test_sidepanel_search_announces_success_no_match_and_error_states(self):
         from scripts import visual_regression_smoke as visual
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import expect, sync_playwright
 
         def route_handler(route):
             url = route.request.url
@@ -322,18 +322,16 @@ vm.runInContext(`(async () => {
             page = context.new_page()
             page.goto((EXT_DIR / "sidepanel.html").as_uri(), wait_until="domcontentloaded")
             page.locator('[data-tab="search"]').click()
+            status = page.locator("#searchStatus")
 
             page.fill("#searchInput", "Visual")
-            page.wait_for_timeout(450)
-            self.assertIn("2 bookmarks found", page.locator("#searchStatus").inner_text())
+            expect(status).to_contain_text("2 bookmarks found")
 
             page.fill("#searchInput", "missing")
-            page.wait_for_timeout(450)
-            self.assertIn("No bookmarks matched", page.locator("#searchStatus").inner_text())
+            expect(status).to_contain_text("No bookmarks matched")
 
             page.fill("#searchInput", "error")
-            page.wait_for_timeout(450)
-            self.assertIn("Search could not be completed", page.locator("#searchStatus").inner_text())
+            expect(status).to_contain_text("Search could not be completed")
             context.close()
             browser.close()
 
