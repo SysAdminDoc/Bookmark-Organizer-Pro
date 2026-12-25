@@ -24,6 +24,7 @@ class _IntegrationBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._tmp = tempfile.mkdtemp(prefix="bop_integ_")
+        cls._previous_data_dir = os.environ.get("BOOKMARK_DATA_DIR")
         os.environ["BOOKMARK_DATA_DIR"] = cls._tmp
         import bookmark_organizer_pro.constants as _c
         importlib.reload(_c)
@@ -31,7 +32,13 @@ class _IntegrationBase(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        os.environ.pop("BOOKMARK_DATA_DIR", None)
+        # Put conftest's session folder back. Popping it sent every later
+        # child process, test_egress's `import main` among them, to the
+        # real data folder.
+        if cls._previous_data_dir is None:
+            os.environ.pop("BOOKMARK_DATA_DIR", None)
+        else:
+            os.environ["BOOKMARK_DATA_DIR"] = cls._previous_data_dir
         shutil.rmtree(cls._tmp, ignore_errors=True)
 
     def _run_cli(self, args):
