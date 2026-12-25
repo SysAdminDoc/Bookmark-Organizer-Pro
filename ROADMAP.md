@@ -214,13 +214,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: The extension smoke saves to `127.0.0.1` on the current Chrome stable in a hidden browser with no permission prompt, or the Options page and the README explain the prompt and the manifest requests what Chrome documents.
   Complexity: S
 
-- [ ] P2: R-259: Validate imported rules and templates like edited ones
-  Why: Rules and extraction templates carry regexes and selectors, and another project's rule import became remote code execution.
-  Evidence: GHSA-2cfc-5mg3-74jc in wallabag, "Remote code execution through tagging-rule import". `import_rules` at `bookmark_organizer_pro/services/organization_rules.py:1102` and the template import in `services/extraction_templates.py` were not traced against the editor's validator, so the first step is to read both paths.
-  Touches: `services/organization_rules.py`, `services/extraction_templates.py`, `tests/test_organization_rules.py`
-  Acceptance: Imported organization rules and extraction templates pass through the same schema, regex-limit and selector checks as ones typed in the editor. An import holding an oversized or catastrophic regex is refused with the row named.
-  Complexity: S
-
 - [ ] P2: R-272: Fit every desktop window at translated text length
   Why: Translated text is usually longer than English, and with the pseudo-locale's one-third padding (`i18n.py` `pseudo_localize`) most dialogs at 125% scaling cut off labels, buttons and check boxes, so a translated build would ship with clipped controls.
   Evidence: The pseudo-locale phase of `scripts/visual_regression_smoke.py` on Python 3.12 at 125% (2026-12-25) fails 40 of its captures while every English capture passes. Most report "expanded text does not fit" (a label needing 560 px with 507, buttons with "no room in its container"). `assistant-settings`, `rtl-assistant-settings` and `emoji-picker` report horizontal overflow, `bulk-tags` clips an actionable check box, and `smart-collections` realizes a 1232x700 viewport where 1232x672 was expected. In English, the sidebar's HIGHLIGHTS DUE row cuts its Review link to "vi" at 125%. Fixed pixel widths and wrap lengths in the dialogs (see the R-239 note on `DesignTokens`) don't grow with point-sized text.

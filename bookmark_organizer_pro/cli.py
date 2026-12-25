@@ -1567,7 +1567,15 @@ Top Domains:
         from bookmark_organizer_pro.services.ingest import ContentIngestor
         from bookmark_organizer_pro.services.reader_suitability import SUITABLE
         verdicts = Counter()
-        ing = ContentIngestor(template_path=getattr(ns, "templates", None))
+        template_path = getattr(ns, "templates", None)
+        templates = None
+        if template_path:
+            from bookmark_organizer_pro.services.extraction_templates import load_extraction_templates
+            problems: list[str] = []
+            templates = load_extraction_templates(template_path, problems=problems)
+            for problem in problems:
+                self._error(f"Warning: {problem}")
+        ing = ContentIngestor(template_path=template_path, templates=templates)
         ids = self._bookmark_ids_from_ns(ns)
         ok = updated = missing = 0
         for bid in ids:

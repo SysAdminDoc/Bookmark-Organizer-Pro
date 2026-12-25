@@ -110,6 +110,12 @@ class ExtractionField:
         meta = _safe_meta_name(data.get("meta"))
         constant = _clean_value(data.get("constant"), MAX_VALUE_LENGTH) if "constant" in data else ""
         attribute = _safe_attribute(data.get("attribute"))
+        # A refused selector, meta name or attribute refuses the field, the way
+        # an extraction repair is refused, rather than quietly running without it.
+        if data.get("selector") and not selector:
+            return None
+        if data.get("meta") and not meta:
+            return None
         if data.get("attribute") and not attribute:
             return None
         if not selector and not meta and constant == "":
@@ -140,22 +146,36 @@ class ExtractionTemplate:
     source: str = "builtin"
 
     @classmethod
-    def from_dict(cls, data: Any, source: str = "builtin") -> Optional["ExtractionTemplate"]:
+    def from_dict(
+        cls, data: Any, source: str = "builtin", problems: Optional[List[str]] = None,
+    ) -> Optional["ExtractionTemplate"]:
+        """Build a template, noting in ``problems`` each field or template refused."""
+        notes = problems if problems is not None else []
         if not isinstance(data, dict):
+            notes.append("not an object")
             return None
         name = _clean_value(data.get("name"), 100) or "Structured metadata"
         domains = tuple(_safe_domain(item) for item in data.get("domains", []) if _safe_domain(item))
         if not domains:
+            notes.append("no plain domain to match")
             return None
         raw_fields = data.get("fields", {})
         if not isinstance(raw_fields, dict):
+            notes.append("fields must be an object")
             return None
         fields = []
         for field_name, field_data in list(raw_fields.items())[:MAX_FIELDS_PER_TEMPLATE]:
             field_rule = ExtractionField.from_dict(str(field_name), field_data)
             if field_rule is not None:
                 fields.append(field_rule)
+            else:
+                notes.append(
+                    f"field {str(field_name)[:60]!r} was refused: its name, selector, meta name or "
+                    f"attribute is unsafe, too long (selectors stop at {MAX_SELECTOR_LENGTH} "
+                    "characters) or unreadable"
+                )
         if not fields:
+            notes.append("no usable field")
             return None
         return cls(
             name=name,
@@ -192,15 +212,28 @@ class StructuredExtractionResult:
         }
 
 
-def load_extraction_templates(template_path: str | Path | None = None) -> List[ExtractionTemplate]:
-    """Load built-in templates plus optional user JSON/YAML templates."""
+def load_extraction_templates(
+    template_path: str | Path | None = None,
+    problems: Optional[List[str]] = None,
+) -> List[ExtractionTemplate]:
+    """Load built-in templates plus optional user JSON/YAML templates.
+
+    Each refused template or field is logged and added to ``problems`` with
+    its row named, so whoever wrote the file can find it.
+    """
     templates = _templates_from_payload({"templates": BUILTIN_TEMPLATES}, source="builtin")
     for path in _candidate_template_paths(template_path):
+        found: List[str] = []
         try:
             payload = _read_template_payload(path)
-            templates.extend(_templates_from_payload(payload, source=str(path)))
+            templates.extend(_templates_from_payload(payload, source=str(path), problems=found))
         except Exception as exc:
-            log.warning(f"Could not load extraction templates from {path}: {exc}")
+            found.append(f"could not be read: {exc}")
+        for problem in found:
+            message = f"Extraction templates in {path}: {problem}"
+            log.warning(message)
+            if problems is not None:
+                problems.append(message)
     return templates[:MAX_TEMPLATES]
 
 
@@ -265,7 +298,9 @@ def format_structured_value(value: Any) -> str:
     return _clean_value(value, 500)
 
 
-def _templates_from_payload(payload: Any, source: str) -> List[ExtractionTemplate]:
+def _templates_from_payload(
+    payload: Any, source: str, problems: Optional[List[str]] = None,
+) -> List[ExtractionTemplate]:
     if isinstance(payload, list):
         raw_items = payload
     elif isinstance(payload, dict):
@@ -273,10 +308,16 @@ def _templates_from_payload(payload: Any, source: str) -> List[ExtractionTemplat
     else:
         raw_items = []
     templates = []
-    for item in list(raw_items)[:MAX_TEMPLATES]:
-        template = ExtractionTemplate.from_dict(item, source=source)
+    for position, item in enumerate(list(raw_items)[:MAX_TEMPLATES]):
+        notes: List[str] = []
+        template = ExtractionTemplate.from_dict(item, source=source, problems=notes)
         if template is not None:
             templates.append(template)
+        if problems is not None and notes:
+            name = _clean_value(item.get("name"), 60) if isinstance(item, dict) else ""
+            label = f"template {position + 1} ({name})" if name else f"template {position + 1}"
+            verdict = "kept, but" if template is not None else "refused:"
+            problems.extend(f"{label} {verdict} {note}" for note in notes)
     return templates
 
 
@@ -371,6 +412,12 @@ def _safe_selector(value: Any) -> str:
     lowered = selector.lower()
     if any(part in lowered for part in _BLOCKED_SELECTOR_PARTS):
         return ""
+    soupsieve = _try_import("soupsieve")
+    if soupsieve is not None:
+        try:
+            soupsieve.compile(selector)
+        except Exception:
+            return ""
     return selector
 
 

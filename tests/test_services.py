@@ -3221,14 +3221,17 @@ class TestStructuredExtractionTemplates(_IsolatedTestBase):
                 },
             }],
         })
+        problems = []
         result = extract_structured_metadata(
             "https://example.com",
             "<h1>Still extracted</h1>",
-            load_extraction_templates(path),
+            load_extraction_templates(path, problems=problems),
         )
 
         self.assertEqual(result.fields, {"title": "Still extracted"})
-        self.assertTrue(any("bad" in warning for warning in result.warnings))
+        # An unreadable selector is now refused when the file loads, by name,
+        # instead of failing on every page.
+        self.assertTrue(any("field 'bad' was refused" in problem for problem in problems))
 
     def test_malicious_template_values_are_rejected(self):
         from bookmark_organizer_pro.services.extraction_templates import (

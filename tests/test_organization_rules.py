@@ -225,3 +225,61 @@ def test_import_and_export_round_trip_only_versioned_rules(tmp_path, monkeypatch
     assert target.import_rules(exported) == 1
     assert target.rules[0].name == "Export me"
     assert target.rules[0].actions[0]["action"] == "set_read_later"
+
+
+def _regex_rule(name, pattern):
+    return {
+        "name": name,
+        "conditions": [{"field": "title", "operator": "regex", "value": pattern}],
+        "actions": [{"action": "add_tag", "value": "x"}],
+    }
+
+
+@pytest.mark.parametrize(
+    ("pattern", "reason"),
+    [("(a+)+$", "repeats a group that already repeats"), ("a" * 300, "limited to 250 characters")],
+)
+def test_imported_regex_gets_the_editor_checks_and_names_the_row(tmp_path, monkeypatch, pattern, reason):
+    service = _service(tmp_path, monkeypatch, _manager(tmp_path))
+    service.add_rule(_regex_rule("Kept", r"^\w+ guide$"))
+    upload = tmp_path / "upload.json"
+    upload.write_text(json.dumps({
+        "schema": ORGANIZATION_RULES_SCHEMA,
+        "schema_version": ORGANIZATION_RULES_VERSION,
+        "rules": [_regex_rule("Fine", "^docs"), _regex_rule("Slow one", pattern)],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"Rule 2 \(Slow one\): .*" + reason):
+        service.import_rules(upload, replace=True)
+    with pytest.raises(ValueError, match=reason):
+        service.add_rule(_regex_rule("Typed in", pattern))
+
+    assert [rule.name for rule in service.rules] == ["Kept"]
+
+
+def test_template_rows_with_unsafe_selectors_are_refused_by_name(tmp_path):
+    from bookmark_organizer_pro.services.extraction_templates import (
+        MAX_SELECTOR_LENGTH,
+        load_extraction_templates,
+    )
+
+    path = tmp_path / "templates.json"
+    path.write_text(json.dumps({"templates": [
+        {"name": "Docs", "domains": ["docs.example.com"], "fields": {
+            "heading": {"selector": "h1"},
+            "huge": {"selector": "div " * MAX_SELECTOR_LENGTH},
+        }},
+        {"name": "Broken", "domains": ["broken.example.com"], "fields": {
+            "summary": {"selector": "div[", "meta": "description"},
+        }},
+    ]}), encoding="utf-8")
+    problems = []
+
+    templates = load_extraction_templates(path, problems=problems)
+
+    user = [template for template in templates if template.source == str(path)]
+    assert [(template.name, [field.name for field in template.fields]) for template in user] == [
+        ("Docs", ["heading"]),
+    ]
+    assert any("template 1 (Docs) kept, but field 'huge' was refused" in item for item in problems)
+    assert any("template 2 (Broken) refused: field 'summary' was refused" in item for item in problems)

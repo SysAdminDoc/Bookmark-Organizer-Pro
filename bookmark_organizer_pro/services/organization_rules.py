@@ -136,6 +136,96 @@ def _normalize_condition(raw: Mapping[str, Any]) -> Dict[str, str]:
     return {"field": field_name, "operator": operator, "value": value}
 
 
+_REPEAT_BRACE = regex.compile(r"\{(\d*)(,(\d*))?\}")
+
+
+def _repeat_at(pattern: str, index: int) -> Tuple[bool, int]:
+    """Whether a quantifier that can match more than once starts at ``index``, and its length."""
+    if index >= len(pattern):
+        return False, 0
+    char = pattern[index]
+    if char in "*+?":
+        length = 1 + (index + 1 < len(pattern) and pattern[index + 1] in "?+")
+        return char != "?", length
+    if char == "{":
+        match = _REPEAT_BRACE.match(pattern, index)
+        if match:
+            low, comma, high = match.group(1), match.group(2), match.group(3)
+            if comma:
+                repeats = not high or int(high) > 1
+            else:
+                repeats = bool(low) and int(low) > 1
+            end = match.end()
+            length = end - index + (end < len(pattern) and pattern[end] in "?+")
+            return repeats, length
+    return False, 0
+
+
+def regex_nests_repeats(pattern: str) -> bool:
+    """Spot a repeated group that holds a repeat of its own, like ``(a+)+``.
+
+    That shape is what makes a backtracking matcher take exponential time on
+    a near miss. It's a deliberately simple check, the same one common regex
+    linters use, so a rule is refused before it ever runs.
+    """
+    holds_repeat = [False]
+    index = 0
+    while index < len(pattern):
+        char = pattern[index]
+        if char == "\\":
+            index += 2
+            repeats, length = _repeat_at(pattern, index)
+            holds_repeat[-1] = holds_repeat[-1] or repeats
+            index += length
+            continue
+        if char == "[":
+            index += 1
+            if index < len(pattern) and pattern[index] == "^":
+                index += 1
+            if index < len(pattern) and pattern[index] == "]":
+                index += 1
+            while index < len(pattern) and pattern[index] != "]":
+                index += 2 if pattern[index] == "\\" else 1
+            index += 1
+            repeats, length = _repeat_at(pattern, index)
+            holds_repeat[-1] = holds_repeat[-1] or repeats
+            index += length
+            continue
+        if char == "(":
+            holds_repeat.append(False)
+            index += 1
+            continue
+        if char == ")":
+            inner = holds_repeat.pop() if len(holds_repeat) > 1 else False
+            index += 1
+            repeats, length = _repeat_at(pattern, index)
+            if repeats and inner:
+                return True
+            holds_repeat[-1] = holds_repeat[-1] or repeats or inner
+            index += length
+            continue
+        index += 1
+        repeats, length = _repeat_at(pattern, index)
+        holds_repeat[-1] = holds_repeat[-1] or repeats
+        index += length
+    return False
+
+
+def check_rule_regexes(rule: "OrganizationRule") -> None:
+    """Refuse a rule whose regex could hang matching. Saved and imported rules both pass here."""
+    for condition in rule.conditions:
+        if condition.get("operator") == "regex" and regex_nests_repeats(condition.get("value", "")):
+            raise ValueError(
+                f"Regex {condition['value']!r} repeats a group that already repeats, like (a+)+, "
+                "which can hang matching. Rewrite it without the nested repeat."
+            )
+
+
+def _rule_label(position: int, raw_rule: Any) -> str:
+    name = _text(raw_rule.get("name"), limit=MAX_NAME_LENGTH) if isinstance(raw_rule, Mapping) else ""
+    return f"Rule {position + 1} ({name})" if name else f"Rule {position + 1}"
+
+
 def _normalize_action(raw: Mapping[str, Any]) -> Dict[str, Any]:
     if not isinstance(raw, Mapping):
         raise ValueError("Each action must be an object")
@@ -450,7 +540,13 @@ class OrganizationRulesService:
                 log.warning(self.load_errors[-1])
 
     @classmethod
-    def _validated_document(cls, document: Any) -> List[OrganizationRule]:
+    def _validated_document(cls, document: Any, *, strict: bool = False) -> List[OrganizationRule]:
+        """Check a rules document, naming the row of the first bad rule.
+
+        ``strict`` adds the checks a rule saved from the editor gets, so an
+        import can't bring in what the editor would refuse. Loading the saved
+        file stays lenient so an older rule never empties the whole set.
+        """
         if not isinstance(document, Mapping):
             raise ValueError("Organization rules document must be an object")
         if document.get("schema") != ORGANIZATION_RULES_SCHEMA:
@@ -464,10 +560,15 @@ class OrganizationRulesService:
             raise ValueError(f"Organization rules are limited to {MAX_RULES} rules")
         rules: List[OrganizationRule] = []
         seen_ids = set()
-        for raw_rule in raw_rules:
-            rule = OrganizationRule.from_dict(raw_rule)
-            if rule.rule_id in seen_ids:
-                raise ValueError(f"Duplicate organization rule ID: {rule.rule_id}")
+        for position, raw_rule in enumerate(raw_rules):
+            try:
+                rule = OrganizationRule.from_dict(raw_rule)
+                if strict:
+                    check_rule_regexes(rule)
+                if rule.rule_id in seen_ids:
+                    raise ValueError(f"Duplicate organization rule ID: {rule.rule_id}")
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{_rule_label(position, raw_rule)}: {exc}") from exc
             seen_ids.add(rule.rule_id)
             rules.append(rule)
         return rules
@@ -527,6 +628,7 @@ class OrganizationRulesService:
 
     def add_rule(self, rule: OrganizationRule | Mapping[str, Any]) -> OrganizationRule:
         normalized = rule if isinstance(rule, OrganizationRule) else OrganizationRule.from_dict(rule)
+        check_rule_regexes(normalized)
         replaced = False
         for index, existing in enumerate(self.rules):
             if existing.rule_id == normalized.rule_id or existing.name.casefold() == normalized.name.casefold():
@@ -1068,7 +1170,7 @@ class OrganizationRulesService:
             raise ValueError("Organization rules import exceeds the size limit")
         with path.open("r", encoding="utf-8") as handle:
             document = json.load(handle)
-        cls._validated_document(document)
+        cls._validated_document(document, strict=True)
         return document
 
     def export_rules(self, path: str | Path) -> Path:
@@ -1086,8 +1188,7 @@ class OrganizationRulesService:
     export = export_rules
 
     def import_rules(self, path: str | Path, *, replace: bool = False) -> int:
-        document = self._read_document(Path(path))
-        imported = [OrganizationRule.from_dict(raw_rule) for raw_rule in document["rules"]]
+        imported = self._validated_document(self._read_document(Path(path)), strict=True)
         if replace:
             # The caller needs the old set to be able to offer an undo, so this
             # goes through replace_all_rules rather than assigning in place.

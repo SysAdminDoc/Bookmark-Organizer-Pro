@@ -239,6 +239,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Importing organization rules now runs the checks a rule typed into the editor
+  gets. A regex that repeats a group that already repeats, like `(a+)+`, can
+  hang matching, so both the editor and an import refuse it. An import error
+  names the rule by row and name. Extraction templates refuse a field with an
+  unsafe or unreadable selector when the file loads instead of failing on every
+  page, and the log names the template and field.
 - The Windows build no longer flashes a console window when it locks down a
   credential file, fetches a YouTube transcript with yt-dlp, checks the Ollama
   version or saves a page with monolith or single-file. Locking a credential
