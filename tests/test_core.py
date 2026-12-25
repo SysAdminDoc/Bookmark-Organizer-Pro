@@ -1381,13 +1381,16 @@ class TestRuntimeHelpers(unittest.TestCase):
     """Test generic utility helpers used by the GUI and managers."""
 
     def test_run_with_timeout_returns_without_waiting_for_slow_function(self):
+        # The slow function would hold for 30 s. Returning well inside that
+        # proves the helper didn't wait, with room for a loaded machine.
         blocker = threading.Event()
+        self.addCleanup(blocker.set)
         started = time.perf_counter()
-        result = run_with_timeout(lambda: (blocker.wait(2.0), "done")[1], 0.05, default="timeout")
+        result = run_with_timeout(lambda: (blocker.wait(30.0), "done")[1], 0.05, default="timeout")
         elapsed = time.perf_counter() - started
 
         self.assertEqual(result, "timeout")
-        self.assertLess(elapsed, 0.25)
+        self.assertLess(elapsed, 5.0)
 
     def test_truncate_string_respects_tiny_limits(self):
         self.assertEqual(truncate_string("abcdef", 2), "..")
