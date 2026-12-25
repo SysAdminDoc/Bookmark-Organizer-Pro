@@ -53,7 +53,7 @@ Top opportunities in priority order:
 
 ### Key integrations and data flows
 
-- **Verified.** Extension to loopback REST to `BookmarkManager`. Only `bop api-server` starts that server (`bookmark_organizer_pro/cli.py:2936`), so the packaged desktop app cannot receive a browser save by itself.
+- **Verified.** Extension to loopback REST to `BookmarkManager`. `bop api-server` starts that server, and so does the desktop app's **Accept saves from the browser** switch, which runs it on the window's own manager.
 - **Verified.** Desktop, CLI, MCP and REST each hold their own manager over the same files. Only the desktop reloads on change (`bookmark_organizer_pro/app.py:188`).
 - **Verified.** Page copies come from `services/snapshot.py`. In a normal install only the pure-Python backend runs: Playwright is a development dependency and Monolith and SingleFile stay off unless `BOOKMARK_SNAPSHOT_ALLOW_UNSAFE_EXTERNAL=1` is set.
 

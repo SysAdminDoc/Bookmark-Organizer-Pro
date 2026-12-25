@@ -120,13 +120,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: With two managers on one library file, an add in one appears in a search in the other, a pin toggle from the second succeeds, and adding the same URL in both yields one row. A conflict in the desktop retries once and, if it still fails, tells the user which edit was not saved.
   Complexity: M
 
-- [ ] P1: R-221: Accept browser saves from the desktop app
-  Why: The extension tells people to start the app, and starting the app does not start the API it needs, so anyone on the packaged build has to open a terminal.
-  Evidence: `BookmarkAPI(` is constructed only at `bookmark_organizer_pro/cli.py:2936`. The extension's messages say "Start the app or run: bop api-server" (`browser-extension/options.js:167`, `popup.js:192`, `sidepanel.js:454`).
-  Touches: `services/api.py`, `app_mixins/lifecycle.py`, Settings, the README extension section, `tests/test_browser_extension.py`
-  Acceptance: A Settings switch, "Accept saves from the browser", runs the API inside the desktop process on the shared manager. With it on, an extension save appears in the open window with no terminal. A status line shows running, stopped or port in use. The switch is off by default and its state persists.
-  Complexity: M
-
 - [ ] P1: R-226: Make purge safe and keep the window responsive
   Why: Emptying Trash freezes every screen that reads the library, can leave rows whose files are already gone, and keeps a full-library archive each time with nothing pruning them.
   Evidence: `bookmark_organizer_pro/managers/bookmarks.py:1197` holds the manager lock while the bundle is built and verified (`:1281`). Files are unlinked at `:1332` before the record save at `:1350`. One artifact path outside the data folder makes `_owned_artifact_paths` (`:1178`) raise and blocks "Purge all". Nothing prunes `backups/trash/trash_purge_*.zip`.

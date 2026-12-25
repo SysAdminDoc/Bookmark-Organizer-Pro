@@ -95,7 +95,7 @@ async function saveOptions({ replacePairing = false } = {}) {
   try {
     pairing = await pairExtension(candidate, { replace: replacePairing });
   } catch {
-    setStatus(extensionMessage("apiUnavailableKeepSettings", [], "Cannot reach the local API. Start the app and try again. Previous settings were kept."), "error");
+    setStatus(extensionMessage("apiUnavailableKeepSettings", [], "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, then try again. Previous settings were kept."), "error");
     return;
   }
 
@@ -164,7 +164,7 @@ async function testConnection() {
       setStatus(extensionMessage("unexpectedResponse", [String(response.status)], `Unexpected response: ${response.status}`), "error");
     }
   } catch {
-    setStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. Start the app or run: bop api-server"), "error");
+    setStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, or run: bop api-server"), "error");
   } finally {
     button.disabled = false;
     button.textContent = extensionMessage("testApi", [], "Test API");

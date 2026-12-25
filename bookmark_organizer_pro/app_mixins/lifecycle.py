@@ -144,8 +144,8 @@ class LifecycleActionsMixin:
     def _start_credential_watch(self):
         """Watch for refused requests against the local API or MCP server.
 
-        Those servers run in their own processes, so the shared credential file
-        is the only thing the desktop can learn it from.
+        Those servers usually run in their own processes, so the shared
+        credential file is the only thing the desktop can learn it from.
         """
         self._credential_notice_at = None
         self._poll_credential_failures()
@@ -334,6 +334,128 @@ class LifecycleActionsMixin:
             )
             return False
 
+    # The extension's default port.
+    BROWSER_API_PORT = 8765
+    BROWSER_API_SETTING = "browser_api_enabled"
+
+    def _browser_api_status_text(self) -> str:
+        """One line naming the state of the "Accept saves from the browser" server."""
+        state = getattr(self, "_browser_api_state", "stopped")
+        port = getattr(self, "_browser_api_port", None) or self.BROWSER_API_PORT
+        if state == "running":
+            return format_message("Browser saves: running on port {port}", port=port)
+        if state == "starting":
+            return format_message("Browser saves: starting on port {port}", port=port)
+        if state == "port_in_use":
+            return format_message(
+                "Browser saves: port {port} is in use by another program", port=port,
+            )
+        if state == "failed":
+            return _("Browser saves: could not start. The log has the details.")
+        return _("Browser saves: stopped")
+
+    def _report_browser_api_state(self, style: str = "info") -> None:
+        message = self._browser_api_status_text()
+        self._set_status(message)
+        if hasattr(self, "_show_toast"):
+            self._show_toast(message, style)
+
+    def _restore_browser_api(self):
+        """Start the browser save server at launch when the switch was left on."""
+        try:
+            enabled = bool(load_settings().get(self.BROWSER_API_SETTING, False))
+        except Exception:
+            log.warning("Could not read the browser saves setting", exc_info=True)
+            enabled = False
+        self._browser_api_wanted = enabled
+        if enabled:
+            self._start_browser_api()
+
+    def _set_browser_api_enabled(self, enabled: bool) -> None:
+        """Remember the switch and start or stop the server to match it."""
+        self._browser_api_wanted = bool(enabled)
+        try:
+            update_settings({self.BROWSER_API_SETTING: bool(enabled)})
+        except Exception as exc:
+            log.warning("Could not save the browser saves setting: %s", exc)
+            if hasattr(self, "_show_toast"):
+                self._show_toast(
+                    _("The browser saves setting could not be saved, so it lasts until you close the app"),
+                    "warning",
+                )
+        if enabled:
+            self._start_browser_api()
+        else:
+            self._stop_browser_api()
+
+    def _start_browser_api(self) -> None:
+        """Run the local API in this process, on the library this window shows."""
+        if getattr(self, "_browser_api", None) is not None:
+            return
+        from bookmark_organizer_pro.services.api import BookmarkAPI
+
+        api = BookmarkAPI(
+            self.bookmark_manager,
+            port=self.BROWSER_API_PORT,
+            on_change=self._on_browser_api_change,
+        )
+        self._browser_api = api
+        self._browser_api_state = "starting"
+        self._set_status(self._browser_api_status_text())
+        # Opening the credential store can wait on the OS keyring.
+        self.task_runner.run_task(
+            "browser-api-start",
+            api.start,
+            on_complete=lambda _result: self._browser_api_started(api),
+            on_error=lambda exc: self._browser_api_failed(api, exc),
+        )
+
+    def _browser_api_started(self, api) -> None:
+        if getattr(self, "_browser_api", None) is not api:
+            # Switched off while it was starting.
+            self._stop_api_quietly(api)
+            return
+        self._browser_api_port = api.port
+        self._browser_api_state = "running"
+        self._report_browser_api_state("success")
+
+    def _browser_api_failed(self, api, exc: Exception) -> None:
+        from bookmark_organizer_pro.services.api import APIPortBusyError
+
+        if getattr(self, "_browser_api", None) is not api:
+            return
+        self._browser_api = None
+        if isinstance(exc, APIPortBusyError):
+            self._browser_api_state = "port_in_use"
+            log.warning("Browser saves could not start: %s", exc)
+        else:
+            self._browser_api_state = "failed"
+            log.error("Browser saves could not start", exc_info=exc)
+        self._report_browser_api_state("error")
+
+    def _stop_browser_api(self) -> None:
+        api = getattr(self, "_browser_api", None)
+        self._browser_api = None
+        self._browser_api_state = "stopped"
+        if api is not None:
+            # Shutting the server down waits for its loop, so not on this thread.
+            self.task_runner.run_task(
+                "browser-api-stop",
+                lambda: self._stop_api_quietly(api),
+            )
+        self._report_browser_api_state()
+
+    @staticmethod
+    def _stop_api_quietly(api) -> None:
+        try:
+            api.stop()
+        except Exception:
+            log.warning("The browser save server did not stop cleanly", exc_info=True)
+
+    def _on_browser_api_change(self):
+        """Runs on a server thread once a request has changed the library."""
+        self._post_to_ui(self._refresh_all)
+
     def _on_close(self):
         """Handle close — stop timers and background work before tearing down."""
         self._closing = True
@@ -345,6 +467,11 @@ class LifecycleActionsMixin:
                     self.root.after_cancel(after_id)
                 except Exception:
                     pass
+
+        browser_api = getattr(self, "_browser_api", None)
+        if browser_api is not None:
+            self._browser_api = None
+            self._stop_api_quietly(browser_api)
 
         scanner = getattr(self, "_dead_link_scanner", None)
         if scanner is not None:

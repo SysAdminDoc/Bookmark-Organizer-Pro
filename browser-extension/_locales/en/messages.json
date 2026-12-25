@@ -257,7 +257,7 @@
     "description": "Follows a save confirmation such as alreadyInLibrary."
   },
   "apiUnavailable": {
-    "message": "Cannot reach the local API. Start the app or run: bop api-server"
+    "message": "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, or run: bop api-server"
   },
   "connected": {
     "message": "Connected"
@@ -457,7 +457,7 @@
     }
   },
   "apiUnavailableKeepSettings": {
-    "message": "Cannot reach the local API. Start the app and try again. Previous settings were kept."
+    "message": "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, then try again. Previous settings were kept."
   },
   "connectionTestFailed": {
     "message": "Connection test failed."

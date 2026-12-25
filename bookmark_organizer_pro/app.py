@@ -220,3 +220,6 @@ class FinalBookmarkOrganizerApp(
 
         # Say so when a local client keeps being refused.
         self._start_credential_watch()
+
+        # Accept browser saves again if the Settings switch was left on.
+        self._restore_browser_api()

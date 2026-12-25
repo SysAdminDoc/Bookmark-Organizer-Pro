@@ -98,7 +98,7 @@ function connectionMessage(error) {
       `The local API returned ${error.status}. Try again or check the app logs.`,
     );
   }
-  return extensionMessage("apiUnavailable", [], "Cannot reach the local API. Start the app or run: bop api-server");
+  return extensionMessage("apiUnavailable", [], "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, or run: bop api-server");
 }
 
 function setSearchLoadMore(hasMore) {
@@ -470,7 +470,7 @@ async function saveBookmark() {
       setAddStatus(extensionMessage("saveFailed", [String(result.status)], `Save failed (${result.status}).`), "error");
     }
   } catch (error) {
-    setAddStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. Start the app or run: bop api-server"), "error");
+    setAddStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, or run: bop api-server"), "error");
   } finally {
     saveBtn.disabled = false;
     saveBtn.textContent = extensionMessage("saveBookmark", [], "Save Bookmark");
@@ -523,7 +523,7 @@ async function mergeIntoExisting() {
       setAddStatus(extensionMessage("detailsNotAdded", [String(result.status)], `The saved bookmark could not be updated (${result.status}).`), "error");
     }
   } catch {
-    setAddStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. Start the app or run: bop api-server"), "error");
+    setAddStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, or run: bop api-server"), "error");
   } finally {
     button.disabled = false;
   }

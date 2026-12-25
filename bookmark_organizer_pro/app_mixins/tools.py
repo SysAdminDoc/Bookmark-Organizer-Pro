@@ -104,6 +104,15 @@ class ToolsActionsMixin:
             label=_("Access Credentials"),
             command=self._show_credential_security,
         )
+        self._browser_api_var = tk.BooleanVar(
+            value=bool(getattr(self, "_browser_api_wanted", False)),
+        )
+        menu.add_checkbutton(
+            label=_("Accept saves from the browser"),
+            variable=self._browser_api_var,
+            command=lambda: self._set_browser_api_enabled(bool(self._browser_api_var.get())),
+        )
+        menu.add_command(label=self._browser_api_status_text(), state=tk.DISABLED)
         self._accessible_list_var = tk.BooleanVar(value=accessible_list_mode_enabled())
         menu.add_checkbutton(
             label=_("Accessible bookmark table"),

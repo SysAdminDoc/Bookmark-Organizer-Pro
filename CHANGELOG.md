@@ -25,6 +25,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- The desktop app can take saves from the browser extension by itself. Turn on
+  **Accept saves from the browser** in the Settings menu and a page you save
+  shows up in the open window, with no terminal and no `bop api-server`. It's
+  off until you switch it on, it stays the way you left it, and the line under
+  it says whether it's running, stopped, or blocked because another program
+  has the port. The extension's "can't reach the app" messages now point to
+  the switch.
 - The visual smoke opens the main window and every dialog with stretched text,
   the way a longer language would fill them, and again from right to left. It
   lists each place where text is cut off or a button is pushed out of view.

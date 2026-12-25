@@ -2878,3 +2878,146 @@ const ids = popup
                 self.assertIn("Added your tags and notes", merged["status"])
                 self.assertFalse(merged["offered"])
 
+
+class TestDesktopAcceptsBrowserSaves(SharedExtensionRegistryGuard, unittest.TestCase):
+    """R-221: the desktop runs the extension's API itself, behind a Settings switch."""
+
+    def setUp(self):
+        super().setUp()
+        import functools
+
+        import main
+        from bookmark_organizer_pro.app_mixins import lifecycle
+        from bookmark_organizer_pro.services import api as api_module
+        from bookmark_organizer_pro.services import settings_store
+
+        tmp = tempfile.mkdtemp(prefix="bop_browser_saves_")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        self.root_dir = Path(tmp)
+        self.settings_file = self.root_dir / "settings.json"
+        self.manager = main.BookmarkManager(
+            main.CategoryManager(filepath=self.root_dir / "categories.json"),
+            main.TagManager(filepath=self.root_dir / "tags.json"),
+            filepath=self.root_dir / "bookmarks.json",
+        )
+        for patcher in (
+            mock.patch.object(
+                lifecycle, "load_settings",
+                functools.partial(settings_store.load_settings, self.settings_file),
+            ),
+            mock.patch.object(
+                lifecycle, "update_settings",
+                lambda changes: settings_store.update_settings(changes, self.settings_file),
+            ),
+            mock.patch.object(
+                api_module, "_EXTENSION_ORIGINS_FILE", self.root_dir / "approved-origins.json",
+            ),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.load_settings = functools.partial(settings_store.load_settings, self.settings_file)
+
+    def _window(self, port=0):
+        """A stand-in for the app window: no Tk root, the real lifecycle code."""
+        from bookmark_organizer_pro.app_mixins import lifecycle
+
+        manager = self.manager
+
+        class Window(lifecycle.LifecycleActionsMixin):
+            BROWSER_API_PORT = port
+
+            def __init__(self):
+                self.bookmark_manager = manager
+                self.task_runner = self
+                self.root = self
+                self.statuses, self.toasts, self.posted = [], [], []
+                self.refreshes = 0
+
+            def run_task(self, _name, work, on_complete=None, on_error=None):
+                try:
+                    result = work()
+                except Exception as exc:
+                    if on_error:
+                        on_error(exc)
+                    return
+                if on_complete:
+                    on_complete(result)
+
+            def _post_to_ui(self, callback):
+                # The Tk dispatcher's job: hand the callback to the UI thread.
+                self.posted.append(callback)
+                return True
+
+            def _refresh_all(self):
+                self.refreshes += 1
+
+            def _set_status(self, message):
+                self.statuses.append(message)
+
+            def _show_toast(self, message, style):
+                self.toasts.append((message, style))
+
+            def destroy(self):
+                self.destroyed = True
+
+        window = Window()
+        self.addCleanup(lambda: window._browser_api and window._browser_api.stop())
+        return window
+
+    def _token(self):
+        return TestBrowserExtensionApiRoundTrip._api_token(self)
+
+    def test_the_switch_serves_the_window_library_persists_and_stops_on_close(self):
+        window = self._window()
+        window._set_browser_api_enabled(True)
+
+        self.assertEqual(window._browser_api_state, "running")
+        port = window._browser_api.port
+        self.assertEqual(window.statuses[-1], f"Browser saves: running on port {port}")
+        self.assertTrue(self.load_settings()["browser_api_enabled"])
+
+        url = "https://desktop-save.example.com/page"
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/bookmarks",
+            data=json.dumps({"url": url, "title": "From the browser"}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self._token()}"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=5) as reply:
+            self.assertEqual(reply.status, 201)
+        # Same manager as the window, and the refresh is handed to the UI thread.
+        self.assertEqual(self.manager.find_by_url(url).title, "From the browser")
+        self.assertIn(window._refresh_all, window.posted)
+
+        window._set_browser_api_enabled(False)
+        self.assertEqual(window.statuses[-1], "Browser saves: stopped")
+        self.assertFalse(self.load_settings()["browser_api_enabled"])
+        with self.assertRaises(OSError):
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2)
+
+        # The switch comes back on with the next launch, and closing stops it.
+        window._set_browser_api_enabled(True)
+        relaunched = self._window()
+        relaunched._restore_browser_api()
+        self.assertEqual(relaunched._browser_api_state, "running")
+        relaunched_port = relaunched._browser_api.port
+        relaunched._on_close()
+        self.assertIsNone(relaunched._browser_api)
+        self.assertTrue(relaunched.destroyed)
+        with self.assertRaises(OSError):
+            urllib.request.urlopen(f"http://127.0.0.1:{relaunched_port}/health", timeout=2)
+
+    def test_a_port_in_use_is_named_and_the_switch_stays_on(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as other_program:
+            other_program.bind(("127.0.0.1", 0))
+            other_program.listen()
+            window = self._window(port=other_program.getsockname()[1])
+            window._set_browser_api_enabled(True)
+
+        self.assertEqual(window._browser_api_state, "port_in_use")
+        self.assertIsNone(window._browser_api)
+        message, style = window.toasts[-1]
+        self.assertEqual(style, "error")
+        self.assertIn("is in use by another program", message)
+        self.assertTrue(self.load_settings()["browser_api_enabled"])
+

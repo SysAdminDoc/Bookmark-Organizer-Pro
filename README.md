@@ -357,15 +357,23 @@ browser-specific unpacked directory and deterministic archive before loading it:
 # Build both `build/browser-extension/{chromium,firefox}` plus ZIP/XPI archives
 python scripts/build_extension.py all
 
-# Terminal 1: keep the local API available
+# Without the desktop app open: keep the local API available from a terminal
 bop api-server --port 8765
 
-# Terminal 2: legacy fallback-token lookup if OS keyring storage is unavailable
+# Legacy fallback-token lookup if OS keyring storage is unavailable
 Get-Content "$env:USERPROFILE\.bookmark_organizer\api_token.txt"
 ```
 
-If another program already has that port, the command tells you and stops. Pick a
-different one with `--port` and enter the same number in the extension's Options.
+You don't need the terminal while the desktop app is open. Turn on **Accept
+saves from the browser** in its Settings menu (the gear at the bottom of the
+sidebar) and the app answers the extension on port 8765 itself, so a page you
+save shows up in the open window. It's off until you turn it on, and the app
+remembers the choice. The line under the switch says whether it's running,
+stopped, or blocked because another program has the port.
+
+If another program already has that port, `bop api-server` tells you and stops.
+Pick a different one with `--port` and enter the same number in the extension's
+Options.
 
 Load `build/browser-extension/chromium` in Chrome/Edge or temporarily load the
 `build/browser-extension/firefox` manifest in Firefox 140 or newer (Firefox for

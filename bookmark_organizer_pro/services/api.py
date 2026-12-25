@@ -469,9 +469,13 @@ class BookmarkAPI:
         credential_manager: MCPTokenManager | None = None,
         bootstrap_legacy_token: bool = True,
         auth_throttle: AuthFailureThrottle | None = None,
+        on_change=None,
     ):
         self.bookmark_manager = bookmark_manager
         self.port = port
+        # Called on a server thread after a request changed the library, so a
+        # desktop window sharing the manager can refresh. It must not block.
+        self.on_change = on_change
         self._server = None
         self._thread = None
         self.max_workers = max(1, int(max_workers))
@@ -506,6 +510,7 @@ class BookmarkAPI:
         ):
             credential_manager.import_legacy_rest_token(_load_or_create_token())
         extension_origins = self.extension_origins
+        on_change = self.on_change
         header_deadline_seconds = self.header_deadline_seconds
         request_deadline_seconds = self.request_deadline_seconds
         io_timeout_seconds = self.io_timeout_seconds
@@ -696,6 +701,18 @@ class BookmarkAPI:
                 self._send_cors_origin()
                 for name, value in (extra_headers or {}).items():
                     self.send_header(name, str(value))
+                # Before the reply, so the window has queued its refresh by the
+                # time the browser hears the save went through.
+                if (
+                    on_change is not None
+                    and self.command in ("POST", "DELETE")
+                    and 200 <= status < 300
+                    and not self._is_pairing_path()
+                ):
+                    try:
+                        on_change()
+                    except Exception:
+                        log.warning("The library change notice failed", exc_info=True)
                 self._finish_reply(body)
 
             def _send_xml(self, xml: str, status=200):

@@ -102,7 +102,7 @@ async function mergeIntoExisting() {
       setStatus(extensionMessage("detailsNotAdded", [String(result.status)], `The saved bookmark could not be updated (${result.status}).`), "error");
     }
   } catch {
-    setStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. Start the app or run: bop api-server"), "error");
+    setStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, or run: bop api-server"), "error");
   } finally {
     button.disabled = false;
   }
@@ -265,7 +265,7 @@ async function saveBookmark() {
       setStatus(extensionMessage("saveFailed", [String(result.status)], `Save failed (${result.status}).`), "error");
     }
   } catch (error) {
-    setStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. Start the app or run: bop api-server"), "error");
+    setStatus(extensionMessage("apiUnavailable", [], "Cannot reach the local API. In the app, turn on Settings > Accept saves from the browser, or run: bop api-server"), "error");
   } finally {
     setBusy(false);
   }
