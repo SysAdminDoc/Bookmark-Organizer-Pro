@@ -449,7 +449,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   of room, and small dialogs size themselves around what they hold. The
   sidebar's Highlights due row shows its whole Review link again, and the
   bookmark details panel no longer cuts off the end of its notes, tags and
-  next-step text at 100% scaling.
+  next-step text at 100% scaling. Long titles under Similar bookmarks wrap
+  onto a second line instead of losing both ends.
 - The emoji picker shows its emojis in every language. It told its search
   hint apart from a real search by the English word "Search", so in any other
   language the hint itself was searched for and the grid came up empty.
