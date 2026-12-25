@@ -17,7 +17,14 @@ from bookmark_organizer_pro.ai import (
     ollama_address_note,
 )
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.model_catalog import ModelChoice
+from bookmark_organizer_pro.services.embeddings import (
+    DEFAULT_MODEL,
+    SEARCH_MODEL_CHOICES,
+    indexed_model_name,
+    search_model_label,
+)
 from bookmark_organizer_pro.services.ollama_manager import (
     OLLAMA_DEFAULT_URL,
     OLLAMA_DOWNLOAD_URL,
@@ -85,6 +92,77 @@ class AiSettingsMixin:
         ToastNotification.show(
             self.root, notice, "info", duration=12000,
             action=self._show_ai_settings, action_label=_("Assistant Settings"))
+
+    def _switch_search_model(self, model_name: str) -> bool:
+        """Re-embed the library with another search model off the UI thread."""
+        from bookmark_organizer_pro.services.vector_store import rebuild_with_model
+
+        if getattr(self, "_search_model_switch", None):
+            self._show_toast(_("A search model switch is already running."), "info")
+            return False
+        bookmarks = list(self.bookmark_manager.get_all_bookmarks())
+        total = len(bookmarks)
+        label = search_model_label(model_name)
+        self._search_model_switch = {"model": model_name}
+        self._set_status(format_message(
+            "Re-embedding {total} bookmarks with {model}. Search keeps using the current model until it's done.",
+            total=total, model=label))
+
+        def progress(done: int) -> None:
+            if done % 25 == 0 or done == total:
+                self._post_to_ui(lambda: self._set_status(format_message(
+                    "Re-embedding for search with {model}: {done} of {total}",
+                    model=label, done=done, total=total)))
+
+        def worker() -> None:
+            result, error = None, ""
+            try:
+                result = rebuild_with_model(model_name, bookmarks, progress=progress)
+            except Exception as exc:
+                log.warning("Search model switch failed", exc_info=True)
+                error = str(exc)[:200]
+            self._post_to_ui(lambda: self._finish_search_model_switch(model_name, result, error))
+
+        threading.Thread(target=worker, name="search-model-switch", daemon=True).start()
+        return True
+
+    def _finish_search_model_switch(self, model_name: str, result, error: str) -> None:
+        self._search_model_switch = None
+        label = search_model_label(model_name)
+        status = (result or {}).get("status")
+        if status == "published":
+            # Every cached store reopens on the new index, and with it the new model.
+            self._chat_service = None
+            self._similar_vector_store = None
+            indexed = set(result.get("bookmark_ids") or ())
+            for bookmark in self.bookmark_manager.get_all_bookmarks():
+                if bookmark.id in indexed:
+                    bookmark.embedding_model = result["embedder_id"]
+                    bookmark.embedding_dim = result["dimension"]
+                elif bookmark.embedding_model:
+                    bookmark.embedding_model = ""
+                    bookmark.embedding_dim = 0
+            self.bookmark_manager.save_bookmarks()
+            message = format_plural(
+                "Search now uses {model}. {count} bookmark was re-embedded.",
+                "Search now uses {model}. {count} bookmarks were re-embedded.",
+                len(indexed), model=label, count=len(indexed))
+            self._set_status(message)
+            self._show_toast(message, "success")
+            return
+        if status == "unsupported":
+            message = format_message(
+                "{model} couldn't be loaded, so search keeps using the current model. "
+                "It needs fastembed 0.10 or newer, and a connection for its first download.",
+                model=label)
+        elif status == "empty":
+            message = _("Nothing in the library could be embedded, so search keeps using the current model.")
+        else:
+            message = format_message(
+                "Switching the search model failed, so search keeps using the current model. {error}",
+                error=error or _("The log has the details."))
+        self._set_status(message)
+        self._show_toast(message, "error" if status not in ("unsupported", "empty") else "warning")
 
     def _show_ai_settings(self):
         theme = get_theme()
@@ -792,6 +870,54 @@ class AiSettingsMixin:
 
         self._build_keyword_search_section(body, dialog, theme)
 
+        # ── Search model ──
+        tk.Frame(body, bg=theme.border_muted, height=1).pack(fill=tk.X, pady=10)
+        tk.Label(
+            body, text=_("Search Model"), bg=theme.bg_primary,
+            fg=theme.text_primary, font=FONTS.body(bold=True),
+        ).pack(anchor="w", pady=(0, 4))
+        tk.Label(
+            body,
+            text=_("Semantic search, Ask and Similar bookmarks run on this model, on this PC. "
+                   "Switching downloads it once and re-embeds your library in the background. "
+                   "Search keeps using the current model until that's done."),
+            bg=theme.bg_primary, fg=theme.text_muted,
+            font=FONTS.small(), wraplength=590, justify=tk.LEFT,
+        ).pack(anchor="w", pady=(0, 6))
+        current_search_model = indexed_model_name() or DEFAULT_MODEL
+        search_model_var = tk.StringVar(value=current_search_model)
+        search_notes = {
+            "default": _("English. The model search starts with."),
+            "granite": _("English. A newer model trained for search, slower to build."),
+            "multilingual": _("101 languages. Quick to build, so it suits large libraries."),
+        }
+        for choice in SEARCH_MODEL_CHOICES:
+            row = tk.Frame(body, bg=theme.bg_primary)
+            row.pack(fill=tk.X, pady=1)
+            accessible(tk.Radiobutton(
+                row, text=choice["label"], variable=search_model_var, value=choice["model"],
+                bg=theme.bg_primary, fg=theme.text_primary,
+                activebackground=theme.bg_primary, activeforeground=theme.text_primary,
+                selectcolor=theme.bg_secondary, font=FONTS.body(),
+            )).pack(side=tk.LEFT)
+            tk.Label(
+                row, text=format_message(
+                    "{note} About {size} MB.", note=search_notes[choice["key"]], size=choice["size_mb"]),
+                bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(),
+                wraplength=380, justify=tk.LEFT,
+            ).pack(side=tk.LEFT, padx=(4, 0), fill=tk.X, expand=True)
+        switching = getattr(self, "_search_model_switch", None)
+        if switching:
+            search_status = format_message(
+                "Switching to {model}. Search uses {current} until it's done.",
+                model=search_model_label(switching["model"]), current=search_model_label(current_search_model))
+        else:
+            search_status = format_message("In use: {model}.", model=search_model_label(current_search_model))
+        tk.Label(
+            body, text=search_status, bg=theme.bg_primary, fg=theme.text_secondary,
+            font=FONTS.small(), wraplength=590, justify=tk.LEFT,
+        ).pack(anchor="w", pady=(4, 6))
+
         # ── Footer buttons ──
         footer = tk.Frame(dialog, bg=theme.bg_secondary, padx=20, pady=14)
         footer.pack(fill=tk.X, side=tk.BOTTOM)
@@ -820,6 +946,8 @@ class AiSettingsMixin:
             self.ai_config._config["failover_confidence_threshold"] = fo_thresh_var.get()
             self.ai_config.save_config()
             dialog.destroy()
+            if search_model_var.get() != current_search_model:
+                self._switch_search_model(search_model_var.get())
             if key_store and provider_var.get() != "ollama":
                 self._show_toast(
                     _("Assistant settings saved. {where}.").format(where=api_key_store_text(key_store)),

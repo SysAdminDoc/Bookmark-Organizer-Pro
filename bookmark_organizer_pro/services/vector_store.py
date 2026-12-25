@@ -29,6 +29,8 @@ from bookmark_organizer_pro.services.embeddings import (
     CHUNKER_VERSION,
     DEFAULT_CHUNK_CHARS,
     DEFAULT_CHUNK_OVERLAP,
+    INDEX_MANIFEST_NAME,
+    MEMORY_INDEX_NAME,
     EmbeddingService,
 )
 from bookmark_organizer_pro.services.job_ledger import JobLedger
@@ -245,8 +247,8 @@ class VectorStore:
         self._manifest: Optional[Dict[str, Any]] = None
         self._legacy_detected = False
         self._diagnostics: List[str] = []
-        self._memory_path = self.store_dir / "vectors.json"
-        self._manifest_path = self.store_dir / "vector-index-manifest.json"
+        self._memory_path = self.store_dir / MEMORY_INDEX_NAME
+        self._manifest_path = self.store_dir / INDEX_MANIFEST_NAME
         self._source_digest_resolver = source_digest_resolver
         self._chunk_chars = int(chunk_chars)
         self._chunk_overlap = int(chunk_overlap)
@@ -670,6 +672,114 @@ class VectorStore:
             )
         )
         return len(rows)
+
+    def rebuild(
+        self,
+        items: Iterable[Tuple[int, List[dict]]],
+        *,
+        progress: Optional[Callable[[int], None]] = None,
+        cancelled: Optional[Callable[[], bool]] = None,
+    ) -> Dict[str, Any]:
+        """Embed every bookmark into a new generation, published only once complete.
+
+        Until it publishes, the generation already on disk keeps answering, so
+        search works all through a switch to another model. A cancelled or
+        failed build is thrown away and the old generation stays published.
+        ``progress`` gets the number of bookmarks handled so far.
+        """
+        result = {"status": "unavailable", "bookmarks": 0, "chunks": 0, "skipped": 0}
+        if not getattr(self.embedder, "available", False):
+            return result
+        generation_id = uuid.uuid4().hex
+        table_name = f"bookmarks_{generation_id[:16]}"
+        contract: Optional[Dict[str, Any]] = None
+        sources: Dict[str, str] = {}
+        staged: Dict[str, Dict[str, Any]] = {}
+        table = None
+        published = False
+        handled = 0
+        try:
+            for bookmark_id, chunks in items:
+                if cancelled is not None and cancelled():
+                    result["status"] = "cancelled"
+                    return result
+                handled += 1
+                rows: List[Dict[str, Any]] = []
+                if chunks:
+                    if self._chunk_contract(chunks) != (CHUNKER_VERSION, self._chunk_chars, self._chunk_overlap):
+                        raise ValueError("chunks do not match the active chunker contract")
+                    source_digest = self._source_digest(chunks)
+                    vectors = self.embedder.embed([str(chunk.get("text") or "") for chunk in chunks])
+                    dimensions = {len(vector) for vector in vectors if vector}
+                    if len(dimensions) == 1:
+                        dimension = dimensions.pop()
+                        if contract is None:
+                            contract = self._runtime_contract(dimension)
+                            if contract["embedder"]["dimension"] != dimension:
+                                raise ValueError("embedding dimension does not match embedder identity")
+                        elif dimension != contract["embedder"]["dimension"]:
+                            raise ValueError("embedding backend returned inconsistent dimensions")
+                        rows = self._build_rows(
+                            bookmark_id, chunks, vectors, generation_id, contract, source_digest,
+                        )
+                if rows:
+                    if self._backend == "lancedb":
+                        if table is None:
+                            table = self._create_lance_table(table_name, rows)
+                        else:
+                            table.add(rows)
+                    else:
+                        staged.update((f"{row['bookmark_id']}:{row['chunk_id']}", row) for row in rows)
+                    sources[str(int(bookmark_id))] = source_digest
+                    result["chunks"] += len(rows)
+                else:
+                    result["skipped"] += 1
+                if progress is not None:
+                    progress(handled)
+            if cancelled is not None and cancelled():
+                result["status"] = "cancelled"
+                return result
+            if contract is None:
+                result["status"] = "empty"
+                return result
+            with self._lock:
+                kept = self._fts_contract().get("profile")
+                if kept in FTS_PROFILES:
+                    contract = dict(contract, fts={"profile": kept})
+                first_id = next(iter(sources))
+                manifest = self._new_manifest(
+                    generation_id, contract, sources[first_id], int(first_id), result["chunks"],
+                    table_name if self._backend == "lancedb" else None,
+                )
+                manifest.update(
+                    sources=sources,
+                    source_set_digest=self._digest_json(sources),
+                    bookmark_count=len(sources),
+                )
+                if self._backend == "lancedb":
+                    # Publish only after the complete replacement table exists.
+                    atomic_json_write(self._manifest_path, manifest)
+                    self._loaded_signature = self._disk_signature()
+                    self._lance_table = table
+                    self._manifest = manifest
+                else:
+                    self._memory = staged
+                    self._manifest = manifest
+                    self._persist_memory()
+                self._legacy_detected = False
+                self._diagnostics = []
+                published = True
+            result.update(
+                status="published", bookmarks=len(sources),
+                bookmark_ids=sorted(int(bookmark_id) for bookmark_id in sources),
+            )
+            return result
+        finally:
+            if table is not None and not published:
+                try:
+                    self._lance_db.drop_table(table_name)
+                except Exception as exc:
+                    log.debug(f"Could not drop the unpublished vector table: {exc}")
 
     def _refresh_manifest_counts(self) -> None:
         if self._manifest is None:
@@ -1282,6 +1392,50 @@ SIMILAR_MESSAGES = {
     "not_found": "Bookmark not found.",
     "empty": "Nothing else in the search index is close to this bookmark yet.",
 }
+
+
+def rebuild_with_model(
+    model_name: str,
+    bookmarks: Iterable[Any],
+    *,
+    store_dir: Path = EMBEDDINGS_DIR,
+    progress: Optional[Callable[[int], None]] = None,
+    cancelled: Optional[Callable[[], bool]] = None,
+    embedder: Optional[EmbeddingService] = None,
+) -> Dict[str, Any]:
+    """Re-embed a library with another model and switch search to it once done.
+
+    The new model is downloaded on first use. Search keeps answering from the
+    old index until the new one is complete, and from then on every surface
+    that doesn't name a model follows the new one, since queries use whichever
+    model built the published index. Status is "published", "cancelled",
+    "empty", or "unsupported" when this PC can't run the model with fastembed.
+    """
+    library = {int(bookmark.id): bookmark for bookmark in bookmarks}
+    embedder = embedder or EmbeddingService(model_name=model_name, cache_dir=store_dir)
+    if (
+        not embedder.available
+        or embedder.backend != "fastembed"
+        or embedder.resolved_model_name != model_name
+    ):
+        return {"status": "unsupported", "bookmarks": 0, "chunks": 0, "skipped": 0,
+                "model": model_name, "embedder_id": "", "dimension": 0}
+
+    def source_digest(bookmark_id: int) -> Optional[str]:
+        bookmark = library.get(int(bookmark_id))
+        return EmbeddingService.bookmark_source_digest(bookmark) if bookmark is not None else None
+
+    store = VectorStore(embedder, store_dir=store_dir, source_digest_resolver=source_digest)
+    result = store.rebuild(
+        (
+            (bookmark_id, EmbeddingService.chunk_text(EmbeddingService.bookmark_source_text(bookmark)))
+            for bookmark_id, bookmark in library.items()
+        ),
+        progress=progress,
+        cancelled=cancelled,
+    )
+    result.update(model=model_name, embedder_id=embedder.identity["id"], dimension=embedder.dim)
+    return result
 
 
 def similar_report(

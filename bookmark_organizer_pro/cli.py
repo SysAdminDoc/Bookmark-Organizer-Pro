@@ -235,7 +235,11 @@ class BookmarkCLI:
 
         p = sub.add_parser("embed", help="Build/update vector embeddings")
         p.add_argument("ids", nargs="*", type=int, help="Bookmark IDs (default: all)")
-        p.add_argument("--model", dest="model", help="Embedding model name or key")
+        p.add_argument(
+            "--model", dest="model",
+            help="Embedding model name or key (default, granite, multilingual, nomic, minilm). "
+                 "With no IDs the whole library is re-embedded and search switches once it's done",
+        )
         from bookmark_organizer_pro.services.vector_store import FTS_PROFILE_NAMES
         p.add_argument(
             "--fts-profile", dest="fts_profile", choices=FTS_PROFILE_NAMES,
@@ -1766,6 +1770,10 @@ Top Domains:
                 model_name = RECOMMENDED_MODELS[key]["model"]
             else:
                 model_name = key
+        if model_name and not getattr(ns, "ids", None):
+            switched = self._switch_embedding_model(model_name)
+            if switched is not None:
+                return switched
         if model_name:
             self._emb = EmbeddingService(model_name=model_name)
             if hasattr(self, "_vstore"):
@@ -1800,6 +1808,37 @@ Top Domains:
                 "{count} requested bookmarks were not found",
                 missing, count=missing,
             ))
+        return 0
+
+    def _switch_embedding_model(self, model_name: str):
+        """Re-embed everything with a fastembed model, keeping the old index until done.
+
+        Returns None when fastembed can't run the model, so the caller embeds
+        bookmark by bookmark through the fallback backends as before.
+        """
+        from bookmark_organizer_pro.services.vector_store import rebuild_with_model
+
+        bookmarks = self.bookmark_manager.get_all_bookmarks()
+        result = rebuild_with_model(model_name, bookmarks)
+        if result["status"] == "unsupported":
+            return None
+        if result["status"] != "published":
+            return self._failure("Nothing could be embedded, so search keeps the index it had.")
+        indexed = set(result["bookmark_ids"])
+        for bookmark in bookmarks:
+            if bookmark.id in indexed:
+                bookmark.embedding_model = result["embedder_id"]
+                bookmark.embedding_dim = result["dimension"]
+            elif bookmark.embedding_model:
+                bookmark.embedding_model = ""
+                bookmark.embedding_dim = 0
+        self.bookmark_manager.save_bookmarks()
+        # Later commands in this run reopen the index with the new model.
+        for cached in ("_emb", "_vstore"):
+            if hasattr(self, cached):
+                delattr(self, cached)
+        print(f"Indexed {result['chunks']} chunks across {result['bookmarks']} bookmarks "
+              f"(fastembed, dim={result['dimension']}). Search now uses {model_name}.")
         return 0
 
     def _cmd_semantic(self, ns: argparse.Namespace):

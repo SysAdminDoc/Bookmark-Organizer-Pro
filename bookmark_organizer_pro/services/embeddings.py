@@ -14,10 +14,12 @@ from __future__ import annotations
 import hashlib
 import importlib
 import importlib.metadata
+import importlib.util
+import json
 import threading
 import unicodedata
 from pathlib import Path
-from typing import Any, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from bookmark_organizer_pro.constants import EMBEDDINGS_DIR
 from bookmark_organizer_pro.logging_config import log
@@ -25,6 +27,9 @@ from bookmark_organizer_pro.logging_config import log
 
 DEFAULT_MODEL = "BAAI/bge-small-en-v1.5"   # 384 dims, fastembed default
 NOMIC_MODEL = "nomic-ai/nomic-embed-text-v1.5"  # 768 dims, CPU-first, 8192 context
+# Both need fastembed 0.10 or newer, the first release that lists them.
+GRANITE_MODEL = "ibm-granite/granite-embedding-small-english-r2"  # 384 dims, 8192 context
+MULTILINGUAL_MODEL = "minishlab/potion-multilingual-128M"  # 256 dims, static, 101 languages
 MODEL2VEC_DEFAULT = "minishlab/potion-base-8M"
 ST_DEFAULT = "sentence-transformers/all-MiniLM-L6-v2"
 EMBEDDER_IDENTITY_SCHEMA_VERSION = 1
@@ -48,7 +53,70 @@ RECOMMENDED_MODELS = {
         "dims": 384,
         "description": "PyTorch-based. Requires sentence-transformers. Widely used baseline.",
     },
+    "granite": {
+        "model": GRANITE_MODEL,
+        "dims": 384,
+        "description": "IBM Granite small English R2 (180MB). Built for retrieval, 8192-token context.",
+    },
+    "multilingual": {
+        "model": MULTILINGUAL_MODEL,
+        "dims": 256,
+        "description": "Potion multilingual (510MB). Static model covering 101 languages, fast on CPU.",
+    },
 }
+
+#: The search models Assistant Settings offers, default first. ``size_mb`` is
+#: the download fastembed lists for each one.
+SEARCH_MODEL_CHOICES = (
+    {"key": "default", "model": DEFAULT_MODEL, "label": "BGE Small", "size_mb": 67},
+    {"key": "granite", "model": GRANITE_MODEL, "label": "Granite Embedding Small R2", "size_mb": 180},
+    {"key": "multilingual", "model": MULTILINGUAL_MODEL, "label": "Potion Multilingual", "size_mb": 510},
+)
+
+
+def search_model_label(model_name: str) -> str:
+    """The name Assistant Settings shows for a model, or the model ID itself."""
+    for choice in SEARCH_MODEL_CHOICES:
+        if choice["model"] == model_name:
+            return str(choice["label"])
+    return str(model_name)
+
+# The published search index's manifest: a file of its own beside LanceDB,
+# or inside vectors.json when LanceDB isn't installed.
+INDEX_MANIFEST_NAME = "vector-index-manifest.json"
+MEMORY_INDEX_NAME = "vectors.json"
+
+
+def _lancedb_installed() -> bool:
+    return importlib.util.find_spec("lancedb") is not None
+
+
+def _published_manifest(store_dir: Path) -> Optional[Dict[str, Any]]:
+    store_dir = Path(store_dir)
+    try:
+        if _lancedb_installed():
+            manifest = json.loads((store_dir / INDEX_MANIFEST_NAME).read_text(encoding="utf-8"))
+        else:
+            manifest = json.loads((store_dir / MEMORY_INDEX_NAME).read_text(encoding="utf-8")).get("manifest")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return manifest if isinstance(manifest, dict) else None
+
+
+def indexed_model_name(store_dir: Path = EMBEDDINGS_DIR) -> Optional[str]:
+    """The fastembed model the published search index was built with, if any.
+
+    Queries have to use the model that wrote the index, so a library switched
+    to another model keeps using it. Indexes from the fallback backends return
+    None, and those keep picking their own default as before.
+    """
+    manifest = _published_manifest(store_dir) or {}
+    contract = manifest.get("contract")
+    embedder = contract.get("embedder") if isinstance(contract, dict) else None
+    if not isinstance(embedder, dict) or embedder.get("backend") != "fastembed":
+        return None
+    model = str(embedder.get("model") or "").strip()
+    return model or None
 
 
 def _try_import(name: str):
@@ -69,7 +137,8 @@ class EmbeddingService:
         self._model_name_explicit = model_name is not None
         #: Use only models already on this PC; never download one.
         self.offline = offline
-        self.model_name = model_name or DEFAULT_MODEL
+        # With no model named, queries follow whichever model built the index.
+        self.model_name = model_name or indexed_model_name(cache_dir) or DEFAULT_MODEL
         self.resolved_model_name = self.model_name
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)

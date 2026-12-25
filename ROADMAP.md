@@ -69,13 +69,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: After two profile switches and a store reopen, only the active generation's table is left. A store still holding the previous manifest reloads it instead of failing, and `bop doctor` shows space it can free before the cleanup runs.
   Complexity: S
 
-- [ ] P3: R-264: Offer long-document and multilingual embedding models
-  Why: The default model reads 512 tokens of English, and saved articles and non-English libraries need more.
-  Evidence: https://huggingface.co/ibm-granite/granite-embedding-small-english-r2 keeps 384 dimensions with a context of up to 8,192 tokens, and https://huggingface.co/minishlab/potion-multilingual-128M covers 101 languages. Defaults live at `bookmark_organizer_pro/services/embeddings.py:26-29`. Whether the pinned fastembed 0.8.0 can load either is unchecked, and a newer fastembed brings a newer ONNX Runtime. Its telemetry is already switched off in `bookmark_organizer_pro/__init__.py`.
-  Touches: `services/embeddings.py`, the vector store rebuild path, Assistant Settings, `tests/test_vector_store.py`
-  Acceptance: Assistant Settings lists the two models beside the default with size and language notes. Choosing one re-embeds in the background, and search keeps working from the old index until that finishes. The default does not change.
-  Complexity: M
-
 - [ ] P3: R-266: Validate Python 3.15
   Why: 3.15 has been out since 2026-10-09 and is absent from the supported list.
   Evidence: https://peps.python.org/api/release-cycle.json lists 3.15 with a first release of 2026-10-09 and status bugfix. `packaging/release_manifest.json` names no version above 3.14.

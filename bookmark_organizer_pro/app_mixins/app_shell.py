@@ -915,7 +915,8 @@ class AppShellMixin:
                     from bookmark_organizer_pro.services.embeddings import EmbeddingService
                     from bookmark_organizer_pro.services.vector_store import VectorStore
 
-                    embedder = EmbeddingService(model_name=current.embedding_model or None)
+                    # The index's own model, whatever this bookmark was embedded with.
+                    embedder = EmbeddingService()
                     vector_store = VectorStore(
                         embedder,
                         source_digest_resolver=lambda bookmark_id: self._bookmark_source_digest(bookmark_id),
@@ -1008,7 +1009,9 @@ class AppShellMixin:
             from bookmark_organizer_pro.services.embeddings import EmbeddingService
             from bookmark_organizer_pro.services.vector_store import VectorStore
 
-            embedder = EmbeddingService(model_name=bookmark.embedding_model or None)
+            # The index's own model: another one would publish a generation
+            # holding only this bookmark and drop the rest of the index.
+            embedder = EmbeddingService()
             vector_store = VectorStore(
                 embedder,
                 source_digest_resolver=lambda bookmark_id: self._bookmark_source_digest(bookmark_id),

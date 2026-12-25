@@ -84,7 +84,10 @@ EGRESS_INVENTORY = (
         name="Search model download",
         trigger="automatic",
         destination="Hugging Face, for a model this computer then runs itself",
-        control="it waits until you first use Ask, semantic search, bop embed or bop dups",
+        control=(
+            "it waits until you first use Ask, semantic search, bop embed or bop dups, "
+            "or pick another model under Assistant Settings, Search Model"
+        ),
         module="bookmark_organizer_pro.services.embeddings",
     ),
     EgressFeature(

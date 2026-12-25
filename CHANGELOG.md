@@ -107,6 +107,14 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   toast tells you how it went. Searches keep answering from the old index
   until the new one is ready. Chinese and Japanese show as unavailable, and
   can't be picked, until their tokenizer models are on this PC.
+- Assistant Settings has a Search Model choice. Beside the default BGE Small
+  you can pick Granite Embedding Small R2, a newer English model trained for
+  search (about 180 MB), or Potion Multilingual for 101 languages (about 510
+  MB). Picking one downloads it once and re-embeds your library in the
+  background, and search answers from the old index until the new one is
+  complete. `bop embed --model granite` or `--model multilingual` does the
+  same, and every later search follows the model that built the index, so
+  searching after `bop embed --model` no longer reports the index as stale.
 - Keyword search can use an analyzer that fits your languages. The default,
   Auto, now breaks Chinese and Japanese text into words, so a search for 東京
   or 北京 finds pages written that way, while English searches still match

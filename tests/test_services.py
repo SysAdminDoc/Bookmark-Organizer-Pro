@@ -1303,6 +1303,163 @@ class TestSimilarBookmarks(_IsolatedTestBase):
                 self.assertEqual(ids[0], 3)
 
 
+class TestSearchModelSwitch(_IsolatedTestBase):
+    """R-264: another search model re-embeds in the background and the old index keeps answering."""
+
+    class Embedder:
+        available = True
+
+        def __init__(self, model, dim, backend="fastembed"):
+            self.model_name = self.resolved_model_name = model
+            self.dim = dim
+            self.backend = backend
+
+        @property
+        def identity(self):
+            return {
+                "schema_version": 1, "id": f"{self.backend}:{self.model_name}", "backend": self.backend,
+                "model": self.model_name, "revision": "1", "dimension": self.dim,
+            }
+
+        def embed(self, texts):
+            return [[1.0] + [0.0] * (self.dim - 1) for _text in texts]
+
+        def embed_one(self, text):
+            return self.embed([text])[0]
+
+    def test_the_old_index_answers_until_the_new_model_publishes_on_both_backends(self):
+        import importlib.util
+
+        from bookmark_organizer_pro.models import Bookmark
+        from bookmark_organizer_pro.services.embeddings import EmbeddingService, indexed_model_name
+        from bookmark_organizer_pro.services.vector_store import (
+            VectorStore,
+            _lance_table_names,
+            rebuild_with_model,
+        )
+
+        library = {
+            bookmark.id: bookmark for bookmark in (
+                Bookmark(id=1, url="https://a.example", title="Python asyncio guide"),
+                Bookmark(id=2, url="https://b.example", title="Garden tomatoes"),
+                Bookmark(id=3, url="https://c.example", title="Sourdough bread"),
+            )
+        }
+
+        def digest(bookmark_id):
+            bookmark = library.get(bookmark_id)
+            return EmbeddingService.bookmark_source_digest(bookmark) if bookmark else None
+
+        backends = [("memory", None)]
+        if importlib.util.find_spec("lancedb") is not None:
+            backends.append(("lancedb", importlib.import_module("lancedb")))
+        for name, module in backends:
+            with self.subTest(backend=name), patch(
+                "bookmark_organizer_pro.services.vector_store._try_import", return_value=module,
+            ), patch(
+                "bookmark_organizer_pro.services.embeddings._lancedb_installed", return_value=module is not None,
+            ):
+                path = Path(self._tmp) / f"switch_{name}"
+
+                def store(embedder):
+                    return VectorStore(embedder, store_dir=path, source_digest_resolver=digest)
+
+                old = self.Embedder("old/model", 2)
+                built = store(old)
+                for bookmark_id, bookmark in library.items():
+                    text = EmbeddingService.bookmark_source_text(bookmark)
+                    self.assertEqual(built.upsert_bookmark(bookmark_id, EmbeddingService.chunk_text(text)), 1)
+                self.assertEqual(indexed_model_name(path), "old/model")
+                self.assertEqual(EmbeddingService(cache_dir=path).model_name, "old/model")
+
+                # A model fastembed can't run leaves everything as it was.
+                refused = rebuild_with_model(
+                    "new/model", library.values(), store_dir=path,
+                    embedder=self.Embedder("new/model", 3, backend="model2vec"),
+                )
+                self.assertEqual(refused["status"], "unsupported")
+
+                # Stopped after the first bookmark, once its rows were staged.
+                checks = iter([False, True])
+                cancelled = rebuild_with_model(
+                    "new/model", library.values(), store_dir=path,
+                    embedder=self.Embedder("new/model", 3), cancelled=lambda: next(checks, True),
+                )
+                self.assertEqual(cancelled["status"], "cancelled")
+
+                during = []
+
+                def progress(handled):
+                    # Another program opening the index mid-switch still gets the old one.
+                    during.append((handled, indexed_model_name(path), len(store(old).search("python"))))
+
+                result = rebuild_with_model(
+                    "new/model", library.values(), store_dir=path,
+                    embedder=self.Embedder("new/model", 3), progress=progress,
+                )
+                self.assertEqual(during, [(1, "old/model", 3), (2, "old/model", 3), (3, "old/model", 3)])
+                self.assertEqual(result["status"], "published")
+                self.assertEqual(result["bookmark_ids"], [1, 2, 3])
+                self.assertEqual((result["embedder_id"], result["dimension"]), ("fastembed:new/model", 3))
+
+                # Every surface that doesn't name a model now queries with the new one.
+                self.assertEqual(indexed_model_name(path), "new/model")
+                self.assertEqual(EmbeddingService(cache_dir=path).model_name, "new/model")
+                self.assertEqual(len(store(self.Embedder("new/model", 3)).search("python")), 3)
+                self.assertEqual(store(old).search("python"), [])
+                if module is not None:
+                    tables = [table for table in _lance_table_names(module.connect(str(path / "lancedb")))
+                              if table.startswith("bookmarks_")]
+                    self.assertEqual(len(tables), 2, "the cancelled build's table was dropped")
+
+    def test_a_finished_switch_restamps_the_library_and_reopens_the_stores(self):
+        from types import SimpleNamespace
+
+        from bookmark_organizer_pro.app_mixins.ai_settings import AiSettingsMixin
+        from bookmark_organizer_pro.models import Bookmark
+        from bookmark_organizer_pro.services.embeddings import GRANITE_MODEL
+
+        library = [
+            Bookmark(id=1, url="https://a.example", title="A", embedding_model="fastembed:old", embedding_dim=2),
+            Bookmark(id=2, url="https://b.example", title="B", embedding_model="fastembed:old", embedding_dim=2),
+        ]
+        saves, toasts = [], []
+
+        class App(AiSettingsMixin):
+            bookmark_manager = SimpleNamespace(
+                get_all_bookmarks=lambda: library, save_bookmarks=lambda: saves.append(True),
+            )
+
+            def _set_status(self, _message):
+                pass
+
+            def _show_toast(self, message, style="info"):
+                toasts.append((style, message))
+
+        app = App()
+        app._chat_service = app._similar_vector_store = object()
+        app._search_model_switch = {"model": GRANITE_MODEL}
+        app._finish_search_model_switch(GRANITE_MODEL, {
+            "status": "published", "bookmark_ids": [1],
+            "embedder_id": f"fastembed:{GRANITE_MODEL}", "dimension": 384,
+        }, "")
+        self.assertEqual(
+            [(bookmark.embedding_model, bookmark.embedding_dim) for bookmark in library],
+            [(f"fastembed:{GRANITE_MODEL}", 384), ("", 0)],
+        )
+        self.assertEqual(saves, [True])
+        self.assertIsNone(app._chat_service)
+        self.assertIsNone(app._similar_vector_store)
+        self.assertIsNone(app._search_model_switch)
+        self.assertEqual(toasts[-1][0], "success")
+        self.assertIn("Granite Embedding Small R2", toasts[-1][1])
+
+        app._finish_search_model_switch(GRANITE_MODEL, {"status": "unsupported"}, "")
+        self.assertEqual(toasts[-1][0], "warning")
+        self.assertIn("keeps using the current model", toasts[-1][1])
+        self.assertEqual(saves, [True], "a refused switch changes nothing")
+
+
 # ── 2. EncryptedStore ─────────────────────────────────────────────────
 
 class TestEncryptedStore(_IsolatedTestBase):

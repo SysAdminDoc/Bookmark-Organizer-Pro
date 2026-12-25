@@ -718,6 +718,15 @@ default extraction untouched.
   tells you when one is missing. A switch builds a new index generation and
   moves to it only after it passes a check. Searches keep using the old index
   while the new one builds
+- **Search Models**: Semantic search runs on BGE Small (English, about 67 MB)
+  unless you pick another under Assistant Settings, Search Model. Granite
+  Embedding Small R2 is a newer English model trained for search (about 180
+  MB). Potion Multilingual covers 101 languages and builds quickly (about 510
+  MB). Picking one downloads it once and re-embeds your library in the
+  background, and search answers from the old index until the new one is
+  complete. `bop embed --model granite` or `--model multilingual` does the
+  same from the command line, and every later search follows whichever model
+  built the index
 - **Similar Bookmarks**: The detail panel lists the saved bookmarks closest to
   the one you picked and the three categories they suggest, each with a score.
   Click one to jump to it, or File here to move the bookmark. It compares the
@@ -1026,7 +1035,7 @@ cannot reach the network without appearing here.
 
 **Runs on its own:**
 
-- **Search model download** reaches Hugging Face, for a model this computer then runs itself. Control: it waits until you first use Ask, semantic search, bop embed or bop dups.
+- **Search model download** reaches Hugging Face, for a model this computer then runs itself. Control: it waits until you first use Ask, semantic search, bop embed or bop dups, or pick another model under Assistant Settings, Search Model.
 
 That download is the only call an AI feature makes by itself. Usage reporting in the bundled AI libraries is switched off, and so is the MCP library's own update check.
 
