@@ -165,13 +165,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: Vivaldi, Opera, and Zen appear as sources in the Import Center and the CLI with correct default profile paths for Windows, and each detects multiple profiles rather than only the default; a missing browser reports a clear not-installed state rather than an error; folder structure, tags where present, and dates import on the same terms as the existing Chromium and Firefox paths; importer counts in product claims and the README move together; tests cover the path resolution and a fixture profile per browser.
   Complexity: S
 
-- [ ] P2: R-195: Reject Windows reserved device names in generated export paths
-  Why: Export filename sanitization caps length and strips illegal characters but does not handle reserved device names, so a bookmark titled `CON`, `NUL`, or `LPT1` raises `OSError` partway through an export and leaves the output incomplete.
-  Evidence: `bookmark_organizer_pro/services/obsidian_export.py:38` and `bookmark_organizer_pro/services/reader_annotations.py:188` strip `<>:"/\|?*` and cap length with no device-name check; the same helper shape is used wherever a title becomes a filename
-  Touches: `bookmark_organizer_pro/services/obsidian_export.py`, `bookmark_organizer_pro/services/reader_annotations.py`, a shared filename helper in `bookmark_organizer_pro/utils/`, `tests/test_services.py`
-  Acceptance: One shared helper produces every generated filename and rewrites reserved device names, names ending in a dot or space, and empty results into a safe form that stays stable across runs; a collision after rewriting is disambiguated rather than overwriting; a test covers each reserved name with and without an extension, a trailing-dot title, a title that sanitizes to empty, and two titles that collide after rewriting; an export of a library containing all of them completes with every file written.
-  Complexity: S
-
 - [ ] P2: R-196: Run a pseudo-locale and RTL pass in the visual smoke
   Why: The expansion helper exists and has a unit test, but no gate renders the desktop under it, so nothing proves the Tk layout survives longer translated strings at the supported viewport. This is the same shape as the theme gate already flagged in open item R-156.
   Evidence: `bookmark_organizer_pro/i18n.py:147-166` `is_rtl()` and `pseudo_localize()`; the only caller outside the module is `tests/test_i18n.py:24`; `scripts/visual_regression_smoke.py` contains no pseudo-locale or RTL reference

@@ -32,6 +32,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- A bookmark titled `CON`, `NUL`, `LPT1` or any other Windows device name no
+  longer stops an export partway. Obsidian notes, feed files, highlight exports,
+  ZIP bundles and cached favicons all name their files through one helper now.
+  It puts an underscore in front of a device name, drops trailing dots and
+  spaces, and falls back to a plain name when nothing usable is left.
 - Clearing the browser extension's offline queue no longer stops to ask. It
   clears, says how many it cleared, and points at the Restore button sitting
   right below it.

@@ -81,18 +81,64 @@ def truncate_string(s: str, max_length: int, suffix: str = "...") -> str:
     return s[:max_length - len(suffix)] + suffix
 
 
+# Names Windows routes to a device instead of a file. The check is on the part
+# before the first dot, so "NUL.md" and "con.atom.xml" are devices too, and the
+# superscript digits count the same as 1, 2 and 3.
+_WINDOWS_DEVICE_NAMES = frozenset(
+    ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
+    + [
+        f"{port}{digit}"
+        for port in ("COM", "LPT")
+        for digit in (*"0123456789", chr(0xB9), chr(0xB2), chr(0xB3))
+    ]
+)
+
+
+def windows_safe_stem(stem: str, fallback: str = "bookmark") -> str:
+    """Finish a candidate file name so Windows can create it.
+
+    Trailing dots and spaces are dropped (Windows strips them silently, so two
+    names that differ only there are the same file), an empty result becomes
+    ``fallback``, and a reserved device name gets a leading underscore. The
+    result depends only on the input, so a rerun writes the same name.
+    """
+    name = str(stem or "").strip().rstrip(". ")
+    if not name:
+        name = fallback
+    if name.split(".", 1)[0].rstrip().upper() in _WINDOWS_DEVICE_NAMES:
+        name = "_" + name
+    return name
+
+
+def safe_filename_stem(
+    value,
+    *,
+    fallback: str = "bookmark",
+    max_length: int = 120,
+    allowed: str | None = None,
+) -> str:
+    """Turn a title into the stem of a generated export file name.
+
+    Every writer that names a file after user content goes through here. With
+    ``allowed`` unset, only characters Windows forbids are replaced. With
+    ``allowed`` set, anything that is not alphanumeric or listed in it is.
+    """
+    text = str(value or "")
+    if allowed is None:
+        stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", text)
+        stem = re.sub(r"_+", "_", stem).strip("_. ")
+    else:
+        stem = "".join(c if c.isalnum() or c in allowed else "_" for c in text)
+    return windows_safe_stem(stem[:max_length], fallback)
+
+
 def sanitize_filename(filename: str) -> str:
     """Sanitize a filename by removing invalid characters."""
     if not filename:
         return "unnamed"
 
     sanitized = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', filename)
-    sanitized = sanitized.strip(' .')
-
-    if not sanitized:
-        return "unnamed"
-
-    return sanitized[:255]
+    return windows_safe_stem(sanitized.strip(' .')[:255], "unnamed")
 
 
 def safe_json_loads(json_str: str, default=None):

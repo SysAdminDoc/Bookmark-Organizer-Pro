@@ -22,11 +22,11 @@ from bookmark_organizer_pro.constants import EXPORTS_DIR
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.snapshot import ensure_snapshot_manifest
+from bookmark_organizer_pro.utils.safe import safe_filename_stem
 
 
 def _safe_name(s: str, fallback: str = "bookmark") -> str:
-    out = "".join(c if c.isalnum() or c in "-_." else "_" for c in (s or ""))
-    return out[:80] or fallback
+    return safe_filename_stem(s, fallback=fallback, max_length=80, allowed="-_.")
 
 
 def _snapshot_export_payload(

@@ -21,7 +21,6 @@ MCP: export_to_obsidian(vault_path, tag_filter, since)
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
@@ -33,12 +32,11 @@ from bookmark_organizer_pro.services.extraction_templates import (
     structured_metadata_fields,
     structured_metadata_payload,
 )
+from bookmark_organizer_pro.utils.safe import safe_filename_stem
 
 
 def _safe_filename(title: str) -> str:
-    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', title or "bookmark")
-    name = re.sub(r'_+', '_', name).strip('_. ')
-    return (name[:120] or "bookmark") + ".md"
+    return safe_filename_stem(title, max_length=120) + ".md"
 
 
 def _yaml_escape(value: str) -> str:

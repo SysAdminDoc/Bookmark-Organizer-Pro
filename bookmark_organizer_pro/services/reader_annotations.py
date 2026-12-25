@@ -27,6 +27,7 @@ from bookmark_organizer_pro.services.atomic_document_store import (
     require_list_document,
 )
 from bookmark_organizer_pro.utils.runtime import csv_safe_cell
+from bookmark_organizer_pro.utils.safe import safe_filename_stem
 
 
 HIGHLIGHT_COLORS = {
@@ -296,9 +297,7 @@ def read_extracted_text(bookmark: Bookmark) -> str:
 
 
 def _safe_filename_stem(value: str) -> str:
-    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(value or "bookmark"))
-    stem = re.sub(r"_+", "_", stem).strip("_. ")
-    return stem[:100] or "bookmark"
+    return safe_filename_stem(value, max_length=100)
 
 
 def _markdown_quote(text: str) -> List[str]:

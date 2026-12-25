@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 from bookmark_organizer_pro.constants import APP_NAME, APP_VERSION, EXPORTS_DIR
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
-from bookmark_organizer_pro.utils import xml_safe_text
+from bookmark_organizer_pro.utils import safe_filename_stem, xml_safe_text
 
 
 def _iso(ts: str) -> str:
@@ -37,8 +37,7 @@ def _esc(text: str) -> str:
 
 
 def _safe_feed_filename(title: str, suffix: str) -> str:
-    safe = "".join(c if c.isalnum() or c in "-_ " else "_" for c in title)[:60]
-    return f"{safe.strip() or 'feed'}{suffix}"
+    return safe_filename_stem(title, fallback="feed", max_length=60, allowed="-_ ") + suffix
 
 
 def _media_type(bookmark: Bookmark) -> str:

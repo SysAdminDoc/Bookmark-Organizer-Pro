@@ -4,7 +4,7 @@ from .safe import (
     safe_int, safe_float, safe_str, safe_get, safe_list_get,
     safe_divide, safe_json_loads, safe_json_dumps, safe_get_domain,
     safe_invoke_callback, safe_slice, clamp, truncate_string,
-    sanitize_filename, validate_config,
+    sanitize_filename, validate_config, safe_filename_stem,
 )
 from .validators import validate_url, validate_path
 from .url import normalize_url, TRACKING_PARAMS
@@ -27,7 +27,7 @@ __all__ = [
     "safe_int", "safe_float", "safe_str", "safe_get", "safe_list_get",
     "safe_divide", "safe_json_loads", "safe_json_dumps", "safe_get_domain",
     "safe_invoke_callback", "safe_slice", "clamp", "truncate_string",
-    "sanitize_filename", "validate_config",
+    "sanitize_filename", "validate_config", "safe_filename_stem",
     # validators.py
     "validate_url", "validate_path",
     # url.py

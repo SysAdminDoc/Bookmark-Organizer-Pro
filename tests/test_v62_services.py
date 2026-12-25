@@ -372,6 +372,53 @@ class TestObsidianSafeFilename(_IsolatedTestBase):
         self.assertTrue(result.endswith(".md"))
 
 
+class TestGeneratedFilenamesSurviveWindows(_IsolatedTestBase):
+    """A title Windows cannot use as a file name must not break an export."""
+
+    def test_reserved_trailing_dot_and_empty_titles_are_rewritten(self):
+        from bookmark_organizer_pro.services.feed_export import _safe_feed_filename
+        from bookmark_organizer_pro.utils.safe import safe_filename_stem, sanitize_filename
+
+        devices = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
+        devices += [f"{port}{n}" for port in ("COM", "LPT") for n in range(10)]
+        for device in devices:
+            for candidate in (device, device.lower(), f"{device}.txt", f"{device} "):
+                with self.subTest(candidate=candidate):
+                    expected = "_" + candidate.strip()
+                    self.assertEqual(safe_filename_stem(candidate), expected)
+                    self.assertEqual(sanitize_filename(candidate), expected)
+
+        self.assertEqual(safe_filename_stem("Quarterly report."), "Quarterly report")
+        self.assertEqual(safe_filename_stem("???"), "bookmark")
+        self.assertEqual(safe_filename_stem("Console"), "Console")
+        self.assertEqual(safe_filename_stem("NULL"), "NULL")
+        self.assertEqual(_safe_feed_filename("NUL", ".atom.xml"), "_NUL.atom.xml")
+
+    def test_a_library_of_hostile_titles_exports_every_file(self):
+        from bookmark_organizer_pro.services.obsidian_export import export_collection
+
+        titles = [
+            "CON", "PRN", "AUX", "NUL", "COM1", "LPT1", "nul.txt",
+            "Trailing dot.", "???", "***",
+            "_CON",  # collides with what "CON" is rewritten to
+            "Same title", "Same title",
+        ]
+        bookmarks = [
+            _make_bookmark(url=f"https://example.com/{index}", title=title)
+            for index, title in enumerate(titles)
+        ]
+        vault = Path(tempfile.mkdtemp(prefix="bop_obs_reserved_"))
+        try:
+            paths = export_collection(bookmarks, vault, include_text=False)
+            self.assertEqual(len(paths), len(titles))
+            self.assertEqual(len({p.name.lower() for p in paths}), len(titles))
+            for bookmark, path in zip(bookmarks, paths):
+                self.assertTrue(path.is_file(), path)
+                self.assertIn(bookmark.url, path.read_text(encoding="utf-8"))
+        finally:
+            shutil.rmtree(vault, ignore_errors=True)
+
+
 class TestObsidianYamlEscape(_IsolatedTestBase):
     """_yaml_escape handles dangerous characters."""
 
