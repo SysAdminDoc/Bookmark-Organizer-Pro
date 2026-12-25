@@ -204,7 +204,7 @@ def wrap_untrusted_text(
     The envelope is the one the app's own prompts use, with the whole text as a
     single chunk. Nothing is cut: callers already bound the text they pass (the
     MCP page size), and the exact characters matter to a client that counts
-    offsets. :func:`read_untrusted_text` gets the text back.
+    offsets.
     """
     content = str(text or "")
     chunk: dict[str, Any] = {
@@ -228,15 +228,6 @@ def wrap_untrusted_text(
         "chunks": [chunk],
         "truncated": False,
     })
-
-
-def read_untrusted_text(block: str) -> str:
-    """The text inside one :func:`wrap_untrusted_text` envelope."""
-    body = str(block or "").strip()
-    if not (body.startswith(EVIDENCE_BEGIN) and body.endswith(EVIDENCE_END)):
-        raise ValueError("Not an untrusted evidence block")
-    payload = json.loads(body[len(EVIDENCE_BEGIN):-len(EVIDENCE_END)])
-    return "".join(str(chunk.get("content", "")) for chunk in payload.get("chunks", []))
 
 
 def enforce_citation_policy(

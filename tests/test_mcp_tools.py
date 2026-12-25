@@ -19,10 +19,19 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from bookmark_organizer_pro.services.ai_context import read_untrusted_text
+from bookmark_organizer_pro.services.ai_context import EVIDENCE_BEGIN, EVIDENCE_END
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def read_untrusted_text(block: str) -> str:
+    """The text inside one wrap_untrusted_text envelope, as a client would read it."""
+    body = str(block or "").strip()
+    if not (body.startswith(EVIDENCE_BEGIN) and body.endswith(EVIDENCE_END)):
+        raise ValueError("Not an untrusted evidence block")
+    payload = json.loads(body[len(EVIDENCE_BEGIN):-len(EVIDENCE_END)])
+    return "".join(str(chunk.get("content", "")) for chunk in payload.get("chunks", []))
 
 
 class MCPToolTestBase(unittest.TestCase):
