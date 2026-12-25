@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import importlib.util
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from typing import Any, Dict, List
+from unittest.mock import patch
 
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.hybrid_search import HybridSearch
@@ -157,13 +163,13 @@ class TestFtsIndexOptions(unittest.TestCase):
         self.assertEqual(call["language"], "English")
         self.assertTrue(call["ascii_folding"])
 
-    def test_an_older_lancedb_falls_back_to_a_plain_index(self):
+    def test_a_rejected_option_never_falls_back_to_other_analyzers(self):
         table = _FakeTable(rows=[], supports_options=False)
         store, table = self._store(table)
-        store._create_fts_index(table)
+        with self.assertRaises(TypeError):
+            store._create_fts_index(table)
 
-        self.assertEqual(len(table.index_calls), 1)
-        self.assertEqual(table.index_calls[0], {"column": "text", "replace": True})
+        self.assertEqual(table.index_calls, [])
 
     def test_stop_word_removal_can_be_disabled(self):
         table = _FakeTable(rows=[])
@@ -171,7 +177,144 @@ class TestFtsIndexOptions(unittest.TestCase):
         store.fts_remove_stop_words = False
         store._create_fts_index(table)
 
-        self.assertNotIn("remove_stop_words", table.index_calls[0])
+        # LanceDB removes stop words unless told not to, so False is passed.
+        self.assertIs(table.index_calls[0]["remove_stop_words"], False)
+
+
+class _ConstantEmbedder:
+    available = True
+    backend = "fake"
+    dim = 2
+    identity = {
+        "schema_version": 1, "id": "fake:fts", "backend": "fake",
+        "model": "fts", "revision": "1", "dimension": 2,
+    }
+
+    @staticmethod
+    def embed(texts):
+        return [[1.0, 0.0] for _text in texts]
+
+    @staticmethod
+    def embed_one(_text):
+        return [1.0, 0.0]
+
+
+@unittest.skipUnless(importlib.util.find_spec("lancedb"), "LanceDB is not installed")
+class TestKeywordProfiles(unittest.TestCase):
+    """Real LanceDB keyword indexes built from each analyzer profile."""
+
+    DOCS = {
+        1: "The runners were running quickly through the park",
+        2: "Café crème recipes from a Parisian bistro",
+        3: "東京タワーの夜景がとても綺麗でした",
+        4: "北京烤鸭是一道著名的中国菜",
+        5: "Visit https://example.com/東京/guide for the travel guide",
+        6: "def getUserName(user_id): return fetch_user_name(user_id)",
+    }
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.model_home = self.root / "models"
+        self.model_home.mkdir()
+        env = patch.dict(os.environ, {"LANCE_LANGUAGE_MODEL_HOME": str(self.model_home)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def _store(self, **kwargs):
+        from bookmark_organizer_pro.services.vector_store import VectorStore
+
+        return VectorStore(_ConstantEmbedder(), store_dir=self.root / "vectors", **kwargs)
+
+    def _filled_store(self):
+        from bookmark_organizer_pro.services.embeddings import EmbeddingService
+
+        store = self._store()
+        self.assertEqual(store.backend, "lancedb")
+        for bookmark_id, text in self.DOCS.items():
+            self.assertTrue(store.upsert_bookmark(bookmark_id, EmbeddingService.chunk_text(text)))
+        return store
+
+    def _manifest(self):
+        return json.loads((self.root / "vectors" / "vector-index-manifest.json").read_text(encoding="utf-8"))
+
+    def test_auto_finds_accented_cjk_url_and_identifier_text_and_keeps_english(self):
+        from bookmark_organizer_pro.services.vector_store import FTS_ANALYZER_VERSION
+
+        store = self._filled_store()
+        expected = {
+            "cafe": [2], "café": [2], "北京": [4], "烤鸭": [4], "タワー": [3],
+            "example.com": [5], "getUserName": [6], "user_name": [6],
+        }
+        for query, ids in expected.items():
+            with self.subTest(query=query):
+                self.assertEqual(store.fts_search(query), ids)
+        self.assertEqual(sorted(store.fts_search("東京")), [3, 5])
+        recorded = self._manifest()["contract"]["fts"]
+        self.assertEqual(recorded["profile"], "auto")
+        self.assertEqual(recorded["analyzer_version"], FTS_ANALYZER_VERSION)
+        self.assertEqual(recorded["analyzer"]["base_tokenizer"], "icu/split")
+
+        english = ["run", "running", "quickly", "the", "recipes", "travel guide", "fetch"]
+        auto = {query: store.fts_search(query) for query in english}
+        self.assertTrue(store.rebuild_fts("latin")["ok"])
+        latin = {query: store.fts_search(query) for query in english}
+        self.assertEqual(auto, latin)
+        self.assertEqual(auto["run"], [1])
+        self.assertEqual(auto["the"], [])
+
+    def test_profile_change_switches_generation_only_after_validation(self):
+        from bookmark_organizer_pro.services.embeddings import EmbeddingService
+
+        store = self._filled_store()
+        self.assertEqual(store.fts_search("username"), [])
+        first = self._manifest()
+
+        switched = store.rebuild_fts("ngram")
+        self.assertTrue(switched["ok"])
+        after = self._manifest()
+        self.assertNotEqual(after["generation_id"], first["generation_id"])
+        self.assertNotEqual(after["table_name"], first["table_name"])
+        self.assertEqual(after["sources"], first["sources"])
+        self.assertEqual(after["contract"]["fts"]["profile"], "ngram")
+        self.assertEqual(store.fts_search("username")[0], 6)
+
+        # Another process keeps the stored profile and its generation.
+        other = self._store()
+        self.assertEqual(other.fts_search("username")[0], 6)
+        self.assertEqual(self._manifest()["generation_id"], after["generation_id"])
+
+        # A new bookmark refreshes the same analyzer's index in place.
+        other.upsert_bookmark(7, EmbeddingService.chunk_text("Zebra crossing database"))
+        self.assertEqual(other.fts_search("zebra")[0], 7)
+        refreshed = self._manifest()
+        self.assertEqual(refreshed["contract"]["fts"]["built"]["source_set_digest"], refreshed["source_set_digest"])
+
+        with patch.object(type(other), "_validate_fts_table", side_effect=RuntimeError("bad index")):
+            failed = other.rebuild_fts("latin")
+        self.assertEqual((failed["ok"], failed["reason"]), (False, "build_failed"))
+        kept = self._manifest()
+        self.assertEqual(kept["generation_id"], after["generation_id"])
+        self.assertEqual(kept["contract"]["fts"]["profile"], "ngram")
+        self.assertEqual(other.fts_search("zebra")[0], 7)
+
+    def test_model_backed_profiles_report_unavailable_and_never_download(self):
+        from bookmark_organizer_pro.services.vector_store import fts_profile_availability
+
+        for profile in ("chinese", "japanese"):
+            self.assertEqual(fts_profile_availability(profile), (False, "model_missing"))
+        store = self._filled_store()
+        store.fts_search("guide")
+        before = self._manifest()
+
+        self.assertEqual(store.rebuild_fts("chinese")["reason"], "model_missing")
+        requested = self._store(fts_profile="japanese")
+        self.assertEqual(requested.fts_search("guide"), [])
+        self.assertEqual(requested.diagnostics, ("fts_profile_model_missing",))
+        self.assertEqual(requested.index_status()["keyword_index"]["state"], "unavailable")
+        self.assertEqual(self._manifest(), before)
+        self.assertEqual(list(self.model_home.iterdir()), [])
 
 
 if __name__ == "__main__":

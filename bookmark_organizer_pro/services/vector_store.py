@@ -13,6 +13,9 @@ import importlib
 import hashlib
 import json
 import math
+import os
+import re
+import sys
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -35,6 +38,123 @@ VECTOR_INDEX_SCHEMA_VERSION = 2
 VECTOR_ROW_SCHEMA_VERSION = 2
 VECTOR_INDEX_DOCUMENT_SCHEMA = "bookmark-organizer-pro/vector-index"
 VECTOR_CONTRACT_SCHEMA_VERSION = 1
+
+#: Bump when any profile's analyzer options change meaning: every keyword
+#: index built under the old number is rebuilt before it is queried again.
+FTS_ANALYZER_VERSION = 1
+DEFAULT_FTS_PROFILE = "auto"
+
+#: Keyword-search analyzer profiles. Each maps to a tokenizer LanceDB
+#: documents for ``FTS(base_tokenizer=...)``; ``model`` names the folder a
+#: model-backed tokenizer loads from Lance's language model home.
+FTS_PROFILES: Dict[str, Dict[str, Any]] = {
+    "auto": {
+        "label": "Auto",
+        "summary": "ICU word breaks for every script, with stemming and stop words",
+        "options": {"base_tokenizer": "icu/split", "stem": True, "remove_stop_words": True},
+    },
+    "latin": {
+        "label": "Latin",
+        "summary": "Splits on spaces and punctuation, with stemming and stop words",
+        "options": {"base_tokenizer": "simple", "stem": True, "remove_stop_words": True},
+    },
+    "icu": {
+        "label": "ICU",
+        "summary": "ICU dictionary word breaks, no stemming or stop words",
+        "options": {"base_tokenizer": "icu", "stem": False, "remove_stop_words": False},
+    },
+    "chinese": {
+        "label": "Chinese",
+        "summary": "Jieba word segmentation (needs the jieba/default model)",
+        "options": {"base_tokenizer": "jieba/default", "stem": False, "remove_stop_words": False},
+        "model": "jieba/default",
+    },
+    "japanese": {
+        "label": "Japanese",
+        "summary": "Lindera IPADIC segmentation (needs the lindera/ipadic model)",
+        "options": {"base_tokenizer": "lindera/ipadic", "stem": False, "remove_stop_words": False},
+        "model": "lindera/ipadic",
+    },
+    "ngram": {
+        "label": "N-gram",
+        "summary": "2 and 3 character pieces, finds parts of words and identifiers",
+        "options": {
+            "base_tokenizer": "ngram",
+            "ngram_min_length": 2,
+            "ngram_max_length": 3,
+            "stem": False,
+            "remove_stop_words": False,
+        },
+    },
+}
+FTS_PROFILE_NAMES = tuple(FTS_PROFILES)
+
+
+def language_model_home() -> Path:
+    """Where LanceDB loads model-backed tokenizers from. Nothing is downloaded."""
+    override = os.environ.get("LANCE_LANGUAGE_MODEL_HOME")
+    if override:
+        return Path(override)
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / "lance" / "language_models"
+
+
+def fts_profile_availability(profile: str) -> Tuple[bool, str]:
+    """(available, reason). A model-backed profile needs its model folder on disk."""
+    spec = FTS_PROFILES.get(str(profile or ""))
+    if spec is None:
+        return False, "unknown_profile"
+    model = spec.get("model")
+    if model:
+        folder = language_model_home() / model
+        try:
+            present = folder.is_dir() and any(folder.iterdir())
+        except OSError:
+            present = False
+        if not present:
+            return False, "model_missing"
+    return True, ""
+
+
+def fts_analyzer(
+    profile: str,
+    language: str = "English",
+    remove_stop_words: bool = True,
+    ascii_folding: bool = True,
+) -> Dict[str, Any]:
+    """The complete LanceDB FTS options one profile builds and queries with."""
+    spec = FTS_PROFILES.get(str(profile or ""))
+    if spec is None:
+        raise ValueError(f"unknown keyword search profile: {profile}")
+    options: Dict[str, Any] = {
+        "language": str(language or "English").strip() or "English",
+        "lower_case": True,
+        "ascii_folding": bool(ascii_folding),
+    }
+    options.update(spec["options"])
+    options["remove_stop_words"] = bool(options["remove_stop_words"] and remove_stop_words)
+    return options
+
+
+def fts_profiles_report() -> List[Dict[str, Any]]:
+    """Every profile with its availability, for CLI and diagnostics listings."""
+    report = []
+    for name, spec in FTS_PROFILES.items():
+        available, reason = fts_profile_availability(name)
+        report.append({
+            "profile": name,
+            "label": spec["label"],
+            "summary": spec["summary"],
+            "available": available,
+            "reason": reason,
+            "model": spec.get("model", ""),
+        })
+    return report
 
 
 def _try_import(name: str):
@@ -93,6 +213,7 @@ class VectorStore:
         fts_language: str = "English",
         fts_remove_stop_words: bool = True,
         fts_ascii_folding: bool = True,
+        fts_profile: Optional[str] = None,
     ):
         self.embedder = embedder
         # Full-text index tuning. Stop-word removal keeps "the" and "and" from
@@ -100,6 +221,8 @@ class VectorStore:
         self.fts_language = str(fts_language or "English")
         self.fts_remove_stop_words = bool(fts_remove_stop_words)
         self.fts_ascii_folding = bool(fts_ascii_folding)
+        # None keeps whichever profile the index was built with (Auto if none).
+        self.fts_profile = fts_profile
         self.store_dir = Path(store_dir)
         self.store_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
@@ -181,6 +304,13 @@ class VectorStore:
             # Vector generations are independent of answer-provider settings.
             "ai_config_digest": "not-applicable",
         }
+
+    @staticmethod
+    def _vector_contract(contract: Any) -> Dict[str, Any]:
+        """The part of a stored contract vectors depend on (keyword analyzer excluded)."""
+        if not isinstance(contract, dict):
+            return {}
+        return {key: value for key, value in contract.items() if key != "fts"}
 
     def _disk_signature(self) -> Tuple[Any, ...]:
         signature: List[Any] = []
@@ -444,9 +574,15 @@ class VectorStore:
         with self._lock:
             compatible = (
                 self._manifest is not None
-                and self._manifest.get("contract") == contract
+                and self._vector_contract(self._manifest.get("contract")) == contract
                 and not self._manifest_validation_codes()
             )
+            if not compatible:
+                # A new vector generation keeps the chosen keyword profile; its
+                # keyword index is built on the first keyword query.
+                kept = self._fts_contract().get("profile")
+                if kept in FTS_PROFILES:
+                    contract = dict(contract, fts={"profile": kept})
             generation_id = (
                 str(self._manifest["generation_id"])
                 if compatible
@@ -772,32 +908,222 @@ class VectorStore:
             return []
 
     # ------------------------------------------------------------------
-    def _create_fts_index(self, table) -> None:
-        """Build the FTS index, applying stop-word and tokenizer settings.
+    def _fts_contract(self) -> Dict[str, Any]:
+        """The keyword-analyzer record stored in the active index contract."""
+        manifest = getattr(self, "_manifest", None) or {}
+        recorded = (manifest.get("contract") or {}).get("fts")
+        return recorded if isinstance(recorded, dict) else {}
 
-        LanceDB gained these options in 0.35; older builds reject the keywords,
-        so an unsupported option falls back to a plain index rather than
-        leaving the library with no full-text search at all.
+    def _fts_wanted_profile(self) -> str:
+        requested = getattr(self, "fts_profile", None)
+        if requested:
+            return str(requested)
+        stored = self._fts_contract().get("profile")
+        return str(stored) if stored in FTS_PROFILES else DEFAULT_FTS_PROFILE
+
+    def _fts_analyzer(self, profile: str) -> Dict[str, Any]:
+        return fts_analyzer(
+            profile,
+            language=getattr(self, "fts_language", "English"),
+            remove_stop_words=getattr(self, "fts_remove_stop_words", True),
+            ascii_folding=getattr(self, "fts_ascii_folding", True),
+        )
+
+    def _create_fts_index(self, table, analyzer: Optional[Dict[str, Any]] = None) -> None:
+        """Build the keyword index with exactly one profile's analyzer.
+
+        There is no fallback to LanceDB's defaults: an index built with other
+        options than the stored contract says would tokenize queries and
+        documents differently. A failure propagates so the caller keeps the
+        generation it already has.
         """
-        options: Dict[str, Any] = {"replace": True}
-        language = str(getattr(self, "fts_language", "") or "English").strip() or "English"
-        if getattr(self, "fts_remove_stop_words", True):
-            options["remove_stop_words"] = True
-            options["language"] = language
-        if getattr(self, "fts_ascii_folding", True):
-            options["ascii_folding"] = True
+        if analyzer is None:
+            analyzer = self._fts_analyzer(self._fts_wanted_profile())
+        fts_config = getattr(_try_import("lancedb.index"), "FTS", None)
+        create_index = getattr(table, "create_index", None)
+        if fts_config is not None and callable(create_index):
+            create_index("text", config=fts_config(**analyzer), replace=True)
+        else:
+            table.create_fts_index("text", replace=True, **analyzer)
+
+    @staticmethod
+    def _validate_fts_table(table, expected_rows: int) -> None:
+        """Raise unless the table holds every row and answers a keyword query."""
+        if int(table.count_rows()) != int(expected_rows):
+            raise RuntimeError("keyword index table is missing rows")
+        list_indices = getattr(table, "list_indices", None)
+        if callable(list_indices):
+            columns = [list(getattr(index, "columns", []) or []) for index in list_indices()]
+            if ["text"] not in columns:
+                raise RuntimeError("keyword index was not created")
+        probe = ""
+        sample = table.search().limit(50).to_list() if expected_rows else []
+        for row in sample:
+            text = str(row.get("text") or "")
+            if re.search(r"\w{2,}", text):
+                # Quotes would turn the probe into a phrase query.
+                probe = text[:120].replace('"', " ")
+                break
+        hits = table.search(probe or "probe", query_type="fts").limit(1).to_list()
+        if probe and not hits:
+            raise RuntimeError("keyword index does not find its own text")
+
+    def _fts_record(self, profile: str, analyzer: Dict[str, Any], manifest: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "profile": profile,
+            "analyzer_version": FTS_ANALYZER_VERSION,
+            "analyzer": dict(analyzer),
+            "built": {
+                "table_name": str(manifest.get("table_name") or ""),
+                "source_set_digest": str(manifest.get("source_set_digest") or ""),
+                "chunk_count": int(manifest.get("chunk_count", 0)),
+                "built_at": self._utc_now(),
+            },
+        }
+
+    def _build_fts_in_place(self, table, profile: str, analyzer: Dict[str, Any]) -> bool:
+        """(Re)build the active generation's keyword index with an unchanged analyzer."""
         try:
-            table.create_fts_index("text", **options)
-            return
-        except (TypeError, ValueError, AttributeError) as exc:
-            log.debug(f"LanceDB FTS options unsupported, using defaults: {exc}")
-        table.create_fts_index("text", replace=True)
+            self._create_fts_index(table, analyzer)
+            self._validate_fts_table(table, int(table.count_rows()))
+        except Exception as exc:
+            log.warning(f"Keyword index build failed for profile {profile}: {exc}")
+            self._diagnostics = ["fts_index_failed"]
+            return False
+        self._manifest.setdefault("contract", {})["fts"] = self._fts_record(profile, analyzer, self._manifest)
+        self._persist_manifest()
+        return True
+
+    def _ensure_fts_index(self, table) -> bool:
+        """Make the active keyword index match the wanted profile before a query."""
+        profile = self._fts_wanted_profile()
+        available, reason = fts_profile_availability(profile)
+        if not available:
+            self._diagnostics = [f"fts_profile_{reason}"]
+            return False
+        analyzer = self._fts_analyzer(profile)
+        recorded = self._fts_contract()
+        built = recorded.get("built") if isinstance(recorded.get("built"), dict) else {}
+        same_analyzer = (
+            recorded.get("profile") == profile
+            and recorded.get("analyzer_version") == FTS_ANALYZER_VERSION
+            and recorded.get("analyzer") == analyzer
+        )
+        if same_analyzer and built:
+            manifest = self._manifest or {}
+            if (
+                built.get("table_name") == manifest.get("table_name")
+                and built.get("source_set_digest") == manifest.get("source_set_digest")
+                and built.get("chunk_count") == manifest.get("chunk_count")
+            ):
+                return True
+            return self._build_fts_in_place(table, profile, analyzer)
+        if not built:
+            # No validated keyword index to protect yet.
+            return self._build_fts_in_place(table, profile, analyzer)
+        return bool(self.rebuild_fts(profile)["ok"])
+
+    def rebuild_fts(self, profile: str) -> Dict[str, Any]:
+        """Build ``profile``'s keyword index as a new generation, then switch to it.
+
+        The active rows are copied into a fresh table under a new generation
+        id, indexed and validated there. The manifest moves to the new table
+        only after that succeeds, so a failed or unavailable profile leaves
+        the working index untouched. Vectors are copied, never re-embedded.
+        """
+        name = str(profile or "").strip().lower()
+        result: Dict[str, Any] = {"ok": False, "profile": name, "reason": "", "generation_id": ""}
+        available, reason = fts_profile_availability(name)
+        if not available:
+            result["reason"] = reason
+            return result
+        if self._backend != "lancedb":
+            result["reason"] = "lancedb_unavailable"
+            return result
+        with self._lock:
+            if not self._set_validation_diagnostics():
+                result["reason"] = "index_not_ready"
+                return result
+            table = self._table()
+            pyarrow = _try_import("pyarrow")
+            if table is None or pyarrow is None:
+                result["reason"] = "generation_table_missing"
+                return result
+            analyzer = self._fts_analyzer(name)
+            generation_id = uuid.uuid4().hex
+            table_name = f"bookmarks_{generation_id[:16]}"
+            try:
+                data = table.to_arrow()
+                column = data.schema.get_field_index("generation_id")
+                data = data.set_column(
+                    column,
+                    "generation_id",
+                    pyarrow.array([generation_id] * data.num_rows, type=pyarrow.string()),
+                )
+                new_table = self._create_lance_table(table_name, data)
+                self._create_fts_index(new_table, analyzer)
+                self._validate_fts_table(new_table, data.num_rows)
+            except Exception as exc:
+                log.warning(f"Keyword index rebuild failed for profile {name}: {exc}")
+                try:
+                    self._lance_db.drop_table(table_name)
+                except Exception:
+                    pass
+                self._diagnostics = ["fts_rebuild_failed"]
+                result["reason"] = "build_failed"
+                return result
+            next_manifest = json.loads(json.dumps(self._manifest))
+            next_manifest.update(
+                generation_id=generation_id,
+                table_name=table_name,
+                updated_at=self._utc_now(),
+            )
+            next_manifest["contract"]["fts"] = self._fts_record(name, analyzer, next_manifest)
+            atomic_json_write(self._manifest_path, next_manifest)
+            self._loaded_signature = self._disk_signature()
+            self._manifest = next_manifest
+            self._lance_table = new_table
+            self.fts_profile = name
+            self._diagnostics = []
+            result.update(ok=True, generation_id=generation_id)
+            return result
+
+    def fts_status(self) -> Dict[str, Any]:
+        """Content-free keyword-index state for CLI, MCP and diagnostics."""
+        profile = self._fts_wanted_profile()
+        available, reason = fts_profile_availability(profile)
+        recorded = self._fts_contract()
+        built = bool(recorded.get("built")) and recorded.get("profile") == profile
+        current = (
+            built
+            and recorded.get("analyzer_version") == FTS_ANALYZER_VERSION
+            and available
+            and recorded.get("analyzer") == self._fts_analyzer(profile)
+        )
+        if getattr(self, "_backend", "memory") != "lancedb":
+            state = "not_supported"
+        elif not available:
+            state = "unavailable"
+        else:
+            state = "ready" if current else "rebuild_pending"
+        return {
+            "profile": profile,
+            "label": FTS_PROFILES.get(profile, {}).get("label", profile),
+            "analyzer_version": FTS_ANALYZER_VERSION,
+            "built_analyzer_version": int(recorded.get("analyzer_version") or 0) if built else 0,
+            "available": available,
+            "reason": reason,
+            "state": state,
+            "diagnostics": [code for code in getattr(self, "_diagnostics", []) if code.startswith("fts_")],
+        }
 
     def fts_search(self, query: str, k: int = 50, offset: int = 0) -> List[int]:
         """Full-text search via the active, compatible LanceDB generation.
 
         ``offset`` pages through results without re-ranking the whole candidate
-        set on the caller's side.
+        set on the caller's side. The query runs only against a keyword index
+        whose stored analyzer matches the active profile, so documents and
+        queries are always tokenized the same way.
         """
         if not query or self._backend != "lancedb":
             return []
@@ -809,9 +1135,9 @@ class VectorStore:
                 self._diagnostics = ["generation_table_missing"]
                 return []
             try:
-                if not getattr(self, "_fts_indexed", False):
-                    self._create_fts_index(table)
-                    self._fts_indexed = True
+                if not self._ensure_fts_index(table):
+                    return []
+                table = self._table()
                 search = table.search(query, query_type="fts").limit(k)
                 offset = max(0, int(offset or 0))
                 if offset:
@@ -851,7 +1177,8 @@ class VectorStore:
         with self._lock:
             codes = self._manifest_validation_codes()
             if not codes and self._diagnostics:
-                codes = list(self._diagnostics)
+                # Keyword-index problems never make the vectors stale.
+                codes = [code for code in self._diagnostics if not code.startswith("fts_")]
             manifest = self._manifest or {}
             contract = manifest.get("contract") or {}
             embedder = contract.get("embedder") or {}
@@ -873,6 +1200,7 @@ class VectorStore:
                 "chunker_version": int(chunker.get("version", 0)),
                 "rebuild_required": state == "stale",
                 "diagnostics": sorted(set(codes)),
+                "keyword_index": self.fts_status(),
             }
 
     def cache_identity(self) -> Dict[str, Any]:
@@ -882,7 +1210,7 @@ class VectorStore:
         return {
             "valid": status["status"] == "ready",
             "generation_id": status["generation_id"],
-            "contract_digest": self._digest_json(manifest.get("contract") or {}),
+            "contract_digest": self._digest_json(self._vector_contract(manifest.get("contract"))),
             "source_set_digest": str(manifest.get("source_set_digest") or ""),
         }
 

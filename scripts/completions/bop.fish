@@ -225,6 +225,7 @@ complete -c bop -n "__fish_seen_subcommand_from snapshot" -l help -d "show this 
 complete -c bop -n "__fish_seen_subcommand_from embed" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from embed" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from embed" -l model -d "Embedding model name or key" -r
+complete -c bop -n "__fish_seen_subcommand_from embed" -l fts-profile -d "Rebuild keyword search with this analyzer profile (vectors are kept, nothing is re-embedded)" -r -a "auto" -a "latin" -a "icu" -a "chinese" -a "japanese" -a "ngram"
 complete -c bop -n "__fish_seen_subcommand_from semantic" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from semantic" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from similar" -s h -d "show this help message and exit"

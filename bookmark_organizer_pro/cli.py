@@ -236,6 +236,11 @@ class BookmarkCLI:
         p = sub.add_parser("embed", help="Build/update vector embeddings")
         p.add_argument("ids", nargs="*", type=int, help="Bookmark IDs (default: all)")
         p.add_argument("--model", dest="model", help="Embedding model name or key")
+        from bookmark_organizer_pro.services.vector_store import FTS_PROFILE_NAMES
+        p.add_argument(
+            "--fts-profile", dest="fts_profile", choices=FTS_PROFILE_NAMES,
+            help="Rebuild keyword search with this analyzer profile (vectors are kept, nothing is re-embedded)",
+        )
         p.set_defaults(func=self._cmd_embed)
 
         p = sub.add_parser("semantic", help="Vector-only semantic search")
@@ -715,6 +720,7 @@ v6.0.0 commands:
   structured <id>               Show structured metadata extracted from templates
   snapshot <id>                 Capture a verified offline snapshot of a bookmark
   embed [id...]                 Build/update vector embeddings (uses ingested text)
+  embed --fts-profile NAME      Rebuild keyword search with another analyzer profile
   semantic <query>              Vector-only semantic search
   similar <id> [--json]         Nearest saved bookmarks and category suggestions
   hybrid <query>               Hybrid keyword + semantic (RRF) search
@@ -1719,8 +1725,36 @@ Top Domains:
             return self._failure(f"Snapshot failed: {msg}")
         return 0
 
+    def _switch_fts_profile(self, profile: str) -> int:
+        """Move keyword search to another analyzer profile as a new index generation."""
+        from bookmark_organizer_pro.services.vector_store import FTS_PROFILES, language_model_home
+
+        spec = FTS_PROFILES[profile]
+        result = self._vector_store().rebuild_fts(profile)
+        if result["ok"]:
+            print(f"Keyword search now uses the {spec['label']} profile "
+                  f"(generation {result['generation_id'][:8]}). Vectors were kept as they were.")
+            return 0
+        messages = {
+            "model_missing": (
+                f"The {spec['label']} profile needs its tokenizer model in "
+                f"{language_model_home() / spec.get('model', '')}. Nothing is downloaded. "
+                "Put the model there (or set LANCE_LANGUAGE_MODEL_HOME) and run this again."
+            ),
+            "lancedb_unavailable": "Keyword search profiles need LanceDB, which isn't installed.",
+            "index_not_ready": "There's no current search index to rebuild. Run bop embed first.",
+            "generation_table_missing": "The search index files are missing. Run bop embed to rebuild them.",
+            "build_failed": (
+                f"The {spec['label']} keyword index didn't pass its checks, "
+                "so search keeps using the one it had. The log has the details."
+            ),
+        }
+        return self._failure(messages.get(result["reason"], f"Keyword index rebuild failed: {result['reason']}"))
+
     def _cmd_embed(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.embeddings import EmbeddingService, RECOMMENDED_MODELS
+        if getattr(ns, "fts_profile", None):
+            return self._switch_fts_profile(ns.fts_profile)
         model_name = None
         if ns.model:
             key = ns.model

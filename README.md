@@ -258,6 +258,9 @@ python -m bookmark_organizer_pro.cli ingest
 python -m bookmark_organizer_pro.cli embed
 python -m bookmark_organizer_pro.cli hybrid "python async tutorials"
 
+# Switch keyword search to another analyzer profile (vectors are kept)
+python -m bookmark_organizer_pro.cli embed --fts-profile ngram
+
 # Bookmarks most like one, and the categories they suggest for it
 python -m bookmark_organizer_pro.cli similar 12345
 
@@ -679,6 +682,17 @@ default extraction untouched.
 - **Versioned Local Retrieval**: Semantic indexes and answer caches are bound
   to their embedder, chunker, source, and AI configuration; stale generations
   are bypassed with a clear `bop embed` rebuild instruction
+- **Keyword Search Profiles**: The keyword half of hybrid search uses the Auto
+  profile unless you pick another with `bop embed --fts-profile <name>`. Auto
+  finds word breaks in any script with ICU and still stems English. Latin is
+  the older split on spaces and punctuation, and ICU drops stemming and stop
+  words. N-gram matches 2 and 3 character pieces, which helps with code names.
+  Chinese and Japanese use the jieba and Lindera tokenizers, and those two need
+  their models in LanceDB's language model folder
+  (`%LOCALAPPDATA%\lance\language_models` on Windows, or wherever
+  `LANCE_LANGUAGE_MODEL_HOME` points). Nothing downloads them, and `bop doctor`
+  tells you when one is missing. A switch builds a new index generation and
+  moves to it only after it passes a check
 - **Similar Bookmarks**: The detail panel lists the saved bookmarks closest to
   the one you picked and the three categories they suggest, each with a score.
   Click one to jump to it, or File here to move the bookmark. It compares the

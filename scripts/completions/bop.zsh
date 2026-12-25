@@ -278,7 +278,8 @@ _bop() {
             _arguments -s \
                 '-h[show this help message and exit]' \
                 '--help[show this help message and exit]' \
-                '--model[Embedding model name or key]:model:'
+                '--model[Embedding model name or key]:model:' \
+                '--fts-profile[Rebuild keyword search with this analyzer profile (vectors are kept, nothing is re-embedded)]:fts_profile:(auto latin icu chinese japanese ngram)'
             return
             ;;
         semantic)

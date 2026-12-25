@@ -454,9 +454,23 @@ _bop_completions() {
                 -h
                 --help
                 --model
+                --fts-profile
             )
             case "$prev" in
                 --model)
+                    return 0
+                    ;;
+                --fts-profile)
+                    local -a values=(
+                        auto
+                        latin
+                        icu
+                        chinese
+                        japanese
+                        ngram
+                    )
+                    _bop_complete_array "$cur" "${values[@]}"
+                    return 0
                     return 0
                     ;;
             esac

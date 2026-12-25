@@ -6,13 +6,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P2
 
-- [ ] P2: R-167: Add multilingual FTS analyzer profiles with versioned rebuilds
-  Why: Current FTS config exposes English-style stop words and ASCII folding but not the ICU, Chinese, Japanese, or n-gram tokenizers available in the pinned search engine.
-  Evidence: `bookmark_organizer_pro/services/vector_store.py:665`; current tokenizer API https://lancedb.github.io/lancedb/python/python/
-  Touches: vector-store settings and manifest, FTS creation and query path, index rebuild UI and CLI, diagnostics, language fixtures
-  Acceptance: Auto, Latin, ICU, Chinese, Japanese, and n-gram profiles map to documented LanceDB analyzers; profile and analyzer version are stored in the index contract; a change builds a new generation and switches only after validation; index and query analyzers match; model-backed profiles report unavailable until their local model exists and never download during indexing or query; accented Latin, CJK, mixed-script URL, and code-identifier fixtures prove recall without regressing English.
-  Complexity: L
-
 - [ ] P2: R-172: Correct architecture and product documentation against live composition
   Why: Architecture docs still call thin `main.py` the large legacy UI entry point, and several product counts and surface claims have drifted.
   Evidence: `docs/ARCHITECTURE.md:4`; `main.py:10`; live composition in `bookmark_organizer_pro/app.py`; current counts in `README.md` and `CLAUDE.md`
@@ -91,6 +84,13 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Complexity: S
 
 ### P3
+
+- [ ] P3: R-335: Pick the keyword search profile from the desktop app
+  Why: Keyword analyzer profiles (Auto, Latin, ICU, Chinese, Japanese, N-gram) can only be switched with `bop embed --fts-profile`, so desktop users never see them.
+  Evidence: `VectorStore.rebuild_fts()` and `fts_profiles_report()` in `bookmark_organizer_pro/services/vector_store.py` have no caller under `app_mixins/` or `ui/`. The desktop Library doctor window shows the profile in use but can't change it.
+  Touches: Assistant Settings (or the search settings), `services/vector_store.py` callers, the shared toast and worker-thread helpers, a stand-in-root UI test
+  Acceptance: Settings lists every profile with its availability from `fts_profiles_report()`, a model-backed profile without its model is shown as unavailable and can't be picked, and choosing one runs `rebuild_fts()` on a worker thread with a toast for the result while search keeps the old index until the switch.
+  Complexity: S
 
 - [ ] P3: R-264: Offer long-document and multilingual embedding models
   Why: The default model reads 512 tokens of English, and saved articles and non-English libraries need more.

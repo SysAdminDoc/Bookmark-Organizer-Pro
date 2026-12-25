@@ -102,6 +102,18 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Keyword search can use an analyzer that fits your languages. The default,
+  Auto, now breaks Chinese and Japanese text into words, so a search for 東京
+  or 北京 finds pages written that way, while English searches still match
+  "running" for "run" and skip words like "the". `bop embed --fts-profile`
+  switches to Latin, ICU, N-gram (it finds pieces of words and code names like
+  getUserName), Chinese or Japanese. The last two need their tokenizer models
+  on this PC first. Nothing ever downloads them, and until a model is there
+  the profile reports it's unavailable and search keeps the index it had. A
+  switch builds a new copy of the index and moves to it only after it passes
+  a check, and nothing gets re-embedded. `bop doctor` shows the profile in
+  use, and the keyword index no longer rebuilds itself on the first search
+  after every start.
 - An import's summary now offers a filing plan for everything it added. Each
   bookmark is listed with the category and tags your saved rules give it, or
   the category the rest of your library files its site under. Approve all of

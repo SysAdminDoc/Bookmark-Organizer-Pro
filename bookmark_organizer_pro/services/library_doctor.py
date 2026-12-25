@@ -108,6 +108,8 @@ class DoctorReport:
                 chunks=index.get("chunk_count", 0),
             )
         )
+        if index.get("keyword_label"):
+            out.append(f"  Keyword search profile: {index['keyword_label']}.")
         if index.get("note"):
             out.append(f"  {index['note']}")
         total = sum(self.backup_sizes.values())
@@ -174,18 +176,43 @@ def _vector_index_state(root: Path, bookmark_count: int) -> Dict[str, Any]:
     except (OSError, ValueError) as exc:
         return {"status": "unreadable", "bookmark_count": 0, "chunk_count": 0,
                 "note": f"Its manifest can't be read ({exc}). bop embed builds a new one."}
+    from bookmark_organizer_pro.services.vector_store import (
+        DEFAULT_FTS_PROFILE,
+        FTS_ANALYZER_VERSION,
+        FTS_PROFILES,
+        fts_profile_availability,
+    )
+
     indexed = int(manifest.get("bookmark_count", 0) or 0)
+    contract = manifest.get("contract") or {}
+    keyword = contract.get("fts") if isinstance(contract.get("fts"), dict) else {}
+    profile = keyword.get("profile") if keyword.get("profile") in FTS_PROFILES else DEFAULT_FTS_PROFILE
     state = {
         "status": "ready" if int(manifest.get("chunk_count", 0) or 0) else "empty",
         "bookmark_count": indexed,
         "chunk_count": int(manifest.get("chunk_count", 0) or 0),
-        "embedder_id": str(((manifest.get("contract") or {}).get("embedder") or {}).get("id") or ""),
+        "embedder_id": str((contract.get("embedder") or {}).get("id") or ""),
+        "keyword_profile": profile,
+        "keyword_label": FTS_PROFILES[profile]["label"],
+        "keyword_analyzer_version": int(keyword.get("analyzer_version") or 0) if keyword.get("built") else 0,
     }
+    notes = []
     if indexed > bookmark_count:
-        state["note"] = (
+        notes.append(
             f"Bookmarks it holds that the library no longer has: {indexed - bookmark_count}. "
             "bop embed brings it up to date."
         )
+    available, reason = fts_profile_availability(profile)
+    if not available and reason == "model_missing":
+        notes.append(
+            f"Keyword search is set to the {FTS_PROFILES[profile]['label']} profile, but its "
+            "tokenizer model isn't on this PC, so keyword matches are off until it is. "
+            "bop embed --fts-profile auto switches back."
+        )
+    elif state["keyword_analyzer_version"] not in (0, FTS_ANALYZER_VERSION):
+        notes.append("Keyword search was built by an older version. Its next search rebuilds it.")
+    if notes:
+        state["note"] = " ".join(notes)
     return state
 
 
