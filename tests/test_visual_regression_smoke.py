@@ -1,6 +1,11 @@
+import contextlib
+import ctypes
+from ctypes import wintypes
 import inspect
+import os
 from pathlib import Path
 import threading
+import time
 import types
 from unittest import mock
 import unittest
@@ -312,9 +317,13 @@ class _FakeUser32:
     # Virtual desktop the fake reports: one 1920x1080 monitor at the origin.
     METRICS = {76: 0, 77: 0, 78: 1920, 79: 1080}
 
-    def __init__(self, *, already_visible=False):
+    def __init__(self, *, already_visible=False, cloak_works=True):
         self.already_visible = already_visible
+        self.cloak_works = cloak_works
+        self.cloaked = False
         self.set_window_pos_calls = []
+        # Every placement with whether the window was cloaked at that moment.
+        self.placements = []
         self.show_window_calls = []
         self.placed = None
         self._visible = already_visible
@@ -349,7 +358,21 @@ class _FakeUser32:
     def SetWindowPos(self, hwnd, insert_after, x, y, width, height, flags):
         self.set_window_pos_calls.append((hwnd, insert_after, x, y, width, height, flags))
         self.placed = (x, y, width, height)
+        self.placements.append(((x, y, x + width, y + height), self.cloaked))
         return 1
+
+    # ── dwmapi ──
+    def DwmSetWindowAttribute(self, _hwnd, attribute, pointer, _size):
+        if not self.cloak_works:
+            return -2147024809  # E_INVALIDARG
+        if attribute == 13:  # DWMWA_CLOAK
+            self.cloaked = bool(pointer._obj.value)
+        return 0
+
+    def DwmGetWindowAttribute(self, _hwnd, attribute, pointer, _size):
+        if attribute == 14:  # DWMWA_CLOAKED
+            pointer._obj.value = 2 if self.cloaked else 0  # DWM_CLOAKED_APP
+        return 0
 
     def ShowWindow(self, hwnd, command):
         self.show_window_calls.append((hwnd, command))
@@ -402,37 +425,186 @@ class _FakeWindow:
 class TestCaptureStaysOffTheUsersScreen(unittest.TestCase):
     """R-202: a run must never put a window on the visible desktop."""
 
+    @staticmethod
+    def _patched(fake):
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.object(smoke.os, "name", "nt"))
+        stack.enter_context(mock.patch.object(smoke, "_user32", return_value=fake))
+        stack.enter_context(mock.patch.object(smoke, "_dwmapi", return_value=fake))
+        return stack
+
     def _prepare(self, *, already_visible):
         fake = _FakeUser32(already_visible=already_visible)
-        with mock.patch.object(smoke.os, "name", "nt"), \
-             mock.patch.object(smoke, "_user32", return_value=fake):
+        with self._patched(fake):
             hwnd = smoke._prepare_background_window(_FakeWindow())
         return fake, hwnd
 
-    def test_a_hidden_window_is_positioned_outside_the_desktop(self):
+    def _assert_never_seen(self, fake):
+        desktop = (0, 0, 1920, 1080)
+        for rect, cloaked in fake.placements:
+            self.assertTrue(
+                cloaked or smoke._rect_is_offscreen(rect, desktop),
+                f"placed at {rect} on the visible desktop without being cloaked",
+            )
+
+    def test_a_window_reaches_the_desktop_only_once_it_is_cloaked(self):
+        """Off the desktop, frame backgrounds never painted; seen, it interrupts."""
         fake, _hwnd = self._prepare(already_visible=False)
 
-        self.assertTrue(fake.set_window_pos_calls, "window was never positioned")
-        x, y, width, height = fake.placed
-        self.assertTrue(
-            smoke._rect_is_offscreen(
-                (x, y, x + width, y + height), (0, 0, 1920, 1080)
-            ),
-            f"placed at {fake.placed}, which is on the visible desktop",
+        self._assert_never_seen(fake)
+        first_rect, first_cloaked = fake.placements[0]
+        self.assertTrue(smoke._rect_is_offscreen(first_rect, (0, 0, 1920, 1080)))
+        self.assertFalse(first_cloaked, "expected the uncloaked window to be parked first")
+        last_rect, last_cloaked = fake.placements[-1]
+        self.assertTrue(last_cloaked)
+        self.assertFalse(
+            smoke._rect_is_offscreen(last_rect, (0, 0, 1920, 1080)),
+            "a window left off the desktop is captured without its backgrounds",
         )
 
-    def test_a_window_that_is_already_visible_is_still_moved(self):
+    def test_a_window_that_is_already_visible_is_still_parked_first(self):
         """The defect: an early return left these on the user's screen."""
         fake, _hwnd = self._prepare(already_visible=True)
 
-        self.assertTrue(
-            fake.set_window_pos_calls,
-            "an already-visible window was shown without being moved offscreen",
+        self.assertTrue(fake.placements, "an already-visible window was never moved")
+        self._assert_never_seen(fake)
+
+    def test_a_frame_tk_creates_while_mapping_is_the_one_cloaked_and_moved(self):
+        """A dialog whose owner was withdrawn has no top-level frame until it maps."""
+
+        class _FrameAtMap(_FakeUser32):
+            def __init__(self):
+                super().__init__()
+                self.mapped = False
+                self.cloak_targets = []
+
+            def GetAncestor(self, hwnd, _flag):
+                return 3003 if self.mapped else hwnd
+
+            def ShowWindow(self, hwnd, command):
+                self.mapped = True
+                return super().ShowWindow(hwnd, command)
+
+            def DwmSetWindowAttribute(self, hwnd, attribute, pointer, size):
+                self.cloak_targets.append(hwnd)
+                if hwnd != 3003:
+                    return -2147024890  # E_HANDLE: DWM cloaks top-level windows only
+                return super().DwmSetWindowAttribute(hwnd, attribute, pointer, size)
+
+        fake = _FrameAtMap()
+        with self._patched(fake):
+            hwnd = smoke._prepare_background_window(_FakeWindow())
+
+        self.assertEqual(3003, hwnd)
+        self.assertEqual([3003], fake.cloak_targets)
+        self.assertEqual(3003, fake.set_window_pos_calls[-1][0])
+        self._assert_never_seen(fake)
+
+    def test_a_window_that_cannot_be_cloaked_stays_off_the_desktop(self):
+        fake = _FakeUser32(cloak_works=False)
+        with self._patched(fake):
+            with self.assertRaises(smoke.VisualSmokeError) as raised:
+                smoke._prepare_background_window(_FakeWindow())
+
+        self.assertIn("could not cloak", str(raised.exception))
+        self.assertTrue(fake.placements)
+        for rect, _cloaked in fake.placements:
+            self.assertTrue(smoke._rect_is_offscreen(rect, (0, 0, 1920, 1080)), rect)
+
+    def test_a_top_level_window_windows_refuses_to_move_fails_the_run(self):
+        """A failed move on a wrapped window used to be ignored, then shown."""
+
+        class _RefusesToMove(_FakeUser32):
+            def GetAncestor(self, _hwnd, _flag):
+                return 2002  # Tk's wrapper, not the client handle
+
+            def SetWindowPos(self, *args):
+                super().SetWindowPos(*args)
+                return 0
+
+        fake = _RefusesToMove()
+        with self._patched(fake):
+            with self.assertRaises(smoke.VisualSmokeError) as raised:
+                smoke._prepare_background_window(_FakeWindow())
+
+        self.assertIn("could not move capture window 2002", str(raised.exception))
+        self.assertEqual([], fake.show_window_calls, "a window that never moved was shown")
+
+    @unittest.skipUnless(os.name == "nt", "Win32 only")
+    def test_a_real_window_lands_where_the_capture_path_moves_it(self):
+        """Untyped calls passed HWND_NOTOPMOST as a 32-bit int and the move failed.
+
+        The window is created without WS_VISIBLE and never shown, so nothing
+        appears on the screen of whoever runs the suite.
+        """
+        native = ctypes.WinDLL("user32", use_last_error=True)
+        native.CreateWindowExW.argtypes = [
+            wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID,
+        ]
+        native.CreateWindowExW.restype = wintypes.HWND
+        native.DestroyWindow.argtypes = [wintypes.HWND]
+        hwnd = native.CreateWindowExW(
+            0, "STATIC", "visual smoke probe", 0, 0, 0, 200, 100, None, None, None, None
         )
-        x, y, width, height = fake.placed
-        self.assertTrue(
-            smoke._rect_is_offscreen((x, y, x + width, y + height), (0, 0, 1920, 1080))
+        self.assertTrue(hwnd, f"CreateWindowExW failed (error {ctypes.get_last_error()})")
+        try:
+            moved = smoke._user32().SetWindowPos(hwnd, -2, -5000, 40, 300, 200, 0x0010)
+            self.assertTrue(moved, f"SetWindowPos failed (error {ctypes.get_last_error()})")
+            self.assertEqual((-5000, 40, -4700, 240), smoke._window_rect(hwnd))
+        finally:
+            native.DestroyWindow(hwnd)
+
+    @unittest.skipUnless(os.name == "nt", "Win32 only")
+    def test_a_window_parked_off_the_desktop_is_captured_with_its_pixels(self):
+        """A screen grab of an offscreen window returned one flat colour."""
+        native = ctypes.WinDLL("user32", use_last_error=True)
+        native.CreateWindowExW.argtypes = [
+            wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID,
+        ]
+        native.CreateWindowExW.restype = wintypes.HWND
+        native.DestroyWindow.argtypes = [wintypes.HWND]
+        native.PeekMessageW.argtypes = [
+            ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT, wintypes.UINT,
+        ]
+        native.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
+
+        def colours_after_painting():
+            # Tk pumps its own messages before every capture. This bare window
+            # has nobody to do that, and until it paints and the compositor
+            # catches up its surface is solid black.
+            message = wintypes.MSG()
+            for _ in range(30):
+                while native.PeekMessageW(ctypes.byref(message), None, 0, 0, 1):
+                    native.DispatchMessageW(ctypes.byref(message))
+                time.sleep(0.1)
+                found = smoke._capture_background_window(None, hwnd).convert("RGB").getcolors(1 << 16) or []
+                if len(found) > 1:
+                    break
+            return len(found)
+
+        ws_ex_toolwindow_noactivate = 0x00000080 | 0x08000000
+        ws_caption = 0x00C00000
+        hwnd = native.CreateWindowExW(
+            ws_ex_toolwindow_noactivate, "STATIC", "visual smoke probe", ws_caption,
+            0, 0, 320, 200, None, None, None, None,
         )
+        self.assertTrue(hwnd, f"CreateWindowExW failed (error {ctypes.get_last_error()})")
+        user32 = smoke._user32()
+        try:
+            x, y = smoke._background_position(smoke._virtual_desktop_bounds(), 320, 200)
+            self.assertTrue(user32.SetWindowPos(hwnd, -2, x, y, 320, 200, 0x0010))
+            smoke._assert_window_unseen(hwnd)  # never shown anywhere a person can see
+            user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
+            user32.UpdateWindow(hwnd)
+            colours = colours_after_painting()
+        finally:
+            native.DestroyWindow(hwnd)
+
+        self.assertGreater(colours, 1, "the capture is one flat colour")
 
     def test_the_window_is_shown_without_being_activated(self):
         fake, _hwnd = self._prepare(already_visible=False)
@@ -443,13 +615,14 @@ class TestCaptureStaysOffTheUsersScreen(unittest.TestCase):
         for call in fake.set_window_pos_calls:
             self.assertTrue(call[-1] & swp_noactivate, f"SetWindowPos activated: {call}")
 
-    def test_a_window_left_on_the_desktop_fails_the_run(self):
+    def test_an_uncloaked_window_left_on_the_desktop_fails_the_run(self):
         fake = _FakeUser32()
         fake.placed = (100, 100, 800, 600)  # squarely on the visible desktop
-        with mock.patch.object(smoke.os, "name", "nt"), \
-             mock.patch.object(smoke, "_user32", return_value=fake):
+        with self._patched(fake):
             with self.assertRaises(smoke.VisualSmokeError) as raised:
-                smoke._assert_window_offscreen(1001)
+                smoke._assert_window_unseen(1001)
+            fake.cloaked = True
+            smoke._assert_window_unseen(1001)  # the same spot, cloaked: nobody sees it
 
         self.assertIn("visible desktop", str(raised.exception))
 
@@ -492,10 +665,9 @@ class TestCaptureStaysOffTheUsersScreen(unittest.TestCase):
             return 0
 
         fake.GetWindowRect = failing_rect
-        with mock.patch.object(smoke.os, "name", "nt"), \
-             mock.patch.object(smoke, "_user32", return_value=fake):
+        with self._patched(fake):
             with self.assertRaises(smoke.VisualSmokeError) as raised:
-                smoke._assert_window_offscreen(1001)
+                smoke._assert_window_unseen(1001)
 
         self.assertIn("GetWindowRect failed", str(raised.exception))
 
@@ -505,10 +677,9 @@ class TestCaptureStaysOffTheUsersScreen(unittest.TestCase):
 
         fake = _FakeUser32()
         fake.placed = (0, 0, 0, 0)
-        with mock.patch.object(smoke.os, "name", "nt"), \
-             mock.patch.object(smoke, "_user32", return_value=fake):
+        with self._patched(fake):
             with self.assertRaises(smoke.VisualSmokeError) as raised:
-                smoke._assert_window_offscreen(1001)
+                smoke._assert_window_unseen(1001)
 
         self.assertIn("degenerate", str(raised.exception))
 
@@ -549,6 +720,75 @@ class TestCaptureStaysOffTheUsersScreen(unittest.TestCase):
             "        _prepare_background_window(credential_dialog)",
             source,
         )
+
+
+class _UnmappedDialog:
+    """A dialog Tk hasn't mapped: 1x1 until its owner comes back, then its own size."""
+
+    def __init__(self, owner, *, maps_with_owner=True):
+        self.master = owner
+        self.owner = owner
+        self.maps_with_owner = maps_with_owner
+        self.geometry_calls = []
+
+    def title(self):
+        return "Dialog"
+
+    def winfo_toplevel(self):
+        return self
+
+    def update_idletasks(self):
+        pass
+
+    def update(self):
+        pass
+
+    def geometry(self, value):
+        self.geometry_calls.append(value)
+
+    def _mapped(self):
+        return self.maps_with_owner and self.owner.prepared
+
+    def winfo_ismapped(self):
+        return self._mapped()
+
+    def winfo_width(self):
+        return 700 if self._mapped() else 1
+
+    def winfo_height(self):
+        return 500 if self._mapped() else 1
+
+
+class TestPseudoLocaleChecksUseTheDialogsOwnSize(unittest.TestCase):
+    """A dialog checked at 1x1 failed every layout check for the wrong reason."""
+
+    def _read(self, dialog):
+        owner = dialog.owner
+
+        def prepare(window):
+            window.prepared = True
+            return 1
+
+        with mock.patch.object(smoke.os, "name", "nt"), \
+                mock.patch.object(smoke, "_virtual_desktop_bounds", return_value=(0, 0, 1920, 1080)), \
+                mock.patch.object(smoke, "_prepare_background_window", side_effect=prepare):
+            owner.prepared = False
+            return smoke._own_dialog_size(dialog)
+
+    def test_a_dialog_whose_owner_is_withdrawn_reports_the_size_it_asked_for(self):
+        owner = types.SimpleNamespace(winfo_toplevel=lambda: owner)
+        dialog = _UnmappedDialog(owner)
+
+        self.assertEqual(self._read(dialog), (700, 500))
+        # Parked by position alone, so Tk keeps the size the dialog asked for.
+        self.assertEqual(dialog.geometry_calls, [f"+{-smoke._PARK_DISTANCE}+0"])
+
+    def test_a_dialog_that_never_maps_fails_instead_of_checking_at_1x1(self):
+        owner = types.SimpleNamespace(winfo_toplevel=lambda: owner)
+        dialog = _UnmappedDialog(owner, maps_with_owner=False)
+
+        with self.assertRaises(smoke.VisualSmokeError):
+            self._read(dialog)
 
 
 class _Box:

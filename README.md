@@ -172,12 +172,16 @@ python -m bookmark_organizer_pro.i18n --check
 ```
 
 The smoke writes screenshots to a temporary directory, captures Windows desktop
-surfaces offscreen without activating them, exercises dark/light desktop and
+surfaces without showing or activating them, exercises dark/light desktop and
 MV3 extension surfaces, and fails on blank captures, missing
-critical text, extension console errors, or horizontal overflow. It checks the
-offscreen claim rather than asserting it: every window is positioned outside the
-virtual desktop before it is shown, each one is verified to be there, and a run
-that changed which window has focus fails. The desktop run ends by opening the
+critical text, extension console errors, or horizontal overflow. It checks that
+nobody can see a capture rather than assuming it. Each window is mapped outside
+the virtual desktop, then cloaked (Windows keeps drawing a cloaked window but
+never shows it), and it moves onto the desktop only after the cloak is
+confirmed, because Tk's frame backgrounds don't get painted in a window left off
+the desktop.
+A window that can't be cloaked stays off the desktop and fails the run, and so
+does a run that changed which window has focus. The desktop run ends by opening the
 main window and every dialog with strings about a third longer than English at
 1280x720, then the main window, Assistant Settings and Themes again from right to
 left. It fails with a list of every surface where text is cut off or a control

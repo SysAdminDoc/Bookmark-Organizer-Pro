@@ -172,13 +172,188 @@ class VisualSmokeError(AssertionError):
     """Raised when a visual smoke surface fails its contract."""
 
 
+_USER32 = None
+
+
 def _user32():
     """The Win32 entry point every capture path goes through.
 
     Routed through one accessor so the offscreen contract can be tested without
     mapping a real window, which is the behaviour under test.
+
+    Every function is declared with its real signature. ``ctypes.windll`` hands
+    each Python int over as a 32-bit C int, so HWND_NOTOPMOST (-2) reached
+    SetWindowPos as an invalid 64-bit handle, the move failed, and the window
+    stayed where Windows first put it, on the user's screen.
     """
-    return ctypes.windll.user32
+    global _USER32
+    if _USER32 is None:
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        hwnd = wintypes.HWND
+        rect_pointer = ctypes.POINTER(wintypes.RECT)
+        signatures = {
+            "GetSystemMetrics": ([ctypes.c_int], ctypes.c_int),
+            "GetAncestor": ([hwnd, wintypes.UINT], hwnd),
+            "GetForegroundWindow": ([], hwnd),
+            "GetWindowLongW": ([hwnd, ctypes.c_int], wintypes.LONG),
+            "SetWindowLongW": ([hwnd, ctypes.c_int, wintypes.LONG], wintypes.LONG),
+            "SetWindowPos": (
+                [hwnd, hwnd, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT],
+                wintypes.BOOL,
+            ),
+            "ShowWindow": ([hwnd, ctypes.c_int], wintypes.BOOL),
+            "IsWindowVisible": ([hwnd], wintypes.BOOL),
+            "RedrawWindow": ([hwnd, ctypes.c_void_p, wintypes.HRGN, wintypes.UINT], wintypes.BOOL),
+            "UpdateWindow": ([hwnd], wintypes.BOOL),
+            "GetWindowRect": ([hwnd, rect_pointer], wintypes.BOOL),
+            "GetClientRect": ([hwnd, rect_pointer], wintypes.BOOL),
+            "ClientToScreen": ([hwnd, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
+            "GetWindowDC": ([hwnd], wintypes.HDC),
+            "ReleaseDC": ([hwnd, wintypes.HDC], ctypes.c_int),
+            "PrintWindow": ([hwnd, wintypes.HDC, wintypes.UINT], wintypes.BOOL),
+        }
+        for name, (argtypes, restype) in signatures.items():
+            function = getattr(user32, name)
+            function.argtypes = argtypes
+            function.restype = restype
+        _USER32 = user32
+    return _USER32
+
+
+_GDI32 = None
+
+
+class _BitmapInfoHeader(ctypes.Structure):
+    _fields_ = [
+        ("biSize", wintypes.DWORD),
+        ("biWidth", wintypes.LONG),
+        ("biHeight", wintypes.LONG),
+        ("biPlanes", wintypes.WORD),
+        ("biBitCount", wintypes.WORD),
+        ("biCompression", wintypes.DWORD),
+        ("biSizeImage", wintypes.DWORD),
+        ("biXPelsPerMeter", wintypes.LONG),
+        ("biYPelsPerMeter", wintypes.LONG),
+        ("biClrUsed", wintypes.DWORD),
+        ("biClrImportant", wintypes.DWORD),
+    ]
+
+
+def _gdi32():
+    """GDI entry points for copying a window's own rendering, typed like _user32."""
+    global _GDI32
+    if _GDI32 is None:
+        gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+        signatures = {
+            "CreateCompatibleDC": ([wintypes.HDC], wintypes.HDC),
+            "CreateCompatibleBitmap": ([wintypes.HDC, ctypes.c_int, ctypes.c_int], wintypes.HBITMAP),
+            "SelectObject": ([wintypes.HDC, wintypes.HGDIOBJ], wintypes.HGDIOBJ),
+            "DeleteObject": ([wintypes.HGDIOBJ], wintypes.BOOL),
+            "DeleteDC": ([wintypes.HDC], wintypes.BOOL),
+            "GetDIBits": (
+                [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT,
+                 ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT],
+                ctypes.c_int,
+            ),
+        }
+        for name, (argtypes, restype) in signatures.items():
+            function = getattr(gdi32, name)
+            function.argtypes = argtypes
+            function.restype = restype
+        _GDI32 = gdi32
+    return _GDI32
+
+
+def _print_window(hwnd: int, width: int, height: int):
+    """Ask Windows for a window's own rendering, wherever the window sits.
+
+    A screen grab (Pillow's ``ImageGrab.grab(window=...)`` included) copies
+    pixels from the display, and a window parked off the desktop has none
+    there, so every capture came back one flat colour. PrintWindow with
+    PW_RENDERFULLCONTENT copies the window's composed surface instead, which
+    exists offscreen and on a desktop nobody is looking at.
+    """
+    from PIL import Image
+
+    user32 = _user32()
+    gdi32 = _gdi32()
+    window_dc = user32.GetWindowDC(hwnd)
+    if not window_dc:
+        raise VisualSmokeError(f"could not open a device context for window {hwnd} (error {_last_error()})")
+    memory_dc = bitmap = previous = None
+    try:
+        memory_dc = gdi32.CreateCompatibleDC(window_dc)
+        bitmap = gdi32.CreateCompatibleBitmap(window_dc, width, height)
+        if not memory_dc or not bitmap:
+            raise VisualSmokeError(f"could not allocate a {width}x{height} capture bitmap (error {_last_error()})")
+        previous = gdi32.SelectObject(memory_dc, bitmap)
+        pw_renderfullcontent = 0x00000002
+        if not user32.PrintWindow(hwnd, memory_dc, pw_renderfullcontent):
+            raise VisualSmokeError(f"PrintWindow failed for window {hwnd} (error {_last_error()})")
+        # A negative height asks for top-down rows, the order Pillow expects.
+        header = _BitmapInfoHeader(ctypes.sizeof(_BitmapInfoHeader), width, -height, 1, 32, 0, 0, 0, 0, 0, 0)
+        pixels = ctypes.create_string_buffer(width * height * 4)
+        copied = gdi32.GetDIBits(memory_dc, bitmap, 0, height, pixels, ctypes.byref(header), 0)
+        if copied != height:
+            raise VisualSmokeError(f"copied {copied} of {height} rows from window {hwnd} (error {_last_error()})")
+        return Image.frombuffer("RGB", (width, height), pixels.raw, "raw", "BGRX", 0, 1)
+    finally:
+        if previous:
+            gdi32.SelectObject(memory_dc, previous)
+        if bitmap:
+            gdi32.DeleteObject(bitmap)
+        if memory_dc:
+            gdi32.DeleteDC(memory_dc)
+        user32.ReleaseDC(hwnd, window_dc)
+
+
+def _last_error() -> object:
+    """The calling thread's last Win32 error, or '?' where there is none."""
+    return ctypes.get_last_error() if hasattr(ctypes, "get_last_error") else "?"
+
+
+# How far left of the virtual desktop Tk parks a window before its real size is
+# known. Wider than any window the smoke opens.
+_PARK_DISTANCE = 8000
+_HWND_BOTTOM = 1
+_DWMWA_CLOAK = 13
+_DWMWA_CLOAKED = 14
+_DWMAPI = None
+
+
+def _dwmapi():
+    """DWM entry points for cloaking, routed like _user32 so tests can fake them."""
+    global _DWMAPI
+    if _DWMAPI is None:
+        dwmapi = ctypes.WinDLL("dwmapi")
+        for name in ("DwmSetWindowAttribute", "DwmGetWindowAttribute"):
+            function = getattr(dwmapi, name)
+            function.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+            # A plain long, so a failure comes back as a value to report.
+            function.restype = ctypes.c_long
+        _DWMAPI = dwmapi
+    return _DWMAPI
+
+
+def _window_is_cloaked(hwnd: int) -> bool:
+    if os.name != "nt":
+        return False
+    state = wintypes.DWORD(0)
+    result = _dwmapi().DwmGetWindowAttribute(
+        hwnd, _DWMWA_CLOAKED, ctypes.byref(state), ctypes.sizeof(state)
+    )
+    return result == 0 and state.value != 0
+
+
+def _cloak(hwnd: int) -> None:
+    """Hide a window from view while DWM keeps composing it, or fail the run."""
+    hide = wintypes.BOOL(True)
+    result = _dwmapi().DwmSetWindowAttribute(hwnd, _DWMWA_CLOAK, ctypes.byref(hide), ctypes.sizeof(hide))
+    if result != 0 or not _window_is_cloaked(hwnd):
+        raise VisualSmokeError(
+            f"could not cloak capture window {hwnd} (HRESULT {result & 0xFFFFFFFF:#010x}); "
+            "it stays off the desktop, where it can't be captured correctly"
+        )
 
 
 def _rect_is_offscreen(rect: tuple[int, int, int, int], bounds: tuple[int, int, int, int]) -> bool:
@@ -218,7 +393,7 @@ def _get_toplevel_hwnd(window) -> int:
     window.update_idletasks()
     hwnd = int(window.winfo_id())
     if os.name == "nt":
-        hwnd = int(_user32().GetAncestor(hwnd, 2)) or hwnd
+        hwnd = int(_user32().GetAncestor(hwnd, 2) or 0) or hwnd
     return hwnd
 
 
@@ -259,7 +434,17 @@ def _display_is_virtual() -> bool:
 
 
 def _prepare_background_window(window) -> int:
-    """Map a Windows Tk window offscreen without activating or taskbar noise."""
+    """Get a Windows Tk window painted and ready to capture without anyone seeing it.
+
+    Captured while parked off the desktop, Tk's labels and buttons come through
+    but frame backgrounds don't, so every theme reads as bare black (measured
+    on 3.12 with Tk 8.6 and 3.14 with Tk 9 on 2026-12-25). The same window
+    cloaked and on the desktop captures correctly. DWM keeps composing a
+    cloaked window but never shows it, which is how virtual desktops hide
+    windows. So the window is mapped off the desktop, cloaked, checked to be
+    cloaked, and only then moved onto the desktop at the bottom of the z-order.
+    A window that can't be cloaked stays off the desktop and fails the run.
+    """
     if os.name != "nt":
         # There is no repositioning here and the offscreen and focus assertions
         # below are Windows-only, so on any other platform this maps a window
@@ -277,10 +462,24 @@ def _prepare_background_window(window) -> int:
         return _get_toplevel_hwnd(window)
 
     user32 = _user32()
-    window.update_idletasks()
+    bounds = _virtual_desktop_bounds()
+    # Tk keeps its own idea of where a window belongs and puts it back there
+    # when it maps the window, or maps a dialog again after its owner returns.
+    # Parking it through Tk first means neither can land it on the desktop
+    # uncloaked. The About dialog was moved back to its centred spot this way.
+    set_geometry = getattr(window, "geometry", None)
+    if callable(set_geometry):
+        set_geometry(f"+{bounds[0] - _PARK_DISTANCE}+{bounds[1]}")
     owner = getattr(window, "master", None)
     if owner is not None and not hasattr(owner, "wm_state"):
         owner = None
+    if owner is not None:
+        # The owner goes first. Tk maps a dialog whose owner is withdrawn only
+        # once the owner is back, and only then creates the top-level window a
+        # cloak applies to. Resolved earlier, the About dialog's handle was a
+        # child window and DWM refused to cloak it.
+        _prepare_background_window(owner)
+    window.update_idletasks()
     client_hwnd = int(window.winfo_id())
     hwnd = _get_toplevel_hwnd(window)
     # A window that is ALREADY visible still has to be moved off the desktop.
@@ -290,34 +489,39 @@ def _prepare_background_window(window) -> int:
     min_width, min_height = window.minsize()
     width = max(window.winfo_width(), window.winfo_reqwidth(), min_width, 240)
     height = max(window.winfo_height(), window.winfo_reqheight(), min_height, 180)
-    x, y = _background_position(_virtual_desktop_bounds(), width, height)
+    x, y = _background_position(bounds, width, height)
+    if callable(set_geometry):
+        set_geometry(f"+{x}+{y}")
 
-    gwl_exstyle = -20
-    ws_ex_toolwindow = 0x00000080
-    ws_ex_appwindow = 0x00040000
-    ws_ex_noactivate = 0x08000000
-    style = int(user32.GetWindowLongW(hwnd, gwl_exstyle))
-    style = (style | ws_ex_toolwindow | ws_ex_noactivate) & ~ws_ex_appwindow
-    user32.SetWindowLongW(hwnd, gwl_exstyle, style)
     swp_nozorder = 0x0004
     swp_noactivate = 0x0010
     swp_showwindow = 0x0040
-    if hwnd != client_hwnd:
-        try:
-            window.attributes("-topmost", False)
-        except Exception:
-            pass
-    insert_after = -2 if hwnd != client_hwnd else 0
-    flags = swp_noactivate
-    if hwnd == client_hwnd:
-        flags |= swp_nozorder
-    if owner is None:
-        flags |= swp_showwindow
-    positioned = user32.SetWindowPos(hwnd, insert_after, x, y, width, height, flags)
-    if not positioned and hwnd == client_hwnd:
-        raise VisualSmokeError("could not position background capture window")
-    if owner is not None:
-        _prepare_background_window(owner)
+
+    def park(target: int) -> None:
+        gwl_exstyle = -20
+        ws_ex_toolwindow = 0x00000080
+        ws_ex_appwindow = 0x00040000
+        ws_ex_noactivate = 0x08000000
+        style = int(user32.GetWindowLongW(target, gwl_exstyle))
+        style = (style | ws_ex_toolwindow | ws_ex_noactivate) & ~ws_ex_appwindow
+        user32.SetWindowLongW(target, gwl_exstyle, style)
+        if target != client_hwnd:
+            try:
+                window.attributes("-topmost", False)
+            except Exception:
+                pass
+        flags = swp_noactivate
+        if target == client_hwnd:
+            flags |= swp_nozorder
+        if owner is None:
+            flags |= swp_showwindow
+        insert = _HWND_BOTTOM if target != client_hwnd else 0
+        if not user32.SetWindowPos(target, insert, x, y, width, height, flags):
+            raise VisualSmokeError(
+                f"could not move capture window {target} offscreen (error {_last_error()})"
+            )
+
+    park(hwnd)
     user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
     for _ in range(8):
         window.update_idletasks()
@@ -327,18 +531,57 @@ def _prepare_background_window(window) -> int:
         time.sleep(0.01)
     if not user32.IsWindowVisible(hwnd):
         raise VisualSmokeError("background capture window did not map")
-    user32.RedrawWindow(hwnd, None, None, 0x0001 | 0x0080 | 0x0100)
+    mapped_hwnd = _get_toplevel_hwnd(window)
+    if mapped_hwnd != hwnd:
+        # Tk created the window's top-level frame while mapping it. Mapped at
+        # the parked spot, it is still off the desktop, and it gets the same
+        # treatment before anything is cloaked or moved.
+        hwnd = mapped_hwnd
+        park(hwnd)
+    insert_after = _HWND_BOTTOM if hwnd != client_hwnd else 0
+    _cloak(hwnd)
+    # The primary monitor always starts at (0, 0).
+    on_desktop_flags = swp_noactivate | (swp_nozorder if hwnd == client_hwnd else 0)
+    if not user32.SetWindowPos(hwnd, insert_after, 0, 0, width, height, on_desktop_flags):
+        raise VisualSmokeError(
+            f"could not bring cloaked capture window {hwnd} onto the desktop (error {_last_error()})"
+        )
+    rdw_invalidate, rdw_erase, rdw_frame = 0x0001, 0x0004, 0x0400
+    rdw_allchildren, rdw_updatenow = 0x0080, 0x0100
+    user32.RedrawWindow(
+        hwnd, None, None,
+        rdw_invalidate | rdw_erase | rdw_frame | rdw_allchildren | rdw_updatenow,
+    )
     user32.UpdateWindow(hwnd)
-    window.update()
-    _assert_window_offscreen(hwnd)
+    for _ in range(4):
+        # Tk redraws from its idle queue after the repaint reaches it.
+        window.update()
+        time.sleep(0.02)
+    _assert_window_unseen(hwnd)
     return hwnd
+
+
+def _fit_for_capture(window, desired_width: int, desired_height: int, **screen):
+    """Size a dialog the way the app would for the given screen, but keep it parked.
+
+    ``apply_screen_aware_geometry`` also centres the dialog, and the next
+    ``update()`` would map it there, on the user's screen, before
+    ``_prepare_background_window`` got to it.
+    """
+    from bookmark_organizer_pro.ui.window_geometry import apply_screen_aware_geometry
+
+    geometry = apply_screen_aware_geometry(window, desired_width, desired_height, **screen)
+    if os.name == "nt":
+        x, y = _background_position(_virtual_desktop_bounds(), geometry.width, geometry.height)
+        window.geometry(f"{geometry.width}x{geometry.height}+{x}+{y}")
+    return geometry
 
 
 def _foreground_window() -> int:
     """The window that currently has focus, or 0 off Windows."""
     if os.name != "nt":
         return 0
-    return int(_user32().GetForegroundWindow())
+    return int(_user32().GetForegroundWindow() or 0)
 
 
 def _assert_foreground_unchanged(before: int) -> None:
@@ -365,7 +608,7 @@ def _window_rect(hwnd: int) -> tuple[int, int, int, int]:
     if not _user32().GetWindowRect(hwnd, ctypes.byref(rect)):
         raise VisualSmokeError(
             f"GetWindowRect failed for window {hwnd} "
-            f"(error {ctypes.get_last_error() if hasattr(ctypes, 'get_last_error') else '?'}); "
+            f"(error {_last_error()}); "
             "the offscreen contract cannot be verified"
         )
     measured = (int(rect.left), int(rect.top), int(rect.right), int(rect.bottom))
@@ -377,35 +620,35 @@ def _window_rect(hwnd: int) -> tuple[int, int, int, int]:
     return measured
 
 
-def _assert_window_offscreen(hwnd: int) -> None:
+def _assert_window_unseen(hwnd: int) -> None:
     """Refuse to capture a window the user can see.
 
-    The positioning above is what keeps a run from interrupting whoever is at
-    the machine, so it is checked rather than assumed.
+    A capture window is either off every monitor or cloaked. That is what keeps
+    a run from interrupting whoever is at the machine, so it is checked rather
+    than assumed.
     """
     if os.name != "nt":
         return
     rect = _window_rect(hwnd)
     bounds = _virtual_desktop_bounds()
-    if not _rect_is_offscreen(rect, bounds):
+    if not _rect_is_offscreen(rect, bounds) and not _window_is_cloaked(hwnd):
         raise VisualSmokeError(
-            f"capture window at {rect} is on the visible desktop {bounds}; "
+            f"capture window at {rect} is on the visible desktop {bounds} and not cloaked; "
             "it would interrupt the user"
         )
 
 
 def _capture_background_window(window, hwnd: int):
-    """Capture a mapped HWND directly, independent of desktop occlusion."""
-    from PIL import ImageGrab, ImageWin
-
+    """Capture a mapped HWND's own rendering, independent of where it sits."""
     if os.name != "nt":
+        from PIL import ImageGrab
+
         x = window.winfo_rootx()
         y = window.winfo_rooty()
         return ImageGrab.grab(
             bbox=(x, y, x + window.winfo_width(), y + window.winfo_height())
         )
 
-    image = ImageGrab.grab(window=ImageWin.HWND(hwnd))
     user32 = _user32()
     window_rect = wintypes.RECT()
     client_rect = wintypes.RECT()
@@ -415,6 +658,11 @@ def _capture_background_window(window, hwnd: int):
     if not user32.GetClientRect(hwnd, ctypes.byref(client_rect)):
         raise VisualSmokeError("could not read capture client bounds")
     user32.ClientToScreen(hwnd, ctypes.byref(client_origin))
+    image = _print_window(
+        hwnd,
+        max(1, window_rect.right - window_rect.left),
+        max(1, window_rect.bottom - window_rect.top),
+    )
     client_width = max(1, client_rect.right - client_rect.left)
     client_height = max(1, client_rect.bottom - client_rect.top)
     if image.size == (client_width, client_height):
@@ -1067,7 +1315,6 @@ def verify_dialog_viewports(root, theme_manager, bookmark) -> None:
     """Exercise editor and About footer contracts at every supported viewport."""
     from bookmark_organizer_pro.ui.about import AboutDialog
     from bookmark_organizer_pro.ui.widget_bookmark_editor import BookmarkEditorDialog
-    from bookmark_organizer_pro.ui.window_geometry import apply_screen_aware_geometry
     from bookmark_organizer_pro.theme_runtime import get_theme
 
     baseline = float(root.tk.call("tk", "scaling"))
@@ -1082,7 +1329,7 @@ def verify_dialog_viewports(root, theme_manager, bookmark) -> None:
                     categories=["Development", "Research"],
                 )
                 try:
-                    apply_screen_aware_geometry(
+                    _fit_for_capture(
                         editor,
                         640,
                         760,
@@ -1108,7 +1355,7 @@ def verify_dialog_viewports(root, theme_manager, bookmark) -> None:
 
                 about = AboutDialog(root)
                 try:
-                    apply_screen_aware_geometry(
+                    _fit_for_capture(
                         about,
                         700,
                         640,
@@ -1140,6 +1387,30 @@ def _open_windows(widget) -> list:
     return found
 
 
+def _own_dialog_size(window) -> tuple[int, int]:
+    """The size a dialog gives itself, before capture prep grows it to fit its content.
+
+    Tk applies a dialog's size only when it maps the dialog, and it maps a dialog
+    only while the owner is mapped. With the owner withdrawn, every dialog read
+    as 1x1 and was checked at whatever floor Tk allowed (measured 2026-12-25).
+    So the dialog is parked off the desktop by position alone, which keeps the
+    size it asked for, and the owner is brought back the usual unseen way. Tk
+    then maps the dialog where it was parked.
+    """
+    window.update_idletasks()
+    if not window.winfo_ismapped() and os.name == "nt":
+        bounds = _virtual_desktop_bounds()
+        window.geometry(f"+{bounds[0] - _PARK_DISTANCE}+{bounds[1]}")
+        _prepare_background_window(window.master.winfo_toplevel())
+        window.update_idletasks()
+        window.update()
+    if not window.winfo_ismapped() or window.winfo_width() <= 1:
+        raise VisualSmokeError(
+            f"{window.title()!r} never mapped, so the size it gives itself can't be read"
+        )
+    return window.winfo_width(), window.winfo_height()
+
+
 def _render_expanded(window, output_dir: Path, name: str) -> CaptureResult:
     """Check one surface at the laptop size, then capture it whether or not it passed."""
     width, height = PSEUDO_LOCALE_VIEWPORT
@@ -1147,15 +1418,14 @@ def _render_expanded(window, output_dir: Path, name: str) -> CaptureResult:
         # A dialog keeps its own size unless the laptop screen is smaller. It's
         # read first, because getting a window ready to capture grows it to
         # whatever its content asks for, which would hide a clipped layout.
-        window.update_idletasks()
-        own_width, own_height = window.geometry().split("+")[0].split("-")[0].split("x")
-        width = min(int(own_width), width - 2 * DIALOG_MARGIN)
-        height = min(int(own_height), height - 2 * DIALOG_MARGIN)
+        own_width, own_height = _own_dialog_size(window)
+        width = min(own_width, width - 2 * DIALOG_MARGIN)
+        height = min(own_height, height - 2 * DIALOG_MARGIN)
     hwnd = _prepare_background_window(window)
     # Only the size is set, since a position would bring the window on screen.
     window.geometry(f"{width}x{height}")
     window.update()
-    _assert_window_offscreen(hwnd)
+    _assert_window_unseen(hwnd)
 
     problems = []
     for check in (
@@ -1306,7 +1576,6 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
         save_accessible_list_mode,
     )
     from bookmark_organizer_pro.ui.widget_bookmark_editor import BookmarkEditorDialog
-    from bookmark_organizer_pro.ui.window_geometry import apply_screen_aware_geometry
     from bookmark_organizer_pro.ui.workflow_selective_export import SelectiveExportDialog
     from bookmark_organizer_pro.utils.dependencies import DependencyManager
 
@@ -1362,7 +1631,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             ),
             categories=["Development", "Research"],
         )
-        apply_screen_aware_geometry(
+        _fit_for_capture(
             editor, 640, 760, screen_width=1280, screen_height=720,
         )
         editor.update()
@@ -1387,7 +1656,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
         editor.destroy()
 
         about = AboutDialog(root)
-        apply_screen_aware_geometry(
+        _fit_for_capture(
             about, 700, 640, screen_width=1280, screen_height=720,
         )
         about.update()
@@ -1435,7 +1704,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
         dependencies.check_all()
         dependencies.missing_required = ["regex"]
         dependency_dialog = DependencyCheckDialog(root, dependencies)
-        apply_screen_aware_geometry(
+        _fit_for_capture(
             dependency_dialog, 640, 500, screen_width=1280, screen_height=720,
         )
         _prepare_background_window(dependency_dialog)
@@ -1767,7 +2036,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             sources=build_import_sources(("chrome", "firefox")),
             on_select=lambda _source: None,
         )
-        apply_screen_aware_geometry(
+        _fit_for_capture(
             import_center, 900, 680, screen_width=1280, screen_height=720,
         )
         import_center.update()
@@ -1865,7 +2134,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
         trash_manager.move_to_trash(archived_trash.id)
         trash_manager.move_to_trash(active_trash.id)
         trash_dialog = TrashDialog(root, trash_manager, on_change=lambda: None)
-        apply_screen_aware_geometry(
+        _fit_for_capture(
             trash_dialog, 860, 570, screen_width=1280, screen_height=720,
         )
         trash_dialog.update()
@@ -1932,7 +2201,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             post_to_ui=lambda callback: callback(),
             on_change=lambda: None,
         )
-        apply_screen_aware_geometry(
+        _fit_for_capture(
             dead_links_dialog, 1040, 700, screen_width=1280, screen_height=720,
         )
         dead_links_dialog.update()
@@ -1989,7 +2258,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             apply=lambda _collection: None,
             on_change=lambda: None,
         )
-        apply_screen_aware_geometry(
+        _fit_for_capture(
             smart_collections_dialog, 1000, 680, screen_width=1280, screen_height=720,
         )
         counted_by = time.monotonic() + 10
@@ -2128,7 +2397,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             on_change=lambda: None,
             open_store=lambda: reader_store,
         )
-        apply_screen_aware_geometry(
+        _fit_for_capture(
             highlight_review, 780, 640, screen_width=1280, screen_height=720,
         )
         highlight_review.update()
