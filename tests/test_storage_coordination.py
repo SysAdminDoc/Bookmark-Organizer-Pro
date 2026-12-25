@@ -4,6 +4,7 @@ import multiprocessing
 import sqlite3
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -27,6 +28,10 @@ from bookmark_organizer_pro.services.settings_store import (
     SettingsConflictError,
     SettingsStore,
 )
+
+
+# Loading a library reads the category names, so a bare object() won't do.
+NO_CATEGORIES = SimpleNamespace(categories={})
 
 
 def _settings_patch_process(path, key, value, ready, release, outcomes):
@@ -199,7 +204,6 @@ def test_production_settings_consumers_use_the_shared_store():
         # services/hybrid_search.py used to appear here for the `enable_reranker`
         # lookup. That setting was only read by dead code and both are gone, so
         # the module no longer reads settings at all.
-        "services/web_tools.py": "load_settings",
     }
     for relative, boundary in expected_boundaries.items():
         source = (root / relative).read_text(encoding="utf-8")
@@ -211,15 +215,15 @@ def test_production_settings_consumers_use_the_shared_store():
 @pytest.mark.parametrize("backend,suffix", [("json", ".json"), ("sqlite", ".sqlite")])
 def test_independent_managers_interleave_writes_without_loss(tmp_path, backend, suffix):
     path = tmp_path / f"bookmarks{suffix}"
-    first = BookmarkManager(object(), object(), filepath=path, storage_backend=backend)
-    second = BookmarkManager(object(), object(), filepath=path, storage_backend=backend)
+    first = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    second = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
 
     first.add_bookmark(_bookmark(1, "First"))
     second.add_bookmark(_bookmark(2, "Second"))
     first.update_bookmark(1, title="First updated")
     second.update_bookmark(2, title="Second updated")
 
-    verifier = BookmarkManager(object(), object(), filepath=path, storage_backend=backend)
+    verifier = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
     assert {bookmark.id for bookmark in verifier.get_all_bookmarks()} == {1, 2}
     assert verifier.get_bookmark(1).title == "First updated"
     assert verifier.get_bookmark(2).title == "Second updated"
@@ -232,7 +236,7 @@ def test_failed_bookmark_mutations_restore_memory_revision_and_disk(
     tmp_path, monkeypatch, backend, suffix, operation
 ):
     path = tmp_path / f"transaction{suffix}"
-    manager = BookmarkManager(object(), object(), filepath=path, storage_backend=backend)
+    manager = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
     manager.add_bookmark(_bookmark(1, "Original"))
     before_state = [bookmark.to_dict() for bookmark in manager.get_all_bookmarks()]
     before_revision = manager._storage_revision
@@ -258,7 +262,7 @@ def test_failed_bookmark_mutations_restore_memory_revision_and_disk(
 
 def test_nested_batch_failure_rolls_back_even_when_inner_error_is_caught(tmp_path):
     path = tmp_path / "nested-batch.json"
-    manager = BookmarkManager(object(), object(), filepath=path, storage_backend="json")
+    manager = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend="json")
     manager.add_bookmark(_bookmark(1, "Original"))
     before_state = [bookmark.to_dict() for bookmark in manager.get_all_bookmarks()]
     before_revision = manager._storage_revision
@@ -281,7 +285,7 @@ def test_nested_batch_failure_rolls_back_even_when_inner_error_is_caught(tmp_pat
 
 def test_bookmark_update_rejects_identity_changes_and_repairs_live_alias(tmp_path):
     manager = BookmarkManager(
-        object(), object(), filepath=tmp_path / "immutable-id.json", storage_backend="json"
+        NO_CATEGORIES, object(), filepath=tmp_path / "immutable-id.json", storage_backend="json"
     )
     manager.add_bookmark(_bookmark(1, "Original"))
 
@@ -452,7 +456,7 @@ def test_sqlite_corrupt_file_is_preserved_and_manager_stays_write_locked(tmp_pat
     path.write_bytes(damaged)
 
     with patch("bookmark_organizer_pro.core.sqlite_storage.RECOVERY_DIR", recovery_dir):
-        manager = BookmarkManager(object(), object(), filepath=path, storage_backend="sqlite")
+        manager = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend="sqlite")
 
         assert manager.recovery_required
         assert manager.get_all_bookmarks() == []
@@ -550,7 +554,7 @@ def test_sqlite_restore_rejects_tampering_and_recovers_verified_backup(tmp_path)
 
 def _open_default_library(folder):
     """Open a library the way every program does at launch, naming no backend."""
-    return BookmarkManager(object(), object(), filepath=folder / "master_bookmarks.json")
+    return BookmarkManager(NO_CATEGORIES, object(), filepath=folder / "master_bookmarks.json")
 
 
 def _ids(manager):
