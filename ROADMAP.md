@@ -106,13 +106,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: With focus in the search box, Ctrl+A and Delete change only the text. No root-level key binding remains apart from Escape and the navigation keys. Every action those keys reached is still reachable by Tab and Enter through a menu or a button. The manifests carry no suggested key. A source test fails on a new root-level accelerator.
   Complexity: S
 
-- [ ] P1: R-218: Follow redirects for page titles and never overwrite a title the user wrote
-  Why: A redirect stores "301 Moved Permanently" as the title, and a metadata refresh replaces titles and descriptions the user typed.
-  Evidence: `bookmark_organizer_pro/utils/metadata.py:62-63` sets `allow_redirects=False` and then calls `raise_for_status()`, which lets a 3xx through. `app_mixins/app_shell.py:928-938` and `cli.py:2007-2013` assign every fetched field that differs, while the manager's own `fetch_metadata_for_bookmark` (`managers/bookmarks.py:1041`) fills only blanks.
-  Touches: `utils/metadata.py`, `app_mixins/app_shell.py`, `cli.py`, `tests/test_core.py`
-  Acceptance: A 301 to a page titled "Real" yields "Real". A 404 yields no title. A custom title and description survive a metadata refresh from the timeline and from the CLI.
-  Complexity: S
-
 - [ ] P1: R-219: Put every user data file in the recovery bundle
   Why: The "full-library" bundle leaves out the user's organization rules and extraction repairs.
   Evidence: `LIBRARY_FILES` in `bookmark_organizer_pro/services/recovery_bundle.py` lists the retired `smart_tag_rules.json` and omits `organization_rules.json` (`services/organization_rules.py:409`) and `extraction_repairs.json` (`services/extraction_repairs.py:42`).

@@ -4051,6 +4051,68 @@ class TestNormalizedURLIndex(unittest.TestCase):
                 )
 
 
+class TestPageMetadataRefresh(unittest.TestCase):
+    """R-218: titles follow redirects, and a refresh never replaces what the user wrote."""
+
+    def test_titles_follow_redirects_and_an_error_page_has_none(self):
+        from bookmark_organizer_pro.utils import metadata
+
+        class Reply:
+            def __init__(self, status, title, location=""):
+                self.status_code = status
+                self.headers = {"content-type": "text/html; charset=utf-8", "location": location}
+                self.body = f"<html><head><title>{title}</title></head></html>".encode("utf-8")
+
+            def iter_content(self, chunk_size=1):
+                yield self.body
+
+            def close(self):
+                pass
+
+        replies = {
+            "https://short.example/a": Reply(301, "301 Moved Permanently", "/b"),
+            "https://short.example/b": Reply(302, "Found", "https://real.example/page"),
+            "https://real.example/page": Reply(200, "Real"),
+            "https://gone.example/": Reply(404, "404 Not Found"),
+        }
+        with patch.object(metadata, "_is_safe_url", return_value=True), \
+                patch("bookmark_organizer_pro.services.egress.public_egress.get",
+                      side_effect=lambda url, **_kwargs: replies[url]):
+            self.assertEqual(metadata._fetch_page_metadata("https://short.example/a")["title"], "Real")
+            self.assertEqual(metadata._fetch_page_metadata("https://gone.example/")["title"], "")
+
+    def test_a_refresh_from_the_timeline_or_the_cli_keeps_what_the_user_wrote(self):
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+
+        from bookmark_organizer_pro.app_mixins.app_shell import AppShellMixin
+        from bookmark_organizer_pro.cli import BookmarkCLI
+
+        fetched = {"title": "Site title", "description": "Site blurb",
+                   "favicon_url": "https://real.example/icon.png"}
+        shell = object.__new__(AppShellMixin)
+        cli = object.__new__(BookmarkCLI)
+        cli.bookmark_manager = MagicMock()
+
+        def refresh_in_timeline(bookmark):
+            shell._perform_processing_retry(bookmark, SimpleNamespace(operation="metadata"))
+
+        def refresh_in_cli(bookmark):
+            cli.bookmark_manager.get_bookmark.return_value = bookmark
+            cli._retry_local_job(SimpleNamespace(job_type="metadata", bookmark_id=bookmark.id))
+
+        for refresh in (refresh_in_timeline, refresh_in_cli):
+            with self.subTest(refresh.__name__):
+                written = Bookmark(id=1, url="https://real.example/page", title="My name", description="My note")
+                blank = Bookmark(id=2, url="https://real.example/other", title="https://real.example/other")
+                with patch("bookmark_organizer_pro.utils.metadata.fetch_page_metadata", return_value=fetched):
+                    refresh(written)
+                    refresh(blank)
+                self.assertEqual((written.title, written.description), ("My name", "My note"))
+                self.assertEqual(written.favicon_url, "https://real.example/icon.png")
+                self.assertEqual((blank.title, blank.description), ("Site title", "Site blurb"))
+
+
 if __name__ == "__main__":
     unittest.main()
 

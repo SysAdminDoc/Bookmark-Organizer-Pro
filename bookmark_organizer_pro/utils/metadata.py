@@ -19,6 +19,8 @@ _USER_AGENT = (
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 )
+_MAX_REDIRECTS = 5
+_REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
 
 def _is_safe_url(url: str) -> bool:
@@ -42,6 +44,23 @@ def fetch_page_metadata(url: str, timeout: int = 10) -> Dict[str, str]:
     return result
 
 
+def fill_missing_metadata(bookmark, metadata: Dict[str, str]) -> bool:
+    """Put fetched metadata only where the bookmark has nothing yet.
+
+    A title counts as missing when it is blank or just the address. Anything
+    the user wrote stays. Returns True if a field changed.
+    """
+    changed = False
+    for field in ('title', 'description', 'favicon_url'):
+        value = str((metadata or {}).get(field) or '').strip()
+        current = str(getattr(bookmark, field, '') or '').strip()
+        missing = not current or (field == 'title' and current == bookmark.url)
+        if value and missing and current != value:
+            setattr(bookmark, field, value)
+            changed = True
+    return changed
+
+
 def _fetch_page_metadata(url: str, timeout: int = 10) -> Dict[str, str]:
     """Fetch page title, description, and favicon URL from a live URL.
 
@@ -54,17 +73,34 @@ def _fetch_page_metadata(url: str, timeout: int = 10) -> Dict[str, str]:
     if not _is_safe_url(url):
         return result
 
+    # Redirects are followed by hand so every hop gets the same SSRF check, and
+    # a page that never answers 2xx has no title: "301 Moved Permanently" and
+    # "404 Not Found" pages are not what the user bookmarked.
     resp = None
+    current = url
     try:
-        resp = requests.get(url, timeout=timeout, headers={
-            'User-Agent': _USER_AGENT,
-            'Accept': 'text/html,application/xhtml+xml',
-            'Accept-Language': 'en-US,en;q=0.9',
-        }, allow_redirects=False, stream=True)
-        resp.raise_for_status()
+        for _hop in range(_MAX_REDIRECTS + 1):
+            resp = requests.get(current, timeout=timeout, headers={
+                'User-Agent': _USER_AGENT,
+                'Accept': 'text/html,application/xhtml+xml',
+                'Accept-Language': 'en-US,en;q=0.9',
+            }, allow_redirects=False, stream=True)
+            if resp.status_code not in _REDIRECT_STATUSES:
+                break
+            location = str(resp.headers.get('location', '') or '').strip()
+            resp.close()
+            resp = None
+            current = urllib.parse.urljoin(current, location) if location else ''
+            if not current or not _is_safe_url(current):
+                return result
     except Exception:
         if resp is not None:
             resp.close()
+        return result
+    if resp is None:
+        return result
+    if not 200 <= int(resp.status_code) < 300:
+        resp.close()
         return result
 
     content_type = resp.headers.get('content-type', '')
@@ -128,7 +164,7 @@ def _fetch_page_metadata(url: str, timeout: int = 10) -> Dict[str, str]:
         )
     if m:
         favicon_href = m.group(1)
-        favicon_href = urllib.parse.urljoin(url, favicon_href)
+        favicon_href = urllib.parse.urljoin(current, favicon_href)
         # Only store http/https favicon URLs (block javascript:, data:, etc.)
         if favicon_href.startswith(('http://', 'https://')):
             result['favicon_url'] = favicon_href

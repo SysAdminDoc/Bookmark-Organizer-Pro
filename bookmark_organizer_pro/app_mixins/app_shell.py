@@ -968,16 +968,17 @@ class AppShellMixin:
                 return False, suitability_message(verdict)
             return False, sanitize_processing_error(result.error or "Content extraction failed")
         if operation == "metadata":
-            from bookmark_organizer_pro.utils.metadata import fetch_page_metadata
+            from bookmark_organizer_pro.utils.metadata import (
+                fetch_page_metadata,
+                fill_missing_metadata,
+            )
 
             metadata = fetch_page_metadata(bookmark.url)
-            changed = False
-            for field in ("title", "description", "favicon_url"):
-                value = str(metadata.get(field) or "").strip()
-                if value and getattr(bookmark, field, "") != value:
-                    setattr(bookmark, field, value)
-                    changed = True
-            return changed, _("Metadata refreshed") if changed else _("Metadata was unavailable")
+            if fill_missing_metadata(bookmark, metadata):
+                return True, _("Metadata refreshed")
+            if any(metadata.values()):
+                return True, _("Nothing was missing, so the title and description you have were kept")
+            return False, _("Metadata was unavailable")
         if operation == "link_check":
             from bookmark_organizer_pro.link_checker import (
                 NO_ANSWER_STATUSES,

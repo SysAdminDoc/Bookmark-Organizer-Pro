@@ -2045,15 +2045,13 @@ Top Domains:
                 "indexed {count} chunk", "indexed {count} chunks", count, count=count,
             )
         if record.job_type == "metadata":
-            from bookmark_organizer_pro.utils.metadata import fetch_page_metadata
+            from bookmark_organizer_pro.utils.metadata import (
+                fetch_page_metadata,
+                fill_missing_metadata,
+            )
             metadata = fetch_page_metadata(bookmark.url)
-            changed = False
-            for field in ("title", "description", "favicon_url"):
-                value = metadata.get(field)
-                if value and getattr(bookmark, field, "") != value:
-                    setattr(bookmark, field, value)
-                    changed = True
-            if changed:
+            # Only blanks are filled, so a title or description you wrote stays.
+            if fill_missing_metadata(bookmark, metadata):
                 self.bookmark_manager.save_bookmarks()
             return bool(metadata.get("title") or metadata.get("description")), "metadata refreshed"
         if record.job_type == "link_check":

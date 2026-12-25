@@ -582,7 +582,7 @@ default extraction untouched.
 
 ### Bookmark Intelligence
 - **Health Scoring**: 0-100 health score per bookmark based on 7 factors (validity, title, tags, recency, categorization)
-- **Page Metadata Fetch**: Auto-fetch title, description, and favicon from live URLs
+- **Page Metadata Fetch**: Auto-fetch title, description, and favicon from live URLs, following redirects to the real page. An error page gives no title, and a refresh only fills fields that are empty, so a title or description you wrote stays
 - **Wayback Machine Integration**: Check archive.org for snapshots, submit pages for archival
 - **URL Normalization**: RFC 3986 canonicalization for precise deduplication
 - **7,791 Categorization Patterns**: 48 categories with curated domain, keyword, and regex rules

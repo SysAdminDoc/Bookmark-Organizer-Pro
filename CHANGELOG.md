@@ -149,6 +149,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- A bookmark whose address redirects used to get "301 Moved Permanently" as its
+  title. Page titles now come from the page the redirects lead to, and an error
+  page gives no title at all. Refreshing metadata from the processing timeline
+  or with `bop jobs retry` also replaced titles and descriptions you had typed.
+  It only fills empty fields now, the way the batch refresh already did.
 - A page or feed sent without a character set in its headers came out garbled,
   so "Café Zürich" was saved as "CafÃ© ZÃ¼rich" in titles, reader text, offline
   copies and feed imports, and search and AI features read the garbled text.
