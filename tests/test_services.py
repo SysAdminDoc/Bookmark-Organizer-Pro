@@ -1335,6 +1335,17 @@ class TestTagLinter(_IsolatedTestBase):
         self.assertIn("Python", variants)
         self.assertIn("python", variants)
 
+    def test_plurals_fold_into_the_singular_the_library_uses(self):
+        tags = ["libraries", "library", "movies", "movie", "boxes", "box", "statuses", "status", "class"]
+        bookmarks = [
+            _make_bookmark(url=f"https://{tag}.example", tags=[tag]) for tag in tags
+        ]
+        report = self._linter().lint(bookmarks)
+        self.assertEqual(
+            [(s.canonical, s.variants) for s in report.suggestions],
+            [("box", ["boxes"]), ("library", ["libraries"]), ("movie", ["movies"]), ("status", ["statuses"])],
+        )
+
 
 # ── 4. FlowManager ───────────────────────────────────────────────────
 

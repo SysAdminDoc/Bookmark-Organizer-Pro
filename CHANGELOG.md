@@ -56,6 +56,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Tag cleanup now pairs plurals like `libraries` and `library`, or `boxes` and
+  `box`. It only ever dropped the final "s", so it missed them.
 - A bookmark titled `CON`, `NUL`, `LPT1` or any other Windows device name no
   longer stops an export partway. Obsidian notes, feed files, highlight exports,
   ZIP bundles and cached favicons all name their files through one helper now.

@@ -20,8 +20,6 @@ from bookmark_organizer_pro.models import Bookmark
 
 SEPARATORS = re.compile(r"[\s_\-\.]+")
 
-PLURAL_SUFFIXES = ("s", "es", "ies")
-
 CANONICAL_ALIASES = {
     "py": "python", "py3": "python", "python3": "python",
     "js": "javascript", "node": "nodejs", "node-js": "nodejs",
@@ -83,14 +81,20 @@ def _variant_reason(variant: str, canonical: str) -> str:
     return "plural"
 
 
-def _depluralize(s: str) -> str:
-    for suf in PLURAL_SUFFIXES:
-        if len(s) > len(suf) + 2 and s.endswith(suf):
-            stem = s[: -len(suf)]
-            if suf == "ies":
-                stem += "y"
-            return stem
-    return s
+def _singular(slug: str, known: Set[str]) -> str:
+    """Fold a plural into its singular, but only one the library already uses.
+
+    English spelling alone can't settle it ("movies" and "libraries" lose
+    different endings), and a tag like "status" isn't a plural at all.
+    """
+    if len(slug) <= 3 or not slug.endswith("s"):
+        return slug
+    candidates = [slug[:-1]]
+    if slug.endswith("es"):
+        candidates.append(slug[:-2])
+    if slug.endswith("ies"):
+        candidates.append(slug[:-3] + "y")
+    return next((candidate for candidate in candidates if candidate in known), slug)
 
 
 class TagLinter:
@@ -105,14 +109,17 @@ class TagLinter:
         # canonical_key -> {raw_tag: count}
         groups: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
         bookmark_count = 0
+        bookmarks = list(bookmarks)
+        known = {
+            _slug(raw) for bm in bookmarks for raw in list(bm.tags) + list(bm.ai_tags) if raw
+        }
 
         for bm in bookmarks:
             bookmark_count += 1
             for raw in list(bm.tags) + list(bm.ai_tags):
                 if not raw or not raw.strip():
                     continue
-                slug = _slug(raw)
-                key = _depluralize(slug)
+                key = _singular(_slug(raw), known)
                 groups[key][raw] = groups[key].get(raw, 0) + 1
                 tag_buckets[raw].add(bm.id)
             for raw in bm.tags:
@@ -149,10 +156,8 @@ class TagLinter:
             # Drift counters
             if len({v.lower() for v in variants}) < len(variants):
                 report.casing_drift += 1
-            for v in variants:
-                if _depluralize(_slug(v)) != _slug(v):
-                    report.plural_drift += 1
-                    break
+            if any(_slug(v) != canonical_key for v in variants):
+                report.plural_drift += 1
             if any(_slug(v) in CANONICAL_ALIASES for v in variants):
                 report.alias_collisions += 1
 
