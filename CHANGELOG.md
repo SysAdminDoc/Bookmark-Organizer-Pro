@@ -6,6 +6,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- XBEL works from the places you'd look for it. `bop import file.xbel` and
+  `bop export file.xbel` read and write it, the desktop import area and folder
+  import accept `.xbel` files, and the export dialog lists XBEL beside OPML.
+  Exports now write real nested folders, so a category like
+  `Research / Papers / 2024` comes back in the same place, with its dates,
+  description and tags.
 - Vivaldi, Opera and Zen profiles import straight from disk, the same way
   Chrome and Firefox do. Each one lists every profile it finds, and Brave gets
   an Import Center card too. When a browser isn't on the computer, the card says
@@ -61,6 +67,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   the check mark it prints. Redirected output is UTF-8 now.
 - Tag cleanup now pairs plurals like `libraries` and `library`, or `boxes` and
   `box`. It only ever dropped the final "s", so it missed them.
+- `bop import file.txt` and `bop import file.opml` work as the README says.
+  Both were turned away as unsupported unless they sat in a folder import.
+- A OneTab export keeps its page titles. Text imports read OneTab's
+  `url | title` lines as bare links before, so every title came in as the URL.
 - A bookmark titled `CON`, `NUL`, `LPT1` or any other Windows device name no
   longer stops an export partway. Obsidian notes, feed files, highlight exports,
   ZIP bundles and cached favicons all name their files through one helper now.

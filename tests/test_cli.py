@@ -470,6 +470,115 @@ class TestCLINlQuery(CLITestBase):
         self.assertIn("usage", out.lower())
 
 
+class TestCLIXbelRoundTrip(unittest.TestCase):
+    """XBEL in and out through the command line, across two separate libraries."""
+
+    ROOT = Path(__file__).resolve().parents[1]
+    FIXTURE = "\n".join([
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<xbel version="1.0">',
+        "  <folder>",
+        "    <title>Research</title>",
+        "    <folder>",
+        "      <title>Papers</title>",
+        "      <folder>",
+        "        <title>2024</title>",
+        '        <bookmark href="https://example.org/deep-paper"'
+        ' added="2024-03-05T10:15:00" visited="2024-06-01T08:00:00">',
+        "          <title>Deep paper &amp; notes</title>",
+        "          <desc>Read before the review; Tags: ml, reading</desc>",
+        "        </bookmark>",
+        "      </folder>",
+        "    </folder>",
+        '    <bookmark href="https://example.org/top-level" added="2023-01-02T03:04:05">',
+        "      <title>Top level</title>",
+        "    </bookmark>",
+        "  </folder>",
+        "</xbel>",
+    ]) + "\n"
+
+    def _cli(self, data_dir, *args):
+        import subprocess
+
+        env = dict(os.environ)
+        env["BOOKMARK_DATA_DIR"] = str(data_dir)
+        env["PYTHONPATH"] = str(self.ROOT)
+        env["PYTHONIOENCODING"] = "utf-8"
+        return subprocess.run(
+            [sys.executable, "-m", "bookmark_organizer_pro.cli", *args],
+            cwd=self.ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=120,
+        )
+
+    def _library(self, data_dir, work):
+        import json
+
+        out = work / f"{data_dir.name}.json"
+        result = self._cli(data_dir, "export", str(out))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(out.read_text(encoding="utf-8"))
+        records = data["bookmarks"] if isinstance(data, dict) else data
+        return {
+            record["url"]: (
+                record["title"], record["category"], sorted(record.get("tags") or []),
+                record.get("description", ""), record["created_at"], record.get("last_visited", ""),
+            )
+            for record in records
+        }
+
+    def test_nesting_dates_and_descriptions_survive_export_and_reimport(self):
+        work = Path(tempfile.mkdtemp(prefix="bop_xbel_cli_"))
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        first, second = work / "first", work / "second"
+        source = work / "source.xbel"
+        source.write_text(self.FIXTURE, encoding="utf-8", newline="\n")
+
+        imported = self._cli(first, "import", str(source))
+        self.assertEqual(imported.returncode, 0, imported.stdout + imported.stderr)
+        exported = work / "exported.xbel"
+        self.assertEqual(self._cli(first, "export", str(exported)).returncode, 0)
+        reimported = self._cli(second, "import", str(exported))
+        self.assertEqual(reimported.returncode, 0, reimported.stdout + reimported.stderr)
+
+        expected = {
+            "https://example.org/deep-paper": (
+                "Deep paper & notes", "Research / Papers / 2024", ["ml", "reading"],
+                "Read before the review", "2024-03-05T10:15:00", "2024-06-01T08:00:00",
+            ),
+            "https://example.org/top-level": (
+                "Top level", "Research", [], "", "2023-01-02T03:04:05", "",
+            ),
+        }
+        self.assertEqual(self._library(first, work), expected)
+        self.assertEqual(self._library(second, work), expected)
+        # Real nesting in the file, not one flat folder named after the path.
+        self.assertEqual(exported.read_text(encoding="utf-8").count("<folder>"), 3)
+
+    def test_documented_text_and_opml_imports_work_and_keep_onetab_titles(self):
+        work = Path(tempfile.mkdtemp(prefix="bop_text_cli_"))
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        tabs = work / "tabs.txt"
+        tabs.write_text(
+            "https://example.com/a | Example A\nhttps://example.com/b | Example B\n",
+            encoding="utf-8", newline="\n",
+        )
+        feeds = work / "feeds.opml"
+        feeds.write_text(
+            '<?xml version="1.0"?><opml version="2.0"><body>'
+            '<outline text="Feed" title="Feed" type="rss" xmlUrl="https://example.net/feed.xml"'
+            ' htmlUrl="https://example.net/"/></body></opml>',
+            encoding="utf-8",
+        )
+
+        for source in (tabs, feeds):
+            result = self._cli(work / "data", "import", str(source))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        library = self._library(work / "data", work)
+        self.assertEqual(library["https://example.com/a"][0], "Example A")
+        self.assertEqual(library["https://example.com/b"][0], "Example B")
+        self.assertEqual(len(library), 3)
+
+
 class TestCLIImportMatter(CLITestBase):
     def test_import_matter_no_args(self):
         out = self._run(["import-matter"])

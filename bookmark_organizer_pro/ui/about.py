@@ -268,7 +268,7 @@ License: {LICENSE}
         canvas.configure(yscrollcommand=scrollbar.set)
         
         features = [
-            (_("Import/Export"), _("HTML, JSON, CSV, and OPML formats")),
+            (_("Import/Export"), _("HTML, JSON, CSV, OPML, and XBEL formats")),
             (_("Categories"), _("Nested hierarchy with auto-categorization")),
             (_("Tags"), _("User tags plus AI suggestions")),
             (_("Search"), _("Advanced syntax with filters and highlighting")),

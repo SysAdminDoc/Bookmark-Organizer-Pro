@@ -351,6 +351,7 @@ be undone from **Tools > Import Sessions** or `bop imports`.
 | Markwise, start.me, other CSV | Any CSV with a URL column | `bop import-csv file.csv` |
 | OneTab | Exported text list | `bop import file.txt` |
 | RSS subscriptions | OPML | `bop import file.opml` |
+| KDE, GNOME, Buku and other XBEL tools | XBEL | `bop import file.xbel` |
 
 Duplicate URLs are skipped on the canonical form of the URL, so `http` versus
 `https`, a `www.` prefix, a trailing slash, and tracking parameters all resolve
@@ -430,7 +431,7 @@ default extraction untouched.
 ## Features
 
 ### Core Features
-- **Multi-format Import**: HTML (Chrome, Firefox, Edge, Safari), Firefox bookmark backup JSON/JSONLZ4, JSON, CSV, OPML, TXT
+- **Multi-format Import**: HTML (Chrome, Firefox, Edge, Safari), Firefox bookmark backup JSON/JSONLZ4, JSON, CSV, OPML, XBEL, TXT
 - **Nested Categories**: Hierarchical category organization with drag-and-drop
 - **Advanced Tagging**: User tags + AI-suggested tags with color coding
 - **Premium Library Workspace**: Guided first-run capture, organization, and rediscovery actions; a dense searchable bookmark table; a contextual Focus inspector with one state-aware next action; and cohesive empty, multi-selection, and on-demand assistant states

@@ -137,13 +137,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: The due count opens a review surface that presents due highlights, records a grade through `record_review`, and advances the schedule, or the count is removed from the dashboard; review pace and source weight are settable from that surface or deleted; the surface passes the modal dialog contract from R-184 and the theme, focus-order, 200% scaling, and localized-copy checks the existing workspaces pass; the CLI-only features named above are each given a desktop entry point or documented in the README as command-line only, so no capability is silently invisible.
   Complexity: M
 
-- [ ] P2: R-193: Give XBEL a real surface or delete it
-  Why: XBEL import and export are implemented, exported from the package facade, and covered by a round-trip test, but no GUI, CLI, MCP, or REST path calls either, so a documented interchange format is unreachable. This repeats the dead-feature pattern the working notes already record.
-  Evidence: `bookmark_organizer_pro/io_formats/xbel.py` implements both directions; exported at `bookmark_organizer_pro/__init__.py:107` and `:216`; round-trip test at `tests/test_core.py:924`; no other call site across `bookmark_organizer_pro/` or `scripts/` on 2026-09-04; XBEL is the native format for KDE and GNOME `recently-used.xbel` (https://xbel.sourceforge.net/)
-  Touches: `bookmark_organizer_pro/cli.py`, `bookmark_organizer_pro/app_mixins/import_export.py`, `bookmark_organizer_pro/ui/import_center.py`, drag-and-drop routing, `packaging/product_claims.json`, README format list, `tests/test_cli.py`
-  Acceptance: XBEL import and export are reachable from the CLI and from the Import Center and export menu with the same duplicate, summary, and next-action handling as other file formats, and `.xbel` drops route correctly; nesting, dates, and descriptions survive a round trip through a real user path rather than a direct handler call; product-contract counts and README format lists move together. If the decision is to delete, the module, facade export, tests, and every documentation mention go in one commit.
-  Complexity: S
-
 - [ ] P2: R-196: Run a pseudo-locale and RTL pass in the visual smoke
   Why: The expansion helper exists and has a unit test, but no gate renders the desktop under it, so nothing proves the Tk layout survives longer translated strings at the supported viewport. This is the same shape as the theme gate already flagged in open item R-156.
   Evidence: `bookmark_organizer_pro/i18n.py:147-166` `is_rtl()` and `pseudo_localize()`; the only caller outside the module is `tests/test_i18n.py:24`; `scripts/visual_regression_smoke.py` contains no pseudo-locale or RTL reference

@@ -13,6 +13,7 @@ from typing import Any, Callable, Dict, List
 from bookmark_organizer_pro.constants import APP_VERSION
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.importers import OPMLExporter
+from bookmark_organizer_pro.io_formats import XBELHandler
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.managers import BookmarkManager
 from bookmark_organizer_pro.models import Bookmark
@@ -108,7 +109,8 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         formats_frame.pack(fill=tk.X, pady=(5, 15))
         
         for fmt, label in [("html", "HTML"), ("json", "JSON"), 
-                           ("csv", "CSV"), ("md", "Markdown"), ("opml", "OPML")]:
+                           ("csv", "CSV"), ("md", "Markdown"), ("opml", "OPML"),
+                           ("xbel", "XBEL")]:
             ttk.Radiobutton(
                 formats_frame, text=label, variable=self.format_var, value=fmt
             ).pack(side=tk.LEFT, padx=(0, 15))
@@ -432,6 +434,7 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             "csv": ("CSV files", "*.csv"),
             "md": ("Markdown files", "*.md"),
             "opml": ("OPML files", "*.opml"),
+            "xbel": ("XBEL files", "*.xbel"),
         }
         
         filepath = filedialog.asksaveasfilename(
@@ -456,6 +459,8 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
                 self._export_selected_markdown(bookmarks, filepath)
             elif fmt == "opml":
                 OPMLExporter.export(bookmarks, filepath)
+            elif fmt == "xbel":
+                XBELHandler.export(bookmarks, filepath)
             
             self.result = {
                 "filepath": filepath,

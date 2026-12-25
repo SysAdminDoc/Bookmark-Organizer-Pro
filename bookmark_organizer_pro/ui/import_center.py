@@ -118,7 +118,7 @@ def build_import_sources(detected_browsers: Iterable[str] = ()) -> List[ImportSo
             key="export-folder",
             title=_("Folder of exports"),
             description="Import a whole folder of accumulated exports in one pass.",
-            accepted_formats="Directory of .html, .json, .csv, .txt, or .opml exports",
+            accepted_formats="Directory of .html, .json, .csv, .txt, .opml, or .xbel exports",
             privacy_note="Every file is read locally; nothing is uploaded.",
             duplicate_policy=(
                 "Byte-identical files are skipped by digest, entries are merged on the "

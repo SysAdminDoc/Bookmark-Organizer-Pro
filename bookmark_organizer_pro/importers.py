@@ -623,7 +623,7 @@ class BrowserProfileImporter:
 class GenericFileSessionImporter:
     """Adapt every generic file format to the durable session contract."""
 
-    SUPPORTED_SUFFIXES = {".html", ".htm", ".json", ".jsonlz4", ".csv", ".opml", ".txt"}
+    SUPPORTED_SUFFIXES = {".html", ".htm", ".json", ".jsonlz4", ".csv", ".opml", ".xbel", ".txt"}
 
     def __init__(self):
         self.stats = SessionImportStats()
@@ -686,6 +686,10 @@ class GenericFileSessionImporter:
             return RaindropImporter.import_from_csv(str(path))
         if suffix == ".opml":
             return OPMLImporter.import_from_opml(str(path))
+        if suffix == ".xbel":
+            from bookmark_organizer_pro.io_formats import XBELHandler
+
+            return XBELHandler.import_from_xbel(str(path))
         return TextURLImporter.import_from_text(str(path))
 
 
@@ -917,6 +921,11 @@ class TextURLImporter:
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
                 content = f.read()
+
+            # A OneTab export is "url | title" per line. Reading it as bare
+            # URLs would keep the links and throw every title away.
+            if re.search(r'^https?://\S+ \| \S', content, re.MULTILINE):
+                return OneTabImporter.import_from_onetab(filepath)
 
             urls = TextURLImporter.URL_PATTERN.findall(content)
 

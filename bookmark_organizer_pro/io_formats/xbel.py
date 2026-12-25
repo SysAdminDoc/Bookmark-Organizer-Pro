@@ -43,11 +43,18 @@ class XBELHandler:
     @staticmethod
     def export(bookmarks: List[Bookmark], filepath: str):
         """Export bookmarks to XBEL format with atomic write."""
-        # Group by category
-        by_category: Dict[str, List[Bookmark]] = {}
+        # Rebuild the folder tree from each bookmark's category path. The
+        # importer joins nested folder titles with " / ", so splitting on the
+        # same separator is what lands a round trip back in the same category.
+        tree: Dict = {"folders": {}, "bookmarks": []}
         for bm in bookmarks or []:
-            category = str(getattr(bm, "category", "") or "Uncategorized / Needs Review").strip()
-            by_category.setdefault(category or "Uncategorized / Needs Review", []).append(bm)
+            category = str(getattr(bm, "category", "") or "").strip() or "Uncategorized / Needs Review"
+            parent = str(getattr(bm, "parent_category", "") or "").strip()
+            node = tree
+            for part in (f"{parent} / {category}" if parent else category).split(" / "):
+                if part.strip():
+                    node = node["folders"].setdefault(part.strip(), {"folders": {}, "bookmarks": []})
+            node["bookmarks"].append(bm)
 
         lines = [
             '<?xml version="1.0" encoding="UTF-8"?>',
@@ -58,12 +65,12 @@ class XBELHandler:
             f'  <title>Bookmarks (Exported by Bookmark Organizer Pro v{APP_VERSION})</title>',
         ]
 
-        for cat_name in sorted(by_category.keys()):
-            bms = by_category[cat_name]
-            lines.append('  <folder>')
-            lines.append(f'    <title>{_escape_xml(cat_name)}</title>')
+        def write_folder(name: str, node: Dict, depth: int):
+            pad = '  ' * depth
+            lines.append(f'{pad}<folder>')
+            lines.append(f'{pad}  <title>{_escape_xml(name)}</title>')
 
-            for bm in bms:
+            for bm in node["bookmarks"]:
                 added = ''
                 if getattr(bm, "created_at", ""):
                     try:
@@ -83,8 +90,8 @@ class XBELHandler:
                 if not url:
                     continue
                 title = str(getattr(bm, "title", "") or url)
-                lines.append(f'    <bookmark href="{_escape_xml(url)}"{added}{visited}>')
-                lines.append(f'      <title>{_escape_xml(title)}</title>')
+                lines.append(f'{pad}  <bookmark href="{_escape_xml(url)}"{added}{visited}>')
+                lines.append(f'{pad}    <title>{_escape_xml(title)}</title>')
 
                 desc_parts = []
                 description = str(getattr(bm, "description", "") or "").strip()
@@ -98,10 +105,15 @@ class XBELHandler:
                 if tags:
                     desc_parts.append(f'Tags: {", ".join(tags)}')
                 if desc_parts:
-                    lines.append(f'      <desc>{_escape_xml("; ".join(desc_parts))}</desc>')
-                lines.append('    </bookmark>')
+                    lines.append(f'{pad}    <desc>{_escape_xml("; ".join(desc_parts))}</desc>')
+                lines.append(f'{pad}  </bookmark>')
 
-            lines.append('  </folder>')
+            for child_name in sorted(node["folders"]):
+                write_folder(child_name, node["folders"][child_name], depth + 1)
+            lines.append(f'{pad}</folder>')
+
+        for folder_name in sorted(tree["folders"]):
+            write_folder(folder_name, tree["folders"][folder_name], 1)
 
         lines.append('</xbel>')
 

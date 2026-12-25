@@ -140,7 +140,8 @@ class BookmarkCLI:
         p.set_defaults(func=self._cmd_migration)
 
         p = sub.add_parser("export", help="Export bookmarks to file")
-        p.add_argument("file", help="Output file path")
+        p.add_argument("file", help="Output file path; the extension picks the format "
+                                    "(.html, .json, .csv, .md, .xbel)")
         p.set_defaults(func=self._cmd_export)
 
         p = sub.add_parser("categories", help="List all categories")
@@ -1173,8 +1174,20 @@ Examples:
                 f"{importer.stats.skipped} invalid/missing URL skipped)"
             )
             return 0
+        elif lower_path.endswith((".xbel", ".opml", ".txt")):
+            from bookmark_organizer_pro.importers import GenericFileSessionImporter
+            from bookmark_organizer_pro.importers_extra import import_into
+            importer = GenericFileSessionImporter()
+            try:
+                added, dupes = import_into(self.bookmark_manager, importer, filepath)
+            except ValueError as exc:
+                return self._failure(f"Import failed: {exc}")
+            self._print_import_session(importer)
         else:
-            self._error("Error: Unsupported file format (use .html, .json, or .jsonlz4)")
+            self._error(
+                "Error: Unsupported file format "
+                "(use .html, .json, .jsonlz4, .xbel, .opml, or .txt)"
+            )
             return 1
 
         print(f"✓ Imported {added} bookmarks ({dupes} duplicates skipped)")
@@ -1228,6 +1241,9 @@ Examples:
             self.bookmark_manager.export_csv(filepath)
         elif filepath.endswith(".md"):
             self.bookmark_manager.export_markdown(filepath)
+        elif filepath.endswith(".xbel"):
+            from bookmark_organizer_pro.io_formats import XBELHandler
+            XBELHandler.export(self.bookmark_manager.get_all_bookmarks(), filepath)
         else:
             print(f"Note: unrecognized extension; writing HTML to {filepath}.html")
             filepath += ".html"

@@ -157,7 +157,7 @@ class EnhancedProgressBar(tk.Frame, ThemedWidget):
 class DragDropImportArea(tk.Frame, ThemedWidget):
     """
     Drag & drop area for importing bookmark files.
-    Supports: HTML, JSON, CSV, OPML, and more.
+    Supports: HTML, JSON, CSV, OPML, XBEL, and more.
     """
     
     SUPPORTED_FORMATS = {
@@ -166,6 +166,7 @@ class DragDropImportArea(tk.Frame, ThemedWidget):
         ".json": "JSON Export",
         ".csv": "CSV File",
         ".opml": "OPML/RSS",
+        ".xbel": "XBEL Bookmarks",
         ".txt": "Text File (URLs)",
     }
     
@@ -211,7 +212,7 @@ class DragDropImportArea(tk.Frame, ThemedWidget):
         self.main_label.pack()
         
         # Supported formats
-        formats_text = _("HTML, JSON, CSV, OPML, and text URL files")
+        formats_text = _("HTML, JSON, CSV, OPML, XBEL, and text URL files")
         self.formats_label = tk.Label(
             self, text=formats_text, bg=theme.bg_secondary,
             fg=theme.text_secondary, font=FONTS.small()
@@ -270,11 +271,12 @@ class DragDropImportArea(tk.Frame, ThemedWidget):
     def _browse_files_direct(self):
         """Open file browser for multiple files."""
         filetypes = [
-            ("All Bookmark Files", "*.html *.htm *.json *.csv *.opml *.txt"),
+            ("All Bookmark Files", "*.html *.htm *.json *.csv *.opml *.xbel *.txt"),
             ("HTML Files", "*.html *.htm"),
             ("JSON Files", "*.json"),
             ("CSV Files", "*.csv"),
             ("OPML Files", "*.opml"),
+            ("XBEL Files", "*.xbel"),
             ("Text Files", "*.txt"),
             ("All Files", "*.*"),
         ]
@@ -301,7 +303,7 @@ class DragDropImportArea(tk.Frame, ThemedWidget):
         elif not valid_files:
             messagebox.showwarning(
                 _("No Supported Bookmark Files"),
-                _("Choose an HTML, JSON, CSV, OPML, or text file containing bookmark URLs.") + "\n\n" +
+                _("Choose an HTML, JSON, CSV, OPML, XBEL, or text file containing bookmark URLs.") + "\n\n" +
                 _("Supported extensions:") + " " + ", ".join(sorted(self.SUPPORTED_FORMATS.keys()))
             )
     
@@ -324,7 +326,7 @@ class DragDropImportArea(tk.Frame, ThemedWidget):
                 text=_("Import library") if self._compact else _("Bring bookmarks in")
             )
             if not self._compact:
-                self.formats_label.configure(text=_("HTML, JSON, CSV, OPML, and text URL files"))
+                self.formats_label.configure(text=_("HTML, JSON, CSV, OPML, XBEL, and text URL files"))
             self.browse_btn.set_state("normal")
             if self.compact_title_label:
                 self.compact_title_label.configure(text=_("Import"))
@@ -394,7 +396,7 @@ class DragDropImportArea(tk.Frame, ThemedWidget):
             self.formats_label.pack(pady=(5, 0), padx=4, after=self.main_label)
             self.browse_btn.pack(pady=(14, 6))
             self.main_label.configure(text=_("Bring bookmarks in"))
-            self.formats_label.configure(text=_("HTML, JSON, CSV, OPML, and text URL files"))
+            self.formats_label.configure(text=_("HTML, JSON, CSV, OPML, XBEL, and text URL files"))
             self.browse_btn.pack_configure(pady=(14, 6))
 
 

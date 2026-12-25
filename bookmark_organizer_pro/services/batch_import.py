@@ -34,7 +34,7 @@ from bookmark_organizer_pro.utils.url import normalize_url
 
 # Extensions worth opening at all. Anything else in the folder is reported as
 # unsupported rather than silently ignored.
-SUPPORTED_SUFFIXES = frozenset({".html", ".htm", ".json", ".jsonlz4", ".csv", ".txt", ".opml"})
+SUPPORTED_SUFFIXES = frozenset({".html", ".htm", ".json", ".jsonlz4", ".csv", ".txt", ".opml", ".xbel"})
 
 MAX_SOURCE_BYTES = 250_000_000
 
@@ -184,6 +184,12 @@ def _parse_opml(path: str) -> List[Bookmark]:
     return list(OPMLImporter.import_from_opml(path))
 
 
+def _parse_xbel(path: str) -> List[Bookmark]:
+    from bookmark_organizer_pro.io_formats import XBELHandler
+
+    return list(XBELHandler.import_from_xbel(path))
+
+
 def _looks_like_json_records(path: str) -> bool:
     try:
         data = _load_json(path)
@@ -204,6 +210,7 @@ _FORMATS: Tuple[Tuple[str, frozenset, Optional[Callable[[str], bool]], Callable[
     ("csv-export", frozenset({".csv"}), None, _parse_csv_records),
     ("text-urls", frozenset({".txt"}), None, _parse_text_urls),
     ("opml", frozenset({".opml"}), None, _parse_opml),
+    ("xbel", frozenset({".xbel"}), None, _parse_xbel),
 )
 
 
