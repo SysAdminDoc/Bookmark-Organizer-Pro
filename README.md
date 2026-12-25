@@ -633,7 +633,7 @@ default extraction untouched.
 
 ### AI Features
 - **Auto-categorization**: AI suggests categories based on URL and content
-- **Tag Generation**: Automatic tag suggestions using AI
+- **Tag Generation**: Automatic tag suggestions using AI. Write your own tagging instructions in Assistant Settings (up to 500 characters, like "use British spellings" or "prefer how-to over tutorial") and every tagging run follows them, in the app, in `bop` and over MCP
 - **Title Improvement**: Clean up and improve bookmark titles
 - **Content Summarization**: Generate summaries for bookmarks
 - **Evidence-Bound Answers**: Page text is passed to providers only as bounded,

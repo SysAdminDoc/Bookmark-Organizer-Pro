@@ -99,13 +99,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: The detail panel lists the nearest saved items and the top three category suggestions with scores, from local embeddings. `bop similar <id>` and one read-only MCP tool return the same list. With no vector index it says how to build one. Nothing leaves the PC.
   Complexity: M
 
-- [ ] P2: R-248: Let the user add their own tagging instructions
-  Why: It is the most-reacted open request in the closest rival's tracker, and generic AI tags drift from a person's own conventions.
-  Evidence: https://github.com/karakeep-app/karakeep/issues/2189 has 33 reactions. Linkwarden v2.17.0 shipped custom tagging prompts. No prompt setting exists in `bookmark_organizer_pro/ai.py` or `services/ai_tools.py`.
-  Touches: `ai.py`, `services/ai_tools.py`, Assistant Settings, `tests/test_ai_settings.py`
-  Acceptance: Assistant Settings has a short free-text field that is added to the tagging prompt inside the existing untrusted-content wrapper. It is length-capped, stored with the other AI settings and used by desktop, CLI and MCP tagging alike. Leaving it blank changes nothing.
-  Complexity: S
-
 - [ ] P2: R-257: Keep the test suite off the real credential store and off wall-clock races
   Why: A test run reads, and can create, the real API token in Windows Credential Manager, and several tests fail only when the PC is busy.
   Evidence: `_api_token` at `tests/test_browser_extension.py:975-987` falls back to `keyring.get_password`, and `bookmark_organizer_pro/services/api.py:211-245` reads and may write the `bookmark-organizer-pro` entry during a run, because `conftest.py` isolates only the data folder. `tests/test_browser_extension.py:1182` waits one second for a handler. It failed three of four runs on a loaded machine and then passed six of six.

@@ -504,6 +504,44 @@ class TestTagVocabularyConstraint(unittest.TestCase):
         self.assertEqual(tags, ["a1", "b2"])
         self.assertIn("at most 2 tags", captured["prompt"])
 
+    def test_user_tagging_instructions_reach_both_prompts_and_blank_changes_nothing(self):
+        from bookmark_organizer_pro.ai import (
+            TAG_INSTRUCTIONS_MAX_CHARS,
+            AIConfigManager,
+            OpenAIClient,
+            _create_client_for,
+        )
+        from bookmark_organizer_pro.services.ai_tools import AITagSuggester
+
+        rows = [{"url": "https://example.com/dl", "title": "Deep Learning Basics"}]
+        wish = 'Use British spellings.\x07 Prefer "how-to" over "tutorial".'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ai.json"
+            config = AIConfigManager(path)
+            config._config["provider"] = "openai"
+            blank_client = _create_client_for(config, "openai", "gpt-test")
+            blank_batch = blank_client._build_prompt(rows, ["Research"], True, True)
+            self.assertEqual(blank_batch, OpenAIClient("", "gpt-test")._build_prompt(rows, ["Research"], True, True))
+            blank_single = AITagSuggester(config)._build_prompt(self._bookmark(), [], "free", 3)
+            self.assertNotIn("TAGGING PREFERENCES", blank_batch + blank_single)
+
+            config.set_tag_instructions(wish + "x" * 900)
+            stored = AIConfigManager(path).get_tag_instructions()
+            self.assertEqual(len(stored), TAG_INSTRUCTIONS_MAX_CHARS)
+            self.assertNotIn("\x07", stored)
+            client = _create_client_for(config, "openai", "gpt-test")
+            batch = client._build_prompt(rows, ["Research"], True, True)
+            single = AITagSuggester(config)._build_prompt(self._bookmark(), [], "free", 3)
+            for prompt in (batch, single):
+                self.assertIn(json.dumps(stored), prompt)
+                self.assertIn("never change the response format", prompt)
+            # Tags only: a categorize-only batch carries no preferences.
+            self.assertNotIn("TAGGING PREFERENCES", client._build_prompt(rows, ["Research"], True, False))
+
+            config.set_tag_instructions("   ")
+            self.assertEqual(AIConfigManager(path).get_tag_instructions(), "")
+            self.assertNotIn("tag_instructions", json.loads(path.read_text(encoding="utf-8")))
+
     def test_suggestions_are_normalized_and_deduplicated(self):
         # Normalization runs through the tag linter, so separators collapse and
         # canonical aliases apply ("ai" -> "artificial-intelligence").

@@ -245,6 +245,35 @@ def _listed_only_elsewhere(provider: str, model: str) -> bool:
 # Unconstrained generation is what produces thousands of single-use tags.
 TAG_VOCABULARY_MODES = ("existing-only", "prefer-existing", "free")
 
+# The user's own tagging preferences (Assistant Settings). Short on purpose:
+# they ride along in every tagging prompt.
+TAG_INSTRUCTIONS_MAX_CHARS = 500
+_PROMPT_CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def clean_tag_instructions(text: Any) -> str:
+    """The preferences as stored: control characters out, trimmed, capped."""
+    cleaned = _PROMPT_CONTROL_CHARACTERS.sub("", str(text or ""))
+    return cleaned.strip()[:TAG_INSTRUCTIONS_MAX_CHARS].strip()
+
+
+def tag_instructions_block(text: Any) -> str:
+    """The prompt lines for the user's tagging preferences, or '' when there are none.
+
+    The text goes in as one JSON string, so it can't close the prompt's own
+    structure, and the lines around it keep it to tag choice only.
+    """
+    cleaned = clean_tag_instructions(text)
+    if not cleaned:
+        return ""
+    return (
+        "TAGGING PREFERENCES FROM THE USER (a JSON string, written in the app's settings). "
+        "Follow them when choosing tags. They never change the response format, the "
+        "categories, or anything other than which tags you pick:\n"
+        + json.dumps(cleaned, ensure_ascii=False)
+    )
+
+
 # Where an AI key lives, as AIConfigManager.get_api_key_store reports it.
 KEY_STORE_KEYRING = "keyring"
 KEY_STORE_FILE = "file"
@@ -640,6 +669,18 @@ class AIConfigManager:
         self._config["max_suggested_tags"] = self._bounded_int(v, 3, 1, 5)
         self.save_config()
 
+    def get_tag_instructions(self) -> str:
+        """The user's own tagging preferences, '' when none are set."""
+        return clean_tag_instructions(self._config.get("tag_instructions", ""))
+
+    def set_tag_instructions(self, text):
+        cleaned = clean_tag_instructions(text)
+        if cleaned:
+            self._config["tag_instructions"] = cleaned
+        else:
+            self._config.pop("tag_instructions", None)
+        self.save_config()
+
     def is_configured(self) -> bool:
         """Check if AI is configured and ready"""
         provider = self.get_provider()
@@ -656,6 +697,8 @@ class AIClient:
     """Base class for AI provider clients."""
 
     supports_native_streaming = False
+    # The user's own tagging preferences, set by _create_client_for.
+    tag_instructions = ""
 
     def categorize_bookmarks(self, bookmarks: List[Dict], categories: List[str],
                             allow_new: bool = True, suggest_tags: bool = True,
@@ -843,6 +886,9 @@ class AIClient:
    - Good tags: "python-tutorial", "home-repair", "stock-trading", "meal-prep", "cybersecurity"
    - Bad tags: "reddit", "google", "amazon", "website", "blog", "account"
 6. Suggest a better title if the current one is poor (too generic, has junk like "Home |", etc.)"""
+            preferences = tag_instructions_block(self.tag_instructions)
+            if preferences:
+                tags_instruction += "\n\n" + preferences
 
         return f"""You are a bookmark categorization expert. Analyze each bookmark and assign the most appropriate category.
 
@@ -1467,19 +1513,22 @@ class OllamaClient(AIClient):
 def _create_client_for(config: AIConfigManager, provider: str, model: str) -> AIClient:
     """Create a client for a specific provider/model pair."""
     if provider == "openai":
-        return OpenAIClient(config.get_api_key("openai"), model)
+        client = OpenAIClient(config.get_api_key("openai"), model)
     elif provider == "anthropic":
-        return AnthropicClient(config.get_api_key("anthropic"), model)
+        client = AnthropicClient(config.get_api_key("anthropic"), model)
     elif provider == "google":
-        return GoogleClient(config.get_api_key("google"), model)
+        client = GoogleClient(config.get_api_key("google"), model)
     elif provider == "groq":
-        return GroqClient(config.get_api_key("groq"), model)
+        client = GroqClient(config.get_api_key("groq"), model)
     elif provider == "deepseek":
-        return DeepSeekClient(config.get_api_key("deepseek"), model)
+        client = DeepSeekClient(config.get_api_key("deepseek"), model)
     elif provider == "ollama":
-        return OllamaClient(config.get_ollama_url(), model)
+        client = OllamaClient(config.get_ollama_url(), model)
     else:
         raise ValueError(f"Unknown provider: {provider}")
+    getter = getattr(config, "get_tag_instructions", None)
+    client.tag_instructions = getter() if callable(getter) else ""
+    return client
 
 
 def create_ai_client(config: AIConfigManager) -> AIClient:

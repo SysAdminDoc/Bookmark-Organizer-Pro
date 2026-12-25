@@ -10,6 +10,7 @@ from tkinter import messagebox, ttk
 from bookmark_organizer_pro.ai import (
     AI_PROVIDERS,
     KEY_STORE_KEYRING,
+    TAG_INSTRUCTIONS_MAX_CHARS,
     TAG_VOCABULARY_MODES,
     api_key_store_text,
     create_ai_client,
@@ -671,6 +672,39 @@ class AiSettingsMixin:
             font=FONTS.small(), wraplength=590, justify=tk.LEFT,
         ).pack(anchor="w", pady=(0, 6))
 
+        tk.Label(
+            body, text=_("Your tagging instructions"), bg=theme.bg_primary,
+            fg=theme.text_primary, font=FONTS.small(),
+        ).pack(anchor="w", pady=(4, 2))
+        instructions_text = accessible(tk.Text(
+            body, height=3, width=64, wrap=tk.WORD, undo=True,
+            bg=theme.bg_secondary, fg=theme.text_primary,
+            insertbackground=theme.text_primary, font=FONTS.small(),
+            relief=tk.FLAT, highlightthickness=1,
+            highlightbackground=theme.border_muted, highlightcolor=theme.accent_primary,
+        ), _("Your tagging instructions"))
+        instructions_text.insert("1.0", self.ai_config.get_tag_instructions())
+        instructions_text.pack(anchor="w", fill=tk.X, pady=(0, 2))
+        # Tab moves on to the next field instead of typing a tab character.
+        instructions_text.bind("<Tab>", lambda e: (e.widget.tk_focusNext().focus_set(), "break")[1])
+        instructions_count_var = tk.StringVar()
+
+        def update_instructions_count(_event=None):
+            # <<Modified>> fires once until the flag is cleared, for typing and pasting alike.
+            instructions_text.edit_modified(False)
+            used = len(instructions_text.get("1.0", "end-1c").strip())
+            instructions_count_var.set(format_message(
+                "Used by every tagging request, here and in bop and MCP. {used} of {limit} characters.",
+                used=used, limit=TAG_INSTRUCTIONS_MAX_CHARS,
+            ))
+
+        instructions_text.bind("<<Modified>>", update_instructions_count, add="+")
+        update_instructions_count()
+        tk.Label(
+            body, textvariable=instructions_count_var, bg=theme.bg_primary, fg=theme.text_muted,
+            font=FONTS.small(), wraplength=590, justify=tk.LEFT,
+        ).pack(anchor="w", pady=(0, 6))
+
         # ── Provider change handler ──
         def on_provider_change(*_args):
             provider = provider_var.get()
@@ -772,6 +806,7 @@ class AiSettingsMixin:
                     self.ai_config.set_tag_vocabulary_mode(mode)
                     break
             self.ai_config.set_max_suggested_tags(max_tags_var.get())
+            self.ai_config.set_tag_instructions(instructions_text.get("1.0", "end-1c"))
             if provider_var.get() == "ollama":
                 url = ollama_url_var.get().strip().rstrip("/")
                 if url:

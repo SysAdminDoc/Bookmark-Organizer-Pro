@@ -78,6 +78,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Assistant Settings has a box for your own tagging instructions, up to 500
+  characters. Whatever you write there goes into every tagging request, from
+  the app, `bop` and MCP alike. Leave it empty and tagging works as before.
 - Tools > Library Doctor and `bop doctor` check the library against its files.
   They list bookmarks whose saved page, screenshot, text or transcript is gone,
   saved files no bookmark owns and dead-link records for bookmarks that were

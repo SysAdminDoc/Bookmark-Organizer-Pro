@@ -7,7 +7,7 @@ import re
 import json
 from typing import Dict, Iterable, List, Optional
 
-from bookmark_organizer_pro.ai import AIConfigManager, create_ai_client
+from bookmark_organizer_pro.ai import AIConfigManager, create_ai_client, tag_instructions_block
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.reader_suitability import (
@@ -82,6 +82,10 @@ class AITagSuggester:
         vocabulary_block = (
             "Existing tags: " + json.dumps(shown) if shown else "Existing tags: none yet"
         )
+        getter = getattr(self.ai_config, "get_tag_instructions", None)
+        preferences = tag_instructions_block(getter() if callable(getter) else "")
+        if preferences:
+            vocabulary_block += "\n\n" + preferences
         return f"""{instruction}
 Tags must be lowercase, one or two words, and describe the content, topic, or purpose.
 
@@ -155,7 +159,16 @@ Return only a JSON array of tag strings: ["tag1", "tag2", ...]"""
             vocabulary_fingerprint = hashlib.sha256(
                 "\0".join(sorted(vocabulary)).encode("utf-8")
             ).hexdigest()[:16] if mode != "free" else "free"
-            cache_key = f"{mode}:{limit}:{vocabulary_fingerprint}:{bookmark.url}:{bookmark.title}"
+            # Changed tagging preferences must not be served tags from before.
+            getter = getattr(self.ai_config, "get_tag_instructions", None)
+            preferences = getter() if callable(getter) else ""
+            preferences_fingerprint = hashlib.sha256(
+                str(preferences or "").encode("utf-8")
+            ).hexdigest()[:12]
+            cache_key = (
+                f"{mode}:{limit}:{vocabulary_fingerprint}:{preferences_fingerprint}:"
+                f"{bookmark.url}:{bookmark.title}"
+            )
             if cache_key in self._cache:
                 return self._cache[cache_key]
 
