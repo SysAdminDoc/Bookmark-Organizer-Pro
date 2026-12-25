@@ -72,7 +72,11 @@ class SelectionActionsMixin:
 
     def _open_offline_copy(self, bookmark: Bookmark):
         """Verify and open a selected bookmark's local snapshot."""
+        digest = bookmark.snapshot_sha256
         opened, detail = open_snapshot_file(bookmark)
+        if bookmark.snapshot_sha256 != digest:
+            # Opening verified or sanitized an older copy; keep its new digest.
+            self.bookmark_manager.update_bookmark(bookmark)
         if opened:
             self._set_status(
                 _("Opened offline copy for {title}").format(

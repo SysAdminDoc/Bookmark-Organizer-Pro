@@ -1028,3 +1028,111 @@ class TestAForgedCrashFileCannotSmuggleContent(unittest.TestCase):
             )
 
         self.assertNotIn("alice@example.test", content)
+
+
+HOSTILE_PAGE = """<!doctype html><html lang="en"><head><title>Hostile</title>
+<meta http-equiv="refresh" content="0;url=https://evil.example/">
+<script>steal()</script></head>
+<body onload="steal()"><h1>Kept heading</h1>
+<iframe src="https://evil.example/frame"></iframe>
+<form action="https://evil.example/post"><input name="q"><button>Go</button></form>
+<a href="java&#9;script:steal()">bad link</a> <a href="https://example.com/next">good link</a>
+<p>Caf\u00e9 text stays.</p></body></html>"""
+
+
+class _PageReply:
+    status_code = 200
+    encoding = "utf-8"
+    headers = {"content-type": "text/html; charset=utf-8"}
+
+    def iter_content(self, chunk_size=65_536):
+        yield HOSTILE_PAGE.encode("utf-8")
+
+    def raise_for_status(self):
+        return None
+
+    def close(self):
+        pass
+
+
+class TestEverySavedPageIsSanitized(unittest.TestCase):
+    """R-216: whichever backend made a copy, it opens from disk inert."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def _assert_inert(self, payload: bytes):
+        from bookmark_organizer_pro.services.snapshot import SNAPSHOT_CSP, is_sanitized_snapshot
+
+        text = payload.decode("utf-8")
+        for marker in ("<script", "onload", "<iframe", "<form", "<input", "<button",
+                       "refresh", "script:", "evil.example"):
+            self.assertNotIn(marker, text.lower())
+        self.assertIn("Kept heading", text)
+        self.assertIn("Caf\u00e9 text stays.", text)
+        self.assertIn('href="https://example.com/next"', text)
+        self.assertIn(SNAPSHOT_CSP, text)
+        self.assertTrue(is_sanitized_snapshot(payload))
+
+    def test_the_python_and_browser_backends_store_inert_copies(self):
+        from bookmark_organizer_pro.models import Bookmark
+        from bookmark_organizer_pro.services.egress import public_egress
+        from bookmark_organizer_pro.services.job_ledger import JobLedger
+        from bookmark_organizer_pro.services.snapshot import SnapshotArchiver, SnapshotFailureStore
+        from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
+        from bookmark_organizer_pro.url_utils import URLUtilities
+
+        for backend in ("python", "playwright"):
+            with self.subTest(backend):
+                snapshots = self.root / backend
+                archiver = SnapshotArchiver(
+                    snapshots, failure_store=SnapshotFailureStore(self.root / f"{backend}.json"),
+                    job_ledger=JobLedger(self.root / f"{backend}-jobs.json"),
+                    history_store=SnapshotHistoryStore(snapshots),
+                )
+
+                # The backend's name is what the copy records as its source.
+                def _snapshot_playwright(_url, out_path):
+                    out_path.write_bytes(HOSTILE_PAGE.encode("utf-8"))
+                    archiver._last_provenance = {
+                        "resolved_url": "https://example.com/story", "status_code": 200,
+                        "mime_type": "text/html", "artifact_path": str(out_path),
+                    }
+                    return True, str(out_path)
+
+                for name in ("_snapshot_monolith", "_snapshot_singlefile", "_snapshot_playwright"):
+                    setattr(archiver, name, lambda *_args: (False, "missing"))
+                if backend == "playwright":
+                    archiver._snapshot_playwright = _snapshot_playwright
+                bookmark = Bookmark(id=40, url="https://example.com/story", title="Story")
+                with mock.patch.object(URLUtilities, "check_safe_url", lambda _url: (True, "allowed")), \
+                        mock.patch.object(public_egress, "get", lambda *_args, **_kwargs: _PageReply()):
+                    ok, path = archiver.snapshot(bookmark)
+                self.assertTrue(ok, path)
+                self.assertEqual(bookmark.snapshot_backend, backend)
+                self._assert_inert(Path(path).read_bytes())
+
+    def test_a_copy_saved_before_is_sanitized_when_opened(self):
+        from bookmark_organizer_pro.models import Bookmark
+        from bookmark_organizer_pro.services.snapshot import (
+            ensure_snapshot_manifest, load_snapshot_manifest, open_snapshot_file,
+        )
+
+        artifact = self.root / "41.html"
+        artifact.write_bytes(HOSTILE_PAGE.encode("utf-8"))
+        bookmark = Bookmark(id=41, url="https://example.com/old", title="Old",
+                            snapshot_path=str(artifact), snapshot_at="2026-07-01T12:00:00+00:00")
+        ensure_snapshot_manifest(bookmark)
+        opened = []
+
+        ok, detail = open_snapshot_file(bookmark, opener=lambda uri: opened.append(uri) or True)
+
+        self.assertTrue(ok, detail)
+        self._assert_inert(artifact.read_bytes())
+        self.assertEqual(bookmark.snapshot_sha256, load_snapshot_manifest(artifact).sha256)
+        sanitized = artifact.read_bytes()
+        self.assertTrue(open_snapshot_file(bookmark, opener=lambda uri: opened.append(uri) or True)[0])
+        self.assertEqual(artifact.read_bytes(), sanitized)
+        self.assertEqual(len(opened), 2)

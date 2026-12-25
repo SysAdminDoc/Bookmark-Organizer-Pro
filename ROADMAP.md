@@ -28,7 +28,7 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: Documentation names the 14-mixin coordinator, current storage and service boundaries, actual large-file seams, supported list view, six AI providers, and the real quick-add behavior; product counts come from existing contract sources; a stale-claim test covers view modes, provider names, mixin count, and command and tool counts.
   Complexity: S
   Note 2026-09-04: The README troubleshooting entry for high CPU on large imports is a symptom of R-179 and should be revisited once that lands rather than restated.
-  Note 2026-12-25: More claims to correct in the same pass. The README files Pinboard under services that shut down, and it is live and selling accounts (https://pinboard.in/). It says no host permission beyond `127.0.0.1` while both extension manifests also ask for `http://localhost/*`. Four more claims are fixed by their own items and need rewording only if those slip: Wayback submission (R-250), sanitized page copies (R-216), full undo history (R-234) and exit code 1 on a failed import (R-225).
+  Note 2026-12-25: More claims to correct in the same pass. The README files Pinboard under services that shut down, and it is live and selling accounts (https://pinboard.in/). It says no host permission beyond `127.0.0.1` while both extension manifests also ask for `http://localhost/*`. Three more claims are fixed by their own items and need rewording only if those slip: Wayback submission (R-250), full undo history (R-234) and exit code 1 on a failed import (R-225). Sanitized page copies (R-216) is true now.
 
 - [ ] P2: R-173: Extract named domain modules from CLI, MCP, and desktop tools
   Why: Three large dispatch files mix unrelated domains, making cross-surface outcome contracts hard to compare and test.
@@ -113,13 +113,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Touches: `app.py`, menu labels in `ui/` that print accelerator text, both extension manifests, the README shortcut table, `tests/test_immediate_actions.py`
   Acceptance: With focus in the search box, Ctrl+A and Delete change only the text. No root-level key binding remains apart from Escape and the navigation keys. Every action those keys reached is still reachable by Tab and Enter through a menu or a button. The manifests carry no suggested key. A source test fails on a new root-level accelerator.
   Complexity: S
-
-- [ ] P1: R-216: Sanitize every saved page before it opens
-  Why: Copies made by the Python and Playwright backends open from `file://` with event handlers, iframes, forms and, for Playwright, scripts intact, while the README says saved HTML is sanitized.
-  Evidence: `open_snapshot_file` at `bookmark_organizer_pro/services/snapshot.py:343` opens the file in the browser. The Python backend strips only `<script>` tags (`:1302`), the Playwright backend stores raw `page.content()` (`:1222`), and only extension captures get the sanitizer and a CSP (`:870`). `README.md:328` holds the claim. Linkwarden's stored XSS from an uploaded archive is the same class (GHSA-fjvg-mch3-j3vg).
-  Touches: `services/snapshot.py`, the extension-capture sanitizer it already contains, `tests/test_hardening.py`
-  Acceptance: A page carrying an `onload` handler, an iframe, a form, a meta refresh and a `<script>` keeps none of them, whichever backend made the copy. Every stored copy carries the CSP meta tag. Copies written before this change are sanitized when opened.
-  Complexity: M
 
 - [ ] P1: R-217: Decode fetched pages by their real character set
   Why: Pages and feeds that declare no charset in the header are stored as mojibake, and that text then feeds search and embeddings.

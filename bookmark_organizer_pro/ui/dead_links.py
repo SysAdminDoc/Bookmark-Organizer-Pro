@@ -526,7 +526,11 @@ class DeadLinksDialog(tk.Toplevel):
         if self._busy or bookmark is None:
             return
         if bookmark.snapshot_path:
+            digest = bookmark.snapshot_sha256
             opened, detail = open_snapshot_file(bookmark)
+            if bookmark.snapshot_sha256 != digest:
+                # Opening verified or sanitized an older copy; keep its new digest.
+                self.bookmark_manager.update_bookmark(bookmark)
             self.status.configure(text=_("Opened your saved copy.") if opened else detail)
             return
         self._busy = True

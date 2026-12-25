@@ -144,6 +144,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Offline copies made by the built-in and Playwright backends used to keep
+  event handlers, frames and forms, and Playwright copies kept their scripts
+  too, so a hostile page could run when you opened its copy. Every page copy
+  now goes through the same sanitizer as extension captures and opens under a
+  policy that blocks scripts and network access. Copies saved earlier are
+  sanitized the first time you open them.
 - On a display scaled to 125% or more, the app name in the top left isn't cut
   off at both ends anymore, and the line under it shows in full. The settings
   button at the bottom of the sidebar used to vanish at that size too. It stays

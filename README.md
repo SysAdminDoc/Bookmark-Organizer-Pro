@@ -333,8 +333,12 @@ default; set `BOOKMARK_SNAPSHOT_ALLOW_UNSAFE_EXTERNAL=1` only in a trusted
 network environment to opt in.
 
 The final response MIME and byte signature decide storage only after download.
-HTML is sanitized and bundled as HTML; verified PDF, PNG, JPEG, GIF, and WebP
-responses retain their original bytes and safe extension. Unsupported or
+HTML is bundled as HTML and sanitized, whichever backend made it. Scripts,
+frames, forms, event handlers, meta refreshes and remote resources are removed,
+and every page copy opens under a content policy that blocks scripts and network
+access. A copy saved by an older version is sanitized the first time you open
+it. Verified PDF, PNG, JPEG, GIF, and WebP responses retain their original
+bytes and safe extension. Unsupported or
 MIME-conflicting responses leave no new artifact, and so does a reply outside
 2xx or a page that turns out to be a sign-in page, bot check, cookie wall or
 error page. The copy you had stays current, and the Snapshot Failure Report

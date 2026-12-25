@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import html as html_lib
 import importlib
 import json
 import os
@@ -20,11 +19,11 @@ import subprocess
 import tempfile
 import time
 import webbrowser
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Optional, Tuple
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote_to_bytes, urljoin, urlsplit
 
 from bookmark_organizer_pro.constants import DATA_DIR, SNAPSHOTS_DIR
 from bookmark_organizer_pro.logging_config import log
@@ -358,12 +357,45 @@ def open_snapshot_file(
         artifact = Path(bookmark.snapshot_path).resolve(strict=True)
         if artifact.name != manifest.artifact_name:
             return False, "Snapshot manifest path mismatch"
+        if manifest.representation == "bundled-html":
+            _sanitize_saved_copy(bookmark, artifact, manifest)
         launch = opener or webbrowser.open
         if not launch(artifact.as_uri()):
             return False, "The operating system did not open the offline copy"
         return True, str(artifact)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         return False, f"Offline copy could not be verified: {exc}"
+    except RuntimeError as exc:
+        return False, f"Offline copy could not be made safe to open: {exc}"
+
+
+def _sanitize_saved_copy(bookmark: Bookmark, artifact: Path, manifest: SnapshotManifest) -> None:
+    """Sanitize a verified HTML copy saved before every copy was sanitized.
+
+    The file and its manifest are swapped in whole, and the bookmark's
+    snapshot fields follow the new digest.
+    """
+    payload = artifact.read_bytes()
+    if is_sanitized_snapshot(payload):
+        return
+    document, _elements, _attributes = sanitize_snapshot_html(
+        payload.decode("utf-8", errors="replace")
+    )
+    cleaned = document.encode("utf-8")
+    fd, temporary = tempfile.mkstemp(prefix=f".{artifact.name}.", suffix=".tmp", dir=artifact.parent)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(cleaned)
+            handle.flush()
+            os.fsync(handle.fileno())
+        updated = replace(manifest, sha256=hashlib.sha256(cleaned).hexdigest(), size_bytes=len(cleaned))
+        os.replace(temporary, artifact)
+    except Exception:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+    _write_snapshot_manifest(artifact, updated)
+    bookmark.snapshot_size = updated.size_bytes
+    bookmark.snapshot_sha256 = updated.sha256
 
 
 def _browser_resource_diagnostics(summary: dict | None) -> dict[str, object]:
@@ -396,6 +428,185 @@ def _browser_resource_diagnostics(summary: dict | None) -> dict[str, object]:
         "omitted": bounded_int("omitted", 10_000),
         "omitted_by_reason": reasons,
     }
+
+
+SNAPSHOT_CSP = (
+    "default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; "
+    "font-src data:; media-src data:; form-action 'none'; frame-src 'none'"
+)
+# Every sanitized copy opens with exactly this head, so the policy governs the
+# whole document. Copies that don't start this way get sanitized when opened.
+_SANITIZED_HEAD = (
+    '<head><meta charset="utf-8"/>'
+    f'<meta http-equiv="Content-Security-Policy" content="{SNAPSHOT_CSP}"/>'
+)
+_SANITIZED_PREFIX_RE = re.compile(
+    r'<!DOCTYPE html>\n<html(?: (?:lang|dir)="[A-Za-z0-9-]{1,35}")*>'
+    + re.escape(_SANITIZED_HEAD)
+)
+_ACTIVE_ELEMENTS = (
+    "script", "iframe", "frame", "frameset", "object", "embed", "applet",
+    "portal", "base", "meta", "link", "form", "input", "button", "select",
+    "textarea",
+)
+_REMOTE_ATTRIBUTES = {"src", "srcset", "poster", "background", "action", "formaction", "ping"}
+_DANGEROUS_ATTRIBUTES = {"srcdoc", "nonce", "integrity", "crossorigin"}
+_UNSAFE_LINK_SCHEMES = ("javascript:", "vbscript:", "data:", "file:", "blob:")
+_CSS_IMPORT_RE = re.compile(r"@import\s+[^;]+;?", re.IGNORECASE)
+_CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE)
+_CSS_IMAGE_SET_RE = re.compile(r"(?:-webkit-)?image-set\([^)]*\)", re.IGNORECASE)
+
+
+def _sanitize_css(value: str) -> str:
+    def replace_url(match: re.Match) -> str:
+        target = match.group(2).strip()
+        if target.startswith("data:") and _SAFE_CAPTURE_DATA_URI.fullmatch(target):
+            return match.group(0)
+        return "none"
+
+    without_imports = _CSS_IMPORT_RE.sub("", value)
+    return _CSS_URL_RE.sub(replace_url, _CSS_IMAGE_SET_RE.sub("none", without_imports))
+
+
+def _inline_stylesheet(href: str) -> str | None:
+    """CSS from a ``data:text/css`` stylesheet link (monolith writes these)."""
+    header, separator, body = str(href or "").strip().partition(",")
+    if not separator or not header.lower().startswith("data:text/css"):
+        return None
+    try:
+        if header.lower().endswith(";base64"):
+            raw = base64.b64decode(body)
+        else:
+            raw = unquote_to_bytes(body)
+    except ValueError:
+        return None
+    return raw.decode("utf-8", errors="replace")
+
+
+def is_sanitized_snapshot(payload: bytes) -> bool:
+    """True when an HTML copy starts with the sanitizer's own head."""
+    head = payload[:8192].decode("utf-8", errors="replace")
+    return _SANITIZED_PREFIX_RE.match(head) is not None
+
+
+def sanitize_snapshot_html(html: str, *, notice: str = "") -> tuple[str, int, int]:
+    """Make a saved page inert before anyone opens it from disk.
+
+    Scripts, frames, forms, embedded objects, meta refreshes and every other
+    meta or link element go. So do event handlers, remote sources, unsafe link
+    schemes and remote CSS. What is left opens under a policy that blocks all
+    scripts and network access. ``notice`` becomes a note at the top of the
+    page. Returns the UTF-8 document and how many elements and attributes were
+    removed.
+    """
+    bs4 = _try_import("bs4")
+    if bs4 is None:
+        raise RuntimeError("BeautifulSoup is required to sanitize saved pages")
+    soup = bs4.BeautifulSoup(str(html or ""), "html.parser")
+    removed_elements = 0
+    removed_attributes = 0
+    declarations = (
+        bs4.element.Doctype, bs4.element.Declaration, bs4.element.ProcessingInstruction,
+    )
+    for node in [node for node in soup.descendants if isinstance(node, declarations)]:
+        node.extract()
+
+    for link in soup.find_all("link"):
+        relation = [str(item).lower() for item in (link.get("rel") or [])]
+        css = _inline_stylesheet(link.get("href", "")) if "stylesheet" in relation else None
+        if css is not None:
+            style = soup.new_tag("style")
+            style.string = css
+            link.replace_with(style)
+    for element in list(soup.find_all(_ACTIVE_ELEMENTS)):
+        element.decompose()
+        removed_elements += 1
+
+    for element in soup.find_all(True):
+        for name, value in list(element.attrs.items()):
+            lower_name = str(name).lower()
+            rendered = " ".join(value) if isinstance(value, list) else str(value or "")
+            safe_data = _SAFE_CAPTURE_DATA_URI.fullmatch(rendered.strip()) is not None
+            # Browsers ignore tabs, newlines and controls inside a scheme.
+            scheme = re.sub(r"[\x00-\x20]+", "", rendered).lower()
+            is_href = lower_name.endswith("href")
+            remove = (
+                lower_name.startswith("on")
+                or lower_name in _DANGEROUS_ATTRIBUTES
+                or lower_name == "srcset"
+                or (lower_name in _REMOTE_ATTRIBUTES and not safe_data)
+                or (is_href and element.name != "a" and not safe_data)
+                or (is_href and element.name == "a" and scheme.startswith(_UNSAFE_LINK_SCHEMES))
+            )
+            if remove:
+                del element.attrs[name]
+                removed_attributes += 1
+        if element.name == "a" and element.get("href"):
+            element["rel"] = "noopener noreferrer"
+            element["referrerpolicy"] = "no-referrer"
+
+    for style in soup.find_all("style"):
+        original = style.string or style.get_text()
+        cleaned = _sanitize_css(original)
+        if cleaned != original:
+            removed_attributes += 1
+        style.string = cleaned
+    for element in soup.find_all(style=True):
+        original = str(element.get("style") or "")
+        cleaned = _sanitize_css(original)
+        if cleaned != original:
+            removed_attributes += 1
+        element["style"] = cleaned
+
+    if soup.html is None:
+        wrapper = bs4.BeautifulSoup("<html><head></head><body></body></html>", "html.parser")
+        wrapper.body.append(soup)
+        soup = wrapper
+    document = soup.html
+    if soup.head is None:
+        document.insert(0, soup.new_tag("head"))
+    if soup.body is None:
+        document.append(soup.new_tag("body"))
+    head = soup.head.extract()
+    head.attrs = {}
+    document.insert(0, head)
+    kept = {}
+    for name in ("lang", "dir"):
+        value = str(document.get(name) or "")
+        if re.fullmatch(r"[A-Za-z0-9-]{1,35}", value):
+            kept[name] = value
+    document.attrs = kept
+    # Anything the parser left outside <html> belongs to the page body.
+    leading = []
+    before_document = True
+    for node in list(soup.contents):
+        if node is document:
+            before_document = False
+            continue
+        keep = isinstance(node, bs4.element.Tag) or (
+            type(node) is bs4.element.NavigableString and node.strip()
+        )
+        node.extract()
+        if keep and before_document:
+            leading.append(node)
+        elif keep:
+            soup.body.append(node)
+    for node in reversed(leading):
+        soup.body.insert(0, node)
+    if notice:
+        note = soup.new_tag("aside")
+        note["role"] = "note"
+        note["style"] = (
+            "padding:12px;margin:0;background:#111827;color:#f9fafb;"
+            "font:14px/1.4 system-ui,sans-serif"
+        )
+        note.string = notice
+        soup.body.insert(0, note)
+
+    rendered_html = str(document)
+    head_at = rendered_html.index("<head>")
+    rendered_html = rendered_html[:head_at] + _SANITIZED_HEAD + rendered_html[head_at + len("<head>"):]
+    return "<!DOCTYPE html>\n" + rendered_html, removed_elements, removed_attributes
 
 
 def _has_binary(name: str) -> bool:
@@ -804,6 +1015,7 @@ class SnapshotArchiver:
         source_url: str,
         backend: str,
         captured_at: str = "",
+        sanitized: bool = False,
     ) -> tuple[Path, SnapshotManifest]:
         payload = staged_path.read_bytes()
         detected, error = classify_snapshot_payload(
@@ -812,6 +1024,13 @@ class SnapshotArchiver:
         )
         if detected is None:
             raise ValueError(error)
+        if detected.representation == "bundled-html" and not sanitized:
+            # Whatever backend made the copy, it opens from disk inert.
+            document, _elements, _attributes = sanitize_snapshot_html(
+                payload.decode("utf-8", errors="replace")
+            )
+            payload = document.encode("utf-8")
+            staged_path.write_bytes(payload)
         safe_id = self._safe_snapshot_id(bookmark)
         final_path = self.snapshots_dir / f"{safe_id}{detected.extension}"
         captured = captured_at or datetime.now(timezone.utc).isoformat()
@@ -930,115 +1149,16 @@ class SnapshotArchiver:
         ):
             raise ValueError("Snapshot source origin does not match the bookmark URL")
 
-        bs4 = _try_import("bs4")
-        if bs4 is None:
-            raise RuntimeError("BeautifulSoup is required to sanitize browser snapshots")
-        soup = bs4.BeautifulSoup(html, "html.parser")
-        removed_elements = 0
-        removed_attributes = 0
-
-        for element in list(soup.find_all((
-            "script", "iframe", "frame", "frameset", "object", "embed", "applet",
-            "portal", "base", "meta", "link", "form", "input", "button", "select",
-            "textarea",
-        ))):
-            element.decompose()
-            removed_elements += 1
-
-        remote_attr_names = {
-            "src", "srcset", "poster", "background", "action", "formaction", "ping",
-        }
-        dangerous_attr_names = {"srcdoc", "nonce", "integrity", "crossorigin"}
-        for element in soup.find_all(True):
-            for name, value in list(element.attrs.items()):
-                lower_name = str(name).lower()
-                rendered = " ".join(value) if isinstance(value, list) else str(value or "")
-                lowered = rendered.strip().lower()
-                remove = (
-                    lower_name.startswith("on")
-                    or lower_name in dangerous_attr_names
-                    or lower_name == "srcset"
-                    or (lower_name in remote_attr_names and not lowered.startswith("data:"))
-                    or (
-                        lower_name in remote_attr_names
-                        and lowered.startswith("data:")
-                        and not _SAFE_CAPTURE_DATA_URI.fullmatch(rendered.strip())
-                    )
-                    or (lower_name.endswith("href") and element.name != "a" and not lowered.startswith("data:"))
-                    or (lower_name == "href" and lowered.startswith(("javascript:", "data:", "file:", "blob:")))
-                )
-                if remove:
-                    del element.attrs[name]
-                    removed_attributes += 1
-            if element.name == "a" and element.get("href"):
-                element["rel"] = "noopener noreferrer"
-                element["referrerpolicy"] = "no-referrer"
-
-        css_import = re.compile(r"@import\s+[^;]+;?", re.IGNORECASE)
-        css_url = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE)
-
-        def sanitize_css(value: str) -> str:
-            without_imports = css_import.sub("", value)
-            without_image_sets = re.sub(
-                r"(?:-webkit-)?image-set\([^)]*\)",
-                "none",
-                without_imports,
-                flags=re.IGNORECASE,
-            )
-
-            def replace_url(match: re.Match) -> str:
-                target = match.group(2).strip()
-                if target.startswith("data:") and _SAFE_CAPTURE_DATA_URI.fullmatch(target):
-                    return match.group(0)
-                return "none"
-
-            return css_url.sub(replace_url, without_image_sets)
-
-        for style in soup.find_all("style"):
-            original = style.string or style.get_text()
-            cleaned = sanitize_css(original)
-            if cleaned != original:
-                removed_attributes += 1
-            style.string = cleaned
-        for element in soup.find_all(style=True):
-            original = str(element.get("style") or "")
-            cleaned = sanitize_css(original)
-            if cleaned != original:
-                removed_attributes += 1
-            element["style"] = cleaned
-
-        if soup.html is None:
-            wrapper = bs4.BeautifulSoup("<!doctype html><html><head></head><body></body></html>", "html.parser")
-            wrapper.body.append(soup)
-            soup = wrapper
-        if soup.head is None:
-            soup.html.insert(0, soup.new_tag("head"))
-        csp = soup.new_tag("meta")
-        csp["http-equiv"] = "Content-Security-Policy"
-        csp["content"] = (
-            "default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; "
-            "font-src data:; media-src data:; form-action 'none'; frame-src 'none'"
+        selection_note = f" Selection: {selection[:500]}" if selection else ""
+        document, removed_elements, removed_attributes = sanitize_snapshot_html(
+            html,
+            notice=(
+                f"Browser capture from {source_url}. Bounded same-origin assets were "
+                "embedded; active content and remaining remote resources were removed; "
+                "cookies were never transferred." + selection_note
+            ),
         )
-        soup.head.insert(0, csp)
-        if soup.body is None:
-            soup.html.append(soup.new_tag("body"))
-        disclosure = soup.new_tag("aside")
-        disclosure["role"] = "note"
-        disclosure["style"] = (
-            "padding:12px;margin:0;background:#111827;color:#f9fafb;"
-            "font:14px/1.4 system-ui,sans-serif"
-        )
-        selection_note = f" Selection: {html_lib.escape(selection[:500])}" if selection else ""
-        disclosure.append(bs4.BeautifulSoup(
-            "Browser capture from " + html_lib.escape(source_url) +
-            ". Bounded same-origin assets were embedded; active content and remaining remote resources "
-            "were removed; cookies were never transferred." +
-            selection_note,
-            "html.parser",
-        ))
-        soup.body.insert(0, disclosure)
-
-        rendered = str(soup).encode("utf-8")
+        rendered = document.encode("utf-8")
         if len(rendered) > self.MAX_BROWSER_CAPTURE_BYTES:
             raise ValueError("Sanitized snapshot exceeds the 5 MB limit")
         staging_path = self._staging_path(bookmark, "browser-extension")
@@ -1072,6 +1192,7 @@ class SnapshotArchiver:
                 source_url=source_url,
                 backend="browser-extension",
                 captured_at=now,
+                sanitized=True,
             )
         finally:
             self._cleanup_staging(staging_path)
