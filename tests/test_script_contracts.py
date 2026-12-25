@@ -7,7 +7,6 @@ import os
 import shlex
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -57,7 +56,17 @@ def test_documented_contract_commands_run_without_pythonpath() -> None:
         )
 
 
-def test_watchdog_records_named_phases_and_failure_artifact(tmp_path: Path) -> None:
+def test_watchdog_records_named_phases_and_failure_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from scripts import contract_runtime
+
+    # A stand-in clock, so a busy PC can't run out the bootstrap phase's budget
+    # before the test reaches the phase it means to stall.
+    clock = [1000.0]
+    monkeypatch.setattr(contract_runtime, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     watchdog = ScriptWatchdog(
         "test-contract",
         total_timeout=1.0,
@@ -65,7 +74,7 @@ def test_watchdog_records_named_phases_and_failure_artifact(tmp_path: Path) -> N
         artifact_dir=tmp_path,
     )
     watchdog.phase("fixture")
-    time.sleep(0.03)
+    clock[0] += 0.03
     with pytest.raises(ContractTimeoutError):
         watchdog.check("fixture stalled")
 
