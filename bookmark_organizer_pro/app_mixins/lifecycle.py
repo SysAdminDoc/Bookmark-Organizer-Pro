@@ -134,13 +134,7 @@ class LifecycleActionsMixin:
                     self.status_selected_label.configure(text="")
         except Exception:
             pass
-    
-    def _try_enable_window_dnd(self):
-        """Drag-drop requires tkinterdnd2 which may not be installed"""
-        # Native drag-drop requires tkinterdnd2
-        # Users can still use the browse button or import menu
-        pass
-    
+
     def _start_analytics_polling(self):
         """Start periodic analytics refresh"""
         self._analytics_poll_id = None

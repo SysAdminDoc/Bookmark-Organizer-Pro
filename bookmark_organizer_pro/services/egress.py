@@ -73,9 +73,7 @@ class EgressFeature:
 
 
 # The inventory the first-run copy and the README privacy section are both
-# built from. It is deliberately a list of REACHABLE features: services/
-# web_tools.py can also make requests but has no production caller, so listing
-# it would overstate what the application does. R-191 removes that module.
+# built from. It lists every module that can make a request, and nothing else.
 EGRESS_TRIGGERS = ("automatic", "user", "opt-in", "provider")
 
 EGRESS_INVENTORY = (
@@ -181,14 +179,6 @@ def egress_summary_line() -> str:
         "Your bookmarks are stored on this machine. "
         "Some features fetch from the web when you use them."
     )
-
-
-def egress_features_by_trigger() -> dict:
-    """The inventory grouped the way the privacy copy presents it."""
-    grouped: dict = {trigger: [] for trigger in EGRESS_TRIGGERS}
-    for feature in EGRESS_INVENTORY:
-        grouped[feature.trigger].append(feature)
-    return grouped
 
 
 @dataclass(frozen=True)

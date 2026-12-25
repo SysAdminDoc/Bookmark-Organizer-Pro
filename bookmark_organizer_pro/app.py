@@ -179,7 +179,6 @@ class FinalBookmarkOrganizerApp(
         self.favicon_manager.set_favicon_ready_callback(self._on_favicon_ready_threadsafe)
         
         # Build UI
-        self._setup_styles()
         self._create_menu()
         self._create_main_layout()
         self._create_status_bar()
@@ -214,9 +213,6 @@ class FinalBookmarkOrganizerApp(
     
         # Window events
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
-
-        # Try to enable window-wide drag-drop
-        self._try_enable_window_dnd()
 
         # Surface durable import work left pending by cancellation or a prior crash.
         self.root.after(500, self._reopen_incomplete_import_sessions)

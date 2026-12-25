@@ -16,7 +16,6 @@ from bookmark_organizer_pro.services.extraction_repairs import (
     MAX_REMOVE_SELECTORS,
     ExtractionRepair,
     load_extraction_repairs,
-    preview_repair,
     repair_extraction,
     save_extraction_repairs,
 )
@@ -157,19 +156,6 @@ class TestExtractionRepairBehaviour(unittest.TestCase):
         # Script text and remote URLs are never carried into extracted output.
         self.assertNotIn("evil.test", result.text)
         self.assertNotIn("fetch(", result.text)
-
-    def test_preview_compares_default_and_repaired_without_saving(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            store = Path(tmp) / "repairs.json"
-            result = preview_repair(
-                "https://forum.test/thread/1", FORUM, self._rule(), "default text"
-            )
-
-            self.assertTrue(result.applied)
-            self.assertEqual(result.default_text, "default text")
-            self.assertNotEqual(result.text, result.default_text)
-            self.assertTrue(result.to_dict()["changed"])
-            self.assertFalse(store.exists(), "preview must not persist anything")
 
 
 class TestExtractionRepairPersistence(unittest.TestCase):

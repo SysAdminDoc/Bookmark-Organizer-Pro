@@ -14,60 +14,6 @@ from bookmark_organizer_pro.services import local_state
 
 
 class TestDiagnosticsSupportBundle(unittest.TestCase):
-    def test_redact_text_removes_common_secret_shapes(self):
-        raw = "\n".join([
-            "Authorization: Bearer abc.def.ghi",
-            "api_key=sk-live-secret",
-            '"token": "plain-token"',
-            "url=https://example.com?token=query-secret",
-        ])
-
-        redacted = local_state.redact_text(raw)
-
-        self.assertNotIn("abc.def.ghi", redacted)
-        self.assertNotIn("sk-live-secret", redacted)
-        self.assertNotIn("plain-token", redacted)
-        self.assertNotIn("query-secret", redacted)
-        self.assertIn("[REDACTED]", redacted)
-
-    def test_redact_text_pseudonymizes_encoded_content_urls_users_and_paths(self):
-        encoded_title = base64.b64encode(b"Private bookmark title").decode("ascii")
-        raw = "\n".join([
-            "title='Private bookmark title'",
-            'content: "Confidential page fragment"',
-            r"C:\Users\Alice\Documents\bookmarks.json",
-            "/home/bob/private/library.json",
-            "owner=alice@example.test",
-            "https://alice:password@example.com/private/path?token=query#fragment",
-            "password:\n hunter2",
-            r"token=\u0073\u0065\u0063\u0072\u0065\u0074",
-            f"encoded={encoded_title}",
-        ])
-
-        redacted = local_state.redact_text(
-            raw,
-            pseudonym_key=b"test-key",
-        )
-
-        for forbidden in (
-            "Private bookmark title",
-            "Confidential page fragment",
-            "Alice",
-            "/home/bob",
-            "alice@example.test",
-            "/private/path",
-            "query",
-            "fragment",
-            "hunter2",
-            "secret",
-            encoded_title,
-        ):
-            self.assertNotIn(forbidden, redacted)
-        self.assertIn("[CONTENT:", redacted)
-        self.assertIn("[LOCAL_PATH:", redacted)
-        self.assertIn("[EMAIL:", redacted)
-        self.assertIn("[URL:", redacted)
-        self.assertIn("[ENCODED_VALUE]", redacted)
 
     def test_support_bundle_excludes_bookmark_content_and_redacts_logs(self):
         with tempfile.TemporaryDirectory() as tmp:

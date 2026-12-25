@@ -13,7 +13,6 @@ uses a 64-bit SimHash hand-rolled implementation.
 from __future__ import annotations
 
 import hashlib
-import importlib
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -26,13 +25,6 @@ from bookmark_organizer_pro.utils import normalize_url
 
 
 WORD_RE = re.compile(r"\w{3,}")
-
-
-def _try_import(name: str):
-    try:
-        return importlib.import_module(name)
-    except Exception:
-        return None
 
 
 def _simhash64(tokens: Sequence[str]) -> int:

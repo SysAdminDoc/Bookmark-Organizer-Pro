@@ -224,26 +224,6 @@ class OllamaManager:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def delete_model(self, model_name: str) -> Tuple[bool, str]:
-        """Delete a downloaded model."""
-        try:
-            requests = importlib.import_module("requests")
-            resp = requests.delete(
-                f"{self.base_url}/api/delete",
-                json={"name": model_name},
-                timeout=30,
-            )
-            if resp.status_code == 200:
-                return True, f"{model_name} deleted"
-            return False, f"HTTP {resp.status_code}"
-        except Exception as exc:
-            return False, str(exc)
-
-    def list_local_models(self) -> List[Dict]:
-        """List currently downloaded models."""
-        _, models = self._check_server()
-        return models
-
     @staticmethod
     def get_popular_models() -> List[Tuple[str, str, str]]:
         """Return list of popular models with (name, size, description)."""

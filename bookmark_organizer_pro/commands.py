@@ -16,7 +16,7 @@ class Command:
     def undo(self): raise NotImplementedError
     def description(self) -> str: return "Unknown"
     def can_merge(self, other: 'Command') -> bool: return False
-    def merge(self, other: 'Command'): pass
+    def merge(self, other: 'Command'): raise NotImplementedError
 
 
 class CommandStack:

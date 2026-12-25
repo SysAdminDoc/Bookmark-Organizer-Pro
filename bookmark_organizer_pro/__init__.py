@@ -14,7 +14,7 @@ Example usage:
 from .constants import (
     APP_NAME, APP_VERSION, APP_SUBTITLE,
     APP_DIR, FAVICON_DIR, CACHE_DIR, BACKUP_DIR, THEMES_DIR,
-    SCREENSHOTS_DIR, LOGS_DIR, DATA_DIR,
+    LOGS_DIR, DATA_DIR,
     MASTER_BOOKMARKS_FILE, FAILED_FAVICONS_FILE, CATEGORIES_FILE,
     AI_CONFIG_FILE, PATTERNS_FILE, SETTINGS_FILE, TAGS_FILE, LOG_FILE,
     READER_PROGRESS_FILE,
@@ -53,17 +53,10 @@ from .commands import (
 )
 from .managers import BookmarkManager, TagManager, TrashPurgeResult
 from .services import (
-    AIBatchProcessor, AICostTracker, AIIconSuggester, AISummarizer, AITagSuggester,
-    BackupScheduler, BookmarkAPI, CategoryColorManager, Collection, CollectionManager,
-    FaviconWrapperGenerator, FontManager, FrequentlyUsedManager, HighSpeedFaviconManager,
-    IconLibrary,
-    LocalArchiver, PDFExporter, ScreenshotCapture,
-    SemanticDuplicateDetector, WaybackMachine,
-    SettingsProfile, SettingsProfileManager, SmartTagManager, SmartTagRule,
+    AITagSuggester, BookmarkAPI, FaviconWrapperGenerator, HighSpeedFaviconManager,
     OrganizationPreview, OrganizationRule, OrganizationRuleChange,
     OrganizationRuleConflict, OrganizationRules, OrganizationRulesService,
     OrganizationRunReport,
-    VersionHistory,
     # v6.0.0 additions
     CitedOutput, UntrustedEvidenceBundle, UntrustedEvidenceChunk,
     build_untrusted_evidence, enforce_citation_policy,
@@ -132,7 +125,7 @@ __all__ = [
     # Version / constants
     "APP_NAME", "APP_VERSION", "APP_SUBTITLE",
     "APP_DIR", "FAVICON_DIR", "CACHE_DIR", "BACKUP_DIR", "THEMES_DIR",
-    "SCREENSHOTS_DIR", "LOGS_DIR", "DATA_DIR",
+    "LOGS_DIR", "DATA_DIR",
     "MASTER_BOOKMARKS_FILE", "FAILED_FAVICONS_FILE", "CATEGORIES_FILE",
     "AI_CONFIG_FILE", "PATTERNS_FILE", "SETTINGS_FILE", "TAGS_FILE", "LOG_FILE",
     "READER_PROGRESS_FILE",
@@ -165,16 +158,10 @@ __all__ = [
     "DeleteBookmarksCommand", "MoveBookmarksCommand", "TagBookmarksCommand",
     "BookmarkCLI",
     # Services
-    "AIBatchProcessor", "AICostTracker", "AIIconSuggester", "AISummarizer", "AITagSuggester",
-    "BackupScheduler", "BookmarkAPI", "CategoryColorManager", "Collection", "CollectionManager",
-    "FaviconWrapperGenerator", "FontManager", "FrequentlyUsedManager", "HighSpeedFaviconManager",
-    "IconLibrary", "LocalArchiver", "PDFExporter", "ScreenshotCapture",
-    "SemanticDuplicateDetector", "WaybackMachine",
-    "SettingsProfile", "SettingsProfileManager", "SmartTagManager", "SmartTagRule",
+    "AITagSuggester", "BookmarkAPI", "FaviconWrapperGenerator", "HighSpeedFaviconManager",
     "OrganizationPreview", "OrganizationRule", "OrganizationRuleChange",
     "OrganizationRuleConflict", "OrganizationRules", "OrganizationRulesService",
     "OrganizationRunReport",
-    "VersionHistory",
     # v6.0.0 additions
     "CitedOutput", "UntrustedEvidenceBundle", "UntrustedEvidenceChunk",
     "build_untrusted_evidence", "enforce_citation_policy",

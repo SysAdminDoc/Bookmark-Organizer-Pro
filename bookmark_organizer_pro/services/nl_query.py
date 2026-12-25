@@ -116,14 +116,6 @@ class NLQueryTranslator:
                 return self._heuristic(nl)
             return self._parse(resp) or self._heuristic(nl)
 
-    def heuristic_parse(self, nl: str) -> dict:
-        """Compatibility wrapper returning the fallback parse as a dict."""
-        query = self._heuristic(str(nl or ""))
-        data = query.to_dict()
-        data["tags"] = list(dict.fromkeys(query.tags_any + query.tags_all))
-        data["keyword"] = query.semantic_seed or ""
-        return data
-
     # ------------------------------------------------------------------
     def _parse(self, raw: str) -> Optional[StructuredQuery]:
         if not raw:

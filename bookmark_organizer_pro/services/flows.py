@@ -18,7 +18,6 @@ from typing import Dict, List, Optional
 
 from bookmark_organizer_pro.constants import FLOWS_FILE
 from bookmark_organizer_pro.logging_config import log
-from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.atomic_document_store import (
     AtomicDocumentStore,
     require_list_document,
@@ -175,20 +174,6 @@ class FlowManager:
             self._save()
             return True
 
-    def remove_step(self, flow_id: str, bookmark_id: int) -> bool:
-        with self._lock:
-            flow = self._flows.get(flow_id)
-            if not flow:
-                return False
-            before = len(flow.steps)
-            flow.steps = [s for s in flow.steps if s.bookmark_id != bookmark_id]
-            if len(flow.steps) == before:
-                return False
-            self._renumber(flow)
-            flow.modified_at = datetime.now().isoformat()
-            self._save()
-            return True
-
     def reorder(self, flow_id: str, bookmark_ids_in_order: List[int]) -> bool:
         with self._lock:
             flow = self._flows.get(flow_id)
@@ -225,20 +210,3 @@ class FlowManager:
     def _renumber(self, flow: Flow):
         for i, s in enumerate(flow.steps):
             s.position = i
-
-    # ---------- denormalize ----------
-    def project_onto(self, bookmarks_by_id: Dict[int, Bookmark]) -> None:
-        """Stamp each bookmark with its flow_id and flow_position fields."""
-        # Reset existing stamps
-        for bm in bookmarks_by_id.values():
-            bm.flow_id = ""
-            bm.flow_position = 0
-        with self._lock:
-            flows = list(self._flows.values())
-        for flow in flows:
-            for step in flow.steps:
-                bm = bookmarks_by_id.get(step.bookmark_id)
-                if bm is None:
-                    continue
-                bm.flow_id = flow.id
-                bm.flow_position = step.position

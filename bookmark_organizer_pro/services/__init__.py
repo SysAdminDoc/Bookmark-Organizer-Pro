@@ -1,11 +1,6 @@
 """Service-layer helpers extracted from the desktop application shell."""
 
-from .ai_tools import (
-    AIBatchProcessor,
-    AICostTracker,
-    AITagSuggester,
-    SemanticDuplicateDetector,
-)
+from .ai_tools import AITagSuggester
 from .auto_snapshot import SnapshotScheduler
 from .ai_operation import (
     AIBudget,
@@ -62,7 +57,6 @@ from .bookmark_graph import (
     export_bookmark_graph_json,
 )
 from .hybrid_search import HybridResult, HybridSearch
-from .icons import AIIconSuggester, IconLibrary
 from .ingest import ContentIngestor, IngestResult
 from .reader_suitability import ReaderSuitability, assess_extraction, bookmark_suitability
 from .job_ledger import JobLedger, JobRecord, JobRun
@@ -87,17 +81,7 @@ from .extraction_templates import (
     structured_metadata_fields,
     structured_metadata_payload,
 )
-from .local_state import BackupScheduler, CategoryColorManager, FontManager, VersionHistory
 from .nl_query import NLQueryTranslator, StructuredQuery, execute_query
-from .organization import (
-    Collection,
-    CollectionManager,
-    FrequentlyUsedManager,
-    SettingsProfile,
-    SettingsProfileManager,
-    SmartTagManager,
-    SmartTagRule,
-)
 from .organization_rules import (
     OrganizationPreview,
     OrganizationRule,
@@ -197,19 +181,11 @@ from .updates import (
     UpdateStatus,
 )
 from .vector_store import VectorStore, reciprocal_rank_fusion
-from .web_tools import (
-    AISummarizer,
-    LocalArchiver,
-    PDFExporter,
-    ScreenshotCapture,
-    WaybackMachine,
-)
 from .zip_export import ZipExporter
 
 __all__ = [
     # Existing
-    "AIBatchProcessor", "AICostTracker", "AITagSuggester",
-    "SemanticDuplicateDetector", "BookmarkAPI",
+    "AITagSuggester", "BookmarkAPI",
     "SnapshotScheduler",
     "AIBudget", "AIBudgetExceeded", "AICancellationToken",
     "AIOperation", "AIOperationCancelled", "AIOperationError",
@@ -219,16 +195,9 @@ __all__ = [
     "FaviconPrivacyPolicy", "FaviconWrapperGenerator", "HighSpeedFaviconManager",
     "load_favicon_policy", "save_favicon_policy",
     "export_opds", "render_opds",
-    "AIIconSuggester", "IconLibrary",
-    "BackupScheduler", "CategoryColorManager", "FontManager", "VersionHistory",
-    "Collection", "CollectionManager", "FrequentlyUsedManager",
-    "SettingsProfile", "SettingsProfileManager",
-    "SmartTagManager", "SmartTagRule",
     "OrganizationPreview", "OrganizationRule", "OrganizationRuleChange",
     "OrganizationRuleConflict", "OrganizationRules", "OrganizationRulesService",
     "OrganizationRunReport",
-    "AISummarizer", "LocalArchiver", "PDFExporter",
-    "ScreenshotCapture", "WaybackMachine",
     # v6.0.0 additions
     "Citation", "CitationSummarizer", "CitedSummary",
     "DeadLinkRecord", "DeadLinkScanner", "ScanProgress",

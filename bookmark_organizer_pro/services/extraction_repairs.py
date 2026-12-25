@@ -244,8 +244,3 @@ def repair_extraction(
     result.text = repaired
     result.reason = "repaired"
     return result
-
-
-def preview_repair(url: str, html: str, repair: ExtractionRepair, default_text: str = "") -> RepairResult:
-    """Run one candidate repair without saving it, for side-by-side review."""
-    return repair_extraction(url, html, default_text, repairs=[repair])

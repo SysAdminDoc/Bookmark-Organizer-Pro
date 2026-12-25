@@ -39,11 +39,7 @@ class AppShellMixin:
             self.search_entry.focus_set()
             self.search_entry.select_range(0, tk.END)
         return "break"
-    
-    def _setup_styles(self):
-        """Apply treeview tag colors after style_manager has set base styles."""
-        pass
-    
+
     def _create_menu(self):
         """Create menu bar"""
         theme = get_theme()

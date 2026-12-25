@@ -473,15 +473,7 @@ class OrganizationRulesService:
         return rules
 
     def _migrate_legacy_rules(self) -> List[OrganizationRule]:
-        legacy_path = Path(getattr(self, "LEGACY_RULES_FILE", self.LEGACY_RULES_FILE))
-        default_legacy_path = Path(DATA_DIR) / "smart_tag_rules.json"
-        if legacy_path == default_legacy_path:
-            try:
-                from bookmark_organizer_pro.services.organization import SmartTagManager
-
-                legacy_path = Path(getattr(SmartTagManager, "RULES_FILE", legacy_path))
-            except Exception:
-                pass
+        legacy_path = Path(self.LEGACY_RULES_FILE)
         try:
             if not legacy_path.exists() or legacy_path.stat().st_size > MAX_IMPORT_BYTES:
                 return []
@@ -623,12 +615,6 @@ class OrganizationRulesService:
                 self._save()
                 return copy.deepcopy(updated)
         return None
-
-    def enable_rule(self, rule_id_or_name: str) -> Optional[OrganizationRule]:
-        return self.set_enabled(rule_id_or_name, True)
-
-    def disable_rule(self, rule_id_or_name: str) -> Optional[OrganizationRule]:
-        return self.set_enabled(rule_id_or_name, False)
 
     def _bookmarks_for_scope(self, bookmarks: Optional[Iterable[Bookmark]]) -> Tuple[List[Bookmark], bool]:
         source = self.bookmark_manager.get_all_bookmarks() if bookmarks is None else list(bookmarks)

@@ -40,21 +40,6 @@ def _clean_channel(value: str) -> str:
     return channel
 
 
-def _version_tuple(version: str) -> tuple[int, ...]:
-    parts = []
-    for part in str(version or "").split("."):
-        try:
-            parts.append(int(part))
-        except ValueError:
-            break
-    return tuple(parts or [0])
-
-
-def is_newer_version(candidate: str, current: str = APP_VERSION) -> bool:
-    """Return True when a dotted numeric candidate is newer than current."""
-    return _version_tuple(candidate) > _version_tuple(current)
-
-
 def tufup_available() -> bool:
     """Return whether the optional tufup runtime dependency is importable."""
     return importlib.util.find_spec("tufup") is not None

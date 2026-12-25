@@ -10,6 +10,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - The bookmarklet script is gone. The local API turns away requests that come
   from web pages, so the bookmarklet couldn't save anything, and it carried your
   API token inside a browser bookmark. The extension saves pages instead.
+- About 3,100 lines of old Python classes that no part of the app used are gone,
+  such as the first page archiver, the settings profiles and an AI cost tracker
+  that never recorded anything. If you import one of them from
+  `bookmark_organizer_pro` in your own script, that import will fail now. The app
+  also stops creating an empty `screenshots` folder. One you already have is left
+  alone and still goes into recovery bundles.
 
 ### Added
 

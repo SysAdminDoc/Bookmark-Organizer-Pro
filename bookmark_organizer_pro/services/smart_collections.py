@@ -450,8 +450,3 @@ class SmartCollectionManager:
         if sc is None:
             return []
         return sc.evaluate(bookmarks)
-
-    def evaluate_all(self, bookmarks: List[Bookmark]) -> Dict[str, List[Bookmark]]:
-        with self._lock:
-            collections = deepcopy(list(self._collections.values()))
-        return {sc.id: sc.evaluate(bookmarks) for sc in collections}

@@ -82,9 +82,7 @@ extend-exclude = ["build", "dist", "packaging"]
 select = ["F", "E9"]
 
 [tool.ruff.lint.per-file-ignores]
-# Forward-reference type hints under `from __future__ import annotations`
-# (organization.py) and a dynamically-injected global (mcp_server.py) are not
-# runtime-undefined; ruff can't see that, so exempt those files from F821.
-"bookmark_organizer_pro/services/organization.py" = ["F821"]
+# A dynamically-injected global in mcp_server.py is not runtime-undefined;
+# ruff can't see that, so exempt the file from F821.
 "bookmark_organizer_pro/mcp_server.py" = ["F821"]
 "tests/*" = ["F841", "B011"]

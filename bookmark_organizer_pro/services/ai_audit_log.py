@@ -242,27 +242,6 @@ def log_summary(
     )
 
 
-def log_batch_result(
-    provider: str, model: str, bookmark_id: int, url: str,
-    old_category: str, old_tags: List[str], old_title: str,
-    result: Dict[str, Any], applied: bool = True, reason: str = "",
-):
-    """Log a batch AI processing result (categorize + tags + summary in one call)."""
-    log_ai_action(
-        action="enrich",
-        provider=provider, model=model,
-        bookmark_id=bookmark_id, url=url,
-        before={"category": old_category, "tags": old_tags, "title": old_title},
-        after={
-            "category": result.get("category", old_category),
-            "tags": result.get("tags", old_tags),
-            "summary": (result.get("summary") or "")[:200],
-        },
-        ai_response=result,
-        applied=applied, reason=reason,
-    )
-
-
 def read_audit_log(limit: int = 1000) -> List[Dict]:
     """Read the most recent audit log entries."""
     if not AI_AUDIT_FILE.exists():

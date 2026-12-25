@@ -62,11 +62,7 @@ class SelectionActionsMixin:
             bookmark = self.bookmark_manager.get_bookmark(int(item))
             if bookmark:
                 self._open_bookmark(bookmark)
-    
-    def _on_bookmark_click(self, bookmark: Bookmark):
-        """Handle bookmark click"""
-        pass
-    
+
     def _open_bookmark(self, bookmark: Bookmark):
         """Open bookmark in browser"""
         if _open_external_url(bookmark.url):
