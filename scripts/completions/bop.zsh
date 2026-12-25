@@ -49,7 +49,7 @@ _bop() {
         'import-arc:Import Arc Browser StorableSidebar.json'
         'import-omnivore:Import an Omnivore export (zip, folder, or metadata JSON)'
         'import-csv:Import any CSV export with a URL column'
-        'import-browser:Import bookmarks from Chrome/Firefox/Edge/Brave profiles'
+        'import-browser:Import bookmarks from Chrome/Firefox/Edge/Brave/Vivaldi/Opera/Zen profiles'
         'zip-export:Per-bookmark or whole-collection ZIP export'
         'obsidian-export:Export to Obsidian vault'
         'epub-export:Export bookmarks as EPUB'
@@ -602,6 +602,9 @@ _bop() {
                             firefox
                             edge
                             brave
+                            vivaldi
+                            opera
+                            zen
                         )
                         _describe 'argument' values
                         return

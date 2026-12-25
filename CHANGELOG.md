@@ -6,6 +6,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Vivaldi, Opera and Zen profiles import straight from disk, the same way
+  Chrome and Firefox do. Each one lists every profile it finds, and Brave gets
+  an Import Center card too. When a browser isn't on the computer, the card says
+  so and offers its HTML export instead, and `bop import-browser vivaldi` prints
+  "not installed" in place of a bare "no profiles found".
 - MCP clients can read a long article or transcript in pages. The new
   `get_extracted_text_page` tool returns one page that ends on a paragraph
   break, plus a cursor for the next one, the total length, and a SHA-256 of the

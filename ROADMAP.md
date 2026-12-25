@@ -151,13 +151,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: XBEL import and export are reachable from the CLI and from the Import Center and export menu with the same duplicate, summary, and next-action handling as other file formats, and `.xbel` drops route correctly; nesting, dates, and descriptions survive a round trip through a real user path rather than a direct handler call; product-contract counts and README format lists move together. If the decision is to delete, the module, facade export, tests, and every documentation mention go in one commit.
   Complexity: S
 
-- [ ] P2: R-194: Add profile-path importers for Vivaldi, Opera, and Zen
-  Why: Three widely used Chromium and Firefox forks store bookmarks in the exact formats the browser profile importer already reads, so supporting them is a table of profile paths rather than new parsing work, and browser migration is where users report the most loss.
-  Evidence: `bookmark_organizer_pro/importers.py:366-388` `BrowserProfileImporter` already enumerates profile locations per browser and parses the Chromium JSON and Firefox formats; large-collection browser migration failures at https://news.ycombinator.com/item?id=41814394; destructive Firefox import behavior at https://news.ycombinator.com/item?id=45047572
-  Touches: `bookmark_organizer_pro/importers.py`, `bookmark_organizer_pro/ui/import_center.py`, `bookmark_organizer_pro/cli.py`, `packaging/product_claims.json`, README importer list, `tests/test_services.py`
-  Acceptance: Vivaldi, Opera, and Zen appear as sources in the Import Center and the CLI with correct default profile paths for Windows, and each detects multiple profiles rather than only the default; a missing browser reports a clear not-installed state rather than an error; folder structure, tags where present, and dates import on the same terms as the existing Chromium and Firefox paths; importer counts in product claims and the README move together; tests cover the path resolution and a fixture profile per browser.
-  Complexity: S
-
 - [ ] P2: R-196: Run a pseudo-locale and RTL pass in the visual smoke
   Why: The expansion helper exists and has a unit test, but no gate renders the desktop under it, so nothing proves the Tk layout survives longer translated strings at the supported viewport. This is the same shape as the theme gate already flagged in open item R-156.
   Evidence: `bookmark_organizer_pro/i18n.py:147-166` `is_rtl()` and `pseudo_localize()`; the only caller outside the module is `tests/test_i18n.py:24`; `scripts/visual_regression_smoke.py` contains no pseudo-locale or RTL reference

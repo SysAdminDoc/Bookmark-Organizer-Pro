@@ -316,6 +316,98 @@ def test_browser_import_requires_profile_picker_instead_of_first_profile(tmp_pat
     assert seen == [("chrome", profiles)]
 
 
+def _write_chromium_profile(profile_dir, url):
+    profile_dir.mkdir(parents=True)
+    tree = {
+        "roots": {
+            "bookmark_bar": {
+                "type": "folder",
+                "name": "Bookmarks bar",
+                "children": [{
+                    "type": "folder",
+                    "name": "Reading",
+                    "children": [{
+                        "type": "url",
+                        "name": "Saved page",
+                        "url": url,
+                        # Microseconds since 1601-01-01, which is 2024-01-17T21:20:00.
+                        "date_added": "13350000000000000",
+                    }],
+                }],
+            }
+        }
+    }
+    (profile_dir / "Bookmarks").write_text(json.dumps(tree), encoding="utf-8")
+
+
+def test_vivaldi_opera_and_zen_profiles_import_like_their_engines(tmp_path):
+    import sqlite3
+
+    from bookmark_organizer_pro.importers import BrowserProfileImporter, BrowserProfileSessionImporter
+
+    importer = BrowserProfileImporter()
+    vivaldi = tmp_path / "Vivaldi" / "User Data"
+    _write_chromium_profile(vivaldi / "Default", "https://vivaldi.example/one")
+    _write_chromium_profile(vivaldi / "Profile 1", "https://vivaldi.example/two")
+    opera = tmp_path / "Opera Stable"
+    _write_chromium_profile(opera, "https://opera.example/legacy")
+    zen_profile = tmp_path / "zen" / "Profiles" / "abc123.Default (release)"
+    zen_profile.mkdir(parents=True)
+    connection = sqlite3.connect(zen_profile / "places.sqlite")
+    connection.executescript(
+        "CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT);"
+        "CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER,"
+        " parent INTEGER, title TEXT, dateAdded INTEGER);"
+        "INSERT INTO moz_places VALUES (1, 'https://zen.example/saved');"
+        "INSERT INTO moz_bookmarks VALUES (1, 2, NULL, 0, 'Research', 0);"
+        "INSERT INTO moz_bookmarks VALUES (2, 1, 1, 1, 'Zen page', 1700000000000000);"
+    )
+    connection.commit()
+    connection.close()
+
+    os_name = importer.os_name
+    paths = {
+        "vivaldi": {os_name: vivaldi},
+        "opera": {os_name: opera},
+        "zen": {os_name: zen_profile.parent},
+        "chrome": {os_name: tmp_path / "not-installed"},
+    }
+    with patch.dict(BrowserProfileImporter.BROWSER_PATHS, paths):
+        available = set(importer.get_available_browsers())
+        assert {"vivaldi", "opera", "zen"} <= available
+        assert "chrome" not in available
+        assert not importer.is_installed("chrome")
+        assert importer.get_profiles("chrome") == []
+
+        assert [name for name, _path in importer.get_profiles("vivaldi")] == ["Default", "Profile 1"]
+        assert importer.get_profiles("opera") == [("Default", opera)]
+        assert importer.get_profiles("zen") == [(zen_profile.name, zen_profile)]
+
+        second = importer.import_from_chrome(vivaldi / "Profile 1")
+        assert [(b.url, b.category) for b in second] == [
+            ("https://vivaldi.example/two", "Bookmarks bar/Reading")
+        ]
+        assert second[0].created_at.startswith("2024-01-17T21:20:00")
+        assert [b.url for b in importer.import_from_chrome(opera)] == ["https://opera.example/legacy"]
+
+        zen_marks = BrowserProfileSessionImporter("zen").from_path(str(zen_profile / "places.sqlite"))
+        assert [(b.url, b.title, b.category) for b in zen_marks] == [
+            ("https://zen.example/saved", "Zen page", "Research")
+        ]
+        assert zen_marks[0].source_file == f"zen:{zen_profile.name}"
+
+
+def test_import_center_offers_fork_profiles_and_says_when_one_is_missing():
+    from bookmark_organizer_pro.ui.import_center import build_import_sources
+
+    sources = {source.key: source for source in build_import_sources(["vivaldi", "zen", "brave"])}
+
+    for key in ("browser-vivaldi", "browser-zen", "browser-brave"):
+        assert sources[key].action_kind == "browser_profile", key
+    assert sources["browser-opera"].action_kind == "file"
+    assert "Opera was not found on this computer" in sources["browser-opera"].description
+
+
 def test_rollback_refuses_newer_edits_then_restores_exact_safepoint(tmp_path):
     source = tmp_path / "source.html"
     source.write_text("source-v1", encoding="utf-8")

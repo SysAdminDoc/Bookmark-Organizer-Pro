@@ -411,11 +411,39 @@ class BrowserProfileImporter:
             "windows": Path(__import__('os').environ.get("LOCALAPPDATA", "")) / "BraveSoftware/Brave-Browser/User Data",
             "darwin": Path.home() / "Library/Application Support/BraveSoftware/Brave-Browser",
             "linux": Path.home() / ".config/BraveSoftware/Brave-Browser",
-        }
+        },
+        "vivaldi": {
+            "windows": Path(__import__('os').environ.get("LOCALAPPDATA", "")) / "Vivaldi/User Data",
+            "darwin": Path.home() / "Library/Application Support/Vivaldi",
+            "linux": Path.home() / ".config/vivaldi",
+        },
+        "opera": {
+            "windows": Path(__import__('os').environ.get("APPDATA", "")) / "Opera Software/Opera Stable",
+            "darwin": Path.home() / "Library/Application Support/com.operasoftware.Opera",
+            "linux": Path.home() / ".config/opera",
+        },
+        "zen": {
+            "windows": Path(__import__('os').environ.get("APPDATA", "")) / "zen/Profiles",
+            "darwin": Path.home() / "Library/Application Support/zen/Profiles",
+            "linux": Path.home() / ".zen",
+        },
     }
+
+    # Browsers that keep bookmarks in a Firefox places.sqlite. Every other
+    # entry above is Chromium and keeps a JSON "Bookmarks" file per profile.
+    FIREFOX_FAMILY = frozenset({"firefox", "zen"})
 
     def __init__(self):
         self.os_name = "windows" if IS_WINDOWS else ("darwin" if IS_MAC else "linux")
+
+    @classmethod
+    def is_firefox_family(cls, browser: str) -> bool:
+        return str(browser or "").lower() in cls.FIREFOX_FAMILY
+
+    def is_installed(self, browser: str) -> bool:
+        """True when this browser's profile folder exists on this computer."""
+        browser_path = self.BROWSER_PATHS.get(browser, {}).get(self.os_name)
+        return bool(browser_path and browser_path.exists())
 
     def get_available_browsers(self) -> List[str]:
         """Get list of browsers with detected profiles"""
@@ -434,7 +462,7 @@ class BrowserProfileImporter:
 
         profiles = []
 
-        if browser == "firefox":
+        if self.is_firefox_family(browser):
             for profile_dir in browser_path.iterdir():
                 if profile_dir.is_dir():
                     places_db = profile_dir / "places.sqlite"
@@ -444,6 +472,10 @@ class BrowserProfileImporter:
             default = browser_path / "Default"
             if default.exists():
                 profiles.append(("Default", default))
+            elif (browser_path / "Bookmarks").is_file():
+                # Opera kept its one profile in the data folder itself before
+                # it moved to Chromium's Default / Profile N layout.
+                profiles.append(("Default", browser_path))
             for item in browser_path.iterdir():
                 if item.is_dir() and item.name.startswith("Profile "):
                     profiles.append((item.name, item))
@@ -672,7 +704,7 @@ class BrowserProfileSessionImporter:
         source = Path(path)
         profile = source.parent
         importer = BrowserProfileImporter()
-        if self.browser == "firefox":
+        if importer.is_firefox_family(self.browser):
             if source.name != "places.sqlite":
                 raise ValueError("Firefox session source must be places.sqlite")
             bookmarks = importer.import_from_firefox(profile)

@@ -330,7 +330,7 @@ be undone from **Tools > Import Sessions** or `bop imports`.
 | Coming from | Export you need | Import with |
 |---|---|---|
 | Any browser | Bookmarks HTML | `bop import file.html`, or the Import Center browser cards |
-| Chrome, Firefox, Edge | Nothing, the local profile is detected | Import Center browser cards |
+| Chrome, Firefox, Edge, Brave, Vivaldi, Opera, Zen | Nothing, the local profile is detected | Import Center browser cards |
 | Firefox backups | `bookmarkbackups` .json or .jsonlz4 | `bop import-firefox-backup file.json` |
 | Pocket | HTML or JSON export | `bop import-pocket file.html` |
 | Pinboard | `format=json` export | `bop import-pinboard file.json` |
@@ -549,7 +549,7 @@ Bookmark Organizer Pro never starts pip or another installer at runtime.
 4. Select the file/profile and review the import summary
 
 Supported paths:
-- Chrome/Firefox/Edge: Detected local profiles when available, or bookmark HTML export
+- Chrome/Firefox/Edge/Brave/Vivaldi/Opera/Zen: Detected local profiles when available, or bookmark HTML export
 - Firefox bookmark backups: `bookmarkbackups/*.json` or `.jsonlz4`, preserving nested folders and Firefox tags
 - Safari: Bookmark HTML export from File menu
 - Pocket: HTML or JSON export

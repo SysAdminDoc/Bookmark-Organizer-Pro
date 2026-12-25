@@ -318,9 +318,9 @@ class BookmarkCLI:
         p.set_defaults(func=self._cmd_import_csv, _usage_hint="import-csv <csv> [--map field=column]")
 
         p = sub.add_parser("import-browser",
-                          help="Import bookmarks from Chrome/Firefox/Edge/Brave profiles")
+                          help="Import bookmarks from Chrome/Firefox/Edge/Brave/Vivaldi/Opera/Zen profiles")
         p.add_argument("browser", nargs="?",
-                       choices=["chrome", "firefox", "edge", "brave"],
+                       choices=["chrome", "firefox", "edge", "brave", "vivaldi", "opera", "zen"],
                        help="Browser to import from (auto-detect if omitted)")
         p.add_argument("--profile", help="Profile name (default: Default)")
         p.set_defaults(func=self._cmd_import_browser)
@@ -3048,6 +3048,9 @@ Top Domains:
         total_dupes = 0
         matched_profiles = 0
         for browser in browsers:
+            if not importer.is_installed(browser):
+                print(f"  {browser}: not installed on this computer (no profile folder found)")
+                continue
             profiles = importer.get_profiles(browser)
             if not profiles:
                 print(f"  {browser}: no profiles found")
@@ -3060,7 +3063,7 @@ Top Domains:
                     continue
             for profile_name, profile_path in target_profiles:
                 matched_profiles += 1
-                if browser == "firefox":
+                if importer.is_firefox_family(browser):
                     bookmarks = importer.import_from_firefox(profile_path)
                 else:
                     bookmarks = importer.import_from_chrome(profile_path)

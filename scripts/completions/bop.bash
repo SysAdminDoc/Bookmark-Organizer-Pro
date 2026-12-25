@@ -939,6 +939,9 @@ _bop_completions() {
                     firefox
                     edge
                     brave
+                    vivaldi
+                    opera
+                    zen
                 )
                 _bop_complete_array "$cur" "${values[@]}"
                 return 0

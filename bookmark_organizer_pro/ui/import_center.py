@@ -33,6 +33,10 @@ class ImportSource:
     enabled: bool = True
 
 
+# Browsers whose local profile can be read directly when it is present.
+_PROFILE_BROWSERS = ("chrome", "firefox", "edge", "brave", "vivaldi", "opera", "zen")
+
+
 def _browser_source(browser: str, detected: bool) -> ImportSource:
     browser_title = browser.title()
     if browser == "edge":
@@ -40,12 +44,18 @@ def _browser_source(browser: str, detected: bool) -> ImportSource:
     if browser == "safari":
         browser_title = "Safari"
 
-    if detected and browser in {"chrome", "firefox", "edge"}:
+    description = "Bring over browser folders and saved pages."
+    if detected and browser in _PROFILE_BROWSERS:
         accepted = "Detected local profile"
         action_label = f"Import {browser_title} Profile"
         action_kind = "browser_profile"
         next_action = "Review imported folders, then run duplicate and tag checks."
     else:
+        if browser in _PROFILE_BROWSERS:
+            description = format_message(
+                "{browser} was not found on this computer. Export its bookmarks to HTML and choose that file.",
+                browser=browser_title,
+            )
         accepted = "Bookmark HTML export (.html/.htm)"
         action_label = "Choose Export File"
         action_kind = "file"
@@ -54,7 +64,7 @@ def _browser_source(browser: str, detected: bool) -> ImportSource:
     return ImportSource(
         key=f"browser-{browser}",
         title=format_message('{value_0} bookmarks', value_0=browser_title),
-        description="Bring over browser folders and saved pages.",
+        description=description,
         accepted_formats=accepted,
         privacy_note="Processed locally; source browser data is read-only and never uploaded.",
         duplicate_policy="Existing normalized URLs are skipped before saving.",
@@ -73,6 +83,10 @@ def build_import_sources(detected_browsers: Iterable[str] = ()) -> List[ImportSo
         _browser_source("chrome", "chrome" in detected),
         _browser_source("firefox", "firefox" in detected),
         _browser_source("edge", "edge" in detected),
+        _browser_source("brave", "brave" in detected),
+        _browser_source("vivaldi", "vivaldi" in detected),
+        _browser_source("opera", "opera" in detected),
+        _browser_source("zen", "zen" in detected),
         _browser_source("safari", False),
         ImportSource(
             key="omnivore",

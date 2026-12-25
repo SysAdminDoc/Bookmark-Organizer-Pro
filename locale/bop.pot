@@ -228,7 +228,7 @@ msgstr ""
 msgid "Accepted {count} suggested tags"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:356
+#: bookmark_organizer_pro/ui/import_center.py:370
 msgid "Accepts"
 msgstr ""
 
@@ -467,7 +467,7 @@ msgstr ""
 msgid "Apply selected"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:148
+#: bookmark_organizer_pro/ui/import_center.py:162
 msgid "Arc Browser sidebar"
 msgstr ""
 
@@ -711,7 +711,7 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:92
+#: bookmark_organizer_pro/ui/import_center.py:106
 msgid "CSV export"
 msgstr ""
 
@@ -892,7 +892,7 @@ msgstr ""
 msgid "Choose a saved highlight before editing its note."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:271
+#: bookmark_organizer_pro/ui/import_center.py:285
 msgid "Choose a source to start a private, local migration. Existing links are protected from duplicates."
 msgstr ""
 
@@ -944,7 +944,7 @@ msgstr ""
 msgid "Choose {value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:213
+#: bookmark_organizer_pro/ui/import_center.py:227
 msgid "Chrome Reading List"
 msgstr ""
 
@@ -1029,7 +1029,7 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:307
+#: bookmark_organizer_pro/ui/import_center.py:321
 msgid "Close Import Center"
 msgstr ""
 
@@ -1838,7 +1838,7 @@ msgstr ""
 msgid "Finished"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:122
+#: bookmark_organizer_pro/ui/import_center.py:136
 msgid "Firefox bookmark backup"
 msgstr ""
 
@@ -1873,7 +1873,7 @@ msgstr ""
 msgid "Folder import failed"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:105
+#: bookmark_organizer_pro/ui/import_center.py:119
 msgid "Folder of exports"
 msgstr ""
 
@@ -2023,8 +2023,8 @@ msgstr ""
 msgid "Import Categories File"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:242
-#: bookmark_organizer_pro/ui/import_center.py:263
+#: bookmark_organizer_pro/ui/import_center.py:256
+#: bookmark_organizer_pro/ui/import_center.py:277
 msgid "Import Center"
 msgstr ""
 
@@ -2278,7 +2278,7 @@ msgstr ""
 msgid "JSON files"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:174
+#: bookmark_organizer_pro/ui/import_center.py:188
 msgid "Karakeep export"
 msgstr ""
 
@@ -2386,7 +2386,7 @@ msgstr ""
 msgid "Link checking is unavailable"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:161
+#: bookmark_organizer_pro/ui/import_center.py:175
 msgid "Linkwarden export"
 msgstr ""
 
@@ -2658,7 +2658,7 @@ msgstr ""
 msgid "Next best action"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:360
+#: bookmark_organizer_pro/ui/import_center.py:374
 msgid "Next step"
 msgstr ""
 
@@ -2970,7 +2970,7 @@ msgstr ""
 msgid "Ollama setup opened in your browser. Return here and select Refresh when installation is complete."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:79
+#: bookmark_organizer_pro/ui/import_center.py:93
 msgid "Omnivore export"
 msgstr ""
 
@@ -3194,7 +3194,7 @@ msgstr ""
 msgid "Please keep the app open while files are processed."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:135
+#: bookmark_organizer_pro/ui/import_center.py:149
 msgid "Pocket export"
 msgstr ""
 
@@ -3355,7 +3355,7 @@ msgstr ""
 msgid "REST API, read only"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:187
+#: bookmark_organizer_pro/ui/import_center.py:201
 msgid "Raindrop CSV"
 msgstr ""
 
@@ -3430,7 +3430,7 @@ msgstr ""
 msgid "Reading progress"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:200
+#: bookmark_organizer_pro/ui/import_center.py:214
 msgid "Readwise-compatible CSV"
 msgstr ""
 
@@ -5161,6 +5161,10 @@ msgstr ""
 msgid "{backend} · {time}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:55
+msgid "{browser} was not found on this computer. Export its bookmarks to HTML and choose that file."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/about.py:506
 msgid "{count} allowlisted text files ready for review"
 msgstr ""
@@ -5173,7 +5177,7 @@ msgstr ""
 msgid "{count} failed."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:302
+#: bookmark_organizer_pro/ui/import_center.py:316
 msgid "{count} migration paths • Files stay on this device"
 msgstr ""
 
@@ -5327,7 +5331,7 @@ msgstr ""
 msgid "{value_0} Action: {value_1}."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:56
+#: bookmark_organizer_pro/ui/import_center.py:66
 msgid "{value_0} bookmarks"
 msgstr ""
 
@@ -5369,7 +5373,7 @@ msgstr ""
 msgid "{value_0}%"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/import_center.py:367
+#: bookmark_organizer_pro/ui/import_center.py:381
 msgid "{value_0}:"
 msgstr ""
 
