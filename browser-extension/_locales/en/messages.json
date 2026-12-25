@@ -210,6 +210,20 @@
   "alreadyInLibrary": {
     "message": "Already in your library."
   },
+  "saveSelectionAsHighlight": {
+    "message": "Save the selected text as a highlight"
+  },
+  "highlightShortened": {
+    "message": "This passage is long, so the first 10,000 characters are saved."
+  },
+  "highlightAdded": {
+    "message": "Highlight added.",
+    "description": "Follows a save confirmation such as savedToLibrary."
+  },
+  "highlightAlreadySaved": {
+    "message": "That passage was already highlighted.",
+    "description": "Follows a save confirmation such as alreadyInLibrary."
+  },
   "apiUnavailable": {
     "message": "Cannot reach the local API. Start the app or run: bop api-server"
   },

@@ -51,6 +51,9 @@ _EXTENSION_ORIGINS_FILE = DATA_DIR / "approved_extension_origins.json"
 # work inside is a single archive import, so one process-wide lock costs
 # nothing and removes the interleaving entirely.
 _ATTACH_LOCK = threading.Lock()
+# Each request opens the highlight file afresh, so its read and write must not
+# interleave with another request's.
+_HIGHLIGHT_LOCK = threading.Lock()
 _KEYRING_SERVICE = "bookmark-organizer-pro"
 _KEYRING_KEY = "api_token"
 _MAX_BOOKMARK_BODY_BYTES = 65_536
@@ -1135,6 +1138,28 @@ class BookmarkAPI:
                     )
                     return None
 
+            def _add_highlight(self, bookmark, selection, bookmark_manager) -> dict:
+                """Save the selected passage and report whether it was new."""
+                from pathlib import Path
+
+                from bookmark_organizer_pro.services.highlight_workspace import (
+                    HighlightWorkspaceService,
+                )
+                from bookmark_organizer_pro.services.reader_annotations import (
+                    ReaderAnnotationStore,
+                )
+
+                annotations = Path(bookmark_manager.filepath).parent / "reader_annotations.json"
+                with _HIGHLIGHT_LOCK:
+                    highlight, added = HighlightWorkspaceService(
+                        store=ReaderAnnotationStore(annotations),
+                    ).add_browser_selection(bookmark.id, selection)
+                return {
+                    "id": highlight.id,
+                    "added": added,
+                    "anchor_status": highlight.anchor_status,
+                }
+
             def do_POST(self):
                 path_parts, _ = self._parse_path()
                 is_pairing = path_parts[:2] == ['extension', 'pair']
@@ -1261,6 +1286,17 @@ class BookmarkAPI:
                         if capture is not None and str(capture.get('source_url') or '') != raw_url:
                             self._send_json({"error": "Snapshot source URL does not match the request URL"}, 400)
                             return
+                        selection = None
+                        if data.get('highlight') is not None:
+                            from bookmark_organizer_pro.services.highlight_workspace import (
+                                BrowserSelection,
+                            )
+
+                            try:
+                                selection = BrowserSelection.from_payload(data['highlight'], raw_url)
+                            except ValueError as exc:
+                                self._send_json({"error": str(exc)}, 400)
+                                return
                         existing = bookmark_manager.find_by_url(raw_url)
                         if existing is not None:
                             # A capture whose URL is already in the library can
@@ -1278,20 +1314,27 @@ class BookmarkAPI:
                             # This server is thread per request, so two captures
                             # for the same archiveless URL could otherwise both
                             # pass the guard and interleave their writes.
+                            report = None
                             with _ATTACH_LOCK:
                                 attachable = capture is not None and not self._has_snapshot(
                                     existing, bookmark_manager
                                 )
-                                if not attachable:
+                                if not attachable and selection is None:
                                     self._send_json({"error": "Bookmark already exists"}, 409)
                                     return
-                                report = self._store_capture(
-                                    existing, capture, bookmark_manager, created=False
-                                )
-                            if report is None:
-                                return
+                                if attachable:
+                                    report = self._store_capture(
+                                        existing, capture, bookmark_manager, created=False
+                                    )
+                                    if report is None:
+                                        return
                             response = asdict(existing)
-                            response['browser_snapshot'] = report
+                            if report is not None:
+                                response['browser_snapshot'] = report
+                            if selection is not None:
+                                response['highlight'] = self._add_highlight(
+                                    existing, selection, bookmark_manager
+                                )
                             # The row is the user's, so the request's title,
                             # tags, and notes are not written over it. Say so
                             # rather than reporting this as a fresh save.
@@ -1314,6 +1357,16 @@ class BookmarkAPI:
                             read_later=_coerce_bool(data.get('read_later', False)),
                         )
                         if bookmark is None:
+                            existing = bookmark_manager.find_by_url(raw_url)
+                            if existing is not None and selection is not None:
+                                # Another request saved this page a moment ago.
+                                response = asdict(existing)
+                                response['highlight'] = self._add_highlight(
+                                    existing, selection, bookmark_manager
+                                )
+                                response['attached_to_existing'] = True
+                                self._send_json(response, 200)
+                                return
                             status = 409 if bookmark_manager.url_exists(raw_url) else 400
                             self._send_json({"error": "Could not add bookmark"}, status)
                             return
@@ -1326,6 +1379,12 @@ class BookmarkAPI:
                                 return
                             response = asdict(bookmark)
                             response['browser_snapshot'] = report
+                        if selection is not None:
+                            # A failure here answers 503, and the retry finds
+                            # the row just created and adds only the highlight.
+                            response['highlight'] = self._add_highlight(
+                                bookmark, selection, bookmark_manager
+                            )
                         self._send_json(response, 201)
                     
                     except json.JSONDecodeError:

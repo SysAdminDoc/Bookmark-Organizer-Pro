@@ -335,6 +335,38 @@ vm.runInContext(`(async () => {
             context.close()
             browser.close()
 
+    @unittest.skipUnless(importlib.util.find_spec("playwright"), "Playwright is required for selection capture")
+    def test_a_selection_is_captured_with_its_context_and_position(self):
+        from playwright.sync_api import sync_playwright
+
+        html = (
+            "<body><h1>Title</h1><script>var hidden = 1;</script>"
+            "<p id=one>First   paragraph.</p><p id=two>Second <b>bold</b> text.</p><p>Last.</p></body>"
+        )
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            page = browser.new_page()
+            page.set_content(html)
+            page.add_script_tag(path=str(EXT_DIR / "shared.js"))
+            captured = page.evaluate("""() => {
+              const range = document.createRange();
+              range.setStart(document.querySelector("#one").firstChild, 8);
+              range.setEnd(document.querySelector("b").firstChild, 4);
+              getSelection().removeAllRanges();
+              getSelection().addRange(range);
+              return captureSelectionInDocument(64, 10000);
+            }""")
+            shortened = page.evaluate("() => captureSelectionInDocument(64, 9)")
+            browser.close()
+
+        self.assertEqual(captured["exact"].split(), ["paragraph.", "Second", "bold"])
+        self.assertEqual(captured["prefix"], "Title\nFirst ")
+        self.assertEqual(captured["suffix"], " text.\nLast.")
+        self.assertEqual(captured["position"], {"start": 12, "end": 34})
+        self.assertNotIn("truncated", captured)
+        self.assertEqual((shortened["exact"], shortened["truncated"]), ("paragraph", True))
+        self.assertTrue(shortened["suffix"].startswith("."))
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the extension service-worker harness")
     def test_background_vault_migration_and_trusted_message_round_trip(self):
         harness = r"""
@@ -1396,6 +1428,72 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read().decode("utf-8")), error.headers
 
+    def test_a_selected_passage_becomes_one_highlight_and_keeps_the_saved_details(self):
+        import main
+        from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
+
+        page = "https://example.com/article"
+        highlight = {
+            "exact": "Second paragraph.\n\nThird one",
+            "prefix": "First paragraph.\n",
+            "suffix": " ends here.",
+            "position": {"start": 17, "end": 45},
+            "page_url": page,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = self._make_manager(tmp)
+            manager.add_bookmark_clean(
+                url=page, title="Mine", category="Research", tags=["kept"], notes="My notes",
+            )
+            api = main.BookmarkAPI(
+                manager, port=0,
+                extension_origins_file=Path(tmp) / "approved-origins.json",
+            )
+            try:
+                api.start()
+                token = self._api_token()
+                base_url = f"http://127.0.0.1:{api.port}"
+                payload = {
+                    "url": page, "title": "Other", "tags": ["new"], "notes": "", "highlight": highlight,
+                }
+                status, first = self._post_json(base_url, payload, token)
+                self.assertEqual(status, 200, first)
+                replay_status, replay = self._post_json(base_url, payload, token)
+                bare_status, bare = self._post_json(
+                    base_url,
+                    {"url": "https://example.com/new", "highlight": {"exact": "No offsets"}},
+                    token,
+                )
+                bad_status, _ = self._post_json(
+                    base_url, {"url": "https://example.com/bad", "highlight": {"exact": " "}}, token,
+                )
+            finally:
+                api.stop()
+
+            self.assertTrue(first["highlight"]["added"])
+            self.assertEqual((replay_status, replay["highlight"]["added"]), (200, False))
+            self.assertEqual((first["title"], first["tags"], first["notes"]), ("Mine", ["kept"], "My notes"))
+            self.assertEqual((bare_status, bare["highlight"]["anchor_status"]), (201, "unverified"))
+            self.assertEqual(bad_status, 400)
+            self.assertIsNone(manager.find_by_url("https://example.com/bad"))
+
+            store = ReaderAnnotationStore(Path(tmp) / "reader_annotations.json")
+            [saved] = store.list_for_bookmark(first["id"])
+            self.assertEqual(
+                (saved.quote_exact, saved.quote_prefix, saved.quote_suffix, saved.char_start, saved.char_end),
+                (highlight["exact"], highlight["prefix"], highlight["suffix"], 17, 45),
+            )
+            self.assertEqual(saved.provenance["page_url"], page)
+
+            # No text yet leaves it waiting. The extracted article then has one
+            # newline where the browser put a blank line.
+            [waiting] = store.reconcile_for_bookmark(first["id"], "")
+            self.assertEqual(waiting.anchor_status, "unverified")
+            text = "Heading\nFirst paragraph.\nSecond paragraph.\nThird one ends here."
+            [found] = store.reconcile_for_bookmark(first["id"], text)
+            self.assertEqual(found.anchor_status, "reanchored")
+            self.assertEqual(text[found.char_start:found.char_end], "Second paragraph.\nThird one")
+
     def test_search_endpoint_pages_and_reports_the_full_count(self):
         import main
 
@@ -2147,6 +2245,86 @@ vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
         self.assertTrue(result["before"], "the refused capture never raised an alert")
         self.assertIsNone(result["after"], "a successful save left the alert showing")
         self.assertEqual("", result["badge"]["text"])
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the extension service-worker harness")
+    def test_selected_passages_wait_and_replay_without_losing_typed_details(self):
+        harness = r"""
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const folder = path.dirname(process.argv[1]);
+const state = {};
+let clicked;
+const passage = { exact: "Exact words", prefix: "before ", suffix: " after", position: { start: 7, end: 18 } };
+const chrome = {
+  storage: { local: {
+    async get(keys) {
+      return JSON.parse(JSON.stringify(Object.fromEntries(
+        Object.entries(keys).map(([key, fallback]) => [key, key in state ? state[key] : fallback])
+      )));
+    },
+    async set(values) { Object.assign(state, JSON.parse(JSON.stringify(values))); },
+    async remove(_keys) {}
+  } },
+  runtime: {
+    getURL: name => name,
+    sendMessage: async (_message) => ({ ok: true, config: { apiPort: 8765, apiToken: "t" } }),
+    onInstalled: { addListener() {} },
+    onMessage: { addListener() {} }
+  },
+  contextMenus: { create() {}, onClicked: { addListener(listener) { clicked = listener; } } },
+  scripting: { executeScript: async (details) => {
+    if (details.target.frameIds) throw new Error("Cannot access contents of the page");
+    return [{ result: passage }];
+  } }
+};
+const context = vm.createContext({
+  chrome, console, fetch: async () => { throw new Error("offline"); },
+  CredentialVault: { getToken: async () => "t" }
+});
+context.importScripts = (...names) => names.filter(name => name !== "credential-vault.js")
+  .forEach(name => vm.runInContext(fs.readFileSync(path.join(folder, name), "utf8"), context));
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
+
+(async () => {
+  const tab = { id: 1, url: "https://example.com/page", title: "Page" };
+  const click = extra => clicked({
+    menuItemId: "save-to-bop-selection", pageUrl: tab.url, linkUrl: "https://example.com/link",
+    selectionText: " Framed words ", ...extra
+  }, tab);
+  const queued = await click({});
+  await click({});
+  await click({ frameId: 3 });
+  await vm.runInContext(`enqueuePendingSave({
+    url: "https://example.com/page", title: "Page", category: "Research", tags: ["typed"], notes: "Mine"
+  }, "offline", "popup")`, context);
+  await click({});
+
+  const posted = [];
+  context.fetch = async (_url, options) => {
+    posted.push(JSON.parse(options.body));
+    return { status: posted.length === 1 ? 201 : 200, json: async () => ({}) };
+  };
+  const replay = await vm.runInContext("retryPendingSaves()", context);
+  process.stdout.write(JSON.stringify({ queued, posted, replay }));
+})().catch(error => { console.error(error.stack); process.exit(1); });
+"""
+        completed = subprocess.run(
+            ["node", "-e", harness, str(EXT_DIR / "background.js")],
+            capture_output=True, text=True, check=False, timeout=20,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        result = json.loads(completed.stdout)
+
+        self.assertEqual(result["queued"]["outcome"], "queued")
+        self.assertEqual(result["replay"], {"attempted": 2, "resolved": 2, "remaining": 0})
+        first, second = result["posted"]
+        self.assertEqual(first["highlight"]["exact"], "Exact words")
+        self.assertEqual(first["highlight"]["position"], {"start": 7, "end": 18})
+        # A frame that refuses the script still gives up the menu's own text.
+        self.assertEqual(second["highlight"], {"exact": "Framed words"})
+        self.assertEqual({first["url"], second["url"]}, {"https://example.com/page"})
+        self.assertEqual((first["category"], first["tags"], first["notes"]), ("Research", ["typed"], "Mine"))
 
     def test_no_capture_path_caps_the_queue(self):
         shared = (EXT_DIR / "shared.js").read_text(encoding="utf-8")

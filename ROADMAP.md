@@ -4,15 +4,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ## Research-Driven Additions
 
-### P1
-
-- [ ] P1: R-163: Capture browser selections as first-class resilient highlights
-  Why: Popup and context-menu selections are truncated into bookmark notes while the reader already supports exact, context, position, digest, and re-anchoring fields.
-  Evidence: `browser-extension/popup.js:37`; `browser-extension/background.js:140`; `browser-extension/shared.js:388`; `bookmark_organizer_pro/services/reader_annotations.py:30`; https://github.com/obsidianmd/obsidian-clipper
-  Touches: extension capture scripts and journal schema, loopback API, ingest service, reader annotation store, highlight workspace, extension and API tests
-  Acceptance: Selection capture records exact text plus available prefix, suffix, position, and page URL; the API creates or reuses the bookmark and adds one idempotent highlight without overwriting notes or tags; queue replay cannot duplicate it; captures without offsets remain re-anchorable `unverified` highlights; popup and context-menu paths behave consistently.
-  Complexity: M
-
 ### P2
 
 - [ ] P2: R-166: Add archive storage observability and recovery-backed cleanup

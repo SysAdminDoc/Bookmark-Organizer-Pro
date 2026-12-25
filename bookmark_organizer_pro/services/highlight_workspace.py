@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+import json
 from pathlib import Path
 import unicodedata
-from typing import Iterable, Sequence
+from typing import Iterable, Mapping, Sequence
+import uuid
 
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.reader_annotations import (
     ANCHOR_STATUSES,
     HIGHLIGHT_COLORS,
+    SELECTOR_CONTEXT_CHARS,
     AnnotationImportResult,
     ReaderAnnotationStore,
     ReaderHighlight,
@@ -27,6 +30,8 @@ MAX_PAGE_SIZE = 200
 MAX_OFFSET = 1_000_000
 MAX_DELETE_IDS = 500
 MAX_EXPORT_HIGHLIGHTS = 10_000
+MAX_SELECTION_CHARS = 10_000
+MAX_SELECTION_URL_CHARS = 2_048
 REVIEW_STATUSES = {"all", "new", "due", "scheduled", "reviewed"}
 ANCHOR_FILTERS = {"all", *ANCHOR_STATUSES, "anchored"}
 
@@ -69,6 +74,72 @@ def _anchor_matches(highlight: ReaderHighlight, requested: str) -> bool:
     if normalized == "anchored":
         return highlight.anchor_status in {"anchored", "reanchored"}
     return _fold(highlight.anchor_status) == normalized
+
+
+@dataclass(frozen=True)
+class BrowserSelection:
+    """A passage selected on a live page, before any page text was extracted."""
+
+    exact: str
+    prefix: str = ""
+    suffix: str = ""
+    start: int = 0
+    end: int = 0
+    page_url: str = ""
+
+    @classmethod
+    def from_payload(cls, payload: object, page_url: str) -> "BrowserSelection":
+        """Check one ``highlight`` object from a capture request."""
+        if not isinstance(payload, Mapping):
+            raise ValueError("highlight must be an object")
+
+        def text(key: str) -> str:
+            # JSON can carry half of a surrogate pair, which UTF-8 cannot store.
+            return str(payload.get(key) or "").encode("utf-8", "ignore").decode("utf-8")
+
+        exact = text("exact").strip()
+        if not exact:
+            raise ValueError("highlight.exact is required")
+        if len(exact) > MAX_SELECTION_CHARS:
+            raise ValueError(f"highlight.exact is limited to {MAX_SELECTION_CHARS} characters")
+        position = payload.get("position")
+        start = end = 0
+        if isinstance(position, Mapping):
+            start, end = position.get("start"), position.get("end")
+            if type(start) is not int or type(end) is not int or not 0 <= start < end:
+                start = end = 0
+        source = text("page_url").strip()
+        if not source.startswith(("http://", "https://")) or len(source) > MAX_SELECTION_URL_CHARS:
+            source = page_url
+        return cls(
+            exact=exact,
+            prefix=text("prefix")[-SELECTOR_CONTEXT_CHARS:],
+            suffix=text("suffix")[:SELECTOR_CONTEXT_CHARS],
+            start=start,
+            end=end,
+            page_url=source,
+        )
+
+    def highlight_for(self, bookmark_id: int) -> ReaderHighlight:
+        """Build the highlight, with an ID that is the same for the same passage.
+
+        The offsets count characters on the live page rather than in extracted
+        text, so without a source digest the highlight stays ``unverified``
+        until Reader View finds the passage.
+        """
+        identity = json.dumps([int(bookmark_id), self.exact, self.prefix, self.suffix])
+        return ReaderHighlight.from_dict({
+            "id": uuid.uuid5(
+                uuid.NAMESPACE_URL, f"bookmark-organizer-pro:selection:{identity}"
+            ).hex,
+            "bookmark_id": int(bookmark_id),
+            "char_start": self.start,
+            "char_end": self.end,
+            "quote_exact": self.exact,
+            "quote_prefix": self.prefix,
+            "quote_suffix": self.suffix,
+            "provenance": {"format": "browser-selection", "page_url": self.page_url},
+        })
 
 
 @dataclass(frozen=True)
@@ -438,6 +509,14 @@ class HighlightWorkspaceService:
             changed_since=changed_since,
         )
 
+    def add_browser_selection(
+        self, bookmark_id: int, selection: BrowserSelection,
+    ) -> tuple[ReaderHighlight, bool]:
+        """Add one captured passage, or return the copy that is already there."""
+        highlight = selection.highlight_for(bookmark_id)
+        added = self.store.add_many([highlight]) == 1
+        return self.store.get(highlight.id) or highlight, added
+
     def import_file(self, path: str | Path) -> AnnotationImportResult:
         """Add highlights from a native JSON or W3C JSON-LD export."""
         by_url: dict[str, Bookmark] = {}
@@ -454,6 +533,7 @@ GlobalHighlightsService = HighlightWorkspaceService
 
 __all__ = [
     "ANCHOR_FILTERS",
+    "BrowserSelection",
     "GlobalHighlightsService",
     "HighlightWorkspace",
     "HighlightWorkspacePage",
@@ -462,5 +542,6 @@ __all__ = [
     "HighlightWorkspaceService",
     "MAX_EXPORT_HIGHLIGHTS",
     "MAX_PAGE_SIZE",
+    "MAX_SELECTION_CHARS",
     "REVIEW_STATUSES",
 ]

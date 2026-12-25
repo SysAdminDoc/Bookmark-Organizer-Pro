@@ -6,6 +6,9 @@ const DEFAULTS = {
 const PENDING_SAVES_KEY = "pendingSaves";
 const PENDING_ALERT_KEY = "pendingSavesAlert";
 const CLEARED_SAVES_KEY = "lastClearedPendingSaves";
+// Both limits match what the local API accepts for a highlight.
+const SELECTION_CONTEXT_CHARS = 64;
+const SELECTION_MAX_CHARS = 10000;
 
 function normalizeDefaultCategory(value) {
   const category = typeof value === "string" ? value.trim() : "";
@@ -61,9 +64,10 @@ function queryTabs(queryInfo) {
   return new Promise(resolve => api.tabs.query(queryInfo, resolve));
 }
 
-function executeScript(tabId, func, args = []) {
+function executeScript(tabId, func, args = [], frameId = 0) {
   if (!api.scripting || !api.scripting.executeScript) return Promise.resolve([]);
-  const details = { target: { tabId }, func, args };
+  const target = frameId ? { tabId, frameIds: [frameId] } : { tabId };
+  const details = { target, func, args };
   if (api.scripting.executeScript.length === 1) {
     return api.scripting.executeScript(details);
   }
@@ -158,6 +162,95 @@ async function saveBookmarkPayload(payload, config, { source = "unknown", journa
       queued: outcome.queued, dropped: outcome.dropped, message: outcome.message
     };
   }
+}
+
+// Runs inside the page, so it cannot use anything else in this file.
+function captureSelectionInDocument(contextChars, maxChars) {
+  const selection = window.getSelection();
+  const raw = String(selection || "");
+  if (!raw.trim()) return null;
+  // Code points, so a cut never lands in the middle of an emoji.
+  const all = Array.from(raw.trim());
+  const captured = { exact: all.slice(0, maxChars).join(""), page_url: location.href };
+  if (all.length > maxChars) captured.truncated = true;
+
+  const range = selection.rangeCount ? selection.getRangeAt(0) : null;
+  const root = document.body;
+  // Text selected inside a form field has no range in the page itself.
+  if (!range || range.collapsed || !root || !root.contains(range.commonAncestorContainer)) return captured;
+
+  const skipped = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TEXTAREA"]);
+  const blocks = "address,article,aside,blockquote,dd,div,dl,dt,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,"
+    + "header,hr,li,main,nav,ol,p,pre,section,table,td,th,tr,ul,body";
+  const squash = text => text.replace(/\s+/g, " ");
+  const tidy = text => text.replace(/ +/g, " ").replace(/ ?\n[ \n]*/g, "\n");
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode: node => skipped.has(node.nodeName.toUpperCase())
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+  });
+  let before = "";
+  let after = "";
+  let started = false;
+  let chosen = false;
+  let broken = false;
+  let lastBlock = null;
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeType !== Node.TEXT_NODE) {
+      if (node.nodeName.toUpperCase() === "BR") broken = true;
+      continue;
+    }
+    // A line break marks each new paragraph, because context only helps to
+    // find a passage while it stays inside the same one.
+    const block = node.parentElement ? node.parentElement.closest(blocks) : null;
+    const gap = broken || (lastBlock && block !== lastBlock) ? "\n" : "";
+    broken = false;
+    lastBlock = block;
+    if (range.intersectsNode(node)) {
+      const from = node === range.startContainer ? range.startOffset : 0;
+      const to = node === range.endContainer ? range.endOffset : node.data.length;
+      // A range can begin at the very end of one paragraph or finish at the
+      // very start of another, and that paragraph break is not part of it.
+      if (!started) before += gap + squash(node.data.slice(0, from));
+      else if (!chosen) before += gap;
+      started = true;
+      chosen = chosen || node.data.slice(from, to).trim() !== "";
+      after = (to === 0 ? gap : "") + squash(node.data.slice(to));
+    } else if (!started && range.comparePoint(node, 0) < 0) {
+      before += gap + squash(node.data);
+    } else {
+      after += gap + squash(node.data);
+      if (after.length > contextChars * 8) break;
+    }
+  }
+  if (/^\s/.test(raw)) before += " ";
+  if (/\s$/.test(raw)) after = ` ${after}`;
+
+  const lead = Array.from(tidy(before).trimStart());
+  const rest = captured.truncated ? all.slice(maxChars) : Array.from(tidy(after));
+  captured.prefix = lead.slice(-contextChars).join("");
+  captured.suffix = rest.slice(0, contextChars).join("");
+  captured.position = {
+    start: lead.length,
+    end: lead.length + Array.from(tidy(squash(captured.exact))).length
+  };
+  return captured;
+}
+
+async function captureSelection(tabId, { frameId = 0, fallbackText = "" } = {}) {
+  let captured = null;
+  try {
+    const frames = await executeScript(
+      tabId, captureSelectionInDocument, [SELECTION_CONTEXT_CHARS, SELECTION_MAX_CHARS], frameId
+    );
+    captured = frames?.[0]?.result || null;
+  } catch { /* the page refused the script, so only the menu's own text is left */ }
+  if (captured && captured.exact) return captured;
+  const text = Array.from(String(fallbackText || "").trim());
+  if (!text.length) return null;
+  const highlight = { exact: text.slice(0, SELECTION_MAX_CHARS).join("") };
+  if (text.length > SELECTION_MAX_CHARS) highlight.truncated = true;
+  return highlight;
 }
 
 async function capturePageInDocument(options = {}) {
@@ -692,7 +785,7 @@ function renderDefaultCategoryAffordance(inputId, defaultId, hintId, category) {
 }
 
 function normalizePendingSave(payload, reason = "API unavailable", source = "context_menu") {
-  return {
+  const entry = {
     id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
     source,
     reason,
@@ -707,6 +800,52 @@ function normalizePendingSave(payload, reason = "API unavailable", source = "con
       read_later: Boolean(payload.read_later)
     }
   };
+  if (payload.highlight?.exact) entry.payload.highlight = payload.highlight;
+  return entry;
+}
+
+function highlightKey(payload) {
+  const highlight = payload?.highlight;
+  if (!highlight) return "";
+  return JSON.stringify([highlight.exact, highlight.prefix || "", highlight.suffix || ""]);
+}
+
+function mergeQueuedDetails(older, newer, source) {
+  // The newest details win, except that a quick save from the context menu
+  // carries no details of its own and must not blank the ones already typed.
+  const quick = source === "context_menu" || source === "selection";
+  const merged = {
+    ...newer,
+    title: newer.title && newer.title !== newer.url ? newer.title : older.title || newer.title,
+    category: quick ? older.category || newer.category : newer.category,
+    tags: newer.tags && newer.tags.length ? newer.tags : older.tags || [],
+    notes: newer.notes || older.notes || "",
+    read_later: Boolean(newer.read_later || older.read_later)
+  };
+  delete merged.highlight;
+  if (older.highlight) merged.highlight = older.highlight;
+  return merged;
+}
+
+function mergeIntoQueue(pending, entry) {
+  const incoming = entry.payload || {};
+  const waiting = pending.filter(item => item.payload && item.payload.url === incoming.url);
+  const key = highlightKey(incoming);
+  // An entry holds one passage. A second passage from the same page waits in
+  // an entry of its own, behind the one that will create the bookmark.
+  const target = waiting.find(item => highlightKey(item.payload) === key)
+    || waiting.find(item => !key || !item.payload.highlight);
+  for (const item of new Set([waiting[0], target])) {
+    if (item) item.payload = mergeQueuedDetails(item.payload, incoming, entry.source);
+  }
+  if (!target) {
+    pending.push(entry);
+    return;
+  }
+  if (key) target.payload.highlight = incoming.highlight;
+  target.reason = entry.reason;
+  target.source = entry.source;
+  target.created_at = entry.created_at;
 }
 
 async function getPendingSaves() {
@@ -786,15 +925,7 @@ async function refreshPendingBadge() {
 async function enqueuePendingSave(payload, reason = "API unavailable", source = "context_menu") {
   const pending = await getPendingSaves();
   const normalized = normalizePendingSave(payload, reason, source);
-  const duplicate = pending.find(item => item.payload && item.payload.url === normalized.payload.url);
-  if (duplicate) {
-    duplicate.payload = normalized.payload;
-    duplicate.reason = reason;
-    duplicate.source = source;
-    duplicate.created_at = normalized.created_at;
-  } else {
-    pending.push(normalized);
-  }
+  mergeIntoQueue(pending, normalized);
   try {
     await setPendingSaves(pending);
   } catch (error) {
@@ -907,11 +1038,7 @@ async function restoreClearedPendingSaves() {
   if (!snapshot) return 0;
   const pending = await getPendingSaves();
   const merged = [...pending];
-  for (const item of snapshot.items) {
-    const index = merged.findIndex(existing => existing.payload?.url === item.payload?.url);
-    if (index >= 0) merged[index] = item;
-    else merged.push(item);
-  }
+  for (const item of snapshot.items) mergeIntoQueue(merged, item);
   await setPendingSaves(merged);
   await storageSet({ [CLEARED_SAVES_KEY]: null });
   await refreshPendingBadge();
@@ -923,8 +1050,12 @@ function renderPendingSaves(container, pending) {
   container.innerHTML = "";
   for (const item of pending) {
     const row = document.createElement("li");
-    const title = item.payload?.title || item.payload?.url
+    const page = item.payload?.title || item.payload?.url
       || extensionMessage("untitledSave", [], "Untitled save");
+    const passage = Array.from(String(item.payload?.highlight?.exact || "").replace(/\s+/g, " "));
+    const title = passage.length
+      ? `${page} · "${passage.slice(0, 60).join("")}${passage.length > 60 ? "..." : ""}"`
+      : page;
     const when = item.created_at ? new Date(item.created_at).toLocaleString()
       : extensionMessage("unknownTime", [], "Unknown time");
     const source = item.source || extensionMessage("unknownSource", [], "unknown");

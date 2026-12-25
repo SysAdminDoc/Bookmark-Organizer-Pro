@@ -32,6 +32,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   rename. If any check fails, your JSON library stays in use and both files are
   left as they were. An MCP server or local API that's running at the time
   carries on in the new file the next time it saves.
+- Text you select on a page is saved as a real highlight. The popup and the
+  right-click menu both keep the whole passage, up to 10,000 characters, with the
+  words around it. They used to put the first 500 characters in the notes. If the
+  page is already in your library, the highlight is added and your title, tags
+  and notes stay as they were. Saving the same passage again doesn't make a
+  second copy, even when the save was waiting for the app to open.
 - XBEL works from the places you'd look for it. `bop import file.xbel` and
   `bop export file.xbel` read and write it, the desktop import area and folder
   import accept `.xbel` files, and the export dialog lists XBEL beside OPML.
@@ -111,6 +117,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   out at the top level, with notes and dates missing. Notes, the added date and
   the last change are written now, and the import reads them back, including
   notes in files from other browsers.
+- A highlight finds its passage again when only the spacing changed, which is
+  what happens when a selection runs across two paragraphs.
+- A right-click save made while the app is closed no longer wipes the tags and
+  notes you typed for the same page and hadn't sent yet.
+- Right-clicking a link inside selected text saves the page you're reading. It
+  used to save the page the link points to.
 - Automatic filing puts a bookmark in the nested category you made. It used to
   file it under a combined "Parent / Child" name that no list or filter showed.
 - Exporting two categories where one sits inside the other no longer lists the

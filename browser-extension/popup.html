@@ -26,6 +26,15 @@
     </section>
 
     <section class="workspace-card form-card">
+      <div id="highlightPanel" class="highlight-capture" hidden>
+        <blockquote id="highlightPreview" class="highlight-preview"></blockquote>
+        <label class="checkbox-row">
+          <input id="saveHighlight" type="checkbox" aria-describedby="highlightPreview highlightHint" checked>
+          <span data-i18n="saveSelectionAsHighlight">Save the selected text as a highlight</span>
+        </label>
+        <p id="highlightHint" class="field-hint" data-i18n="highlightShortened" hidden>This passage is long, so the first 10,000 characters are saved.</p>
+      </div>
+
       <label>
         <span class="field-label-row">
           <span data-i18n="category">Category</span>

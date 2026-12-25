@@ -437,11 +437,22 @@ import itself runs as one durable session with a single rollback safepoint.
 The Firefox manifest declares Mozilla's data collection consent categories, which
 Firefox shows before install. Saving a bookmark always sends its URL, title, tags,
 and notes to the local API, so `bookmarksInfo` is declared as required. Page
-content leaves the browser only when you tick the snapshot box on an individual
-save, so `websiteContent` is declared as optional. Everything goes to the API on
-your own machine at `127.0.0.1`; the extension has no other host permissions and
-reports nothing to the developer. `python scripts/build_extension.py firefox`
-refuses to build a manifest that omits or misdeclares these categories.
+content leaves the browser only when you tick the snapshot box or save selected
+text on an individual save, so `websiteContent` is declared as optional.
+Everything goes to the API on your own machine at `127.0.0.1`; the extension has
+no other host permissions and reports nothing to the developer.
+`python scripts/build_extension.py firefox` refuses to build a manifest that
+omits or misdeclares these categories.
+
+Select text before you save and it comes along as a highlight, from the popup or
+from **Save to BOP with selection** in the right-click menu. The passage is kept
+whole, up to 10,000 characters, with the words around it and its place on the
+page. Reader View uses those to find it once the article text is extracted, and
+until then the highlights workspace lists it as Unverified. If the page is
+already in your library, the highlight is added and your title, tags and notes
+stay as they are. Saving the same passage twice doesn't make a second copy.
+Scripts can do the same through `POST /bookmarks` with a `highlight` object. It
+needs `exact`, and `prefix`, `suffix`, `position` and `page_url` are optional.
 
 Retryable API failures from every save surface enter the same deduplicated local
 journal. The popup and side panel show each pending title, source, time, and

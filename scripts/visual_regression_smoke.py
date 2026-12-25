@@ -1955,7 +1955,7 @@ def extension_init_script() -> str:
     },
     scripting: {
       executeScript(details, callback) {
-        const result = [{ result: "Selected passage from the active page." }];
+        const result = [{ result: { exact: "Selected passage from the active page." } }];
         if (typeof callback === "function") { callback(result); return undefined; }
         return Promise.resolve(result);
       }

@@ -299,6 +299,25 @@ button:focus-visible,
   cursor: pointer;
 }
 
+.highlight-capture {
+  margin-top: 9px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.highlight-preview {
+  max-height: 66px;
+  margin: 0;
+  padding: 4px 10px;
+  overflow-y: auto;
+  border-inline-start: 3px solid var(--warning);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .field-hint {
   margin: -2px 0 3px 26px;
   color: var(--subtle);

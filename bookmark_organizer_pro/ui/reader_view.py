@@ -770,7 +770,7 @@ class ReaderViewDialog(tk.Toplevel):
         self.text.configure(state=tk.DISABLED)
 
     def _apply_text_tag(self, highlight: ReaderHighlight) -> None:
-        if highlight.anchor_status == "orphaned":
+        if highlight.anchor_status == "orphaned" or not self.text_content:
             return
         theme = get_theme()
         tag = f"reader-highlight-{highlight.id}"

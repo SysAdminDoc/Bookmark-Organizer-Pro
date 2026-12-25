@@ -15,6 +15,7 @@ import threading
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
+from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 from urllib.parse import quote, urlsplit, urlunsplit
@@ -575,6 +576,26 @@ def _quote_occurrences(source: str, exact: str, *, limit: int = 1001) -> List[in
     return offsets
 
 
+def _quote_spans(source: str, exact: str, *, limit: int = 1001) -> List[tuple[int, int]]:
+    """Find a quote, letting whitespace differ only when nothing matches exactly.
+
+    A browser puts a blank line between selected paragraphs where extracted
+    text has a single newline, so a passage captured there never matches as is.
+    """
+    offsets = _quote_occurrences(source, exact, limit=limit)
+    if offsets:
+        return [(start, start + len(exact)) for start in offsets]
+    words = exact.split()
+    if len(words) < 2:
+        return []
+    pattern = re.compile(r"\s+".join(re.escape(word) for word in words))
+    return [match.span() for match in islice(pattern.finditer(source), limit)]
+
+
+def _unspaced(text: str) -> str:
+    return "".join(str(text or "").split())
+
+
 def reconcile_highlight_anchor(
     highlight: ReaderHighlight,
     source_text: str,
@@ -586,6 +607,9 @@ def reconcile_highlight_anchor(
     resolved.quote_exact = exact
     resolved.text = exact
     if not source:
+        if not resolved.source_sha256 and resolved.anchor_status == "unverified":
+            # Captured before any text was extracted, so nothing has been lost.
+            return resolved, False
         return _orphan_highlight(
             resolved,
             reason="source text is unavailable",
@@ -652,7 +676,7 @@ def reconcile_highlight_anchor(
             reason="exact quote selector is empty",
             current_digest=current_digest,
         )
-    occurrences = _quote_occurrences(source, exact)
+    occurrences = _quote_spans(source, exact)
     if not occurrences:
         return _orphan_highlight(
             resolved,
@@ -661,21 +685,16 @@ def reconcile_highlight_anchor(
         )
     candidates = occurrences
     if len(candidates) > 1:
+        # Spacing around the quote is compared as loosely as the quote itself.
+        prefix_key = _unspaced(resolved.quote_prefix)
+        suffix_key = _unspaced(resolved.quote_suffix)
+        reach = 4 * SELECTOR_CONTEXT_CHARS
         contextual = []
-        for candidate in candidates:
-            candidate_end = candidate + len(exact)
-            prefix_ok = (
-                not resolved.quote_prefix
-                or source[max(0, candidate - len(resolved.quote_prefix)):candidate]
-                == resolved.quote_prefix
-            )
-            suffix_ok = (
-                not resolved.quote_suffix
-                or source[candidate_end:candidate_end + len(resolved.quote_suffix)]
-                == resolved.quote_suffix
-            )
-            if prefix_ok and suffix_ok:
-                contextual.append(candidate)
+        for candidate_start, candidate_end in candidates:
+            before = _unspaced(source[max(0, candidate_start - reach):candidate_start])
+            after = _unspaced(source[candidate_end:candidate_end + reach])
+            if before.endswith(prefix_key) and after.startswith(suffix_key):
+                contextual.append((candidate_start, candidate_end))
         candidates = contextual
     if len(candidates) != 1:
         return _orphan_highlight(
@@ -684,8 +703,8 @@ def reconcile_highlight_anchor(
             current_digest=current_digest,
         )
 
-    new_start = candidates[0]
-    new_end = new_start + len(exact)
+    new_start, new_end = candidates[0]
+    resolved.quote_exact = resolved.text = source[new_start:new_end]
     prefix, suffix = _selector_context(source, new_start, new_end)
     _append_anchor_event(
         resolved,

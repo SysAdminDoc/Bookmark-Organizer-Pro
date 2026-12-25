@@ -1,9 +1,10 @@
-/* global DEFAULTS, api, storageGet, queryTabs, executeScript, getConfig,
+/* global DEFAULTS, api, storageGet, queryTabs, captureSelection, getConfig,
           isSaveableUrl, loadCategories, saveBookmarkPayload, captureSanitizedPage, getPendingSaves,
           retryPendingSaves, clearPendingSaves, getClearedPendingSaves, restoreClearedPendingSaves,
           renderPendingSaves, exportPendingSaves, loadTagsForInput, normalizeTagInput */
 
 let activeTab = null;
+let selectedPassage = null;
 
 function openOptionsPage() {
   if (api.runtime.openOptionsPage.length === 0) {
@@ -34,13 +35,29 @@ function setUnavailable(message) {
   setStatus(message, "error");
 }
 
-async function getSelection(tabId) {
-  try {
-    const frames = await executeScript(tabId, () => String(window.getSelection() || "").slice(0, 500));
-    return String(frames?.[0]?.result || "").trim();
-  } catch {
-    return "";
-  }
+function showSelectedPassage(passage) {
+  selectedPassage = passage;
+  document.getElementById("highlightPanel").hidden = !passage;
+  document.getElementById("highlightPreview").textContent = passage ? passage.exact : "";
+  document.getElementById("highlightHint").hidden = !passage?.truncated;
+}
+
+function savedMessage(body) {
+  // An attach keeps the title, tags, and notes already on the row, so it must
+  // not be reported as though this form's fields were saved.
+  const attached = body && body.attached_to_existing;
+  const preserved = body && body.browser_snapshot;
+  const saved = attached
+    ? preserved
+      ? extensionMessage("offlineCopyAddedToExisting", [], "Already in your library. Offline copy added; the saved details were kept.")
+      : extensionMessage("alreadyInLibrary", [], "Already in your library.")
+    : preserved
+      ? extensionMessage("savedWithOfflineCopy", [], "Saved with a sanitized offline copy. No cookies were sent.")
+      : extensionMessage("savedToLibrary", [], "Saved to your library.");
+  if (!body || !body.highlight) return saved;
+  return `${saved} ${body.highlight.added
+    ? extensionMessage("highlightAdded", [], "Highlight added.")
+    : extensionMessage("highlightAlreadySaved", [], "That passage was already highlighted.")}`;
 }
 
 async function loadPopup() {
@@ -65,10 +82,7 @@ async function loadPopup() {
     return;
   }
 
-  const selection = await getSelection(activeTab.id);
-  if (selection) {
-    document.getElementById("notes").value = `Selected: ${selection}`;
-  }
+  showSelectedPassage(await captureSelection(activeTab.id));
 
   await loadCategories("categoryList");
   await loadTagsForInput("tags", values, {
@@ -149,6 +163,9 @@ async function saveBookmark() {
     notes: document.getElementById("notes").value,
     read_later: document.getElementById("readLater").checked
   };
+  if (selectedPassage && document.getElementById("saveHighlight").checked) {
+    payload.highlight = selectedPassage;
+  }
 
   try {
     if (document.getElementById("captureSnapshot").checked) {
@@ -174,15 +191,7 @@ async function saveBookmark() {
       ), "error");
       await refreshPendingPanel();
     } else if (isSavedStatus(result.status)) {
-      // An attach keeps the title, tags, and notes already on the row, so it
-      // must not be reported as though this form's fields were saved.
-      const attached = result.body && result.body.attached_to_existing;
-      const preserved = result.body && result.body.browser_snapshot;
-      setStatus(attached
-        ? extensionMessage("offlineCopyAddedToExisting", [], "Already in your library. Offline copy added; the saved details were kept.")
-        : preserved
-          ? extensionMessage("savedWithOfflineCopy", [], "Saved with a sanitized offline copy. No cookies were sent.")
-          : extensionMessage("savedToLibrary", [], "Saved to your library."), "success");
+      setStatus(savedMessage(result.body), "success");
     } else if (result.status === 409) {
       setStatus(extensionMessage("alreadyInLibrary", [], "Already in your library."), "success");
     } else {

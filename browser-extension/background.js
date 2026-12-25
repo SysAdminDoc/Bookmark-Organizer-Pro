@@ -102,7 +102,7 @@ api.runtime.onInstalled.addListener(() => {
   }
 });
 
-async function quickSave(url, title, notes, source = "context_menu") {
+async function quickSave(url, title, notes, source = "context_menu", highlight = null) {
   const values = await getTrustedConfig();
   if (!values.apiToken) {
     return { outcome: "not_configured", saved: false, queued: false, dropped: false };
@@ -117,6 +117,7 @@ async function quickSave(url, title, notes, source = "context_menu") {
     tags: [],
     notes: notes || ""
   };
+  if (highlight) payload.highlight = highlight;
 
   // The shared client owns enqueuePendingSave so every capture surface deduplicates identically.
   const result = await saveBookmarkPayload(payload, values, { source });
@@ -146,16 +147,18 @@ api.contextMenus.onClicked.addListener(async (info, tab) => {
     return;
   }
 
-  let url = info.linkUrl || info.pageUrl || (tab && tab.url) || "";
-  let title = tab && tab.title || url;
-  let notes = "";
+  const isSelection = info.menuItemId === "save-to-bop-selection";
+  const pageUrl = info.pageUrl || (tab && tab.url) || "";
+  // A passage belongs to the page it was read on, even when the click landed
+  // on a link inside it.
+  const url = isSelection ? pageUrl : info.linkUrl || pageUrl;
+  const title = tab && tab.title || url;
+  const highlight = isSelection
+    ? await captureSelection(tab && tab.id, { frameId: info.frameId, fallbackText: info.selectionText })
+    : null;
 
-  if (info.menuItemId === "save-to-bop-selection" && info.selectionText) {
-    notes = `Selected: ${info.selectionText.slice(0, 500)}`;
-  }
-
-  const source = info.menuItemId === "save-to-bop-selection" ? "selection" : "context_menu";
-  const result = await quickSave(url, title, notes, source);
+  const source = isSelection ? "selection" : "context_menu";
+  const result = await quickSave(url, title, "", source, highlight);
   // A context-menu save has no panel to report into, so the badge is the only
   // place the outcome can land. Ignoring it was how a queued or refused capture
   // became invisible.
