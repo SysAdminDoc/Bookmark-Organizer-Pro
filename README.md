@@ -166,6 +166,7 @@ python scripts/visual_regression_smoke.py
 python scripts/accessibility_contract_smoke.py
 python scripts/build_extension.py all
 python scripts/extension_e2e_smoke.py --extension-dir build/browser-extension/chromium
+python scripts/extension_e2e_smoke.py --channel chrome
 python scripts/extension_firefox_smoke.py
 python scripts/dependency_vulnerability_audit.py
 python scripts/release_artifact_smoke.py --artifact dist/BookmarkOrganizerPro/BookmarkOrganizerPro.exe
@@ -189,6 +190,12 @@ left. It fails with a list of every surface where text is cut off or a control
 leaves its container. Those captures start with `desktop-pseudo`. Install
 Playwright browsers once with `python -m playwright install chromium firefox`
 if an extension smoke reports a missing browser runtime.
+`--channel chrome` (or `msedge`) runs the extension smoke in your installed
+browser instead of Playwright's Chromium, still headless. Chrome and Edge ignore
+`--load-extension`, so the smoke loads the extension over the DevTools protocol.
+Every run saves a bookmark to `127.0.0.1` from the extension's service worker and
+fails if the save is blocked or Chrome's local network access permission changes
+from its unasked state.
 The accessibility smoke verifies extension labels, status regions, tab roles,
 valid list/loading recovery structure, reduced-motion styling, Studio token
 parity, and Tk keyboard-focus activation contracts.
@@ -435,6 +442,12 @@ to trusted extension contexts, and migrates older `storage.local` tokens on
 startup. Saving Options verifies the entered port and token with the local API
 before replacing a working configuration; pairing, authentication, network, or
 storage failures retain the previous settings.
+
+Newer versions of Chrome ask before a website talks to devices on your local
+network or to programs on your own computer. The extension never raises that
+prompt, so there's nothing to allow. Its saves to the app on `127.0.0.1` go
+straight through. If Chrome does show a local network prompt, it's coming from
+a web page you have open, not from the extension.
 
 Chromium uses a service worker, Side Panel, and Chrome Reading List import.
 Firefox uses an ordered background page and `sidebar_action`; Firefox does not

@@ -46,8 +46,39 @@ def test_loaded_extension_smoke_is_persistent_headless_and_behavioral():
         "sanitized_capture",
         "offline_queue",
         "reading_list",
+        "local_network_access",
     ):
         assert contract in source
+    load_source = inspect.getsource(smoke._load_unpacked_over_cdp)
+    assert '"Extensions.loadUnpacked"' in load_source
+
+
+class _FakeWorker:
+    def __init__(self, result):
+        self.result = result
+
+    def evaluate(self, _expression, _arg=None):
+        return self.result
+
+
+class _FakeManager:
+    def __init__(self, saved):
+        self.saved = saved
+
+    def url_exists(self, _url):
+        return self.saved
+
+
+def test_local_network_access_check_fails_when_chrome_asked_or_the_save_was_blocked():
+    untouched = {"local-network-access": "prompt", "loopback-network": "prompt"}
+    saved = {"before": untouched, "after": untouched, "status": 201, "queued": False}
+    assert smoke._local_network_access_check(_FakeWorker(saved), _FakeManager(True)).status == "passed"
+
+    granted = dict(saved, after={"local-network-access": "granted", "loopback-network": "granted"})
+    assert smoke._local_network_access_check(_FakeWorker(granted), _FakeManager(True)).status == "failed"
+
+    blocked = dict(saved, status=0, queued=True)
+    assert smoke._local_network_access_check(_FakeWorker(blocked), _FakeManager(False)).status == "failed"
 
 
 def test_smoke_defaults_to_disposable_profile_and_data_directories():

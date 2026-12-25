@@ -26,6 +26,11 @@ from scripts.contract_runtime import (
 
 EXTENSION_DIR = ROOT / "browser-extension"
 TOKEN = "extension-e2e-local-token"
+# Bundled Chromium still honors --load-extension. Branded Chrome and Edge ignore
+# it since Chrome 137, so those channels load the extension over CDP instead.
+CHANNELS = ("chromium", "chrome", "chrome-beta", "msedge")
+# Permission names Chrome has used for its Local Network Access prompt.
+LOCAL_NETWORK_PERMISSIONS = ("local-network-access", "local-network", "loopback-network")
 
 
 class ExtensionSmokeError(RuntimeError):
@@ -88,6 +93,74 @@ def _wait_for_service_worker(context, *, timeout: int = 15_000):
     if workers:
         return workers[0]
     return context.wait_for_event("serviceworker", timeout=timeout)
+
+
+def _load_unpacked_over_cdp(context, extension_path: str, *, timeout: int = 15_000):
+    """Load the extension into branded Chrome and return its running service worker."""
+    browser = context.browser
+    if browser is None:
+        raise ExtensionSmokeError("persistent context has no browser handle for CDP")
+    session = browser.new_browser_cdp_session()
+    try:
+        loaded = session.send("Extensions.loadUnpacked", {"path": extension_path})
+    except Exception as exc:
+        raise ExtensionSmokeError(f"Chrome refused to load the unpacked extension: {exc}") from exc
+    finally:
+        session.detach()
+    extension_id = loaded.get("id")
+    if not extension_id:
+        raise ExtensionSmokeError(f"Chrome loaded no extension: {loaded}")
+    # Chrome starts the new worker lazily, so open an extension page to wake it.
+    wake_page = context.new_page()
+    try:
+        wake_page.goto(f"chrome-extension://{extension_id}/options.html", wait_until="domcontentloaded")
+        deadline = time.monotonic() + timeout / 1000
+        while time.monotonic() < deadline:
+            worker = next(
+                (item for item in context.service_workers if item.url.split("/")[2] == extension_id),
+                None,
+            )
+            if worker is not None:
+                return worker
+            time.sleep(0.05)
+    finally:
+        wake_page.close()
+    raise ExtensionSmokeError("the loaded extension's service worker never started")
+
+
+def _local_network_access_check(worker, manager, watchdog: ScriptWatchdog | None = None) -> CheckResult:
+    """Save to 127.0.0.1 from the service worker and prove Chrome never asked for local network access."""
+    url = "https://example.com/extension-e2e-local-network-access"
+    try:
+        result = _evaluate_with_budget(
+            worker,
+            """async ({url, names}) => {
+              const states = async () => {
+                const found = {};
+                for (const name of names) {
+                  try { found[name] = (await navigator.permissions.query({name})).state; }
+                  catch (error) { found[name] = 'unsupported'; }
+                }
+                return found;
+              };
+              const before = await states();
+              const config = await getTrustedConfig();
+              const saved = await saveBookmarkPayload(
+                {url, title: 'Local Network Access E2E', category: 'Research'}, config
+              );
+              return {before, after: await states(), status: saved.status, queued: Boolean(saved.queued)};
+            }""",
+            watchdog,
+            {"url": url, "names": list(LOCAL_NETWORK_PERMISSIONS)},
+        )
+    except Exception as exc:
+        return CheckResult("local_network_access", "failed", str(exc))
+    states = list(result["before"].values()) + list(result["after"].values())
+    # "granted" in a fresh profile means a prompt was answered, "denied" means it was refused.
+    asked = [state for state in states if state in {"granted", "denied"}]
+    saved = result.get("status") == 201 and not result.get("queued") and manager.url_exists(url)
+    status = "passed" if saved and not asked else "failed"
+    return CheckResult("local_network_access", status, json.dumps(result, sort_keys=True))
 
 
 def _evaluate_with_budget(target, expression: str, watchdog: ScriptWatchdog | None = None, arg=None):
@@ -246,8 +319,11 @@ def run_smoke(
     phase_timeout: float = 45.0,
     artifact_dir: Path | None = None,
     watchdog: ScriptWatchdog | None = None,
+    channel: str = "chromium",
 ) -> dict[str, Any]:
     """Run the loaded-extension smoke and return a machine-readable report."""
+    if channel not in CHANNELS:
+        raise ExtensionSmokeError(f"unknown browser channel {channel!r}; pick one of {', '.join(CHANNELS)}")
     watchdog = watchdog or ScriptWatchdog(
         "extension-e2e",
         total_timeout=total_timeout,
@@ -319,21 +395,32 @@ def run_smoke(
                 1000,
                 int(max(1.0, min(15.0, watchdog.phase_timeout / 2, watchdog.remaining_seconds)) * 1000),
             )
-            context = playwright.chromium.launch_persistent_context(
-                str(profile_dir),
-                channel="chromium",
-                headless=True,
-                timeout=launch_timeout,
-                args=[
-                    f"--disable-extensions-except={extension_path}",
-                    f"--load-extension={extension_path}",
-                ],
-            )
-            _apply_watchdog_timeouts(context, watchdog)
-            worker = _wait_for_service_worker(
-                context,
-                timeout=max(1000, min(15_000, int(watchdog.remaining_seconds * 1000))),
-            )
+            worker_timeout = max(1000, min(15_000, int(watchdog.remaining_seconds * 1000)))
+            if channel == "chromium":
+                context = playwright.chromium.launch_persistent_context(
+                    str(profile_dir),
+                    channel="chromium",
+                    headless=True,
+                    timeout=launch_timeout,
+                    args=[
+                        f"--disable-extensions-except={extension_path}",
+                        f"--load-extension={extension_path}",
+                    ],
+                )
+                _apply_watchdog_timeouts(context, watchdog)
+                worker = _wait_for_service_worker(context, timeout=worker_timeout)
+            else:
+                context = playwright.chromium.launch_persistent_context(
+                    str(profile_dir),
+                    channel=channel,
+                    headless=True,
+                    timeout=launch_timeout,
+                    ignore_default_args=["--disable-extensions"],
+                    args=["--enable-unsafe-extension-debugging"],
+                )
+                _apply_watchdog_timeouts(context, watchdog)
+                worker = _load_unpacked_over_cdp(context, extension_path, timeout=worker_timeout)
+            browser_version = context.browser.version if context.browser is not None else "unknown"
             worker.on(
                 "console",
                 lambda message: console_errors.append(message.text)
@@ -475,6 +562,10 @@ def run_smoke(
                 checks.append(CheckResult("sanitized_capture", "passed" if capture_ok else "failed", str(snapshot_path)))
             else:
                 checks.append(CheckResult("sanitized_capture", "failed", str(capture_result)))
+
+            advance_phase("local-network-access")
+            _apply_watchdog_timeouts(context, watchdog)
+            checks.append(_local_network_access_check(worker, manager, watchdog))
 
             advance_phase("offline-queue")
             _apply_watchdog_timeouts(context, watchdog)
@@ -619,6 +710,7 @@ def run_smoke(
             validate_report(checks)
             watchdog.finish()
             return {
+                "browser": {"channel": channel, "version": browser_version},
                 "extension_id": extension_id,
                 "api_port": api.port,
                 "bookmark_count": len(manager.get_all_bookmarks()),
@@ -664,6 +756,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--extension-dir", type=Path, default=EXTENSION_DIR,
         help="Built Chromium extension directory",
     )
+    parser.add_argument(
+        "--channel", choices=CHANNELS, default="chromium",
+        help="browser to drive: Playwright's bundled Chromium, or an installed Chrome or Edge",
+    )
     parser.add_argument("--total-timeout", type=float, default=180.0)
     parser.add_argument("--phase-timeout", type=float, default=45.0)
     parser.add_argument(
@@ -699,6 +795,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             total_timeout=args.total_timeout,
             phase_timeout=args.phase_timeout,
             artifact_dir=artifact_dir,
+            channel=args.channel,
         )
         print(json.dumps(report, indent=2))
         return 0

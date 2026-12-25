@@ -46,13 +46,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P2
 
-- [ ] P2: R-258: Check extension saves under Chrome's Local Network Access prompts
-  Why: Chrome now asks before a page reaches the local network, and nothing confirms an extension fetch to the local API is exempt.
-  Evidence: https://developer.chrome.com/blog/local-network-access describes the prompts. The extension posts to `127.0.0.1` under a host permission (`browser-extension/manifest.json`). Needs live validation.
-  Touches: `scripts/extension_e2e_smoke.py`, `browser-extension/options.js`, README extension section
-  Acceptance: The extension smoke saves to `127.0.0.1` on the current Chrome stable in a hidden browser with no permission prompt, or the Options page and the README explain the prompt and the manifest requests what Chrome documents.
-  Complexity: S
-
 - [ ] P2: R-272: Fit every desktop window at translated text length
   Why: Translated text is usually longer than English, and with the pseudo-locale's one-third padding (`i18n.py` `pseudo_localize`) most dialogs at 125% scaling cut off labels, buttons and check boxes, so a translated build would ship with clipped controls.
   Evidence: The pseudo-locale phase of `scripts/visual_regression_smoke.py` on Python 3.12 at 125% (2026-12-25) fails 40 of its captures while every English capture passes. Most report "expanded text does not fit" (a label needing 560 px with 507, buttons with "no room in its container"). `assistant-settings`, `rtl-assistant-settings` and `emoji-picker` report horizontal overflow, `bulk-tags` clips an actionable check box, and `smart-collections` realizes a 1232x700 viewport where 1232x672 was expected. In English, the sidebar's HIGHLIGHTS DUE row cuts its Review link to "vi" at 125%. Fixed pixel widths and wrap lengths in the dialogs don't grow with point-sized text. Design sizes are 96 DPI pixels, so pass them through `scaled_px` (`ui/foundation.py`), as dialog geometry, sidebars and table rows now do.
