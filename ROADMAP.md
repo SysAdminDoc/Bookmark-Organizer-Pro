@@ -289,13 +289,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: With a provider that sleeps five seconds the window stays responsive. The query is translated on Enter in a worker and the translation is cached. A provider error shows a message in the search status line, never the full list.
   Complexity: S
 
-- [ ] P1: R-233: Keep large imports linear
-  Why: Import time grows faster than the row count and the library stays locked the whole time.
-  Evidence: Each row loads the whole session ledger (`bookmark_organizer_pro/services/import_sessions.py:197`), rewrites it with a backup (`:203`, `:212`) and, with progress on, loads it again (`:216`). A probe measured 0.6, 1.5 and 3.7 CPU seconds for 100, 200 and 400 rows. All of it runs inside `manager.batch()`, which holds the manager lock.
-  Touches: `services/import_sessions.py`, `benchmarks/bench_core.py`, `tests/test_import_sessions.py`
-  Acceptance: Row states are kept in memory and checkpointed every 500 rows. A 5,000-row import case in `benchmarks/bench_core.py` passes the existing linear-growth gate. The UI can read the library while an import runs. Lands with or after R-206, which touches the same ledger.
-  Complexity: M
-
 - [ ] P1: R-234: Give every edit an Undo in its toast
   Why: The product acts at once with no confirmation, which only works when the action can be undone, and today only Delete and the dead-link fixes can.
   Evidence: `command_stack.execute` has two callers (`bookmark_organizer_pro/app_mixins/bookmark_crud.py:149`, `ui/dead_links.py:544`), and the bulk command classes in `commands.py` are unused. The README promises "Full command history for all operations". `CommandStack.undo` pops before it runs, so a failed undo loses the step. AI undo (`services/ai_snapshot.py:37-45`) omits `description` and `ai_confidence` and writes old values over later edits, and "Accept suggested tags" (`app_mixins/ai_menu_data.py:88`) takes no snapshot.

@@ -700,7 +700,11 @@ class BookmarkManager:
             self._assign_unique_id(bookmark)
             self.bookmarks[bookmark.id] = bookmark
             self._index_bookmark(bookmark)
-            if save:
+            if save and self._batch_depth > 0:
+                # The batch saves once at the end. Copying the library here
+                # would make every add inside it cost the size of the library.
+                self._batch_dirty = True
+            elif save:
                 snapshot = list(self.bookmarks.values())
                 self._save_snapshot(snapshot)
         return bookmark

@@ -145,6 +145,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   it's checked against the library again and the missing bookmarks return. A
   save that fails no longer marks its rows as done, so trying again adds them.
   A rolled-back import also stops showing up as unfinished at startup.
+- Big imports don't slow down as they go anymore, and the library stays readable
+  while one runs. Each row used to reread and rewrite the whole import record,
+  so 400 rows took about six times as long as 100. Now rows are saved and
+  recorded 500 at a time, and the app can show the library between those
+  steps. A 5,000-row import joins the performance gate.
 - The list in Help > Keyboard Shortcuts can be translated. Its rows used to
   stay in English in every language.
 - The browser extension sends its waiting saves by itself once the app is back.

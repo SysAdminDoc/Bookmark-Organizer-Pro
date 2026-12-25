@@ -50,6 +50,7 @@ CASE_ORDER = (
     "dedupe",
     "incremental_add",
     "duplicate_scan",
+    "session_import",
 )
 
 # These are intentionally local-machine budgets, not universal SLAs. The
@@ -66,6 +67,7 @@ CASE_THRESHOLDS_MS = {
     "incremental_add": 5_000.0,
     "duplicate_scan": 5_000.0,
     "table_refresh": 750.0,
+    "session_import": 8_000.0,
 }
 
 # How each case is allowed to grow with the collection. The flat ceilings above
@@ -86,6 +88,9 @@ CASE_GROWTH = {
     "dedupe": "linear",
     "incremental_add": "linear",
     "duplicate_scan": "linear",
+    # Each row is checked and added once and the ledger is written every 500
+    # rows, so the whole import grows with the row count.
+    "session_import": "linear",
     # Filtering and sorting still cover the whole view. Row building does not,
     # because a refresh only builds the first page.
     "table_refresh": "n_log_n",
@@ -231,6 +236,18 @@ def _table_view(bookmarks: list[Any]):
     return View()
 
 
+class _FixtureImporter:
+    """Hands an import session the fixture rows, as a parsed export would."""
+
+    stats = None
+
+    def __init__(self, bookmarks: list[Any]):
+        self._bookmarks = bookmarks
+
+    def from_path(self, _path: str) -> list[Any]:
+        return list(self._bookmarks)
+
+
 def _worker_case(case: str, library: Path, save_target: Path, categories: Path, tags: Path) -> dict[str, Any]:
     """Run one timed case in a fresh process with imports outside warm timing."""
 
@@ -329,6 +346,28 @@ def _worker_case(case: str, library: Path, save_target: Path, categories: Path, 
             "groups": len(report.groups),
             "examined": report.pairwise_examined,
             "skipped": report.pairwise_skipped,
+        }
+
+    if case == "session_import":
+        # Every fixture row goes through a durable import session into an empty
+        # library, the path the Import Center and the import commands take. It
+        # is timed in CPU seconds: the question is how the per-row work grows,
+        # and the ledger and library writes would add disk latency to it.
+        from bookmark_organizer_pro.services.import_sessions import ImportSessionManager
+
+        target = save_target.parent / "session-import"
+        target.mkdir(parents=True, exist_ok=True)
+        manager = _manager(target / "library.json", categories, tags)
+        importer = _FixtureImporter(bookmarks)
+        sessions = ImportSessionManager(target / "import_sessions.json")
+        prepared = sessions.preflight(importer, library, source="benchmark")
+        started = time.process_time()
+        report = sessions.run(manager, importer, library, source="benchmark", prepared=prepared)
+        duration_ms = (time.process_time() - started) * 1000
+        return {
+            "duration_ms": duration_ms,
+            "added": report.added,
+            "duplicates": report.duplicates,
         }
 
     if case == "table_refresh":

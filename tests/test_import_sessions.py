@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import contextlib
 import json
+import threading
 import urllib.request
 from unittest.mock import patch
 
@@ -146,6 +147,39 @@ def test_a_save_that_fails_leaves_its_rows_pending_for_the_retry(tmp_path):
 
     assert (retried.status, retried.added) == ("completed", 2)
     assert len(manager.get_all_bookmarks()) == 2
+
+
+def test_a_large_import_checkpoints_every_500_rows_and_stays_readable(tmp_path):
+    source = _link_file(tmp_path, 1200)
+    manager = _real_manager(tmp_path)
+    manager.save_bookmarks()
+    sessions = ImportSessionManager(tmp_path / "sessions.json")
+    record_rows = sessions._record_rows
+    read_between_chunks = []
+
+    def checkpoint(session_id, outcomes):
+        record_rows(session_id, outcomes)
+        # Another thread, as the window would be, reads while the import runs.
+        reader = threading.Thread(
+            target=lambda: read_between_chunks.append(len(manager.get_all_bookmarks())),
+            daemon=True,
+        )
+        reader.start()
+        reader.join(timeout=30)
+
+    with patch.object(sessions, "_record_rows", side_effect=checkpoint), \
+            patch.object(manager.storage, "save", wraps=manager.storage.save) as library_saves, \
+            patch.object(sessions._store, "update", wraps=sessions._store.update) as ledger_writes, \
+            patch.object(sessions._store, "load", wraps=sessions._store.load) as ledger_reads:
+        report = sessions.run(manager, GenericFileSessionImporter(), source, source="generic-files")
+
+    assert (report.status, report.added) == ("completed", 1200)
+    assert read_between_chunks == [500, 1000, 1200]
+    assert library_saves.call_count == 3
+    # Row states live in memory: the ledger is touched a fixed number of times
+    # plus once per checkpoint, never once per row.
+    assert ledger_writes.call_count <= 8
+    assert ledger_reads.call_count <= 12
 
 
 def test_first_import_into_an_unwritten_library_creates_a_real_safepoint(tmp_path):

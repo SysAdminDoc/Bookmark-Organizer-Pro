@@ -14,12 +14,17 @@ from typing import Any, Callable
 
 from bookmark_organizer_pro.constants import DATA_DIR
 from bookmark_organizer_pro.i18n import format_plural
-from bookmark_organizer_pro.services.atomic_document_store import AtomicDocumentStore
+from bookmark_organizer_pro.services.atomic_document_store import AtomicDocumentStore, file_signature
 from bookmark_organizer_pro.services.job_ledger import JobLedger, redact_job_error
 from bookmark_organizer_pro.utils import normalize_url
 
 
 IMPORT_SESSIONS_FILE = DATA_DIR / "import_sessions.json"
+
+#: Rows saved to the library and checkpointed in the ledger together.
+CHECKPOINT_ROWS = 500
+#: How often, in rows, an import looks for a stop request from another process.
+_CANCEL_POLL_ROWS = 25
 
 # Every state a row can end in that one of the report's counters covers. A row
 # outside this set is a record with no reported outcome.
@@ -179,55 +184,84 @@ class ImportSessionManager:
         return list(importer.from_path(str(paths[0])))
 
     def _apply_rows(self, manager, parsed, session_id, cancel_requested, on_progress) -> bool:
-        """Write pending rows in one batch. Returns True if cancelled early.
+        """Write pending rows a chunk at a time. Returns True if cancelled early.
 
-        The whole loop runs inside ``manager.batch()`` so the library is written
-        once at the end instead of once per row; a 20k-bookmark migration would
-        otherwise rewrite the entire library 20k times.
+        Each chunk of up to ``CHECKPOINT_ROWS`` rows runs inside one
+        ``manager.batch()``, so the library is written once per chunk instead
+        of once per row; a 20k-bookmark migration would otherwise rewrite the
+        entire library 20k times. The manager lock is free between chunks, so
+        the window can read the library while a long import runs.
 
-        Row outcomes are held in memory and reach the ledger only after the
-        batch has saved. A row the ledger calls completed is then a row the
-        library holds, and a save that fails leaves every row of the batch
-        pending for the next attempt instead of reporting it as added.
+        Row outcomes are held in memory and reach the ledger in one write after
+        their chunk has saved. A row the ledger calls completed is then a row
+        the library holds, and a save that fails leaves its chunk pending for
+        the next attempt instead of reporting it as added.
         """
         session = self.get(session_id) or {}
         rows = {row["key"]: row for row in session.get("rows", [])}
-        outcomes: dict[str, tuple[str, str]] = {}
-        cancelled = False
-        batch = getattr(manager, "batch", None)
-        scope = batch() if callable(batch) else contextlib.nullcontext()
-        with scope:
-            # Read inside the batch, which first catches up with a newer save.
-            existing = {normalize_url(bookmark.url) for bookmark in manager.get_all_bookmarks()}
-            for key, bookmark in parsed:
-                row = rows.get(key)
-                if row is None or row.get("state") in {"completed", "duplicate"}:
-                    continue
-                latest = self.get(session_id) or {}
-                if latest.get("cancel_requested") or (cancel_requested and cancel_requested()):
-                    cancelled = True
-                    break
-                canonical = normalize_url(bookmark.url)
-                try:
-                    if canonical in existing:
-                        state, cause = "duplicate", "canonical URL already exists"
-                    else:
-                        category = str(getattr(bookmark, "category", "") or "")
-                        if category in {"", "Imported", "Uncategorized", "Uncategorized / Needs Review"}:
-                            categorizer = getattr(getattr(manager, "category_manager", None), "categorize_url", None)
-                            if categorizer:
-                                bookmark.category = categorizer(bookmark.url, bookmark.title)
-                        manager.add_bookmark(bookmark)
-                        existing.add(canonical)
-                        state, cause = "completed", ""
-                except Exception as exc:
-                    state, cause = "failed", redact_job_error(exc)
-                outcomes[key] = (state, str(cause or "")[:300])
-                row.update(state=state, cause=outcomes[key][1])
-                if on_progress:
-                    on_progress(self._report(session))
-        self._record_rows(session_id, outcomes)
-        return cancelled
+        pending = [
+            (key, bookmark) for key, bookmark in parsed
+            if key in rows and rows[key].get("state") not in {"completed", "duplicate"}
+        ]
+        # A report covers every row, so building one per row is quadratic.
+        report_every = max(1, len(rows) // 100)
+        ledger_seen = [file_signature(self.path)]
+        existing: set[str] | None = None
+        done = 0
+        for start in range(0, len(pending), CHECKPOINT_ROWS):
+            outcomes: dict[str, tuple[str, str]] = {}
+            cancelled = False
+            batch = getattr(manager, "batch", None)
+            scope = batch() if callable(batch) else contextlib.nullcontext()
+            with scope:
+                if existing is None:
+                    # Read inside the batch, which first catches up with a newer save.
+                    existing = {normalize_url(bookmark.url) for bookmark in manager.get_all_bookmarks()}
+                for key, bookmark in pending[start:start + CHECKPOINT_ROWS]:
+                    if (cancel_requested and cancel_requested()) or (
+                        done % _CANCEL_POLL_ROWS == 0 and self._cancel_recorded(session_id, ledger_seen)
+                    ):
+                        cancelled = True
+                        break
+                    state, cause = self._apply_row(manager, bookmark, existing)
+                    outcomes[key] = (state, cause)
+                    rows[key].update(state=state, cause=cause)
+                    done += 1
+                    if on_progress and (done % report_every == 0 or done == len(pending)):
+                        on_progress(self._report(session))
+            self._record_rows(session_id, outcomes)
+            if cancelled:
+                return True
+        return False
+
+    @staticmethod
+    def _apply_row(manager, bookmark, existing: set[str]) -> tuple[str, str]:
+        canonical = normalize_url(bookmark.url)
+        try:
+            if canonical in existing:
+                return "duplicate", "canonical URL already exists"
+            category = str(getattr(bookmark, "category", "") or "")
+            if category in {"", "Imported", "Uncategorized", "Uncategorized / Needs Review"}:
+                categorizer = getattr(getattr(manager, "category_manager", None), "categorize_url", None)
+                if categorizer:
+                    bookmark.category = categorizer(bookmark.url, bookmark.title)
+            manager.add_bookmark(bookmark)
+            existing.add(canonical)
+            return "completed", ""
+        except Exception as exc:
+            return "failed", str(redact_job_error(exc) or "")[:300]
+
+    def _cancel_recorded(self, session_id: str, seen: list) -> bool:
+        """Whether ``bop imports cancel`` or the local API asked this import to stop.
+
+        Reading the ledger costs as much as its row count, so it is read again
+        only when the file changed since this import last looked.
+        """
+        signature = file_signature(self.path)
+        if signature == seen[0]:
+            return False
+        seen[0] = signature
+        return bool((self.get(session_id) or {}).get("cancel_requested"))
 
     def _record_rows(self, session_id: str, outcomes: dict[str, tuple[str, str]]) -> None:
         """Write the outcomes of rows whose batch has saved, in one ledger write."""

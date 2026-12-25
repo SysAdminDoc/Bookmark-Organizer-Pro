@@ -305,9 +305,11 @@ python scripts/generate_completions.py --check
 
 The benchmark uses bulk deterministic fixtures outside the measured regions,
 then reports cold/warm startup, load, search, sort, save, dedupe, one
-incremental persisted add, the pairwise duplicate scan, and one refresh of the
-bookmark table at 100, 1,000, and 5,000 bookmarks. The table case runs against a
-stand-in, so it never opens a window. Each case runs in an isolated worker with a
+incremental persisted add, the pairwise duplicate scan, one refresh of the
+bookmark table, and a durable import of every fixture row into an empty library
+at 100, 1,000, and 5,000 bookmarks. The table case runs against a stand-in, so it
+never opens a window. The import case counts CPU time, since disk speed would
+otherwise swamp how its per-row work grows. Each case runs in an isolated worker with a
 10-second watchdog; the complete default gate has a 60-second budget.
 
 Every case declares how it is allowed to grow with the collection. Once the
