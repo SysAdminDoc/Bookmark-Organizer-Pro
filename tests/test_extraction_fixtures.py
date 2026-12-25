@@ -12,7 +12,16 @@ from __future__ import annotations
 
 import unittest
 
-from bookmark_organizer_pro.services.ingest import _bs4_fallback, _trafilatura_extract
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.services import ingest
+from bookmark_organizer_pro.services.ingest import ContentIngestor, _bs4_fallback, _trafilatura_extract
+from bookmark_organizer_pro.services.job_ledger import JobLedger
+from bookmark_organizer_pro.services.processing_timeline import ProcessingTimelineService
+from bookmark_organizer_pro.services.reader_suitability import READER_SUITABILITY_KEY
 
 ARTICLE = """<!doctype html>
 <html><head>
@@ -79,6 +88,96 @@ FIXTURES = {
     "forum": (FORUM, "https://forum.test/thread/1", ["favicon fetch", "stalls near the end"], []),
     "minimal": (MINIMAL, "https://notes.test/short", ["Short note"], []),
 }
+
+
+# Every paragraph differs, since the extractor drops repeated ones.
+PARAGRAPHS = "".join(
+    f"<p>In week {n}, error {400 + n} pages and cookie policy banners were easy to mistake for "
+    f"articles, so Fortune 500 case study {n} describes how the team measured structure instead.</p>"
+    for n in range(1, 9)
+)
+LONG_ARTICLE = f"""<!doctype html><html><head><title>Structure over wording</title></head><body>
+<form><input type="text" name="user"><input type="password" name="pass"></form>
+<article><h1>Structure over wording</h1>{PARAGRAPHS}</article>
+</body></html>"""
+INDEX = "<!doctype html><html><head><title>Latest</title></head><body><main><h1>Latest</h1><ul>" + "".join(
+    f'<li><a href="/story/{n}">Regional headline number {n} about the harbour and the council vote</a></li>'
+    for n in range(40)
+) + "</ul></main></body></html>"
+LOGIN = """<!doctype html><html><head><title>Members</title></head><body><main>
+<h1>Welcome back</h1><p>Use your account to keep reading the story you picked.</p>
+<form><label>Email <input type="email"></label><label>Password <input type="password"></label>
+<button>Continue</button></form></main></body></html>"""
+MEDIA = """<!doctype html><html><head><title>Harbour flyover</title>
+<meta property="og:type" content="video.other"></head><body><main>
+<video src="/flyover.mp4"></video><p>A short flight over the harbour at dawn.</p></main></body></html>"""
+EMPTY = "<!doctype html><html><head><title>App</title></head><body><div id='root'></div></body></html>"
+
+
+class TestReaderSuitability(unittest.TestCase):
+    """Extraction records what Reader View can honestly say about a page."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        store = patch.object(ingest, "EXTRACTED_DIR", self.root / "extracted")
+        store.start()
+        self.addCleanup(store.stop)
+        self.ledger = JobLedger(self.root / "job_ledger.json")
+        self.ingestor = ContentIngestor(templates=[], job_ledger=self.ledger)
+        self.bookmark = Bookmark(id=7, url="https://news.example/story", title="Story")
+
+    def _capture(self, html):
+        with patch.object(ingest, "_fetch_html", return_value=html):
+            result = self.ingestor.ingest_bookmark(self.bookmark)
+        result.apply_to(self.bookmark)
+        return result
+
+    def test_page_shapes_get_a_stable_state_and_reason(self):
+        expected = {
+            "article": (LONG_ARTICLE, "suitable", "readable"),
+            "brief article": (ARTICLE, "marginal", "short"),
+            "index": (INDEX, "unsuitable", "mostly_links"),
+            "login": (LOGIN, "unsuitable", "sign_in"),
+            "media": (MEDIA, "unsuitable", "media"),
+            "empty": (EMPTY, "failed", "no_text"),
+            "offline": (None, "failed", "fetch_failed"),
+        }
+        for extractor in ("installed", "fallback"):
+            for name, (html, state, reason) in expected.items():
+                with self.subTest(name, extractor=extractor):
+                    self.bookmark = Bookmark(id=7, url="https://news.example/story", title="Story")
+                    with patch.object(
+                        ingest, "_trafilatura_extract",
+                        _trafilatura_extract if extractor == "installed" else lambda *_args: None,
+                    ):
+                        self._capture(html)
+                    stored = self.bookmark.custom_data[READER_SUITABILITY_KEY]
+                    self.assertEqual((stored["state"], stored["reason"]), (state, reason))
+                    self.assertLess(len(str(stored)), 200)
+
+    def test_recapture_changes_the_verdict_and_the_timeline_does_not_claim_success(self):
+        timeline = ProcessingTimelineService(data_dir=self.root, job_ledger=self.ledger)
+
+        self._capture(LOGIN)
+        events = {event.operation: event for event in timeline.list_events(self.bookmark)}
+        self.assertEqual((events["ingest"].state, events["ingest"].reader_reason), ("unsuitable", "sign_in"))
+        self.assertEqual(events["extraction"].state, "unsuitable")
+        self.assertTrue(events["extraction"].retryable)
+
+        self._capture(LONG_ARTICLE)
+        self.assertEqual(self.bookmark.custom_data[READER_SUITABILITY_KEY]["state"], "suitable")
+        events = {event.operation: event for event in timeline.list_events(self.bookmark)}
+        self.assertEqual(events["extraction"].state, "success")
+        self.assertEqual(
+            timeline.diagnostics()["reader_suitability"],
+            {"suitable": 1, "marginal": 0, "unsuitable": 0, "failed": 0},
+        )
+
+        # A failed recapture leaves the text saved earlier, and its verdict, alone.
+        self.assertFalse(self._capture(None).success)
+        self.assertEqual(self.bookmark.custom_data[READER_SUITABILITY_KEY]["state"], "suitable")
 
 
 class TestExtractionFixtures(unittest.TestCase):

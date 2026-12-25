@@ -1681,6 +1681,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
             title="Reader QA Notes",
             category="Research",
             extracted_text_path=str(extracted_path),
+            custom_data={"reader_suitability": {"reason": "readable", "words": 420}},
         )
         reader_store = ReaderAnnotationStore(APP_DIR / "reader_annotations_visual.json")
         reader_store.add_from_text(504, article_text, 0, 25, color="yellow", note="Visual smoke highlight")

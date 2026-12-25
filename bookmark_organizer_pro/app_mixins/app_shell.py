@@ -17,9 +17,11 @@ from bookmark_organizer_pro.services.processing_timeline import (
     ProcessingTimelineService,
     sanitize_processing_error,
 )
+from bookmark_organizer_pro.services.reader_suitability import MARGINAL, SUITABLE
 from bookmark_organizer_pro.ui.components import DragDropImportArea, ScrollableFrame
 from bookmark_organizer_pro.ui.feedback import EmptyState, FilteredEmptyState
 from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, readable_text_on
+from bookmark_organizer_pro.ui.reader_view import suitability_message
 from bookmark_organizer_pro.ui.shell_widgets import ViewMode
 from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable, route_pointer_to_control
 from bookmark_organizer_pro.ui.treeview import BookmarkListWidget
@@ -909,9 +911,19 @@ class AppShellMixin:
             from bookmark_organizer_pro.services.ingest import ContentIngestor
 
             result = ContentIngestor().ingest_bookmark(bookmark)
-            if result.success:
-                result.apply_to(bookmark)
-                return True, _("Content extraction completed")
+            changed = result.apply_to(bookmark)
+            verdict = result.suitability
+            if result.success and (verdict is None or verdict.state in {SUITABLE, MARGINAL}):
+                return True, (
+                    _("Content extraction completed")
+                    if verdict is None or verdict.state == SUITABLE
+                    else suitability_message(verdict)
+                )
+            if changed:
+                # The caller only saves a success, and the verdict is worth keeping.
+                self._post_to_ui(lambda: self.bookmark_manager.update_bookmark(bookmark))
+            if verdict is not None:
+                return False, suitability_message(verdict)
             return False, sanitize_processing_error(result.error or "Content extraction failed")
         if operation == "metadata":
             from bookmark_organizer_pro.utils.metadata import fetch_page_metadata

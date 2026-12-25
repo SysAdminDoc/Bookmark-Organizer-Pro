@@ -1,6 +1,7 @@
 """Dialog geometry and keyboard-accessibility contracts."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from bookmark_organizer_pro.ui.dependencies import DependencyCheckDialog
 from bookmark_organizer_pro.ui.reader_view import ReaderViewDialog
@@ -8,6 +9,7 @@ from bookmark_organizer_pro.ui.trash import build_trash_rows
 from bookmark_organizer_pro.ui.window_geometry import fit_window_geometry
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
+from bookmark_organizer_pro.services.reader_suitability import bookmark_suitability
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,6 +120,9 @@ class _Control:
     def delete(self, *_args):
         self.text = ""
 
+    def insert(self, _index, text):
+        self.text = text
+
 
 class _ListControl:
     def __init__(self):
@@ -192,6 +197,73 @@ def test_reader_delete_exposes_focusable_one_step_undo(tmp_path):
     assert dialog.undo_delete_button.state == "disabled"
     assert dialog.highlight_list.selected == 0
     assert dialog.highlight_list.focused is True
+
+
+def test_reader_says_what_it_has_and_extracting_again_can_change_it(tmp_path, monkeypatch):
+    from bookmark_organizer_pro import constants
+    from bookmark_organizer_pro.services.ingest import IngestResult
+    from bookmark_organizer_pro.services.reader_suitability import assess_extraction
+
+    monkeypatch.setattr(constants, "APP_DIR", tmp_path)
+    article = "The harbour plan passed after a long public meeting on Tuesday night. " * 20
+    text_path = tmp_path / "9.txt"
+    text_path.write_text(article, encoding="utf-8")
+    bookmark = Bookmark(id=9, url="https://news.example/story", title="Story")
+    login = '<main><p>Welcome back.</p><input type="password"></main>'
+    assess_result = IngestResult(suitability=assess_extraction("Welcome back.", login))
+    assert assess_result.apply_to(bookmark)
+
+    class _Notice(_Control):
+        def pack(self, **_kwargs):
+            self.state = "shown"
+
+    dialog = object.__new__(ReaderViewDialog)
+    dialog.bookmark = bookmark
+    dialog.library = SimpleNamespace(
+        get_bookmark=lambda _id: bookmark, update_bookmark=lambda item: saved.append(item.id),
+    )
+    saved = []
+    dialog.text_content = ""
+    dialog.suitability = bookmark_suitability(bookmark, "")
+    dialog.reader_body = None
+    dialog.on_progress_changed = None
+    dialog._progress = dialog._progress_after = None
+    dialog._extracting = False
+    dialog.notice = _Notice()
+    for name in (
+        "notice_title", "notice_detail", "extract_button", "open_original_button",
+        "open_snapshot_button", "status", "text",
+    ):
+        setattr(dialog, name, _Control())
+    dialog.progress_store = SimpleNamespace(restore=lambda *_a: None, apply_to_bookmark=lambda *_a: None)
+    dialog._load_highlights = dialog._update_progress_display = lambda: None
+    dialog.after_idle = lambda _callback: None
+    dialog.winfo_exists = lambda: True
+    dialog.master = SimpleNamespace(after=lambda _delay, callback: callback())
+    monkeypatch.setattr(
+        "bookmark_organizer_pro.ui.reader_view.threading.Thread",
+        lambda target, **_kwargs: SimpleNamespace(start=target),
+    )
+
+    dialog._show_notice()
+    assert dialog.notice.state == "shown"
+    assert "sign-in form" in dialog.notice_detail.config["text"]
+    assert dialog.open_snapshot_button.state == "disabled"
+
+    dialog._ingest = lambda _item: IngestResult(
+        text=article, extracted_path=str(text_path), success=True, suitability=assess_extraction(article),
+    )
+    dialog._extract_text()
+    assert saved == [9]
+    assert dialog.text_content == article
+    assert dialog.notice.state == "hidden"
+    assert dialog.extract_button.state == "normal"
+    assert dialog.status.config["text"] == "Text extracted."
+
+    dialog._ingest = lambda _item: (_ for _ in ()).throw(OSError("offline"))
+    dialog._extract_text()
+    assert "offline" in dialog.status.config["text"]
+    assert dialog.text_content == article
 
 
 def test_reader_undo_keyboard_contract_is_bound_to_session_action():

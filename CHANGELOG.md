@@ -16,6 +16,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   Exports now write real nested folders, so a category like
   `Research / Papers / 2024` comes back in the same place, with its dates,
   description and tags.
+- Reader View tells you when a page isn't really an article. Each extraction now
+  records whether the text is suitable, marginal, unsuitable or failed, and why.
+  A list of links, a sign-in form, a video page or an empty page gets a plain
+  note at the top, with buttons to extract the text again, open the original
+  page or open the offline copy. A new extraction can change the verdict. The
+  processing history, `bop ingest` and the support diagnostics report show it too.
 - Vivaldi, Opera and Zen profiles import straight from disk, the same way
   Chrome and Firefox do. Each one lists every profile it finds, and Brave gets
   an Import Center card too. When a browser isn't on the computer, the card says
@@ -66,6 +72,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Extracting text from a page that has none no longer counts as a success. The
+  job reports "The page has no readable text" and can be retried.
 - Sending command line output to a file or another program no longer ends in a
   "charmap codec" error on Windows. `add` saved the bookmark and then failed on
   the check mark it prints. Redirected output is UTF-8 now.

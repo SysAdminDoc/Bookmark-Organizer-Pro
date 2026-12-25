@@ -14,6 +14,13 @@ from bookmark_organizer_pro.services.job_ledger import (
     JobRecord,
     redact_job_error,
 )
+from bookmark_organizer_pro.services.reader_suitability import (
+    FAILED,
+    READER_SUITABILITY_KEY,
+    REASON_STATES,
+    SUITABLE,
+    ReaderSuitability,
+)
 from bookmark_organizer_pro.services.snapshot import SnapshotArchiver, SnapshotFailureStore
 from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
 
@@ -56,6 +63,14 @@ def _safe_digest(value: object) -> str:
     return text if _DIGEST_RE.fullmatch(text) else ""
 
 
+def _readable_state(outcome: str, reason: str) -> str:
+    """Keep a finished extraction from reading as a success when it isn't one."""
+    state = REASON_STATES.get(reason, SUITABLE)
+    if outcome != "success" or state == SUITABLE:
+        return outcome
+    return "failure" if state == FAILED else state
+
+
 def _timestamp_key(value: str) -> tuple[int, str]:
     text = str(value or "").strip()
     try:
@@ -82,6 +97,7 @@ class ProcessingTimelineEvent:
     artifact_id: str = ""
     job_id: str = ""
     language: str = ""
+    reader_reason: str = ""
 
     @property
     def digest(self) -> str:
@@ -209,16 +225,22 @@ class ProcessingTimelineService:
         if str(bookmark.extracted_text_path or "").strip():
             size, digest, present = self._artifact_info(bookmark.extracted_text_path)
             ingest = self._latest_job(jobs, {"ingest"})
+            verdict = ReaderSuitability.from_dict(
+                bookmark.custom_data.get(READER_SUITABILITY_KEY)
+            )
+            state = _readable_state("success", verdict.reason if verdict else "")
             events.append(
                 ProcessingTimelineEvent(
                     event_id=f"extraction:{bookmark_id}",
                     operation="extraction",
                     backend=_safe_label(ingest.backend if ingest else "content-extractor"),
-                    state="success" if present else "missing",
+                    state=state if present else "missing",
                     timestamp=self._job_timestamp(ingest) or str(bookmark.modified_at or ""),
                     artifact_size=size,
                     artifact_digest=digest,
+                    retryable=present and state != "success",
                     removable=True,
+                    reader_reason=verdict.reason if verdict and present else "",
                     artifact_id="extracted-text",
                 )
             )
@@ -295,7 +317,7 @@ class ProcessingTimelineService:
 
         return list(self.project(bookmark).events)
 
-    def diagnostics(self) -> dict[str, int | bool]:
+    def diagnostics(self) -> dict[str, object]:
         """Return aggregate, content-free timeline health for support diagnostics."""
         try:
             jobs = self.job_ledger.list_records()
@@ -309,8 +331,17 @@ class ProcessingTimelineService:
             versions = self.history_store.list_all_versions()
         except Exception:
             versions = []
+        # The newest extraction per bookmark, counted by state only.
+        latest: dict[int | None, str] = {}
+        for record in jobs:
+            if record.job_type == "ingest" and record.verdict in REASON_STATES:
+                latest.setdefault(record.bookmark_id, REASON_STATES[record.verdict])
         return {
             "available": True,
+            "reader_suitability": {
+                state: list(latest.values()).count(state)
+                for state in dict.fromkeys(REASON_STATES.values())
+            },
             "job_events": len(jobs),
             "snapshot_failures": len(failures),
             "snapshot_versions": len(versions),
@@ -363,6 +394,7 @@ class ProcessingTimelineService:
             except OSError as exc:
                 return False, sanitize_processing_error(exc)
             bookmark.extracted_text_path = ""
+            bookmark.custom_data.pop(READER_SUITABILITY_KEY, None)
             return True, "Extracted text removed"
 
         if operation == "embedding":
@@ -434,7 +466,7 @@ class ProcessingTimelineService:
             event_id=f"job:{record.job_id}",
             operation=operation,
             backend=_safe_label(record.backend),
-            state=record.outcome,
+            state=_readable_state(record.outcome, record.verdict),
             timestamp=str(record.completed_at or record.started_at or ""),
             artifact_size=_safe_size(record.bytes_processed),
             error=sanitize_processing_error(record.error),
@@ -442,6 +474,7 @@ class ProcessingTimelineService:
             artifact_id=record.job_id,
             job_id=record.job_id,
             language=str(record.language or "")[:32],
+            reader_reason=record.verdict if record.verdict in REASON_STATES else "",
         )
 
     @staticmethod

@@ -88,6 +88,8 @@ class JobRecord:
     output_chars: int = 0
     output_tokens: int = 0
     limit_reason: str = ""
+    # A reason code for what the job produced, never page content.
+    verdict: str = ""
 
     @classmethod
     def from_dict(cls, value: dict) -> "JobRecord | None":
@@ -121,6 +123,7 @@ class JobRecord:
                 output_chars=max(0, int(value.get("output_chars") or 0)),
                 output_tokens=max(0, int(value.get("output_tokens") or 0)),
                 limit_reason=str(value.get("limit_reason") or "")[:80],
+                verdict=str(value.get("verdict") or "")[:40],
             )
         except (TypeError, ValueError):
             return None
@@ -135,8 +138,10 @@ class JobRun:
         self._started_monotonic = time.monotonic()
         self._completed = False
 
-    def succeed(self, *, bytes_processed: int = 0, backend: str | None = None) -> JobRecord:
-        return self._finish("success", bytes_processed, False, "", backend)
+    def succeed(
+        self, *, bytes_processed: int = 0, backend: str | None = None, verdict: str = "",
+    ) -> JobRecord:
+        return self._finish("success", bytes_processed, False, "", backend, verdict)
 
     def fail(
         self,
@@ -145,8 +150,9 @@ class JobRun:
         retryable: bool = True,
         bytes_processed: int = 0,
         backend: str | None = None,
+        verdict: str = "",
     ) -> JobRecord:
-        return self._finish("failure", bytes_processed, retryable, error, backend)
+        return self._finish("failure", bytes_processed, retryable, error, backend, verdict)
 
     def cancel(self, error: object = "cancelled") -> JobRecord:
         return self._finish("cancelled", 0, False, error, None)
@@ -158,6 +164,7 @@ class JobRun:
         retryable: bool,
         error: object,
         backend: str | None,
+        verdict: str = "",
     ) -> JobRecord:
         if self._completed:
             return self.record
@@ -167,6 +174,7 @@ class JobRun:
         self.record.outcome = outcome
         self.record.retryable = bool(retryable)
         self.record.error = redact_job_error(error)
+        self.record.verdict = str(verdict or "")[:40]
         if backend is not None:
             self.record.backend = str(backend or "")[:80]
         self.ledger._replace(self.record)

@@ -449,6 +449,10 @@ def format_diagnostics(snapshot: Dict[str, Any] | None = None) -> str:
             f"- Snapshot failures: {processing.get('snapshot_failures', 0)}",
             f"- Snapshot versions: {processing.get('snapshot_versions', 0)}",
             f"- Retryable failures: {processing.get('retryable_failures', 0)}",
+            "- Reader View: " + ", ".join(
+                f"{count} {state}"
+                for state, count in processing.get("reader_suitability", {}).items()
+            ),
         ])
     credentials = snapshot.get("credential_health", {})
     if credentials.get("credential_count") is not None:

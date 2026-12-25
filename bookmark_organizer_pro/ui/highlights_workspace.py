@@ -403,6 +403,7 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
             bookmark,
             store=self.workspace.store,
             highlight_id=item.id,
+            library=self.bookmark_manager,
         )
 
     def _copy_link(self) -> None:

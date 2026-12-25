@@ -1644,6 +1644,7 @@ class ToolsActionsMixin:
             self.root,
             bookmark,
             on_progress_changed=lambda _bookmark: self._refresh_bookmark_list(),
+            library=self.bookmark_manager,
         )
         self._set_status(format_message("Reader opened for {title}", title=bookmark.title[:60]))
 

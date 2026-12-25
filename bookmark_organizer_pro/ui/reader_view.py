@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 from typing import Callable, List
 
-from bookmark_organizer_pro.i18n import _, format_plural
+from bookmark_organizer_pro.i18n import _, format_message, format_plural
+from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.services.ingest import ContentIngestor, IngestResult
 from bookmark_organizer_pro.services.reader_annotations import (
     HIGHLIGHT_COLORS,
     ReaderAnnotationStore,
@@ -21,6 +24,15 @@ from bookmark_organizer_pro.services.reader_progress import (
     ReaderProgress,
     ReaderProgressStore,
 )
+from bookmark_organizer_pro.services.reader_suitability import (
+    MARGINAL,
+    SUITABLE,
+    UNSUITABLE,
+    ReaderSuitability,
+    bookmark_suitability,
+)
+from bookmark_organizer_pro.services.snapshot import open_snapshot_file
+from bookmark_organizer_pro.utils.runtime import open_external_url
 
 from .foundation import FONTS, readable_text_on
 from .widget_controls import ModernButton
@@ -47,9 +59,44 @@ def reader_empty_message(bookmark: Bookmark) -> str:
             "to view it; highlights require separately extracted text."
         )
     return _(
-        "No extracted text is available yet.\n\n"
-        "Run text extraction, then return here to highlight key passages."
+        "There's no text to read here yet.\n\n"
+        "Use the buttons above to extract the text or open the page itself."
     )
+
+
+def reader_notice(verdict: ReaderSuitability | None) -> tuple[str, str] | None:
+    """Return a headline and a reason to show above the text, or None if it reads fine."""
+    if verdict is None:
+        return (
+            _("This page hasn't been extracted yet."),
+            _("Extract its text to read and highlight it here."),
+        )
+    if verdict.state == SUITABLE:
+        return None
+    headline = {
+        MARGINAL: _("This page may not read well here."),
+        UNSUITABLE: _("This doesn't look like an article."),
+    }.get(verdict.state, _("There's no text to read from this page."))
+    reason = {
+        "short": _("Only a little text was found."),
+        "many_links": _("A lot of the text is links to other pages."),
+        "little_prose": _("Most of the text is lists, tables, or short fragments."),
+        "too_short": _("Only a few words were found."),
+        "mostly_links": _("It's mostly links to other pages."),
+        "sign_in": _("The site showed a sign-in form instead of the page."),
+        "media": _("It's mainly video, audio, or images."),
+        "no_text": _("The page loaded, but no readable text came out of it."),
+        "fetch_failed": _("The page couldn't be loaded for reading."),
+        "no_extractor": _("No text extractor is installed."),
+        "missing_text": _("The saved text file is missing."),
+    }[verdict.reason]
+    return headline, reason
+
+
+def suitability_message(verdict: ReaderSuitability) -> str:
+    """Describe a verdict in one line for the status bar and the timeline."""
+    notice = reader_notice(verdict)
+    return " ".join(notice) if notice else _("This page reads well in Reader View.")
 
 
 class ReaderViewDialog(tk.Toplevel):
@@ -63,6 +110,8 @@ class ReaderViewDialog(tk.Toplevel):
         progress_store: ReaderProgressStore | None = None,
         on_progress_changed: Callable[[Bookmark], None] | None = None,
         highlight_id: str | None = None,
+        library=None,
+        ingest: Callable[[Bookmark], IngestResult] | None = None,
     ):
         theme = get_theme()
         super().__init__(parent)
@@ -71,7 +120,11 @@ class ReaderViewDialog(tk.Toplevel):
         self.progress_store = progress_store or ReaderProgressStore()
         self.on_progress_changed = on_progress_changed
         self.highlight_id = str(highlight_id or "").strip()
+        self.library = library
+        self._ingest = ingest or (lambda item: ContentIngestor().ingest_bookmark(item))
+        self._extracting = False
         self.text_content = read_extracted_text(bookmark)
+        self.suitability = bookmark_suitability(bookmark, self.text_content)
         self._progress: ReaderProgress | None = self.progress_store.restore(
             int(bookmark.id), self.text_content,
         )
@@ -138,8 +191,11 @@ class ReaderViewDialog(tk.Toplevel):
         )
         self.export_button.pack(side=tk.RIGHT, padx=(12, 0))
 
+        self._build_notice()
+
         body = tk.PanedWindow(self, orient=tk.HORIZONTAL, bg=theme.bg_primary, sashwidth=4)
         body.pack(fill=tk.BOTH, expand=True, padx=12, pady=6)
+        self.reader_body = body
 
         text_frame = tk.Frame(body, bg=theme.bg_primary)
         self.text = tk.Text(
@@ -347,6 +403,149 @@ class ReaderViewDialog(tk.Toplevel):
             tooltip=_("Restore the last deleted highlight (Ctrl+Z)"),
         )
         self.undo_delete_button.pack(side=tk.LEFT)
+        self._show_notice()
+
+    def _build_notice(self) -> None:
+        """Build the strip that says why a page may not be readable, and what to try."""
+        theme = get_theme()
+        self.notice = tk.Frame(self, bg=theme.bg_card, padx=14, pady=10)
+        self.notice_title = tk.Label(
+            self.notice, bg=theme.bg_card, fg=theme.text_primary,
+            font=FONTS.body(bold=True), anchor="w", justify=tk.LEFT, wraplength=640,
+        )
+        self.notice_title.pack(fill=tk.X)
+        self.notice_detail = tk.Label(
+            self.notice, bg=theme.bg_card, fg=theme.text_secondary,
+            font=FONTS.small(), anchor="w", justify=tk.LEFT, wraplength=640,
+        )
+        self.notice_detail.pack(fill=tk.X, pady=(2, 8))
+        actions = tk.Frame(self.notice, bg=theme.bg_card)
+        actions.pack(fill=tk.X)
+        self.extract_button = ModernButton(
+            actions, text=_("Extract text"), command=self._extract_text,
+            tooltip=_("Load the page again and read its text, using any repair rule saved for the site"),
+        )
+        self.extract_button.pack(side=tk.LEFT, padx=(0, 8))
+        self.open_original_button = ModernButton(
+            actions, text=_("Open original page"), command=self._open_original,
+        )
+        self.open_original_button.pack(side=tk.LEFT, padx=(0, 8))
+        self.open_snapshot_button = ModernButton(
+            actions, text=_("Open offline copy"), command=self._open_snapshot,
+        )
+        self.open_snapshot_button.pack(side=tk.LEFT)
+
+    def _show_notice(self) -> None:
+        notice = reader_notice(self.suitability)
+        if notice is None:
+            self.notice.pack_forget()
+            return
+        self.notice_title.configure(text=notice[0])
+        self.notice_detail.configure(text=notice[1])
+        has_snapshot = bool(str(self.bookmark.snapshot_path or "").strip())
+        self.open_snapshot_button.set_state("normal" if has_snapshot else "disabled")
+        self.notice.pack(fill=tk.X, padx=12, pady=(6, 0), before=self.reader_body)
+
+    def _open_original(self) -> None:
+        if not open_external_url(self.bookmark.url):
+            self.status.configure(text=_("The original page could not be opened."))
+
+    def _open_snapshot(self) -> None:
+        opened, detail = open_snapshot_file(self.bookmark)
+        self.status.configure(text=_("Opened the offline copy.") if opened else detail)
+
+    def _extract_text(self) -> None:
+        """Extract again off the UI thread, then show whatever that produced."""
+        if self._extracting:
+            return
+        self._extracting = True
+        self.extract_button.set_state("disabled")
+        self.status.configure(text=_("Extracting text…"))
+        # The result is saved even if this window closes first, so it's delivered
+        # through the window that opened the reader.
+        host = self.master
+
+        def worker() -> None:
+            result = None
+            error = ""
+            try:
+                result = self._ingest(self.bookmark)
+            except Exception as exc:  # last-resort GUI boundary
+                log.warning(f"Reader View extraction failed: {exc}")
+                error = str(exc) or type(exc).__name__
+
+            def deliver() -> None:
+                problem = error or self._save_extraction(result)
+                try:
+                    if self.winfo_exists():
+                        self._finish_extraction(result, problem)
+                except tk.TclError:
+                    return
+
+            try:
+                host.after(0, deliver)
+            except (RuntimeError, tk.TclError):
+                return
+
+        threading.Thread(target=worker, name="reader-extraction", daemon=True).start()
+
+    def _save_extraction(self, result: IngestResult) -> str:
+        """Store the result on the current library record. Returns an error, if any."""
+        if self.library is None:
+            result.apply_to(self.bookmark)
+            return ""
+        # The record may have been edited since this window opened.
+        current = self.library.get_bookmark(self.bookmark.id)
+        if current is None:
+            return _("This bookmark is no longer available")
+        try:
+            if result.apply_to(current):
+                self.library.update_bookmark(current)
+        except (OSError, ValueError) as exc:
+            log.warning(f"Could not save extracted text details: {exc}")
+            return str(exc)
+        self.bookmark = self.library.get_bookmark(self.bookmark.id) or current
+        return ""
+
+    def _finish_extraction(self, result: IngestResult | None, error: str) -> None:
+        self._extracting = False
+        self.extract_button.set_state("normal")
+        self._show_text(read_extracted_text(self.bookmark))
+        if error:
+            message = format_message("Extraction failed: {error}", error=error)
+        elif result.suitability is None or result.suitability.state == SUITABLE:
+            message = _("Text extracted.")
+        else:
+            message = suitability_message(result.suitability)
+            if self.text_content and not result.text:
+                message += " " + _("The text saved earlier is still here.")
+        self.status.configure(text=message)
+        if self.on_progress_changed:
+            self.on_progress_changed(self.bookmark)
+
+    def _show_text(self, text: str) -> None:
+        """Swap in newly extracted text, keeping highlights and reading position."""
+        self.suitability = bookmark_suitability(self.bookmark, text)
+        self._show_notice()
+        if text == self.text_content:
+            return
+        if self._progress_after is not None:
+            self.after_cancel(self._progress_after)
+            self._progress_after = None
+        self.text_content = text
+        self._restoring_progress = True
+        try:
+            self.text.configure(state=tk.NORMAL)
+            self.text.delete("1.0", tk.END)
+            self.text.insert("1.0", text or reader_empty_message(self.bookmark))
+            self.text.configure(state=tk.DISABLED)
+        finally:
+            self._restoring_progress = False
+        self._progress = self.progress_store.restore(int(self.bookmark.id), text) or self._progress
+        self.progress_store.apply_to_bookmark(self.bookmark, self._progress)
+        self._load_highlights()
+        self._update_progress_display()
+        self.after_idle(self._restore_reader_position)
 
     def _on_text_scroll(self, first: str, last: str) -> None:
         self.reader_scrollbar.set(first, last)

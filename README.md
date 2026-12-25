@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 69 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 59 service modules, 45 UI modules, and 53 test files.
+Executable product contract: 69 CLI subcommands, 40 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 45 UI modules, and 53 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)
@@ -67,6 +67,15 @@ Reader View now saves a bounded per-bookmark position and representation digest
 in a separate local sidecar. Choose Unread, In progress, or Finished, resume at
 the nearest anchored passage after re-extraction, reset the position, or use
 `is:in-progress` in search and the sidebar’s In Progress filter.
+
+Not every page is an article. When text is extracted, the app also records
+whether it reads like one: suitable, marginal, unsuitable or failed, with the
+reason. A link list, a sign-in form or a video page opens in Reader View with a
+note saying so, plus buttons to extract the text again, open the original page
+or open the offline copy if you saved one. Extracting again can change the
+verdict. The check looks at length, sentences and links, and it runs on your own
+computer. The processing history, `bop ingest <id>` and the support diagnostics
+report show the same result.
 
 YouTube transcripts are always opt-in. Select an eligible bookmark and use
 **Library tools > Fetch YouTube Transcript…** or the row context menu to choose a

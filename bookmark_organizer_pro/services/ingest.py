@@ -28,10 +28,18 @@ from bookmark_organizer_pro.services.extraction_templates import (
     extract_structured_metadata,
     load_extraction_templates,
 )
+from bookmark_organizer_pro.services.reader_suitability import (
+    FAILED,
+    READER_SUITABILITY_KEY,
+    ReaderSuitability,
+    assess_extraction,
+    failed_extraction,
+)
 from bookmark_organizer_pro.url_utils import URLUtilities
 
 
 WORDS_PER_MINUTE = 230  # Adult silent-reading consensus
+MEDIA_CONTENT_TYPES = {"video", "image", "audio"}
 
 CONTENT_TYPE_HINTS = {
     "video": ("youtube.com", "youtu.be", "vimeo.com", "twitch.tv", "tiktok.com"),
@@ -64,11 +72,24 @@ class IngestResult:
     error: str = ""
     structured_metadata: Dict[str, object] = field(default_factory=dict)
     repair_rule: str = ""
+    suitability: Optional[ReaderSuitability] = None
 
     def apply_to(self, bookmark: Bookmark) -> bool:
         """Apply the ingest result to a Bookmark in place. Returns True if
-        any field changed."""
+        any field changed.
+
+        Call it for failed results too: they carry the verdict that tells
+        Reader View why there is nothing to read.
+        """
         changed = False
+        # A capture that stored nothing says nothing about text saved earlier.
+        if self.suitability is not None and (self.extracted_path or not bookmark.extracted_text_path):
+            known = ReaderSuitability.from_dict(bookmark.custom_data.get(READER_SUITABILITY_KEY))
+            if known is None or (known.reason, known.words) != (
+                self.suitability.reason, self.suitability.words,
+            ):
+                bookmark.custom_data[READER_SUITABILITY_KEY] = self.suitability.to_dict()
+                changed = True
         if self.word_count and bookmark.word_count != self.word_count:
             bookmark.word_count = self.word_count
             changed = True
@@ -201,10 +222,13 @@ def _bs4_fallback(html: str) -> Optional[Dict[str, str]]:
         soup = bs4.BeautifulSoup(html, "html.parser")
         for tag in soup(["script", "style", "noscript", "header", "footer", "nav"]):
             tag.decompose()
-        text = soup.get_text(separator=" ", strip=True)
-        text = re.sub(r"\s+", " ", text)
         title_tag = soup.find("title")
         title = title_tag.get_text(strip=True) if title_tag else ""
+        # The tab title isn't page text: left in, an empty page looks like it has some.
+        for tag in soup("title"):
+            tag.decompose()
+        text = soup.get_text(separator=" ", strip=True)
+        text = re.sub(r"\s+", " ", text)
         desc = ""
         meta = soup.find("meta", attrs={"name": "description"})
         if meta and meta.get("content"):
@@ -305,7 +329,8 @@ class ContentIngestor:
             html = _fetch_html(url)
         if not html:
             result.error = "Could not fetch page"
-            job.fail(result.error, retryable=True)
+            result.suitability = failed_extraction("fetch_failed")
+            job.fail(result.error, retryable=True, verdict=result.suitability.reason)
             return result
 
         structured = extract_structured_metadata(url, html, templates=self.templates)
@@ -329,13 +354,23 @@ class ContentIngestor:
             except Exception as exc:  # never let a repair break ingestion
                 log.warning(f"Extraction repair skipped for {url}: {exc}")
         if not extracted:
+            result.suitability = failed_extraction("no_extractor")
             if result.structured_metadata:
                 result.content_type = structured.content_type or _detect_content_type_from_url(url)
                 result.success = True
-                job.succeed(bytes_processed=len(html.encode("utf-8", errors="replace")), backend="structured")
+                job.succeed(
+                    bytes_processed=len(html.encode("utf-8", errors="replace")),
+                    backend="structured",
+                    verdict=result.suitability.reason,
+                )
                 return result
             result.error = "No extraction backend available"
-            job.fail(result.error, retryable=False, bytes_processed=len(html.encode("utf-8", errors="replace")))
+            job.fail(
+                result.error,
+                retryable=False,
+                bytes_processed=len(html.encode("utf-8", errors="replace")),
+                verdict=result.suitability.reason,
+            )
             return result
 
         text = extracted.get("text", "").strip()
@@ -350,6 +385,20 @@ class ContentIngestor:
             or structured.content_type
             or _detect_content_type_from_text(text, result.word_count)
         )
+        result.suitability = assess_extraction(
+            text,
+            "" if result.repair_rule else html,
+            media_page=_detect_content_type_from_url(url) in MEDIA_CONTENT_TYPES,
+        )
+        if not text and not result.structured_metadata:
+            result.error = "The page has no readable text"
+            job.fail(
+                result.error,
+                retryable=result.suitability.state == FAILED,
+                backend="content-extractor",
+                verdict=result.suitability.reason,
+            )
+            return result
         result.success = True
 
         if store_text and bookmark_id is not None and text:
@@ -357,6 +406,7 @@ class ContentIngestor:
         job.succeed(
             bytes_processed=len(text.encode("utf-8", errors="replace")),
             backend="content-extractor",
+            verdict=result.suitability.reason,
         )
         return result
 

@@ -18,8 +18,10 @@ from bookmark_organizer_pro.services.processing_timeline import (
     ProcessingTimelineEvent,
     ProcessingTimelineService,
 )
+from bookmark_organizer_pro.services.reader_suitability import ReaderSuitability
 
 from .foundation import FONTS, DesignTokens, display_or_fallback
+from .reader_view import suitability_message
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import get_theme
 
@@ -102,6 +104,8 @@ _TIMELINE_STATE_LABELS = {
     "failure": _("Failed"),
     "cancelled": _("Cancelled"),
     "missing": _("Missing artifact"),
+    "marginal": _("May not read well"),
+    "unsuitable": _("Not an article"),
 }
 
 
@@ -333,7 +337,14 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             bg=theme.bg_card, fg=theme.text_secondary,
             font=FONTS.tiny(), anchor="w",
         ).pack(fill=tk.X, padx=11, pady=(0, 2))
-        if event.error:
+        if event.reader_reason and event.state != "success":
+            tk.Label(
+                row, text=suitability_message(ReaderSuitability(event.reader_reason)),
+                bg=theme.bg_card, fg=theme.text_secondary,
+                font=FONTS.tiny(), anchor="w", justify=tk.LEFT,
+                wraplength=285,
+            ).pack(fill=tk.X, padx=11, pady=(0, 3))
+        elif event.error:
             tk.Label(
                 row,
                 text=_("Error: {error}").format(error=event.error),
@@ -351,7 +362,7 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
                     tooltip=_("Retry this local processing step"),
                     padx=8, pady=5,
                 ).pack(side=tk.LEFT, padx=(0, 5))
-            if event.removable and event.state in {"success", "missing"} and self.on_remove_processing:
+            if event.removable and event.state in {"success", "missing", "marginal", "unsuitable"} and self.on_remove_processing:
                 ModernButton(
                     actions, text=_("Remove"), icon="×",
                     command=lambda bm=bookmark, item=event: self.on_remove_processing(bm, item),

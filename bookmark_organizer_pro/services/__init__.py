@@ -64,6 +64,7 @@ from .bookmark_graph import (
 from .hybrid_search import HybridResult, HybridSearch
 from .icons import AIIconSuggester, IconLibrary
 from .ingest import ContentIngestor, IngestResult
+from .reader_suitability import ReaderSuitability, assess_extraction, bookmark_suitability
 from .job_ledger import JobLedger, JobRecord, JobRun
 from .youtube_transcript import (
     TranscriptResult,
@@ -240,6 +241,7 @@ __all__ = [
     "apply_force_layout", "build_bookmark_graph", "export_bookmark_graph_json",
     "HybridResult", "HybridSearch",
     "ContentIngestor", "IngestResult",
+    "ReaderSuitability", "assess_extraction", "bookmark_suitability",
     "JobLedger", "JobRecord", "JobRun",
     "STRUCTURED_METADATA_KEY", "ExtractionField", "ExtractionTemplate",
     "StructuredExtractionResult", "extract_structured_metadata",

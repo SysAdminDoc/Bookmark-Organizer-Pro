@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 import os
@@ -1396,6 +1397,8 @@ Top Domains:
 
     def _cmd_ingest(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.ingest import ContentIngestor
+        from bookmark_organizer_pro.services.reader_suitability import SUITABLE
+        verdicts = Counter()
         ing = ContentIngestor(template_path=getattr(ns, "templates", None))
         ids = self._bookmark_ids_from_ns(ns)
         ok = updated = missing = 0
@@ -1405,13 +1408,20 @@ Top Domains:
                 missing += 1
                 continue
             r = ing.ingest_bookmark(bm)
-            if r.success:
-                ok += 1
-                if r.apply_to(bm):
-                    updated += 1
+            ok += int(r.success)
+            if r.apply_to(bm):
+                updated += 1
+            if r.suitability is not None:
+                verdicts[r.suitability.state] += 1
+                # Name pages only when some were asked for, not for a whole library.
+                if ns.ids and r.suitability.state != SUITABLE:
+                    reason = r.suitability.reason.replace("_", " ")
+                    print(f"  [{bid}] {r.suitability.state}: {reason}")
         if updated:
             self.bookmark_manager.save_bookmarks()
         print(f"Ingested {ok}/{len(ids)} bookmarks; {updated} updated.")
+        if verdicts:
+            print("Reader View: " + ", ".join(f"{count} {state}" for state, count in verdicts.items()))
         if missing:
             return self._failure(
                 f"{pluralize(missing, 'requested bookmark')} "
@@ -1851,7 +1861,7 @@ Top Domains:
         if record.job_type == "ingest":
             from bookmark_organizer_pro.services.ingest import ContentIngestor
             result = ContentIngestor().ingest_bookmark(bookmark)
-            if result.success and result.apply_to(bookmark):
+            if result.apply_to(bookmark):
                 self.bookmark_manager.save_bookmarks()
             return result.success, result.error or "content ingested"
         if record.job_type == "youtube_transcript":

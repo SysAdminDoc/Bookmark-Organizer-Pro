@@ -58,13 +58,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: Named searches and a bounded recent-history list survive restart through an atomic versioned store; users can run, rename, reorder, and delete saved searches; malformed or legacy data fails closed with recovery reporting; recovery bundles include the store; persistence never records private transient query text when history is disabled.
   Complexity: M
 
-- [ ] P2: R-171: Detect Reader View suitability before presenting extraction as successful
-  Why: The current workflow can offer Reader View for content that yields empty or structurally unusable extraction, while Karakeep now records a suitability result.
-  Evidence: extraction and reader paths in `bookmark_organizer_pro/services/ingest.py`, `bookmark_organizer_pro/services/reader_annotations.py`, and `bookmark_organizer_pro/ui/reader_view.py`; https://github.com/karakeep-app/karakeep/releases/tag/v0.33.1
-  Touches: extraction result schema, processing timeline, reader launch state, repair workflow, diagnostics, tests
-  Acceptance: Extraction records a bounded reasoned state of suitable, marginal, unsuitable, or failed using local signals; Reader View distinguishes those states and offers original page, snapshot, or extraction repair without claiming success; recapture can change the verdict; representative article, index, login, media, and empty fixtures are deterministic.
-  Complexity: M
-
 - [ ] P2: R-172: Correct architecture and product documentation against live composition
   Why: Architecture docs still call thin `main.py` the large legacy UI entry point, and several product counts and surface claims have drifted.
   Evidence: `docs/ARCHITECTURE.md:4`; `main.py:10`; live composition in `bookmark_organizer_pro/app.py`; current counts in `README.md` and `CLAUDE.md`
