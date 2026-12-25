@@ -4381,7 +4381,7 @@ msgstr ""
 msgid "Or type a model name (unverified)"
 msgstr ""
 
-#: bookmark_organizer_pro/cli.py:968
+#: bookmark_organizer_pro/cli_commands/maintenance.py:121
 msgid "Organization preview: {counts}"
 msgstr ""
 
@@ -4396,7 +4396,7 @@ msgstr ""
 msgid "Organization rules"
 msgstr ""
 
-#: bookmark_organizer_pro/cli.py:982
+#: bookmark_organizer_pro/cli_commands/maintenance.py:135
 msgid "Organization run {status}: {counts}"
 msgstr ""
 
@@ -6677,7 +6677,7 @@ msgid "The filing plan couldn't be built. {error}"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:709
-#: bookmark_organizer_pro/cli.py:51
+#: bookmark_organizer_pro/cli_commands/maintenance.py:44
 msgid "The first {count} sites didn't answer, so this PC looks offline. The check stopped and no links were changed."
 msgstr ""
 
@@ -7814,7 +7814,7 @@ msgstr ""
 msgid "{domain} to {category} ({support} of {total} agree)"
 msgstr ""
 
-#: bookmark_organizer_pro/cli.py:1379
+#: bookmark_organizer_pro/cli_commands/migration.py:145
 msgid "{entries} merged to {urls} ({merged} collapsed, {conflicts})"
 msgstr ""
 
@@ -8161,7 +8161,7 @@ msgctxt "read-later"
 msgid "Open"
 msgstr ""
 
-#: bookmark_organizer_pro/cli.py:1443
+#: bookmark_organizer_pro/cli_commands/export.py:41
 #, python-brace-format
 msgid "  left out {count} javascript: or data: link"
 msgid_plural "  left out {count} javascript: or data: links"
@@ -8316,7 +8316,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: bookmark_organizer_pro/app_mixins/tools_maintenance.py:458
-#: bookmark_organizer_pro/cli.py:2029
+#: bookmark_organizer_pro/cli_commands/maintenance.py:337
 #, python-brace-format
 msgid "Changed {count} address"
 msgid_plural "Changed {count} addresses"
@@ -8379,7 +8379,7 @@ msgid_plural "Cleared tags from {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2271
+#: bookmark_organizer_pro/cli_commands/maintenance.py:487
 #, python-brace-format
 msgid "Cleared {count} local job record."
 msgid_plural "Cleared {count} local job records."
@@ -8547,7 +8547,7 @@ msgid_plural "Imported {count} highlights."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1020
+#: bookmark_organizer_pro/cli_commands/maintenance.py:173
 #, python-brace-format
 msgid "Imported {count} organization rule."
 msgid_plural "Imported {count} organization rules."
@@ -8722,14 +8722,14 @@ msgid_plural "Nothing needs a decision. {count} links are waiting to be tried ag
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:995
+#: bookmark_organizer_pro/cli_commands/maintenance.py:148
 #, python-brace-format
 msgid "Organization undo {status}: {count} bookmark"
 msgid_plural "Organization undo {status}: {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1163
+#: bookmark_organizer_pro/cli.py:871
 #, python-brace-format
 msgid "Permanently purged {count} bookmark from Trash"
 msgid_plural "Permanently purged {count} bookmarks from Trash"
@@ -8915,7 +8915,7 @@ msgid_plural "Saved {count} pages again without media and freed {size}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:939
+#: bookmark_organizer_pro/cli_commands/maintenance.py:92
 #, python-brace-format
 msgid "Saved {count} rule. Run 'rules preview' before applying."
 msgid_plural "Saved {count} rules. Run 'rules preview' before applying."
@@ -8929,7 +8929,7 @@ msgid_plural "Saved. That one comes back in about {count} days."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1365
+#: bookmark_organizer_pro/cli_commands/migration.py:131
 #, python-brace-format
 msgid "Scanned {count} file in {folder}"
 msgid_plural "Scanned {count} files in {folder}"
@@ -9097,14 +9097,14 @@ msgid_plural "Updated {count} titles"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2450
+#: bookmark_organizer_pro/cli_commands/migration.py:280
 #, python-brace-format
 msgid "Wrote {count} rejected row: {path}"
 msgid_plural "Wrote {count} rejected rows: {path}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2384
+#: bookmark_organizer_pro/cli_commands/maintenance.py:600
 #, python-brace-format
 msgid "added {count} item"
 msgid_plural "added {count} items"
@@ -9118,21 +9118,21 @@ msgid_plural "and {count} more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2110
+#: bookmark_organizer_pro/cli_commands/maintenance.py:418
 #, python-brace-format
 msgid "checked {count} time"
 msgid_plural "checked {count} times"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2346
+#: bookmark_organizer_pro/cli_commands/maintenance.py:562
 #, python-brace-format
 msgid "indexed {count} chunk"
 msgid_plural "indexed {count} chunks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:3343
+#: bookmark_organizer_pro/cli.py:1625
 #, python-brace-format
 msgid "refused {count} time"
 msgid_plural "refused {count} times"
@@ -9160,7 +9160,7 @@ msgid_plural "{action} {count} YouTube transcripts…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2034
+#: bookmark_organizer_pro/cli_commands/maintenance.py:342
 #, python-brace-format
 msgid "{count} address would change. Add --apply to save it."
 msgid_plural "{count} addresses would change. Add --apply to save them."
@@ -9171,7 +9171,7 @@ msgstr[1] ""
 #: bookmark_organizer_pro/app_mixins/import_export.py:257
 #: bookmark_organizer_pro/app_mixins/import_export.py:269
 #: bookmark_organizer_pro/app_mixins/lifecycle.py:144
-#: bookmark_organizer_pro/cli.py:36
+#: bookmark_organizer_pro/cli_commands/maintenance.py:29
 #: bookmark_organizer_pro/ui/full_backup.py:211
 #: bookmark_organizer_pro/ui/management_dialogs.py:233
 #: bookmark_organizer_pro/ui/shell_widgets.py:325
@@ -9261,7 +9261,7 @@ msgid_plural "{count} bookmarks were left alone because their new address is tak
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1244
+#: bookmark_organizer_pro/cli.py:952
 #, python-brace-format
 msgid "{count} candidate flagged suspect as search-engine/portal or sensitive reclassification"
 msgid_plural "{count} candidates flagged suspect as search-engine/portal or sensitive reclassification"
@@ -9284,7 +9284,7 @@ msgid_plural "{count} categories selected, but no bookmarks match."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:38
+#: bookmark_organizer_pro/cli_commands/maintenance.py:31
 #, python-brace-format
 msgid "{count} change"
 msgid_plural "{count} changes"
@@ -9298,7 +9298,7 @@ msgid_plural "{count} collections have filters that can't be used. They are kept
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:40
+#: bookmark_organizer_pro/cli_commands/maintenance.py:33
 #, python-brace-format
 msgid "{count} conflict"
 msgid_plural "{count} conflicts"
@@ -9371,14 +9371,14 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:1102
-#: bookmark_organizer_pro/cli.py:1381
+#: bookmark_organizer_pro/cli_commands/migration.py:147
 #, python-brace-format
 msgid "{count} entry"
 msgid_plural "{count} entries"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:42
+#: bookmark_organizer_pro/cli_commands/maintenance.py:35
 #, python-brace-format
 msgid "{count} error"
 msgid_plural "{count} errors"
@@ -9413,14 +9413,14 @@ msgid_plural "{count} failed snapshots on file; {retryable} retryable."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2210
+#: bookmark_organizer_pro/cli.py:1369
 #, python-brace-format
 msgid "{count} feed failed to fetch"
 msgid_plural "{count} feeds failed to fetch"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1390
+#: bookmark_organizer_pro/cli_commands/migration.py:156
 #, python-brace-format
 msgid "{count} field conflict"
 msgid_plural "{count} field conflicts"
@@ -9449,21 +9449,21 @@ msgid_plural "{count} groups selected. A safepoint will be created before change
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2894
+#: bookmark_organizer_pro/cli_commands/reader.py:391
 #, python-brace-format
 msgid "{count} highlight due for review:"
 msgid_plural "{count} highlights due for review:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:3004
+#: bookmark_organizer_pro/cli_commands/reader.py:501
 #, python-brace-format
 msgid "{count} highlight imported, {present} already in the library"
 msgid_plural "{count} highlights imported, {present} already in the library"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:3010
+#: bookmark_organizer_pro/cli_commands/reader.py:507
 #, python-brace-format
 msgid "{count} highlight kept extra fields that will be written back on a JSON-LD export"
 msgid_plural "{count} highlights kept extra fields that will be written back on a JSON-LD export"
@@ -9519,7 +9519,7 @@ msgid_plural "{count} links lose their tracking parameters."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2815
+#: bookmark_organizer_pro/cli_commands/reader.py:312
 #, python-brace-format
 msgid "{count} matching highlight; showing {first}-{last}"
 msgid_plural "{count} matching highlights; showing {first}-{last}"
@@ -9611,8 +9611,8 @@ msgid_plural "{count} requests to the local API or MCP server were refused. Last
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1656
-#: bookmark_organizer_pro/cli.py:1806
+#: bookmark_organizer_pro/cli.py:1074
+#: bookmark_organizer_pro/cli.py:1155
 #, python-brace-format
 msgid "{count} requested bookmark was not found"
 msgid_plural "{count} requested bookmarks were not found"
@@ -9640,7 +9640,7 @@ msgid_plural "{count} saved copies use {total}. The median is {median} and 95% a
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2101
+#: bookmark_organizer_pro/cli_commands/maintenance.py:409
 #, python-brace-format
 msgid "{count} saved dead-link result:"
 msgid_plural "{count} saved dead-link results:"
@@ -9682,7 +9682,7 @@ msgid_plural "{count} suggested tags"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1385
+#: bookmark_organizer_pro/cli_commands/migration.py:151
 #, python-brace-format
 msgid "{count} unique URL"
 msgid_plural "{count} unique URLs"
@@ -9752,7 +9752,7 @@ msgid_plural "{total} bookmarks · {pinned} pinned · {read_later} read later"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1369
+#: bookmark_organizer_pro/cli_commands/migration.py:135
 #, python-brace-format
 msgid "{unique} unique, {count} byte-identical duplicate skipped"
 msgid_plural "{unique} unique, {count} byte-identical duplicates skipped"
@@ -9773,7 +9773,7 @@ msgid_plural "{visible} of {total} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1440
+#: bookmark_organizer_pro/cli_commands/export.py:38
 #, python-brace-format
 msgid "✓ Exported {count} bookmark to {path}"
 msgid_plural "✓ Exported {count} bookmarks to {path}"

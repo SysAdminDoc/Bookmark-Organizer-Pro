@@ -6,11 +6,11 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P2
 
-- [ ] P2: R-173: Extract named domain modules from CLI and MCP
-  Why: Two large dispatch files mix unrelated domains, making cross-surface outcome contracts hard to compare and test. The desktop Tools mixin already moved its data, maintenance and research actions into `app_mixins/tools_data.py`, `tools_maintenance.py` and `tools_research.py`.
-  Evidence: `bookmark_organizer_pro/cli.py`; `bookmark_organizer_pro/mcp_server.py`; recurring cross-surface fixes in commit history
-  Touches: new `bookmark_organizer_pro/cli_commands/` and `bookmark_organizer_pro/mcp_tools/` packages, compatibility facades, packaging contracts
-  Acceptance: Migration and import handlers, maintenance handlers, and reader and export handlers move from `cli.py` into named domain modules; library, reader, and maintenance tool specs and handlers move from `mcp_server.py` while transport stays there; each original file shrinks by at least 35%, no extracted module exceeds 800 lines, imports remain acyclic, public entry points and generated schemas stay identical, import time does not regress by more than 10%, and the full local gates pass.
+- [ ] P2: R-173: Extract named domain modules from the MCP server
+  Why: `mcp_server.py` mixes every tool's schema and handler with the transport, making cross-surface outcome contracts hard to compare and test. The desktop Tools mixin and the CLI already split this way (`app_mixins/tools_data.py`, `tools_maintenance.py`, `tools_research.py`, and the `cli_commands/` package).
+  Evidence: `bookmark_organizer_pro/mcp_server.py`; recurring cross-surface fixes in commit history
+  Touches: new `bookmark_organizer_pro/mcp_tools/` package, `mcp_server.py` as the compatibility facade, `packaging/bookmark_organizer.spec` hidden imports, `packaging/release_manifest.json` module ownership
+  Acceptance: Library, reader, and maintenance tool specs and handlers move from `mcp_server.py` while transport, auth and server setup stay there; `mcp_server.py` shrinks by at least 35%, no extracted module exceeds 800 lines, imports remain acyclic, every name tests import from `mcp_server` still imports from there, generated tool, resource and prompt schemas stay byte-identical, import time does not regress by more than 10%, and the full local gates pass.
   Complexity: L
 
 ## Research-Driven Additions (2026-09-04)

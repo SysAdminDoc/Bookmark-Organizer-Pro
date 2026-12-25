@@ -1576,15 +1576,18 @@ desktop, CLI, MCP server and browser extension share live in `services/`,
 along with the REST API the extension talks to (`services/api.py`). The six
 assistant providers are defined in `ai.py`.
 
+The CLI's parser, dispatch and help live in `cli.py` on `BookmarkCLI`, along
+with the core, search and assistant commands. The rest of its handlers come
+from mixins in `cli_commands/`: `migration.py` for imports and migrations,
+`maintenance.py` for rules, link checks, cleanup, jobs and recovery bundles,
+`reader.py` for the reader, read-later and reminders, and `export.py`.
+
 The counts on the contract line at the top come from
 `packaging/product_claims.json`, and `scripts/package_contract_audit.py` checks
 them against the code.
 
-Four files are over 2,000 lines, and each has a seam it would split along:
+Three files are over 2,000 lines, and each has a seam it would split along:
 
-- `cli.py` builds the parser and holds one `_cmd_*` handler per subcommand on
-  `BookmarkCLI`. The import and migration, maintenance, and reader and export
-  handlers are the groups that would move out.
 - `mcp_server.py` holds the MCP transport next to every tool's schema and
   handler (`TOOLS` and the `t_*` functions). The tools would move out by domain
   and the transport would stay.

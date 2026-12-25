@@ -128,6 +128,12 @@ hidden_imports = [
     'bookmark_organizer_pro.io_formats',
     'bookmark_organizer_pro.io_formats.xbel',
     'bookmark_organizer_pro.cli',
+    'bookmark_organizer_pro.cli_commands',
+    'bookmark_organizer_pro.cli_commands.base',
+    'bookmark_organizer_pro.cli_commands.export',
+    'bookmark_organizer_pro.cli_commands.maintenance',
+    'bookmark_organizer_pro.cli_commands.migration',
+    'bookmark_organizer_pro.cli_commands.reader',
     'bookmark_organizer_pro.mcp_server',
     # v6.0.0 — optional third-party (degrade gracefully if absent)
     'trafilatura',

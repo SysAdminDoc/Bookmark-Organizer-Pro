@@ -169,6 +169,7 @@
   ],
   "module_ownership": {
     "app_mixins": "desktop application orchestration",
+    "cli_commands": "command-line handlers by domain",
     "core": "storage and categorization domain",
     "io_formats": "portable interchange parsing and serialization",
     "managers": "bookmark, category, and tag state",
