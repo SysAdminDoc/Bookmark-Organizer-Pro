@@ -55,13 +55,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P3
 
-- [ ] P3: R-345: Retry the library and sidecar file swaps the way settings saves do
-  Why: Settings saves now wait out a Windows sharing violation, but the library save and other sidecar writers still call `os.replace` directly, so a scanner, the search indexer or a second process reading the library at the wrong moment can fail a save with "Access is denied".
-  Evidence: `replace_with_retry` in `bookmark_organizer_pro/services/private_files.py` covers `AtomicDocumentStore` and `publish_private_file` only. Direct swaps remain in `core/storage_manager.py` (the JSON library save), `core/sqlite_storage.py`, `core/category_manager.py`, `managers/bookmarks.py`, `utils/runtime.py` and several services. No failure has been seen on those paths yet. The settings one showed up in the multiprocess test.
-  Touches: the `os.replace` call sites above, one stand-in test per save path that matters (library first)
-  Acceptance: The JSON and SQLite library saves and the category save swap through `replace_with_retry`, and a stand-in `os.replace` that refuses twice and then succeeds proves a library save lands.
-  Complexity: S
-
 - [ ] P3: R-346: Drop the LanceDB tables an index switch leaves behind
   Why: Each keyword profile switch copies the whole search index, vectors included, into a new table and never deletes the old one, so switching back and forth grows the embeddings folder by a full copy each time.
   Evidence: `VectorStore.rebuild_fts()` in `bookmark_organizer_pro/services/vector_store.py` calls `drop_table` only for a build that failed. Nothing else in the package drops a table. Another store that read the old manifest (the desktop's chat service keeps one for the whole session) still queries the old table, so it can't simply go at the switch.

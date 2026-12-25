@@ -18,6 +18,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Union
 
 from bookmark_organizer_pro.constants import SETTINGS_FILE, THEMES_DIR
 from bookmark_organizer_pro.logging_config import log
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 from bookmark_organizer_pro.services.settings_store import SettingsStore
 from bookmark_organizer_pro.ui.foundation import contrast_ratio
 
@@ -456,7 +457,7 @@ def _atomic_json_write(filepath: Path, data: Mapping[str, object], indent: int =
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(dict(data), handle, indent=indent, ensure_ascii=False)
-        os.replace(temp_path, filepath)
+        replace_with_retry(temp_path, filepath)
     except Exception:
         if os.path.exists(temp_path):
             os.remove(temp_path)

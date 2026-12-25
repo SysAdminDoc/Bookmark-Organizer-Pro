@@ -398,6 +398,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   Windows won't swap a file another program has open. The save now waits up
   to two seconds for the other program to let go. If it still can't, the old
   settings file stays as it was and the half-written copy is cleaned up.
+- The library, categories and the other files the app keeps beside them
+  (saved page copies, annotations, the snapshot schedule, themes, exports and
+  recovery bundles) get the same two-second wait. A virus scanner or a second
+  copy of the app reading the library at the wrong moment no longer fails a
+  save with "Access is denied". That covers SQLite restores and the move into
+  SQLite too.
 - `python main.py add ... > log.txt` on Windows saved the bookmark and then
   stopped with a "charmap" error and exit code 1 over the check mark it
   prints. Commands run through `main.py` now write UTF-8 to pipes and files,

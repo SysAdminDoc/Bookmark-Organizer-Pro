@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 from bookmark_organizer_pro.logging_config import log
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 
 
 MAGIC = b"BOPC"
@@ -87,7 +88,7 @@ def _atomic_write(path: Path, payload: bytes) -> None:
         os.write(fd, payload)
         os.fsync(fd)
         os.close(fd)
-        os.replace(tmp, path)
+        replace_with_retry(tmp, path)
     except Exception:
         if not _fd_closed(fd):
             os.close(fd)

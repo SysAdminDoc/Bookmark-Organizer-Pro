@@ -28,6 +28,7 @@ from bookmark_organizer_pro.services.atomic_document_store import (
     file_signature,
 )
 from bookmark_organizer_pro.services.job_ledger import JobLedger
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 from bookmark_organizer_pro.services.recovery_bundle import (
     _hash_file,
     _hash_member,
@@ -314,7 +315,7 @@ def _write_package(
         if any(file_signature(path) != before for path, before in signatures.items()):
             raise ArchiveStorageError("A saved copy changed while it was being packed.")
         destination = directory / f"archive_cleanup_{stamp}.zip"
-        os.replace(temporary, destination)
+        replace_with_retry(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
     return destination, signatures
@@ -504,7 +505,7 @@ def _copy_member(package, digest: str, target: Path) -> None:
         with os.fdopen(handle, "wb") as out, package.open(f"files/{digest}") as source:
             while chunk := source.read(1024 * 1024):
                 out.write(chunk)
-        os.replace(temporary, target)
+        replace_with_retry(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
 

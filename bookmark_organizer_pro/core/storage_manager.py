@@ -115,6 +115,17 @@ def _exclusive_file_lock(path: Path):
                 fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
+def replace_file(source, destination) -> None:
+    """Swap ``source`` over ``destination``, waiting out a brief hold by a reader.
+
+    The services package imports this module, so the shared swap is looked up
+    when first used rather than at import time.
+    """
+    from ..services.private_files import replace_with_retry
+
+    replace_with_retry(source, destination)
+
+
 @dataclass(frozen=True)
 class StorageStatus:
     """Current JSON library state, including an actionable parse failure."""
@@ -247,7 +258,7 @@ class StorageManager:
                     json.dump(payload, f, indent=2, ensure_ascii=False)
                     f.flush()
                     os.fsync(f.fileno())
-                os.replace(temp_path, self.filepath)
+                replace_file(temp_path, self.filepath)
                 self.revision = next_revision
                 self.status = StorageStatus(
                     "valid_empty" if not data else "valid",
@@ -443,7 +454,7 @@ class StorageManager:
                 verified = json.load(handle)
             if verified.get("version") != self.CURRENT_VERSION:
                 raise ValueError("migrated library verification failed")
-            os.replace(temp_path, self.filepath)
+            replace_file(temp_path, self.filepath)
         except Exception:
             if os.path.exists(temp_path):
                 os.remove(temp_path)

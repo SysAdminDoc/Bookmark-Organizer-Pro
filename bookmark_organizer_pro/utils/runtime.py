@@ -28,14 +28,17 @@ ERROR_MESSAGES = {
 
 
 def atomic_json_write(filepath: Path, data, indent: int = 2) -> None:
-    """Write JSON atomically via temp file + os.replace."""
+    """Write JSON atomically via temp file and a swap that waits out a reader."""
+    # The services package imports utils, so the shared swap loads on use.
+    from ..services.private_files import replace_with_retry
+
     filepath = Path(filepath)
     filepath.parent.mkdir(parents=True, exist_ok=True)
     fd, temp_path = tempfile.mkstemp(dir=filepath.parent, suffix=".tmp", text=True)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
             json.dump(data, file, indent=indent, ensure_ascii=False)
-        os.replace(temp_path, filepath)
+        replace_with_retry(temp_path, filepath)
     except Exception:
         if os.path.exists(temp_path):
             os.remove(temp_path)

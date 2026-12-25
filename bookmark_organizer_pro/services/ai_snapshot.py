@@ -16,6 +16,7 @@ from typing import Dict, List, Optional
 
 from bookmark_organizer_pro.constants import DATA_DIR
 from bookmark_organizer_pro.logging_config import log
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 
 AI_SNAPSHOTS_DIR = DATA_DIR / "ai_snapshots"
 EXPIRY_DAYS = 7
@@ -43,7 +44,7 @@ def _write(path, data) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
-        os.replace(tmp, path)
+        replace_with_retry(tmp, path)
     except Exception:
         if os.path.exists(tmp):
             os.remove(tmp)

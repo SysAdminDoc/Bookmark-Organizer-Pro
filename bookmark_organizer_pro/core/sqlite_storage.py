@@ -22,6 +22,7 @@ from bookmark_organizer_pro.core.storage_manager import (
     StorageStatus,
     StorageVersionError,
     _exclusive_file_lock,
+    replace_file,
 )
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
@@ -700,7 +701,7 @@ class SQLiteStorageManager:
             replacement.save([bookmark.to_dict() for bookmark in bookmarks])
             self._validate_database_file(temporary)
             self._close_wal_for_replacement()
-            os.replace(temporary, self.filepath)
+            replace_file(temporary, self.filepath)
             self.recovery_copy = None
             self.status = StorageStatus("unread", self.filepath)
             self._init_db()
@@ -765,7 +766,7 @@ class SQLiteStorageManager:
             shutil.copy2(backup_path, temporary)
             self._validate_database_file(temporary)
             self._close_wal_for_replacement()
-            os.replace(temporary, self.filepath)
+            replace_file(temporary, self.filepath)
             self.recovery_copy = None
             self.status = StorageStatus("unread", self.filepath)
             self._init_db()
@@ -828,13 +829,13 @@ def _install_database(
     replaced = destination.is_file()
     kept = _keep_copy_before_replacing(destination) if replaced else ""
     if replaced:
-        os.replace(destination, aside)
+        replace_file(destination, aside)
     try:
         # A write-ahead log left by another database would be replayed into
         # this one.
         for sidecar in _database_files(destination)[1:]:
             sidecar.unlink(missing_ok=True)
-        os.replace(staged, destination)
+        replace_file(staged, destination)
         installed = SQLiteStorageManager(destination)
         bookmarks = installed.load()
         if (
@@ -850,7 +851,7 @@ def _install_database(
         for candidate in _database_files(destination):
             candidate.unlink(missing_ok=True)
         if replaced:
-            os.replace(aside, destination)
+            replace_file(aside, destination)
         raise
     try:
         aside.unlink(missing_ok=True)

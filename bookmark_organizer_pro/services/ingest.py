@@ -13,7 +13,6 @@ Optional dependencies (lazy):
 from __future__ import annotations
 
 import importlib
-import os
 import re
 import secrets
 from dataclasses import dataclass, field
@@ -30,6 +29,7 @@ from bookmark_organizer_pro.services.extraction_templates import (
     extract_structured_metadata,
     load_extraction_templates,
 )
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 from bookmark_organizer_pro.services.reader_suitability import (
     FAILED,
     READER_SUITABILITY_KEY,
@@ -372,7 +372,7 @@ def _store_extracted(bookmark_id: int, text: str) -> str:
     try:
         EXTRACTED_DIR.mkdir(parents=True, exist_ok=True)
         temporary.write_bytes(text.encode("utf-8"))
-        os.replace(temporary, path)
+        replace_with_retry(temporary, path)
         return str(path)
     except OSError as exc:
         log.warning(f"Could not write extracted text: {exc}")

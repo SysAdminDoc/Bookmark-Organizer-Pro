@@ -16,6 +16,7 @@ from typing import Callable, Dict, List, Optional, Set
 from bookmark_organizer_pro.constants import DATA_DIR
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 from bookmark_organizer_pro.services.snapshot import (
     SnapshotBackendAttempt,
     SnapshotFailureStore,
@@ -107,7 +108,7 @@ class SnapshotScheduler:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(payload, f, indent=2)
-            os.replace(tmp, SCHEDULE_FILE)
+            replace_with_retry(tmp, SCHEDULE_FILE)
         except Exception:
             if os.path.exists(tmp):
                 os.remove(tmp)

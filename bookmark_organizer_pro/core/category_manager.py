@@ -12,6 +12,7 @@ from ..logging_config import log
 from ..models import Category
 from .default_categories import DEFAULT_CATEGORIES
 from .pattern_engine import PatternEngine
+from .storage_manager import replace_file
 
 
 # Category name keyword → icon mapping (substring match, longest first wins)
@@ -253,7 +254,7 @@ class CategoryManager:
             try:
                 with os.fdopen(fd, 'w', encoding='utf-8') as f:
                     json.dump(data, f, indent=2, ensure_ascii=False)
-                os.replace(temp_path, self.filepath)
+                replace_file(temp_path, self.filepath)
             except Exception:
                 if os.path.exists(temp_path):
                     os.remove(temp_path)

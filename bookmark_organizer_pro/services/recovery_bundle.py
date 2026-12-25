@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
 from bookmark_organizer_pro import constants as app_constants
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 from bookmark_organizer_pro.services.settings_store import active_storage_backend
 
 
@@ -461,7 +462,7 @@ def _write_bundle(
         report = validate_recovery_bundle(temp_name)
         if not report.valid:
             raise ValueError("Created recovery bundle failed validation: " + "; ".join(report.errors))
-        os.replace(temp_name, destination)
+        replace_with_retry(temp_name, destination)
     finally:
         try:
             Path(temp_name).unlink(missing_ok=True)
@@ -821,7 +822,7 @@ def _create_restore_checkpoint(target: Path, destination: Path, managed_roots: I
                     raise ValueError(f"Rollback checkpoint verification failed: {entry['relative_path']}")
             if set(archive.namelist()) != expected_names:
                 raise ValueError("Rollback checkpoint contains unmanifested members")
-        os.replace(temp_name, destination)
+        replace_with_retry(temp_name, destination)
     finally:
         Path(temp_name).unlink(missing_ok=True)
     return destination
@@ -942,13 +943,13 @@ def restore_recovery_bundle(
                 if current.exists() or current.is_symlink():
                     destination = prior / name
                     destination.parent.mkdir(parents=True, exist_ok=True)
-                    os.replace(current, destination)
+                    replace_with_retry(current, destination)
                     moved_prior.append(name)
             for name in candidate_roots:
                 source = staging / name
                 destination = target / name
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(source, destination)
+                replace_with_retry(source, destination)
                 installed.append(name)
             installed_ids, installed_checksums = _validate_restored_state(
                 target,
@@ -964,7 +965,7 @@ def restore_recovery_bundle(
             for name in reversed(moved_prior):
                 destination = target / name
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(prior / name, destination)
+                replace_with_retry(prior / name, destination)
             raise
     return RestoreResult(
         report=report,

@@ -287,7 +287,7 @@ class TestRefusedCaptures(unittest.TestCase):
         # A failed write leaves the text saved earlier whole, with nothing beside it.
         with patch.object(ingest, "EXTRACTED_DIR", self.root / "extracted"):
             path = Path(ingest._store_extracted(7, "first text"))
-            with patch.object(ingest.os, "replace", side_effect=OSError("disk full")):
+            with patch.object(ingest, "replace_with_retry", side_effect=OSError("disk full")):
                 self.assertEqual(ingest._store_extracted(7, "second text"), "")
         self.assertEqual(path.read_text(encoding="utf-8"), "first text")
         self.assertEqual([item.name for item in path.parent.iterdir()], ["7.txt"])

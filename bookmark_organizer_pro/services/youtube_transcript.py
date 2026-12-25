@@ -21,6 +21,7 @@ from bookmark_organizer_pro.constants import YOUTUBE_TRANSCRIPTS_DIR
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.job_ledger import JobLedger, redact_job_error
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 
 
 MAX_TRANSCRIPT_CHARS = 2_000_000
@@ -311,7 +312,7 @@ def save_transcript(
             handle.write(bounded)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temp_path, out_path)
+        replace_with_retry(temp_path, out_path)
     finally:
         if temp_path is not None and temp_path.exists():
             try:

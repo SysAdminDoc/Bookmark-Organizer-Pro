@@ -30,6 +30,7 @@ from bookmark_organizer_pro.constants import DATA_DIR, SNAPSHOTS_DIR
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.job_ledger import JobLedger
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 from bookmark_organizer_pro.services.reader_suitability import MAX_HTML_CHARS, refused_capture
 from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
 from bookmark_organizer_pro.url_utils import URLUtilities
@@ -275,7 +276,7 @@ def _write_snapshot_manifest(
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_name, path)
+        replace_with_retry(tmp_name, path)
     except Exception:
         Path(tmp_name).unlink(missing_ok=True)
         raise
@@ -406,7 +407,7 @@ def _sanitize_saved_copy(bookmark: Bookmark, artifact: Path, manifest: SnapshotM
             handle.flush()
             os.fsync(handle.fileno())
         updated = replace(manifest, sha256=hashlib.sha256(cleaned).hexdigest(), size_bytes=len(cleaned))
-        os.replace(temporary, artifact)
+        replace_with_retry(temporary, artifact)
     except Exception:
         Path(temporary).unlink(missing_ok=True)
         raise
@@ -909,7 +910,7 @@ class SnapshotFailureStore:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(payload, handle, indent=2)
-            os.replace(tmp, self.path)
+            replace_with_retry(tmp, self.path)
         except Exception:
             if os.path.exists(tmp):
                 os.remove(tmp)
@@ -1166,7 +1167,7 @@ class SnapshotArchiver:
         if manifest_path.is_file():
             shutil.copyfile(manifest_path, manifest_backup)
         try:
-            os.replace(staged_path, final_path)
+            replace_with_retry(staged_path, final_path)
             _write_snapshot_manifest(final_path, manifest)
             self.history_store.record(
                 bookmark.id,
@@ -1181,11 +1182,11 @@ class SnapshotArchiver:
             )
         except Exception:
             if artifact_backup.is_file():
-                os.replace(artifact_backup, final_path)
+                replace_with_retry(artifact_backup, final_path)
             else:
                 final_path.unlink(missing_ok=True)
             if manifest_backup.is_file():
-                os.replace(manifest_backup, manifest_path)
+                replace_with_retry(manifest_backup, manifest_path)
             else:
                 manifest_path.unlink(missing_ok=True)
             raise

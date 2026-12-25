@@ -221,6 +221,54 @@ def test_a_settings_save_that_stays_refused_keeps_the_old_file(tmp_path, monkeyp
     assert not list(tmp_path.glob(".settings.json.*.tmp"))
 
 
+def _held_open_twice(path: Path, monkeypatch) -> list:
+    """Refuse the first two swaps onto ``path`` the way a reader holding it would."""
+    real_replace = private_files.os.replace
+    refusals = []
+
+    def held(source, destination):
+        if Path(destination) == path and len(refusals) < 2:
+            refusals.append(destination)
+            raise _sharing_violation()
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(private_files.os, "replace", held)
+    return refusals
+
+
+@pytest.mark.parametrize("backend,suffix", [("json", ".json"), ("sqlite", ".sqlite")])
+def test_a_library_save_waits_out_another_process_holding_the_file(tmp_path, monkeypatch, backend, suffix):
+    path = tmp_path / f"bookmarks{suffix}"
+    manager = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    manager.add_bookmark(_bookmark(1, "First"))
+    # A SQLite save writes in place, so its file swap is a backup restore.
+    backup = manager.storage._backup_database("held") if backend == "sqlite" else ""
+    refusals = _held_open_twice(path, monkeypatch)
+
+    manager.add_bookmark(_bookmark(2, "Second"))
+    if backup:
+        assert manager.storage.restore_backup(backup)
+
+    assert len(refusals) == 2
+    reopened = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    assert {bookmark.id for bookmark in reopened.get_all_bookmarks()} == ({1} if backup else {1, 2})
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_category_save_waits_out_another_process_holding_the_file(tmp_path, monkeypatch):
+    from bookmark_organizer_pro.core import CategoryManager
+
+    path = tmp_path / "categories.json"
+    categories = CategoryManager(path)
+    categories.save_categories()
+    refusals = _held_open_twice(path, monkeypatch)
+
+    categories.add_category("Held Open Test")
+
+    assert len(refusals) == 2
+    assert "Held Open Test" in json.loads(path.read_text(encoding="utf-8"))
+
+
 def test_multiprocess_same_key_settings_change_surfaces_one_conflict(tmp_path):
     path = tmp_path / "settings.json"
     SettingsStore(path).set("theme", "github_dark")

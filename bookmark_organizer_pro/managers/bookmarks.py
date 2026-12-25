@@ -38,6 +38,7 @@ from bookmark_organizer_pro.services.extraction_templates import (
     structured_metadata_fields,
     structured_metadata_payload,
 )
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 from bookmark_organizer_pro.services.settings_store import (
     STORAGE_BACKEND_ENV,
     active_storage_backend,
@@ -2447,7 +2448,7 @@ class BookmarkManager:
         try:
             with os.fdopen(fd, 'w', encoding='utf-8', newline=newline) as f:
                 yield f
-            os.replace(temp_path, filepath)
+            replace_with_retry(temp_path, filepath)
         except BaseException:
             if os.path.exists(temp_path):
                 os.remove(temp_path)

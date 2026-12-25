@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, List, Mapping, Tuple
 
 from bookmark_organizer_pro.i18n import format_datetime
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 
 from .theme import ThemeColors
 
@@ -221,7 +222,7 @@ def _atomic_text_write(filepath: Path, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)
-        os.replace(temp_path, filepath)
+        replace_with_retry(temp_path, filepath)
     except Exception:
         if os.path.exists(temp_path):
             os.remove(temp_path)

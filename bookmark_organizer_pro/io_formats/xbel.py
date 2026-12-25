@@ -22,6 +22,7 @@ from typing import Dict, List
 from ..constants import APP_VERSION
 from ..logging_config import log
 from ..models import Bookmark
+from ..services.private_files import replace_with_retry
 from ..utils import xml_safe_text
 
 
@@ -123,7 +124,7 @@ class XBELHandler:
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as f:
                 f.write('\n'.join(lines) + '\n')
-            os.replace(temp_path, filepath)
+            replace_with_retry(temp_path, filepath)
         except Exception:
             if os.path.exists(temp_path):
                 os.remove(temp_path)

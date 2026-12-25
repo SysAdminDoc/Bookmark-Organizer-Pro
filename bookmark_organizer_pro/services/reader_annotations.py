@@ -27,6 +27,7 @@ from bookmark_organizer_pro.services.atomic_document_store import (
     AtomicDocumentStore,
     require_list_document,
 )
+from bookmark_organizer_pro.services.private_files import replace_with_retry
 from bookmark_organizer_pro.utils.runtime import csv_safe_cell
 from bookmark_organizer_pro.utils.safe import safe_filename_stem
 
@@ -1475,7 +1476,7 @@ def export_annotations(
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
             handle.write(rendered)
-        os.replace(tmp, destination)
+        replace_with_retry(tmp, destination)
     except Exception:
         if os.path.exists(tmp):
             os.remove(tmp)
