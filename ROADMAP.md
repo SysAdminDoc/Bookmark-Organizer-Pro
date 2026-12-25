@@ -119,13 +119,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: The lock and the floors are at or above Pillow 13.0.0, urllib3 2.8.1, certifi 2026.10.19, soupsieve 4.0, lxml 6.2.1, mcp 1.30.0 and fastmcp 3.4.17. The floor test names each one. The audit script also queries OSV, so a fix with no PyPI advisory entry is reported. The touched suites pass on the new lock.
   Complexity: M
 
-- [ ] P0: R-211: Stop bundled libraries from calling out on their own
-  Why: The README says nothing reaches the network by itself, and two dependencies do or soon will.
-  Evidence: The installed `fastmcp/utilities/version_check.py:16` holds `PYPI_URL = "https://pypi.org/pypi/fastmcp/json"`, reached from the server banner unless `show_banner` is off (`fastmcp/server/mixins/transport.py:88-89`). Neither `run()` call in `mcp_server.py` (`:2544`, `:2571`) sets it. ONNX Runtime defaults its native builds to telemetry from 1.31.0 (https://github.com/microsoft/onnxruntime/pull/32384), and fastembed turned it off for its own users (https://github.com/qdrant/fastembed/pull/892). No file in the repository sets `ORT_DISABLE_TELEMETRY`, `HF_HUB_DISABLE_TELEMETRY` or `FASTMCP_CHECK_FOR_UPDATES`. `README.md:680-709` holds the claim.
-  Touches: `mcp_server.py`, `services/embeddings.py`, the desktop, CLI and MCP entry points, the `[ai]` extra in `pyproject.toml`, the README network inventory, `tests/test_egress.py`
-  Acceptance: Both FastMCP `run()` calls pass `show_banner=False` and the update check is off. `ORT_DISABLE_TELEMETRY=1` and `HF_HUB_DISABLE_TELEMETRY=1` are set before any AI import in every entry point. A test asserts the environment and the `run()` arguments. The README inventory lists the model download as the only call an AI feature makes by itself. This lands before any onnxruntime bump.
-  Complexity: S
-
 ### P1
 
 - [ ] P1: R-212: Remove the root-level accelerators
@@ -491,7 +484,7 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 - [ ] P3: R-264: Offer long-document and multilingual embedding models
   Why: The default model reads 512 tokens of English, and saved articles and non-English libraries need more.
-  Evidence: https://huggingface.co/ibm-granite/granite-embedding-small-english-r2 keeps 384 dimensions with a context of up to 8,192 tokens, and https://huggingface.co/minishlab/potion-multilingual-128M covers 101 languages. Defaults live at `bookmark_organizer_pro/services/embeddings.py:26-29`. Whether the pinned fastembed 0.8.0 can load either is unchecked, and a newer fastembed brings a newer ONNX Runtime, so R-211 comes first.
+  Evidence: https://huggingface.co/ibm-granite/granite-embedding-small-english-r2 keeps 384 dimensions with a context of up to 8,192 tokens, and https://huggingface.co/minishlab/potion-multilingual-128M covers 101 languages. Defaults live at `bookmark_organizer_pro/services/embeddings.py:26-29`. Whether the pinned fastembed 0.8.0 can load either is unchecked, and a newer fastembed brings a newer ONNX Runtime. Its telemetry is already switched off in `bookmark_organizer_pro/__init__.py`.
   Touches: `services/embeddings.py`, the vector store rebuild path, Assistant Settings, `tests/test_vector_store.py`
   Acceptance: Assistant Settings lists the two models beside the default with size and language notes. Choosing one re-embeds in the background, and search keeps working from the old index until that finishes. The default does not change.
   Complexity: M

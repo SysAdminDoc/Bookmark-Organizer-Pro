@@ -794,7 +794,11 @@ Your bookmarks are stored on this machine. Some features fetch from the web when
 Generated from the same inventory the first-run notice uses, so a feature
 cannot reach the network without appearing here.
 
-**Runs on its own:** nothing.
+**Runs on its own:**
+
+- **Search model download** reaches Hugging Face, for a model this computer then runs itself. Control: it waits until you first use Ask, semantic search, bop embed or bop dups.
+
+That download is the only call an AI feature makes by itself. Usage reporting in the bundled AI libraries is switched off, and so is the MCP library's own update check.
 
 **Runs when you ask for it:**
 

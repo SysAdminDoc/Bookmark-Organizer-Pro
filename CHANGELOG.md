@@ -207,6 +207,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - `bop mcp-http-server` answers its clients again. The first call that got a streamed
   reply sent the server into a loop, so it used a full processor core and stopped
   answering anyone until you restarted it.
+- Starting the MCP server no longer asks PyPI whether a newer library is out, and
+  usage reporting in the bundled AI libraries is off everywhere. The README's
+  network list now names the one call an AI feature makes by itself, which is the
+  search model download the first time you use it.
 - Someone guessing at the local API's credential is now slowed down, then refused
   with a wait time. Each client is counted on its own, so a broken script can't
   lock the browser extension out.

@@ -2561,6 +2561,7 @@ def serve_http(host: str = "127.0.0.1", port: int = 8766, path: str = "/mcp") ->
             path=endpoint,
             stateless_http=True,
             middleware=_mcp_http_middleware(host),
+            show_banner=False,
         )
     except KeyboardInterrupt:
         pass
@@ -2581,7 +2582,7 @@ def main():
     _report_transport_status(fastmcp_transport_status(built=fastmcp_app is not None))
     if fastmcp_app is not None:
         try:
-            fastmcp_app.run(transport="stdio", stateless=True)
+            fastmcp_app.run(transport="stdio", stateless=True, show_banner=False)
         except KeyboardInterrupt:
             pass
         return

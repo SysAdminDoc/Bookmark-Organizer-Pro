@@ -11,6 +11,18 @@ Example usage:
     category = cm.categorize_url("https://github.com/user/repo")
 """
 
+import os as _os
+
+# Libraries read these switches when they load, so they are set before any other
+# import here. The desktop app, the CLI and the MCP server all pass through this
+# file first. A value already in the environment is replaced on purpose: the
+# README promises these calls never happen.
+_os.environ.update({
+    "ORT_DISABLE_TELEMETRY": "1",
+    "HF_HUB_DISABLE_TELEMETRY": "1",
+    "FASTMCP_CHECK_FOR_UPDATES": "off",
+})
+
 from .constants import (
     APP_NAME, APP_VERSION, APP_SUBTITLE,
     APP_DIR, FAVICON_DIR, CACHE_DIR, BACKUP_DIR, THEMES_DIR,

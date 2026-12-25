@@ -1024,15 +1024,35 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
         call = app.calls[0]
         self.assertEqual({
             key: call[key]
-            for key in ("transport", "host", "port", "path", "stateless_http")
+            for key in ("transport", "host", "port", "path", "stateless_http", "show_banner")
         }, {
             "transport": "http",
             "host": "127.0.0.1",
             "port": 9011,
             "path": "/mcp",
             "stateless_http": True,
+            "show_banner": False,
         })
         self.assertEqual(len(call["middleware"]), 1)
+
+    def test_stdio_server_starts_without_the_banner_or_an_update_check(self):
+        import fastmcp
+
+        calls = []
+
+        class FakeApp:
+            def run(self, **kwargs):
+                calls.append(kwargs)
+
+        with patch.object(self.ms, "_build_fastmcp_server", return_value=FakeApp()), \
+                patch.object(self.ms, "_report_transport_status"), \
+                patch("bootstrap_dependencies.preflight_or_exit"):
+            self.ms.main()
+
+        self.assertEqual(
+            calls, [{"transport": "stdio", "stateless": True, "show_banner": False}],
+        )
+        self.assertEqual(fastmcp.settings.check_for_updates, "off")
 
     def test_http_header_validation_rejects_mismatched_name(self):
         sent = []

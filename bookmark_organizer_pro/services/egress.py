@@ -78,6 +78,14 @@ EGRESS_TRIGGERS = ("automatic", "user", "opt-in", "provider")
 
 EGRESS_INVENTORY = (
     EgressFeature(
+        key="search_model",
+        name="Search model download",
+        trigger="automatic",
+        destination="Hugging Face, for a model this computer then runs itself",
+        control="it waits until you first use Ask, semantic search, bop embed or bop dups",
+        module="bookmark_organizer_pro.services.embeddings",
+    ),
+    EgressFeature(
         key="favicons",
         name="Site icons",
         trigger="opt-in",

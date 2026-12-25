@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from bookmark_organizer_pro.services.egress import (
@@ -137,6 +142,44 @@ class TestBoundedEgress(unittest.TestCase):
         with self.assertRaises(EgressPolicyError):
             client.get("http://127.0.0.1")
         self.assertEqual(session.calls, [])
+
+
+class TestLibrariesStayQuiet(unittest.TestCase):
+    """Bundled libraries report usage and check for updates unless told not to."""
+
+    SWITCHES = {
+        "ORT_DISABLE_TELEMETRY": "1",
+        "HF_HUB_DISABLE_TELEMETRY": "1",
+        "FASTMCP_CHECK_FOR_UPDATES": "off",
+    }
+
+    def test_every_entry_point_sets_the_switches_before_an_ai_library_loads(self):
+        root = Path(__file__).resolve().parents[1]
+        probe = (
+            "import importlib, json, os, sys\n"
+            "importlib.import_module(sys.argv[1])\n"
+            "loaded = {'fastembed', 'fastmcp', 'huggingface_hub', 'onnxruntime'} & set(sys.modules)\n"
+            "print(json.dumps([{name: os.environ.get(name) for name in sys.argv[2:]}, sorted(loaded)]))\n"
+        )
+        environment = {
+            **os.environ,
+            "PYTHONPATH": str(root),
+            "ORT_DISABLE_TELEMETRY": "0",
+            "HF_HUB_DISABLE_TELEMETRY": "0",
+            "FASTMCP_CHECK_FOR_UPDATES": "stable",
+        }
+        for entry_point in ("main", "bookmark_organizer_pro.cli", "bookmark_organizer_pro.mcp_server"):
+            with self.subTest(entry_point=entry_point):
+                result = subprocess.run(
+                    [sys.executable, "-c", probe, entry_point, *self.SWITCHES],
+                    cwd=root, env=environment, stdin=subprocess.DEVNULL,
+                    capture_output=True, text=True, timeout=240, check=False,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                switches, loaded = json.loads(result.stdout.splitlines()[-1])
+                self.assertEqual(switches, self.SWITCHES)
+                self.assertEqual(loaded, [])
 
 
 if __name__ == "__main__":
