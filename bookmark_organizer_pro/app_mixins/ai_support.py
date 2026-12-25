@@ -55,7 +55,8 @@ class AiSupportMixin:
         """Return selected bookmarks or show a helpful empty-selection message."""
         selected = self.tree.selection()
         if not selected:
-            messagebox.showinfo(title, message, parent=self.root)
+            # The title stays for the callers. A toast carries only the message.
+            self._show_toast(message, "info")
             self._set_status("Select one or more bookmarks to continue")
             return []
 
@@ -66,11 +67,7 @@ class AiSupportMixin:
                 bookmarks.append(bm)
 
         if not bookmarks:
-            messagebox.showinfo(
-                _("Selection Not Available"),
-                _("The selected rows are no longer available. Refresh the list and try again."),
-                parent=self.root
-            )
+            self._show_toast(_("The selected rows are no longer available. Refresh the list and try again."), "warning")
             self._set_status("Selection could not be used")
         return bookmarks
 

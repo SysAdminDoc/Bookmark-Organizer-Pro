@@ -18,6 +18,7 @@ from bookmark_organizer_pro.managers import BookmarkManager
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.utils.runtime import atomic_json_write, csv_safe_cell
 
+from .feedback import ToastNotification
 from .foundation import FONTS, format_compact_count
 from .quick_add import DEFAULT_CATEGORY
 from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
@@ -483,13 +484,14 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
                 name=Path(filepath).name,
             )
             if left_out:
-                message += "\n\n" + format_plural(
+                message += " " + format_plural(
                     "Left out {count} javascript: or data: link.",
                     "Left out {count} javascript: or data: links.",
                     left_out,
                     count=left_out,
                 )
-            messagebox.showinfo(_("Export complete"), message, parent=self)
+            # The toast outlives this dialog, so it belongs to the window underneath.
+            ToastNotification.show(self.master.winfo_toplevel(), message, "success", duration=6000)
             if callable(self.on_export):
                 self.on_export(self.result)
             self.destroy()

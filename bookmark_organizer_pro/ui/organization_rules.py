@@ -20,6 +20,7 @@ from bookmark_organizer_pro.services.organization_rules import (
 from .foundation import FONTS
 from .widget_controls import ModernButton, Tooltip
 from .window_geometry import apply_screen_aware_geometry
+from .feedback import ToastNotification
 from .widgets import apply_window_chrome, get_theme
 from .tk_interactions import accessible
 
@@ -371,10 +372,8 @@ class OrganizationRulesDialog(tk.Toplevel):
             self.bookmark_manager.get_all_bookmarks(), self.service.list_rules(),
         )
         if not suggestions:
-            messagebox.showinfo(
-                _("Suggest rules"),
-                _("No host is filed consistently enough to turn into a rule yet."),
-                parent=self,
+            ToastNotification.show(
+                self, _("No host is filed consistently enough to turn into a rule yet."), "info",
             )
             return
 

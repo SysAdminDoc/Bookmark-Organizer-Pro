@@ -26,27 +26,70 @@ from bookmark_organizer_pro.services.organization_rules import (
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "bookmark_organizer_pro"
 
-# Every confirmation left in the product, with the reason it earns a modal.
-# A prompt guarding an action the user can undo does not belong here.
-JUSTIFIED_CONFIRMATIONS = {
-    ("app_mixins/tools.py", "sends domain names to a third-party proxy, which cannot be recalled"),
-}
+# Errors and warnings may still stop the user. Nothing else may: success and
+# "nothing to do" news goes to a toast, and actions run at once without asking.
+APPROVED_MESSAGEBOX_CALLS = {"showerror", "showwarning"}
 
 
-def test_only_irreversible_actions_still_confirm():
-    found = set()
+def test_no_success_box_or_confirmation_is_left():
+    import ast
+
+    found = []
     for source in sorted(PACKAGE.rglob("*.py")):
         relative = source.relative_to(PACKAGE).as_posix()
-        for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
-            if "messagebox.ask" in line:
-                found.add((relative, number))
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Attribute) or node.attr in APPROVED_MESSAGEBOX_CALLS:
+                continue
+            owner = node.value
+            owner_name = owner.id if isinstance(owner, ast.Name) else getattr(owner, "attr", "")
+            if owner_name == "messagebox":
+                found.append(f"{relative}:{node.lineno} messagebox.{node.attr}")
+    assert found == []
 
-    files = {relative for relative, _ in found}
-    assert files == {name for name, _ in JUSTIFIED_CONFIRMATIONS}, (
-        "a confirmation appeared in a file that has none justified, or a "
-        f"justified one disappeared: {sorted(files)}"
-    )
-    assert len(found) == 1, sorted(found)
+
+def test_choosing_an_icon_proxy_applies_at_once_and_its_toast_undoes_it(monkeypatch):
+    from bookmark_organizer_pro.app_mixins import tools
+    from bookmark_organizer_pro.services.favicons import FAVICON_PROXY_NONE
+
+    class Var:
+        def __init__(self, value):
+            self.value = value
+
+        def get(self):
+            return self.value
+
+        def set(self, value):
+            self.value = value
+
+    class Icons:
+        enabled = True
+        proxy_provider = FAVICON_PROXY_NONE
+
+        def set_policy(self, policy):
+            self.proxy_provider = policy.proxy_provider
+
+        def queue_bookmarks(self, _bookmarks):
+            pass
+
+    saved, toasts = [], []
+    monkeypatch.setattr(tools, "save_favicon_policy", lambda policy: saved.append(policy) or policy)
+    monkeypatch.setattr(tools.ToastNotification, "show", lambda *args, **kwargs: toasts.append(kwargs))
+    app = tools.ToolsActionsMixin()
+    app.root = object()
+    app.favicon_manager = Icons()
+    app.bookmark_manager = mock.Mock(get_all_bookmarks=lambda: [])
+    app._favicon_proxy_var = Var("google")
+    app._set_status = lambda _message: None
+    app._show_toast = lambda message, style="info": toasts.append({"message": message})
+
+    app._save_favicon_proxy_preference()
+
+    assert [policy.proxy_provider for policy in saved] == ["google"]
+    assert app.favicon_manager.proxy_provider == "google"
+    toasts[-1]["action"]()
+    assert [policy.proxy_provider for policy in saved] == ["google", FAVICON_PROXY_NONE]
+    assert app._favicon_proxy_var.get() == FAVICON_PROXY_NONE
+    assert "action" not in toasts[-1]
 
 
 def test_no_import_or_rule_flow_blocks_on_a_confirmation():

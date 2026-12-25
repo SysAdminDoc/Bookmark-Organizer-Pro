@@ -136,13 +136,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Settings offers "Back up everything" and "Restore" on a worker thread, with the dry-run report shown first. A bundle made and restored from the desktop matches the CLI result. The export dialog lists every format the CLI can write.
   Complexity: M
 
-- [ ] P2: R-238: Replace blocking success boxes with toasts
-  Why: The interface rule is immediate action with toast feedback, and success still opens a modal box in many places.
-  Evidence: 18 `messagebox.showinfo` calls under `bookmark_organizer_pro/` on 2026-12-25, among them `app_mixins/ai_menu_data.py:111`, `:172`, `:336`, `:393`, `app_mixins/ai_titles.py:146`, `:260` and `ui/workflow_selective_export.py:467`. The favicon proxy consent at `app_mixins/tools.py:198` is a confirmation dialog.
-  Touches: the AI mixins, `ui/workflow_selective_export.py`, `app_mixins/tools.py`, `ui/feedback.py`, `tests/test_immediate_actions.py`
-  Acceptance: No success path opens a modal box. The favicon proxy choice becomes a setting and the action runs at once. A source test allows only an approved list of `messagebox` calls.
-  Complexity: M
-
 - [ ] P2: R-239: Remember the window layout and correct Tk scaling
   Why: The window opens larger than a 1366x768 screen every time, forgets zoom, sort and column widths, and may size text wrongly on scaled displays.
   Evidence: `bookmark_organizer_pro/app.py:115` sets `1540x980` and `:163` resets zoom to 115. Sort and column widths are not saved. `launcher.py:91` computes `dpi / 96.0` for `tk scaling`, whose unit is pixels per point, so the visual effect needs live validation.

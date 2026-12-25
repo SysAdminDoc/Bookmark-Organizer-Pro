@@ -38,6 +38,7 @@ from bookmark_organizer_pro.ui.cleanup_review import (
                 build_tag_lint_review_groups,
                 build_url_duplicate_review_groups,
 )
+from bookmark_organizer_pro.ui.feedback import ToastNotification
 from bookmark_organizer_pro.ui.foundation import FONTS, readable_text_on
 from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
 from bookmark_organizer_pro.ui.dead_links import DeadLinksDialog
@@ -213,28 +214,12 @@ class ToolsActionsMixin:
                 "success",
             )
 
-    def _save_favicon_proxy_preference(self):
-        """Require named consent before a saved domain can reach a proxy."""
+    def _save_favicon_proxy_preference(self, *, offer_undo: bool = True):
+        """Apply the proxy choice at once. Its toast names what is shared and offers Undo."""
         selected = str(self._favicon_proxy_var.get() or FAVICON_PROXY_NONE)
         previous = self.favicon_manager.proxy_provider
         if selected not in FAVICON_PROXY_PROVIDERS:
             selected = FAVICON_PROXY_NONE
-        if selected != FAVICON_PROXY_NONE:
-            disclosure = str(FAVICON_PROXY_PROVIDERS[selected]["disclosure"])
-            if not messagebox.askyesno(
-                _("Share missing favicon domains?"),
-                _(
-                    "{provider} is a third-party favicon proxy. {disclosure}\n\n"
-                    "Bookmark titles, paths, queries, and fragments are not sent. "
-                    "Enable this fallback?"
-                ).format(
-                    provider=selected.title(),
-                    disclosure=disclosure,
-                ),
-                parent=self.root,
-            ):
-                self._favicon_proxy_var.set(previous)
-                return
 
         policy = save_favicon_policy(
             FaviconPrivacyPolicy(
@@ -247,16 +232,26 @@ class ToolsActionsMixin:
             self.favicon_manager.queue_bookmarks(
                 self.bookmark_manager.get_all_bookmarks()
             )
-        provider_label = (
-            _("same-origin only")
-            if selected == FAVICON_PROXY_NONE
-            else _("{provider} fallback").format(provider=selected.title())
-        )
-        self._show_toast(
-            _("Site icon privacy set to {provider}").format(
-                provider=provider_label
-            ),
-            "success",
+        if selected == FAVICON_PROXY_NONE:
+            message = _("Site icons now come only from each site. No other service gets your domains.")
+        else:
+            message = format_message(
+                "{provider} now gets the domain of each site whose own icon can't be found. "
+                "Titles, paths and queries aren't sent.",
+                provider=selected.title(),
+            )
+        self._set_status(message)
+        if not offer_undo or previous == selected:
+            self._show_toast(message, "success")
+            return
+
+        def undo() -> None:
+            self._favicon_proxy_var.set(previous)
+            self._save_favicon_proxy_preference(offer_undo=False)
+
+        ToastNotification.show(
+            self.root, message, "success", duration=10000,
+            action=undo, action_label=_("Undo"),
         )
 
     def _show_snapshot_settings(self):

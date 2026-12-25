@@ -144,11 +144,7 @@ Respond with ONLY valid JSON in this exact format:
                 changes.append((bm, new_title))
         
         if not changes:
-            messagebox.showinfo(
-                _("No Title Changes"),
-                _("AI did not suggest any title improvements for the selected bookmarks."),
-                parent=self.root
-            )
+            self._show_toast(_("The assistant had no better titles for the selected bookmarks"), "info")
             return
         
         # Create preview dialog
@@ -258,16 +254,12 @@ Respond with ONLY valid JSON in this exact format:
             self._refresh_bookmark_list()
             dialog.destroy()
             
-            messagebox.showinfo(
-                _("Titles Updated"),
-                format_plural(
-                    'Updated {count} bookmark title.',
-                    'Updated {count} bookmark titles.',
-                    applied,
-                    count=applied,
-                ),
-                parent=self.root
-            )
+            self._show_toast(format_plural(
+                'Updated {count} bookmark title.',
+                'Updated {count} bookmark titles.',
+                applied,
+                count=applied,
+            ), "success")
             self._set_status(format_plural(
                 "Updated {count} title", "Updated {count} titles", applied, count=applied,
             ))

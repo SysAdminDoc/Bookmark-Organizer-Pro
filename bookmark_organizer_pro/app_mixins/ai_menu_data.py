@@ -60,11 +60,7 @@ class AiMenuDataMixin:
 
         snapshots = list_snapshots()
         if not snapshots:
-            messagebox.showinfo(
-                _("No Assistant Snapshots"),
-                _("No assistant action snapshots are available to undo."),
-                parent=self.root,
-            )
+            self._show_toast(_("There's no assistant action to undo"), "info")
             return
 
         latest = snapshots[0]
@@ -122,12 +118,13 @@ class AiMenuDataMixin:
             if snap_id:
                 record_snapshot_result(snap_id, suggested)
             self._refresh_bookmark_list()
-            messagebox.showinfo(_("Suggested Tags Accepted"),
-                format_message('Suggested tags were added to user tags.\n\nBookmarks updated: {value_0}\nTags added: {value_1}', value_0=merged, value_1=tags_added))
+            self._show_toast(format_message(
+                "Added {tags} to {bookmarks}",
+                tags=format_plural("{count} suggested tag", "{count} suggested tags", tags_added, count=tags_added),
+                bookmarks=format_plural("{count} bookmark", "{count} bookmarks", merged, count=merged),
+            ), "success")
         else:
-            messagebox.showinfo(_("No Suggested Tags"),
-                _("No suggested tags are available to accept.\n\n"
-                "Use Suggest Tags first to generate suggestions."))
+            self._show_toast(_("No suggested tags to accept yet. Run Suggest Tags first."), "info")
         
         self._set_status(format_plural(
             "Accepted {count} suggested tag", "Accepted {count} suggested tags",
@@ -183,8 +180,11 @@ class AiMenuDataMixin:
             with open(filepath, 'w', encoding='utf-8') as f:
                 json.dump(export_data, f, indent=2, ensure_ascii=False)
             
-            messagebox.showinfo(_("Export Complete"),
-                format_message('Assistant data exported successfully.\n\nFile: {value_0}\nBookmarks: {value_1}\nCategories: {value_2}', value_0=filepath, value_1=len(bookmarks), value_2=len(export_data['categories'])))
+            self._show_toast(format_plural(
+                "Exported assistant data for {count} bookmark to {path}",
+                "Exported assistant data for {count} bookmarks to {path}",
+                len(bookmarks), count=len(bookmarks), path=Path(filepath).name,
+            ), "success")
             self._set_status(format_message(
                 "Exported assistant data to {path}", path=Path(filepath).name,
             ))
@@ -289,9 +289,7 @@ class AiMenuDataMixin:
         ai_categorized = [bm for bm in bookmarks if bm.ai_confidence >= 0.7]
         
         if not ai_categorized:
-            messagebox.showinfo(_("No Learned Patterns"),
-                _("No high-confidence assistant categorizations are available yet.\n\n"
-                "Run Categorize Selected on your bookmarks first."))
+            self._show_toast(_("No confident assistant categories yet. Run Categorize Selected first."), "info")
             return
         
         # Group domains by category
@@ -347,8 +345,11 @@ class AiMenuDataMixin:
                 json.dump(export_data, f, indent=2, ensure_ascii=False)
             
             total_patterns = sum(len(p) for p in export_data["categories"].values())
-            messagebox.showinfo(_("Patterns Exported"),
-                format_message('Category patterns exported successfully!\n\nFile: {value_0}\nCategories: {value_1}\nTotal patterns: {value_2}\n\nShare this file to help improve categorization for others!', value_0=Path(filepath).name, value_1=len(export_data['categories']), value_2=total_patterns))
+            self._show_toast(format_plural(
+                "Exported {count} learned pattern to {path}",
+                "Exported {count} learned patterns to {path}",
+                total_patterns, count=total_patterns, path=Path(filepath).name,
+            ), "success")
             self._set_status(format_plural(
                 "Exported {count} learned pattern", "Exported {count} learned patterns",
                 total_patterns, count=total_patterns,
@@ -404,8 +405,11 @@ class AiMenuDataMixin:
             self.category_manager.save_categories()
             self._refresh_category_list()
             
-            messagebox.showinfo(_("Import Complete"),
-                format_message('Learned patterns imported.\n\nNew categories: {value_0}\nPatterns added: {value_1}', value_0=imported, value_1=updated))
+            self._show_toast(format_message(
+                "Imported {categories} and {patterns}",
+                categories=format_plural("{count} new category", "{count} new categories", imported, count=imported),
+                patterns=format_plural("{count} pattern", "{count} patterns", updated, count=updated),
+            ), "success")
             self._set_status(format_message(
                 "Imported {categories}, {patterns}",
                 categories=format_plural(

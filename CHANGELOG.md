@@ -6,6 +6,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- Finished exports, accepted tags, new titles, imported themes and patterns,
+  and a passed connection test now say so in a toast. They used to stop you
+  with a box you had to click away. Picking a fallback icon proxy takes effect
+  right away, and its toast says what gets shared and has an Undo.
 - Moving, pinning, editing, re-categorizing, clearing tags and marking a
   bookmark broken now show an **Undo** in their toast, as Delete already did.
   Undoing a move of 50 bookmarks puts every one back with a single save. If an

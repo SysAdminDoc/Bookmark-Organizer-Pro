@@ -698,7 +698,7 @@ class AiSettingsMixin:
                 client = create_ai_client(self.ai_config)
                 success, message = client.test_connection()
                 if success:
-                    messagebox.showinfo(_("Connection Successful"), message, parent=dialog)
+                    self._show_toast(message, "success")
                 else:
                     messagebox.showerror(_("Connection Failed"), message, parent=dialog)
             except Exception as e:

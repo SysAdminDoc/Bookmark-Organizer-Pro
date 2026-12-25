@@ -17,6 +17,13 @@ from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
 
 
+def _toast(parent, message: str) -> None:
+    # feedback imports widgets, which imports this module, so the import waits.
+    from .feedback import ToastNotification
+
+    ToastNotification.show(parent, message, "success")
+
+
 # =============================================================================
 # Custom Theme Creator Dialog
 # =============================================================================
@@ -382,10 +389,10 @@ class ThemeCreatorDialog(tk.Toplevel, ThemedWidget):
             )
             
             self.result = new_theme
-            messagebox.showinfo(
-                _("Theme created"),
+            # The toast outlives this dialog, so it belongs to the window underneath.
+            _toast(
+                self.master.winfo_toplevel(),
                 _("Created '{name}'. You can select it from Theme Settings.").format(name=name),
-                parent=self
             )
             self.destroy()
         except Exception as e:
@@ -613,12 +620,11 @@ class ThemeSelectorDialog(tk.Toplevel, ThemedWidget):
         if filepath:
             theme = self.theme_manager.import_theme(filepath)
             if theme:
-                messagebox.showinfo(
-                    _("Theme Imported"),
+                _toast(
+                    self,
                     _("Imported {name}. You can select it from the theme library.").format(
                         name=theme.display_name,
                     ),
-                    parent=self
                 )
                 self._populate_themes()
             else:

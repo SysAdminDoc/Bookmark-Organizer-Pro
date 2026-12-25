@@ -987,10 +987,8 @@ class ImportExportMixin:
         summary = plan.summary()
         if not plan.bookmarks:
             self._set_status(_("No bookmarks found in that folder"))
-            messagebox.showinfo(
-                _("Import"),
-                _("No readable bookmarks were found in {folder}.").format(folder=directory),
-                parent=self.root,
+            self._show_toast(
+                _("No readable bookmarks were found in {folder}.").format(folder=directory), "info",
             )
             return
 
