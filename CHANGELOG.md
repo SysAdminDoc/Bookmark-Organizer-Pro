@@ -136,6 +136,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- The list in Help > Keyboard Shortcuts can be translated. Its rows used to
+  stay in English in every language.
 - The browser extension sends its waiting saves by itself once the app is back.
   You used to have to open the popup or side panel and press Retry. It checks
   once a minute, only while something is waiting, so it now asks the browser for

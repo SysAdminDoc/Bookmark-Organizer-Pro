@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from bookmark_organizer_pro.constants import APP_NAME
-from bookmark_organizer_pro.i18n import _, collation_key, format_message, pgettext
+from bookmark_organizer_pro.i18n import N_, _, collation_key, format_message, pgettext
 from bookmark_organizer_pro.services.ai_operation import (
     AIBudgetExceeded,
     AICancellationToken,
@@ -116,20 +116,20 @@ class AppShellMixin:
 
     def _show_keyboard_shortcuts(self):
         shortcuts = [
-            ("Ctrl+N", "New bookmark"),
-            ("Ctrl+I", "Import bookmarks"),
-            ("Ctrl+S", "Export bookmarks"),
-            ("Ctrl+F", "Focus search bar"),
-            ("Ctrl+K", "Focus search bar"),
-            ("Ctrl+P", "Command palette"),
-            ("Ctrl+Z", "Undo"),
-            ("Ctrl+Y", "Redo"),
-            ("Ctrl+A", "Select all"),
-            ("Ctrl++", "Zoom in"),
-            ("Ctrl+-", "Zoom out"),
-            ("F5", "Refresh"),
-            ("Delete", "Delete selected"),
-            ("Escape", "Close dialog"),
+            ("Ctrl+N", N_("New bookmark")),
+            ("Ctrl+I", N_("Import bookmarks")),
+            ("Ctrl+S", N_("Export bookmarks")),
+            ("Ctrl+F", N_("Focus search bar")),
+            ("Ctrl+K", N_("Focus search bar")),
+            ("Ctrl+P", N_("Command palette")),
+            ("Ctrl+Z", N_("Undo")),
+            ("Ctrl+Y", N_("Redo")),
+            ("Ctrl+A", N_("Select all")),
+            ("Ctrl++", N_("Zoom in")),
+            ("Ctrl+-", N_("Zoom out")),
+            ("F5", N_("Refresh")),
+            ("Delete", N_("Delete selected")),
+            ("Escape", N_("Close dialog")),
         ]
         win = tk.Toplevel(self.root)
         win.title(_("Keyboard Shortcuts"))
@@ -145,7 +145,7 @@ class AppShellMixin:
             row.pack(fill=tk.X, padx=16, pady=3)
             tk.Label(row, text=key, font=FONTS.body(bold=True), width=12, anchor="w",
                      bg=theme.bg_primary, fg=theme.accent_primary).pack(side=tk.LEFT)
-            tk.Label(row, text=desc, font=FONTS.body(), anchor="w",
+            tk.Label(row, text=_(desc), font=FONTS.body(), anchor="w",
                      bg=theme.bg_primary, fg=theme.text_primary).pack(side=tk.LEFT)
 
     def _show_about_dialog(self):

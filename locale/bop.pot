@@ -1161,6 +1161,10 @@ msgstr ""
 msgid "Close Import Center"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:132
+msgid "Close dialog"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/app_shell.py:763
 #: bookmark_organizer_pro/app_mixins/app_shell.py:765
 msgid "Close focus rail"
@@ -1218,6 +1222,10 @@ msgstr ""
 #: bookmark_organizer_pro/ui/shell_widgets.py:73
 #: bookmark_organizer_pro/ui/shell_widgets.py:95
 msgid "Command Palette"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/app_shell.py:124
+msgid "Command palette"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_bulk_tags.py:65
@@ -1555,6 +1563,7 @@ msgstr ""
 msgid "Delete highlight"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:131
 #: bookmark_organizer_pro/ui/highlights_workspace.py:222
 msgid "Delete selected"
 msgstr ""
@@ -1857,6 +1866,10 @@ msgstr ""
 msgid "Export Reader Highlights"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:121
+msgid "Export bookmarks"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/app_shell.py:721
 msgid "Export bookmarks…"
 msgstr ""
@@ -2111,6 +2124,11 @@ msgstr ""
 msgid "Focus rail"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:122
+#: bookmark_organizer_pro/app_mixins/app_shell.py:123
+msgid "Focus search bar"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:939
 msgid "Folder import failed"
 msgstr ""
@@ -2336,6 +2354,7 @@ msgstr ""
 msgid "Import a folder of bookmark exports"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:120
 #: bookmark_organizer_pro/ui/feedback.py:173
 msgid "Import bookmarks"
 msgstr ""
@@ -3012,6 +3031,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:610
 msgid "New addresses"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/app_shell.py:119
+msgid "New bookmark"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/management_dialogs.py:93
@@ -4046,6 +4069,7 @@ msgid "Rediscover"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:70
+#: bookmark_organizer_pro/app_mixins/app_shell.py:126
 msgid "Redo"
 msgstr ""
 
@@ -4067,6 +4091,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:302
 #: bookmark_organizer_pro/app_mixins/app_shell.py:87
+#: bookmark_organizer_pro/app_mixins/app_shell.py:130
 #: bookmark_organizer_pro/app_mixins/command_palette.py:20
 msgid "Refresh"
 msgstr ""
@@ -4747,6 +4772,7 @@ msgid "Select a single bookmark to inspect its details"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_titles.py:283
+#: bookmark_organizer_pro/app_mixins/app_shell.py:127
 msgid "Select all"
 msgstr ""
 
@@ -5709,6 +5735,7 @@ msgid "Uncategorized"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:69
+#: bookmark_organizer_pro/app_mixins/app_shell.py:125
 #: bookmark_organizer_pro/ui/dead_links.py:284
 #: bookmark_organizer_pro/ui/reader_view.py:398
 msgid "Undo"
@@ -5982,6 +6009,14 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:34
 msgid "Zoom Out"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/app_shell.py:128
+msgid "Zoom in"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/app_shell.py:129
+msgid "Zoom out"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/zoom.py:81
