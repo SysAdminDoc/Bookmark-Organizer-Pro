@@ -211,6 +211,52 @@ def _local_network_access_check(worker, manager, watchdog: ScriptWatchdog | None
     return CheckResult("local_network_access", status, json.dumps(result, sort_keys=True))
 
 
+def _tab_strip_save_check(
+    context, worker, manager, fixture_url: str, watchdog: ScriptWatchdog | None = None,
+) -> CheckResult:
+    """Select two tabs and save them through the tab strip menu's click handler.
+
+    A synthetic menu click isn't possible from outside the browser, so this calls
+    the handler the click runs, with the right-clicked tab, after highlighting
+    both tabs the way a Ctrl+click in the tab strip does.
+    """
+    urls = [f"{fixture_url}?tab-strip={name}" for name in ("one", "two")]
+    pages = []
+    try:
+        for url in urls:
+            page = context.new_page()
+            pages.append(page)
+            page.goto(url, wait_until="domcontentloaded")
+        result = _evaluate_with_budget(
+            worker,
+            """async ({urls}) => {
+              const find = async query => (await chrome.tabs.query(query)).filter(tab => urls.includes(tab.url));
+              const opened = await find({});
+              if (opened.length !== urls.length) return {ok: false, error: `found ${opened.length} of ${urls.length} tabs`};
+              const windowId = opened[0].windowId;
+              for (const tab of opened.slice(1)) {
+                if (tab.windowId !== windowId) await chrome.tabs.move(tab.id, {windowId, index: -1});
+              }
+              const placed = await find({windowId});
+              await chrome.tabs.highlight({windowId, tabs: placed.map(tab => tab.index)});
+              const selected = (await chrome.tabs.query({windowId, highlighted: true})).length;
+              await saveSelectedTabs(placed[0]);
+              const contexts = Object.values(chrome.contextMenus.ContextType || {});
+              return {ok: true, selected, menu_offered: contexts.includes('tab')};
+            }""",
+            watchdog,
+            {"urls": urls},
+        )
+    except Exception as exc:
+        return CheckResult("tab_strip_save", "failed", str(exc))
+    finally:
+        for page in pages:
+            page.close()
+    saved = sum(1 for url in urls if manager.url_exists(url))
+    status = "passed" if result.get("ok") and saved == len(urls) else "failed"
+    return CheckResult("tab_strip_save", status, json.dumps({**result, "saved": saved}, sort_keys=True))
+
+
 def _evaluate_with_budget(target, expression: str, watchdog: ScriptWatchdog | None = None, arg=None):
     """Evaluate an expression with a browser-side timeout and watchdog checks."""
     if watchdog is None:
@@ -587,6 +633,7 @@ def run_smoke(
                 checks.append(CheckResult("context_menu_save", "passed", "quick-save handler reached authenticated API"))
             else:
                 checks.append(CheckResult("context_menu_save", "failed", str(context_result)))
+            checks.append(_tab_strip_save_check(context, worker, manager, fixture_url, watchdog))
 
             fixture_page = context.new_page()
             fixture_page.goto(fixture_url, wait_until="domcontentloaded")

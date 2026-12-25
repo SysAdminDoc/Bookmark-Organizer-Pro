@@ -43,6 +43,7 @@ def test_loaded_extension_smoke_is_persistent_headless_and_behavioral():
         "live_api_pairing",
         "service_worker_restart",
         "context_menu_save",
+        "tab_strip_save",
         "sanitized_capture",
         "offline_queue",
         "reading_list",
