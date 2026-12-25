@@ -99,13 +99,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Assistant Settings lists the two models beside the default with size and language notes. Choosing one re-embeds in the background, and search keeps working from the old index until that finishes. The default does not change.
   Complexity: M
 
-- [ ] P3: R-265: Save the selected tabs from the tab strip
-  Why: Saving a research session means saving several tabs at once.
-  Evidence: Chrome's extension notes describe a "tab" context for `contextMenus` in which items receive all selected tabs (https://developer.chrome.com/docs/extensions/whats-new).
-  Touches: `browser-extension/background.js`, both manifests, `tests/test_browser_extension.py`
-  Acceptance: Right-clicking a tab with several tabs selected offers "Save selected tabs" on a browser that supports the context, and each tab goes through the existing save journal. Older browsers do not show the entry.
-  Complexity: S
-
 - [ ] P3: R-266: Validate Python 3.15
   Why: 3.15 has been out since 2026-10-09 and is absent from the supported list.
   Evidence: https://peps.python.org/api/release-cycle.json lists 3.15 with a first release of 2026-10-09 and status bugfix. `packaging/release_manifest.json` names no version above 3.14.

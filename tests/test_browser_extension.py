@@ -3168,6 +3168,128 @@ const ids = popup
                 self.assertFalse(merged["offered"])
 
 
+class TestSaveSelectedTabs(unittest.TestCase):
+    """R-265: the tab strip's menu saves every selected tab, where the browser has one."""
+
+    HARNESS = r"""
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const script = process.argv[1];
+const browser = process.argv[2];
+const state = {};
+const badge = { text: "", title: "" };
+const posted = [];
+const created = [];
+let installed;
+let clicked;
+const selection = [
+  { id: 1, windowId: 7, highlighted: true, url: "https://example.com/one", title: "One" },
+  { id: 2, windowId: 7, highlighted: true, url: "https://example.com/two", title: "Two" },
+  // Without the optional "tabs" permission the browser shares no address.
+  { id: 3, windowId: 7, highlighted: true }
+];
+const outside = { id: 4, windowId: 7, highlighted: false, url: "https://example.com/four", title: "Four" };
+const contexts = { ALL: "all", PAGE: "page", LINK: "link", SELECTION: "selection" };
+if (browser === "current") contexts.TAB = "tab";
+const chrome = {
+  storage: { local: {
+    async get(keys) {
+      return JSON.parse(JSON.stringify(Object.fromEntries(
+        Object.entries(keys).map(([key, fallback]) => [key, key in state ? state[key] : fallback])
+      )));
+    },
+    async set(values) { Object.assign(state, JSON.parse(JSON.stringify(values))); },
+    async remove(_keys) {}
+  } },
+  action: {
+    async setBadgeText({ tabId, text }) { if (tabId === undefined) badge.text = text; },
+    async setBadgeBackgroundColor(_details) {},
+    async setTitle({ title }) { badge.title = title; }
+  },
+  runtime: {
+    getURL: name => name,
+    sendMessage: async (_message) => ({}),
+    openOptionsPage: async () => {},
+    onInstalled: { addListener(listener) { installed = listener; } },
+    onMessage: { addListener() {} }
+  },
+  tabs: { query: async ({ windowId, highlighted }) => (
+    highlighted && windowId === 7 ? selection.map(tab => ({ ...tab })) : []
+  ) },
+  contextMenus: {
+    create(item) {
+      if (item.contexts.some(name => !Object.values(contexts).includes(name))) {
+        throw new TypeError(`Error at property 'contexts': Value must be one of ${Object.values(contexts)}`);
+      }
+      created.push({ id: item.id, contexts: item.contexts, title: item.title });
+    },
+    onClicked: { addListener(listener) { clicked = listener; } }
+  }
+};
+// An older browser that lists no ContextType at all still refuses the context.
+if (browser !== "unlisted") chrome.contextMenus.ContextType = contexts;
+const context = vm.createContext({
+  chrome, console, setTimeout: () => 0,
+  fetch: async (_url, request) => { posted.push(JSON.parse(request.body)); return { status: 201, json: async () => ({}) }; },
+  CredentialVault: { getToken: async () => "t" }
+});
+context.importScripts = (...names) => names.filter(name => name !== "credential-vault.js")
+  .forEach(name => vm.runInContext(fs.readFileSync(path.join(path.dirname(script), name), "utf8"), context));
+vm.runInContext(fs.readFileSync(script, "utf8"), context);
+(async () => {
+  installed({ reason: "install" });
+  const menu = created.find(item => item.id === "save-selected-tabs") || null;
+  const result = { menu, ids: created.map(item => item.id) };
+  if (menu) {
+    const outcomes = await clicked({ menuItemId: "save-selected-tabs", pageUrl: selection[0].url }, selection[0]);
+    result.selected = { outcomes: outcomes.map(item => item.outcome), posted: posted.map(item => [item.url, item.title]), badge: { ...badge } };
+    posted.length = 0;
+    await clicked({ menuItemId: "save-selected-tabs", pageUrl: outside.url }, outside);
+    result.outside = { posted: posted.map(item => item.url), badge: { ...badge } };
+  }
+  process.stdout.write(JSON.stringify(result));
+})().catch(error => { console.error(error.stack); process.exit(1); });
+"""
+
+    def _run(self, browser):
+        completed = subprocess.run(
+            ["node", "-e", self.HARNESS, str(EXT_DIR / "background.js"), browser],
+            capture_output=True, text=True, encoding="utf-8", check=False, timeout=20,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        return json.loads(completed.stdout)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the extension service-worker harness")
+    def test_selected_tabs_save_through_the_queue_and_older_browsers_never_list_it(self):
+        current = self._run("current")
+        self.assertEqual(current["menu"]["contexts"], ["tab"])
+        self.assertEqual(current["menu"]["title"], "Save selected tabs")
+        selected = current["selected"]
+        self.assertEqual(
+            selected["posted"],
+            [["https://example.com/one", "One"], ["https://example.com/two", "Two"]],
+        )
+        self.assertEqual(selected["outcomes"], ["saved", "saved", "unsupported_url"])
+        self.assertEqual(selected["badge"]["text"], "\u2713")
+        self.assertIn("Saved 2 of 3 tabs", selected["badge"]["title"])
+        # A right-click outside the selection saves that tab alone.
+        self.assertEqual(current["outside"]["posted"], ["https://example.com/four"])
+        self.assertIn("Saved to your library", current["outside"]["badge"]["title"])
+
+        for browser in ("older", "unlisted"):
+            with self.subTest(browser=browser):
+                older = self._run(browser)
+                self.assertIsNone(older["menu"])
+                self.assertIn("save-to-bop", older["ids"], "the other menu items still appear")
+
+        for name in ("manifest.json", "manifest.firefox.json"):
+            with self.subTest(manifest=name):
+                manifest = json.loads((EXT_DIR / name).read_text(encoding="utf-8"))
+                self.assertIn("contextMenus", manifest["permissions"])
+                self.assertIn("tabs", manifest["optional_permissions"])
+
+
 class TestSavedPageInTheExtension(unittest.TestCase):
     """R-245: a saved page shows its details, and the lists are the user's own."""
 

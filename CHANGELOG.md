@@ -114,6 +114,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   a check, and nothing gets re-embedded. `bop doctor` shows the profile in
   use, and the keyword index no longer rebuilds itself on the first search
   after every start.
+- Right-click a tab with several tabs selected and pick **Save selected tabs**
+  to save them all. Each one goes through the same queue as a single save, and
+  the toolbar button says how many made it. The entry shows in Chrome 150 and
+  later and in Firefox, and older browsers leave it out.
 - An import's summary now offers a filing plan for everything it added. Each
   bookmark is listed with the category and tags your saved rules give it, or
   the category the rest of your library files its site under. Approve all of

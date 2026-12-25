@@ -420,6 +420,29 @@
   "saveWithSelection": {
     "message": "Save to BOP with selection"
   },
+  "saveSelectedTabs": {
+    "message": "Save selected tabs",
+    "description": "Item on a tab's right-click menu in the tab strip."
+  },
+  "savedSelectedTabs": {
+    "message": "Saved $TOTAL$ tabs to your library.",
+    "placeholders": {
+      "total": {
+        "content": "$1"
+      }
+    }
+  },
+  "savedSomeSelectedTabs": {
+    "message": "Saved $SAVED$ of $TOTAL$ tabs. The rest aren't web pages, or need \"Mark pages already in my library\" turned on in Options.",
+    "placeholders": {
+      "saved": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "openSidePanel": {
     "message": "Open BOP Side Panel"
   },

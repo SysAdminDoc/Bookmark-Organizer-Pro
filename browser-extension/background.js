@@ -132,6 +132,7 @@ api.runtime.onInstalled.addListener(() => {
     title: extensionMessage("openSidePanel", [], "Open BOP Side Panel"),
     contexts: ["page"]
   });
+  createTabStripMenu();
 
   if (api.sidePanel && api.sidePanel.setPanelBehavior) {
     api.sidePanel.setPanelBehavior({ openPanelOnActionClick: false })
@@ -242,7 +243,80 @@ async function reportQuickSave(result, url) {
   return refreshPendingBadge();
 }
 
+const SAVE_TABS_MENU = "save-selected-tabs";
+
+// Chrome 150 and Firefox put items on a tab's own menu in the tab strip. A
+// browser without the "tab" context leaves it out of ContextType and refuses
+// it when the item is created, so it never shows the entry.
+function createTabStripMenu() {
+  const known = api.contextMenus.ContextType;
+  if (known && typeof known === "object" && !Object.values(known).includes("tab")) return false;
+  try {
+    api.contextMenus.create({
+      id: SAVE_TABS_MENU,
+      title: extensionMessage("saveSelectedTabs", [], "Save selected tabs"),
+      contexts: ["tab"]
+    }, () => void api.runtime.lastError);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The click hands over only the tab that was right-clicked. Right-clicking a
+// tab outside the selection acts on that tab alone, as the browser's own tab
+// menu does.
+async function selectedTabs(clicked) {
+  if (!clicked) return [];
+  let highlighted = [];
+  try {
+    highlighted = await api.tabs.query({ windowId: clicked.windowId, highlighted: true });
+  } catch { /* the right-clicked tab still counts */ }
+  if (!Array.isArray(highlighted) || !highlighted.some(tab => tab.id === clicked.id)) return [clicked];
+  return highlighted;
+}
+
+// One badge for the batch: a save that needs the user speaks for it, then a
+// save left waiting, then the count.
+async function reportTabSaves(saves) {
+  if (!saves.length) return null;
+  if (saves.length === 1) return reportQuickSave(saves[0].result, saves[0].url);
+  const settled = ["saved", "queued", "unsupported_url"];
+  const problem = saves.find(({ result }) => !settled.includes(result.outcome));
+  if (problem) return reportQuickSave(problem.result, problem.url);
+  if (saves.some(({ result }) => result.outcome === "queued")) return refreshPendingBadge();
+  const saved = String(saves.filter(({ result }) => result.saved).length);
+  const total = String(saves.length);
+  if (saved === total) {
+    return flashOutcome("\u2713", "#15803d", extensionMessage(
+      "savedSelectedTabs", [total], `Saved ${total} tabs to your library.`
+    ));
+  }
+  // Without the optional "tabs" permission only the right-clicked tab's
+  // address is readable, so the rest arrive with none.
+  return flashOutcome(saved === "0" ? "\u00d7" : "\u2713", saved === "0" ? "#6b7280" : "#15803d", extensionMessage(
+    "savedSomeSelectedTabs", [saved, total],
+    `Saved ${saved} of ${total} tabs. The rest aren't web pages, or need "Mark pages already in my library" turned on in Options.`
+  ));
+}
+
+// Each tab takes the same path as a single context-menu save, journal included.
+async function saveSelectedTabs(clicked) {
+  const saves = [];
+  for (const tab of await selectedTabs(clicked)) {
+    const url = tab.url || "";
+    const result = await quickSave(url, tab.title || url, "", "context_menu");
+    saves.push({ url, result });
+    // Every other tab would be refused the same way.
+    if (result.outcome === "not_configured" || result.outcome === "unpaired") break;
+    if (result.saved) await markSavedTab(tab.id, true);
+  }
+  await reportTabSaves(saves);
+  return saves.map(({ result }) => result);
+}
+
 api.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId === SAVE_TABS_MENU) return saveSelectedTabs(tab);
   if (info.menuItemId === "open-bop-sidepanel") {
     if (api.sidePanel && api.sidePanel.open) {
       try {

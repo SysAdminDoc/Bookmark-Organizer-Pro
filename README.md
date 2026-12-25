@@ -596,6 +596,14 @@ side panel offer to add the tags, notes and Read Later you typed to the saved
 bookmark. Nothing on it gets replaced. Scripts can do the same with
 `POST /bookmarks/merge`.
 
+To save a whole research session, select several tabs in the tab strip,
+right-click one of them and pick **Save selected tabs**. Each tab is saved the
+same way as a single right-click save, so one that can't reach the app waits in
+the queue. The toolbar button then says how many made it. Without **Mark pages
+already in my library** turned on, the browser shares only the address of the
+tab you right-clicked, so the rest are counted as skipped. The entry appears in
+Chrome 150 and later and in Firefox. Older browsers don't show it.
+
 Open the popup on a page that's already saved and it shows that bookmark's
 category, tags and note. They're filled into the form, so change what you like
 and press **Update Bookmark**. The saved row is edited in place. The toolbar
