@@ -6,6 +6,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- Moving, pinning, editing, re-categorizing, clearing tags and marking a
+  bookmark broken now show an **Undo** in their toast, as Delete already did.
+  Undoing a move of 50 bookmarks puts every one back with a single save. If an
+  undo fails, it stays in the history so you can try again. Undo Last Assistant
+  Action now covers the description and confidence too, and it leaves alone any
+  field you've edited since the run. Accepting suggested tags can be undone the
+  same way.
 - Search with **AI on** asks the assistant when you press Enter, not on every
   keystroke, and the work happens in the background so typing never stalls. Ask
   the same question again and the earlier answer is reused. If the provider

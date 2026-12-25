@@ -10,7 +10,7 @@ from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.ai_audit_log import log_categorize, log_title_improvement
-from bookmark_organizer_pro.services.ai_snapshot import create_snapshot
+from bookmark_organizer_pro.services.ai_snapshot import create_snapshot, record_snapshot_result
 from bookmark_organizer_pro.services.ai_operation import (
     AIBudgetExceeded,
     AIOperation,
@@ -50,6 +50,7 @@ class AiCategorizationMixin:
             self.root, title=_("AI Categorization"), total=len(bookmarks),
             width=700, height=580,
         )
+        snapshot_ids = []
 
         def _worker():
             operation = AIOperation(
@@ -64,10 +65,14 @@ class AiCategorizationMixin:
                 dialog.signal_finish("Cancelled. No partial AI output was cached.", outcome="warning")
             except AIBudgetExceeded as exc:
                 dialog.signal_finish(format_message("Stopped: {error}", error=str(exc)), outcome="error")
+            finally:
+                # What the run wrote, so its undo leaves later edits alone.
+                for snap_id in snapshot_ids:
+                    record_snapshot_result(snap_id, bookmarks)
 
         def _run_operation(operation: AIOperation):
             try:
-                create_snapshot("ai_categorize", bookmarks)
+                snapshot_ids.append(create_snapshot("ai_categorize", bookmarks))
             except Exception as snap_err:
                 log.warning(f"AI snapshot failed (continuing): {snap_err}")
             operation.check()

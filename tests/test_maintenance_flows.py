@@ -57,8 +57,14 @@ class FakeBookmarkManager:
     def get_bookmarks_by_category(self, category):
         return [bm for bm in self.bookmarks if bm.category == category]
 
-    def update_bookmark(self, bookmark):
-        return bookmark
+    def update_bookmark(self, bookmark_or_id, **fields):
+        if not fields:
+            return bookmark_or_id
+        bm = self.get_bookmark(bookmark_or_id)
+        for name, value in fields.items():
+            setattr(bm, name, value)
+        self.save_count += 1
+        return bm
 
     def save_bookmarks(self):
         self.save_count += 1
@@ -103,6 +109,13 @@ class MaintenanceHarness(ToolsActionsMixin):
 
     def _refresh_all(self):
         self.refresh_count += 1
+
+    def _run_undoable(self, command, message, refresh=None):
+        command.execute()
+        self.undoable = command
+        (refresh or self._refresh_all)()
+        self._set_status(message)
+        return True
 
     def _show_cleanup_review_dialog(self, title, intro, groups, on_apply):
         self.review_dialogs.append({

@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Optional
 
 from bookmark_organizer_pro.i18n import _, format_date, format_message, format_plural
+from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 
 from .foundation import FONTS, readable_text_on
@@ -358,7 +359,7 @@ class ToastNotification(tk.Toplevel):
     _active_toasts: list = []
 
     def __init__(self, parent, message: str, style: str = "info",
-                 duration: int = 3500, action=None):
+                 duration: int = 3500, action=None, action_label: str = ""):
         super().__init__(parent)
         self.overrideredirect(True)
         self.attributes("-topmost", True)
@@ -402,14 +403,15 @@ class ToastNotification(tk.Toplevel):
         message_lbl.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(4, 14))
 
         # An optional action makes the toast an offer rather than a statement:
-        # click the body to act, the close label still just dismisses.
+        # click the body (or the named action, such as Undo) to act, the close
+        # label still just dismisses.
         if action is not None:
             def _invoke():
                 self._dismiss()
                 try:
                     action()
                 except Exception:
-                    pass
+                    log.warning("Toast action failed", exc_info=True)
 
             make_keyboard_activatable(message_lbl, _invoke)
             route_pointer_to_control(message_lbl, inner)
@@ -423,6 +425,14 @@ class ToastNotification(tk.Toplevel):
         close_lbl.bind("<Enter>", lambda e: close_lbl.configure(fg=theme.text_primary))
         close_lbl.bind("<Leave>", lambda e: close_lbl.configure(fg=theme.text_muted))
         make_keyboard_activatable(close_lbl, self._dismiss, accessible_name=_("Dismiss"))
+        if action is not None and action_label:
+            action_lbl = tk.Label(
+                inner, text=action_label, bg=theme.bg_card,
+                fg=theme.accent_primary, font=FONTS.body(bold=True),
+                cursor="hand2", padx=8,
+            )
+            action_lbl.pack(side=tk.RIGHT, fill=tk.Y)
+            make_keyboard_activatable(action_lbl, _invoke, accessible_name=action_label)
 
         # Position: top-right of parent, stacked below existing toasts
         self.update_idletasks()
@@ -476,6 +486,6 @@ class ToastNotification(tk.Toplevel):
 
     @classmethod
     def show(cls, parent, message: str, style: str = "info", duration: int = 3500,
-             action=None):
+             action=None, action_label: str = ""):
         """Convenience method to show a toast."""
-        return cls(parent, message, style, duration, action)
+        return cls(parent, message, style, duration, action, action_label)

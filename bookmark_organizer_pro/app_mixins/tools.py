@@ -15,6 +15,7 @@ try:
 except ImportError:  # pragma: no cover - optional runtime dependency
     requests = None
 
+from bookmark_organizer_pro.commands import BulkCategorizeCommand, FieldChangesCommand
 from bookmark_organizer_pro.constants import DATA_DIR
 from bookmark_organizer_pro.core.category_manager import get_category_icon
 from bookmark_organizer_pro.i18n import _
@@ -762,21 +763,22 @@ class ToolsActionsMixin:
         if not self._create_maintenance_safepoint("flatten-folders"):
             return
 
-        for bm in categorized:
-            bm.category = "Uncategorized / Needs Review"
-            bm.parent_category = ""
-        self.bookmark_manager.save_bookmarks()
-        self._refresh_all()
-        self._set_status(format_plural(
-            "Flattened {count} bookmark out of folders; restore available from Tools",
-            "Flattened {count} bookmarks out of folders; restore available from Tools",
+        message = format_plural(
+            "Moved {count} bookmark out of folders",
+            "Moved {count} bookmarks out of folders",
             len(categorized), count=len(categorized),
-        ))
-        self._toast(format_plural(
-            "Moved {count} bookmark out of folders; safepoint ready",
-            "Moved {count} bookmarks out of folders; safepoint ready",
-            len(categorized), count=len(categorized),
-        ), "success")
+        )
+        self._run_undoable(
+            FieldChangesCommand(
+                self.bookmark_manager,
+                {
+                    bm.id: {"category": "Uncategorized / Needs Review", "parent_category": ""}
+                    for bm in categorized
+                },
+                label=message,
+            ),
+            message,
+        )
 
     def _clear_all_categories(self):
         """Reset every bookmark's category to 'Uncategorized / Needs Review'."""
@@ -803,21 +805,19 @@ class ToolsActionsMixin:
         if not self._create_maintenance_safepoint("clear-tags"):
             return
 
-        for bm in tagged:
-            bm.tags = []
-            bm.ai_tags = []
-        self.bookmark_manager.save_bookmarks()
-        self._refresh_all()
-        self._set_status(format_plural(
-            "Cleared tags from {count} bookmark; restore available from Tools",
-            "Cleared tags from {count} bookmarks; restore available from Tools",
+        message = format_plural(
+            "Cleared tags from {count} bookmark",
+            "Cleared tags from {count} bookmarks",
             len(tagged), count=len(tagged),
-        ))
-        self._toast(format_plural(
-            "Cleared tags from {count} bookmark; safepoint ready",
-            "Cleared tags from {count} bookmarks; safepoint ready",
-            len(tagged), count=len(tagged),
-        ), "success")
+        )
+        self._run_undoable(
+            FieldChangesCommand(
+                self.bookmark_manager,
+                {bm.id: {"tags": [], "ai_tags": []} for bm in tagged},
+                label=message,
+            ),
+            message,
+        )
 
     def _organize_selected(self):
         """Auto-categorize + tag selected bookmarks using the pattern engine."""
@@ -825,28 +825,25 @@ class ToolsActionsMixin:
             self._show_toast("Select bookmarks first", "info")
             return
 
-        changed = 0
+        changes = []
         for bm_id in self.selected_bookmarks:
             bm = self.bookmark_manager.get_bookmark(bm_id)
             if not bm:
                 continue
             new_cat = self.category_manager.categorize_url(bm.url, bm.title)
             if new_cat != bm.category:
-                bm.category = new_cat
-                changed += 1
-        self.bookmark_manager.save_bookmarks()
-        self._refresh_all()
+                changes.append((bm.id, bm.category, new_cat))
         total = len(self.selected_bookmarks)
-        self._set_status(format_plural(
-            "Organized {total} bookmark ({changed} re-categorized)",
-            "Organized {total} bookmarks ({changed} re-categorized)",
-            total, total=total, changed=changed,
-        ))
-        self._show_toast(format_plural(
+        message = format_plural(
             "Re-categorized {changed} of {total} bookmark",
             "Re-categorized {changed} of {total} bookmarks",
-            total, changed=changed, total=total,
-        ), "success")
+            total, changed=len(changes), total=total,
+        )
+        if not changes:
+            self._set_status(message)
+            self._show_toast(message, "info")
+            return
+        self._run_undoable(BulkCategorizeCommand(self.bookmark_manager, changes), message)
 
     def _categorize_all_bookmarks(self):
         """Reprocess all bookmarks and categorize them based on category patterns - non-blocking"""

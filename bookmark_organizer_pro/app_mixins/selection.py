@@ -8,6 +8,7 @@ import threading
 import webbrowser
 from datetime import datetime
 
+from bookmark_organizer_pro.commands import FieldChangesCommand, MoveBookmarksCommand
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.snapshot import open_snapshot_file
@@ -326,40 +327,47 @@ class SelectionActionsMixin:
         """Send selected bookmarks to a category"""
         if not self.selected_bookmarks:
             return
-        
-        count = 0
-        for bm_id in self.selected_bookmarks:
-            bookmark = self.bookmark_manager.get_bookmark(bm_id)
-            if bookmark:
-                bookmark.category = category
-                self.bookmark_manager.update_bookmark(bookmark)
-                count += 1
-        
-        self._refresh_all()
-        self._set_status(format_plural(
-            "Moved {count} bookmark to '{category}'",
-            "Moved {count} bookmarks to '{category}'",
-            count,
-            count=count,
-            category=category,
-        ))
-    
+
+        # One save for the whole move, undone from the toast in one save too.
+        ids = [
+            bm_id for bm_id in self.selected_bookmarks
+            if self.bookmark_manager.get_bookmark(bm_id) is not None
+        ]
+        if not ids:
+            return
+        self._run_undoable(
+            MoveBookmarksCommand(self.bookmark_manager, ids, category),
+            format_plural(
+                "Moved {count} bookmark to '{category}'",
+                "Moved {count} bookmarks to '{category}'",
+                len(ids),
+                count=len(ids),
+                category=category,
+            ),
+        )
+
     def _mark_as_broken(self):
         """Mark selected bookmarks as broken"""
         if not self.selected_bookmarks:
             return
-        
+
+        changes = {}
         for bm_id in self.selected_bookmarks:
             bookmark = self.bookmark_manager.get_bookmark(bm_id)
             if bookmark:
-                bookmark.is_valid = False
-                bookmark.notes = (bookmark.notes or "") + "\n[Marked as potentially broken]"
-                self.bookmark_manager.update_bookmark(bookmark)
-        
-        self._refresh_bookmark_list()
-        self._set_status(format_plural(
+                changes[bookmark.id] = {
+                    "is_valid": False,
+                    "notes": (bookmark.notes or "") + "\n[Marked as potentially broken]",
+                }
+        if not changes:
+            return
+        message = format_plural(
             "Marked {count} bookmark as broken",
             "Marked {count} bookmarks as broken",
-            len(self.selected_bookmarks),
-            count=len(self.selected_bookmarks),
-        ))
+            len(changes),
+            count=len(changes),
+        )
+        self._run_undoable(
+            FieldChangesCommand(self.bookmark_manager, changes, label=message),
+            message, refresh=self._refresh_bookmark_list,
+        )

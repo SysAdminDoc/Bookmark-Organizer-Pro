@@ -64,14 +64,31 @@ class LifecycleActionsMixin:
         return bool(dispatcher and dispatcher.post(callback))
 
     def _undo(self):
-        """Undo"""
-        if self.command_stack.undo():
-            self._refresh_all()
-    
+        """Undo the latest edit. A failure keeps the step so it can be retried."""
+        self._step_history(self.command_stack.undo, _("Undid: {action}"), _("Nothing to undo"))
+
     def _redo(self):
-        """Redo"""
-        if self.command_stack.redo():
+        """Redo the latest undone edit."""
+        self._step_history(self.command_stack.redo, _("Redid: {action}"), _("Nothing to redo"))
+
+    def _step_history(self, step, done: str, empty: str):
+        try:
+            description = step()
+        except Exception as exc:
+            log.warning("Undo or redo failed: %s", exc, exc_info=True)
+            message = format_message(
+                "That couldn't be undone, and the step is still there to try again. {error}",
+                error=exc,
+            )
+            self._set_status(message)
+            self._show_toast(message, "error")
             self._refresh_all()
+            return
+        if not description:
+            self._set_status(empty)
+            return
+        self._refresh_all()
+        self._set_status(done.format(action=description))
     
     def _refresh_all(self):
         """Refresh all displays"""

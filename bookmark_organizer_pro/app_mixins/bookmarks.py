@@ -10,9 +10,11 @@ from bookmark_organizer_pro.i18n import (
     _,
     collation_key,
     format_date,
+    format_message,
     format_month_day,
     format_plural,
 )
+from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.ui.feedback import ToastNotification
 from bookmark_organizer_pro.ui.foundation import DesignTokens, display_or_fallback, truncate_middle
@@ -276,6 +278,35 @@ class BookmarkViewMixin:
     def _show_toast(self, message: str, style: str = "info"):
         """Show a non-blocking toast notification."""
         ToastNotification.show(self.root, _(message), style)
+
+    def _run_undoable(self, command, message: str, refresh=None) -> bool:
+        """Run an edit through the undo stack and offer Undo in its toast."""
+        refresh = refresh or self._refresh_all
+        try:
+            self.command_stack.execute(command)
+        except Exception as exc:
+            log.warning("Edit failed: %s", exc, exc_info=True)
+            failure = format_message("That change wasn't saved. {error}", error=exc)
+            self._set_status(failure)
+            self._show_toast(failure, "error")
+            refresh()
+            return False
+        refresh()
+        self._set_status(message)
+        ToastNotification.show(
+            self.root, message, "success", duration=8000,
+            action=lambda: self._undo_from_toast(command), action_label=_("Undo"),
+        )
+        return True
+
+    def _undo_from_toast(self, command) -> None:
+        """Undo the toast's own edit, and only while it is still the latest."""
+        if self.command_stack.last_command is not command:
+            message = _("A later change came after this one. Use Undo in the More menu.")
+            self._set_status(message)
+            self._show_toast(message, "info")
+            return
+        self._undo()
 
     def _populate_list_view(self, bookmarks: List[Bookmark]):
         """Show one view in the table, building rows only as they are needed."""

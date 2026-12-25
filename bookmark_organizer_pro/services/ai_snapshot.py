@@ -1,12 +1,13 @@
 """Pre-operation snapshots for bulk AI actions.
 
-Captures bookmark state (category, tags, title) before batch AI
-operations so they can be selectively rolled back. Snapshots
-auto-expire after 7 days.
+Captures every field a batch AI operation can write before it runs, and
+what it wrote once it ends, so an undo can put back only the fields nobody
+has touched since. Snapshots auto-expire after 7 days.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
@@ -19,40 +20,25 @@ from bookmark_organizer_pro.logging_config import log
 AI_SNAPSHOTS_DIR = DATA_DIR / "ai_snapshots"
 EXPIRY_DAYS = 7
 
+# Every field an assistant run can write.
+SNAPSHOT_FIELDS = (
+    "category", "parent_category", "tags", "ai_tags", "title", "description", "ai_confidence",
+)
+
 
 def _ensure_dir():
     AI_SNAPSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def create_snapshot(operation: str, bookmarks) -> str:
-    """Snapshot category/tags/title for each bookmark before an AI batch.
+def _fields(bm) -> Dict:
+    values = {}
+    for name in SNAPSHOT_FIELDS:
+        value = getattr(bm, name, None)
+        values[name] = list(value) if isinstance(value, (list, tuple)) else value
+    return values
 
-    Returns the snapshot ID (ISO timestamp slug).
-    """
-    _ensure_dir()
-    _expire_old()
 
-    snap_id = datetime.now().strftime("%Y%m%dT%H%M%S")
-    records = []
-    for bm in bookmarks:
-        records.append({
-            "id": bm.id,
-            "category": bm.category,
-            "parent_category": bm.parent_category,
-            "tags": list(bm.tags),
-            "ai_tags": list(bm.ai_tags),
-            "title": bm.title,
-        })
-
-    data = {
-        "snapshot_id": snap_id,
-        "operation": operation,
-        "created_at": datetime.now().isoformat(),
-        "bookmark_count": len(records),
-        "bookmarks": records,
-    }
-
-    path = AI_SNAPSHOTS_DIR / f"{snap_id}.json"
+def _write(path, data) -> None:
     fd, tmp = tempfile.mkstemp(dir=AI_SNAPSHOTS_DIR, suffix=".tmp", text=True)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -63,8 +49,46 @@ def create_snapshot(operation: str, bookmarks) -> str:
             os.remove(tmp)
         raise
 
+
+def create_snapshot(operation: str, bookmarks) -> str:
+    """Snapshot every field an AI batch can write, before it runs.
+
+    Returns the snapshot ID (ISO timestamp slug).
+    """
+    _ensure_dir()
+    _expire_old()
+
+    snap_id = datetime.now().strftime("%Y%m%dT%H%M%S")
+    records = [{"id": bm.id, **_fields(bm)} for bm in bookmarks]
+
+    data = {
+        "snapshot_id": snap_id,
+        "operation": operation,
+        "created_at": datetime.now().isoformat(),
+        "bookmark_count": len(records),
+        "bookmarks": records,
+    }
+
+    _write(AI_SNAPSHOTS_DIR / f"{snap_id}.json", data)
     log.info(f"AI snapshot created: {snap_id} ({len(records)} bookmarks, op={operation})")
     return snap_id
+
+
+def record_snapshot_result(snap_id: str, bookmarks) -> bool:
+    """Keep what the run wrote, so an undo can leave later edits alone."""
+    data = load_snapshot(snap_id)
+    if not data:
+        return False
+    after = {bm.id: _fields(bm) for bm in bookmarks}
+    for record in data.get("bookmarks", []):
+        if record.get("id") in after:
+            record["after"] = after[record["id"]]
+    try:
+        _write(AI_SNAPSHOTS_DIR / f"{snap_id}.json", data)
+    except OSError as exc:
+        log.warning("Could not record the assistant result in snapshot %s: %s", snap_id, exc)
+        return False
+    return True
 
 
 def list_snapshots() -> List[Dict]:
@@ -97,7 +121,11 @@ def load_snapshot(snap_id: str) -> Optional[Dict]:
 
 
 def restore_snapshot(snap_id: str, bookmark_manager) -> int:
-    """Restore bookmarks to their pre-AI-operation state.
+    """Restore bookmarks to their pre-AI-operation state, in one save.
+
+    When the snapshot knows what the run wrote, a field goes back only while
+    it still holds that value, so a title edited after the run survives. An
+    older snapshot without that record restores every field it holds.
 
     Returns the number of bookmarks restored.
     """
@@ -106,19 +134,29 @@ def restore_snapshot(snap_id: str, bookmark_manager) -> int:
         return 0
 
     restored = 0
-    for record in data.get("bookmarks", []):
-        bm = bookmark_manager.get_bookmark(record["id"])
-        if not bm:
-            continue
-        bm.category = record["category"]
-        bm.parent_category = record["parent_category"]
-        bm.tags = list(record.get("tags", []))
-        bm.ai_tags = list(record.get("ai_tags", []))
-        bm.title = record["title"]
-        restored += 1
+    batch = getattr(bookmark_manager, "batch", None)
+    with batch() if callable(batch) else contextlib.nullcontext():
+        for record in data.get("bookmarks", []):
+            bm = bookmark_manager.get_bookmark(record["id"])
+            if not bm:
+                continue
+            after = record.get("after")
+            changes = {}
+            for name in SNAPSHOT_FIELDS:
+                if name not in record:
+                    continue
+                current = getattr(bm, name, None)
+                if isinstance(current, tuple):
+                    current = list(current)
+                if after is not None and current != after.get(name):
+                    continue
+                if current != record[name]:
+                    value = record[name]
+                    changes[name] = list(value) if isinstance(value, list) else value
+            if changes:
+                bookmark_manager.update_bookmark(bm.id, **changes)
+                restored += 1
 
-    if restored:
-        bookmark_manager.save_bookmarks()
     log.info(f"AI snapshot restored: {snap_id} ({restored} bookmarks)")
     return restored
 

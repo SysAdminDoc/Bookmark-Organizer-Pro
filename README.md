@@ -568,7 +568,7 @@ default extraction untouched.
 - **Full-text Search**: Advanced syntax with filters, boolean operators, and highlighting
 - **Smart Collections**: Pick the keywords, tags, categories, sites, dates or reading state you care about, see how many bookmarks fit, and show the result in the main table. A collection keeps itself up to date as your library changes
 - **Saved Searches**: Name a search, put your list in order and run it from the search box or the command palette. Recent searches are listed there too, unless you switch that off
-- **Undo/Redo**: Full command history for all operations
+- **Undo/Redo**: Deleting, moving, pinning, editing, re-categorizing and clearing tags each show an **Undo** in their toast, and Undo and Redo in the More menu walk the history. Undoing an assistant run puts back only the fields you haven't changed since.
 
 ### AI Features
 - **Auto-categorization**: AI suggests categories based on URL and content

@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import copy
 from typing import Dict
 
-from bookmark_organizer_pro.commands import DeleteBookmarksCommand
+from bookmark_organizer_pro.commands import DeleteBookmarksCommand, FieldChangesCommand
 from bookmark_organizer_pro.i18n import format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.ui.bookmark_workflows import QuickAddDialog
 from bookmark_organizer_pro.ui.widgets import BookmarkEditorDialog
 from bookmark_organizer_pro.utils.validators import validate_url
+
+# What the bookmark editor can change, kept before it opens for the undo.
+EDITOR_FIELDS = (
+    "url", "title", "category", "tags", "notes", "is_pinned", "is_archived", "read_later",
+)
 
 
 class BookmarkCrudMixin:
@@ -85,17 +91,40 @@ class BookmarkCrudMixin:
         if self.selected_bookmarks:
             bookmark = self.bookmark_manager.get_bookmark(self.selected_bookmarks[0])
             if bookmark:
+                # The editor writes into the bookmark itself, so keep what it
+                # held first for the undo.
+                before = {name: copy.deepcopy(getattr(bookmark, name)) for name in EDITOR_FIELDS}
                 BookmarkEditorDialog(
                     self.root, bookmark,
                     categories=self.category_manager.get_sorted_categories(),
                     available_tags=self.tag_manager.get_all_tags(),
-                    on_save=lambda bm: self._on_bookmark_edited(bm)
+                    on_save=lambda bm: self._on_bookmark_edited(bm, before)
                 )
-    
-    def _on_bookmark_edited(self, bookmark: Bookmark):
-        """Handle edited bookmark"""
-        self.bookmark_manager.update_bookmark(bookmark)
-        self._refresh_all()
+
+    def _on_bookmark_edited(self, bookmark: Bookmark, before: Dict | None = None):
+        """Save an edit as one undoable step."""
+        if before is None:
+            self.bookmark_manager.update_bookmark(bookmark)
+            self._refresh_all()
+            return
+        changed = {
+            name: copy.deepcopy(getattr(bookmark, name))
+            for name, old in before.items()
+            if getattr(bookmark, name) != old
+        }
+        # Put the live record back as it was, then let the command write the
+        # edit, so a failed save leaves the old values and undo knows them.
+        for name, old in before.items():
+            setattr(bookmark, name, copy.deepcopy(old))
+        if not changed:
+            return
+        self._run_undoable(
+            FieldChangesCommand(
+                self.bookmark_manager, {bookmark.id: changed},
+                label=format_message("Edit {title}", title=changed.get("title", bookmark.title)),
+            ),
+            format_message("Saved changes to {title}", title=changed.get("title", bookmark.title)),
+        )
     
     def _open_selected(self):
         """Open selected bookmarks"""
@@ -120,22 +149,24 @@ class BookmarkCrudMixin:
         ))
     
     def _toggle_pin(self):
-        """Toggle pin status"""
-        changed = 0
+        """Toggle pin status as one undoable step."""
+        changes = {}
         for bm_id in self.selected_bookmarks:
             bookmark = self.bookmark_manager.get_bookmark(bm_id)
             if bookmark:
-                bookmark.is_pinned = not bookmark.is_pinned
-                self.bookmark_manager.update_bookmark(bookmark)
-                changed += 1
-        self._refresh_bookmark_list()
-        if changed:
-            self._set_status(format_plural(
-                "Updated pin state for {count} bookmark",
-                "Updated pin state for {count} bookmarks",
-                changed, count=changed,
-            ))
-    
+                changes[bookmark.id] = {"is_pinned": not bookmark.is_pinned}
+        if not changes:
+            return
+        message = format_plural(
+            "Updated pin state for {count} bookmark",
+            "Updated pin state for {count} bookmarks",
+            len(changes), count=len(changes),
+        )
+        self._run_undoable(
+            FieldChangesCommand(self.bookmark_manager, changes, label=message),
+            message, refresh=self._refresh_bookmark_list,
+        )
+
     def _delete_selected(self):
         """Delete selected bookmarks with undo support"""
         if not self.selected_bookmarks:
@@ -143,16 +174,13 @@ class BookmarkCrudMixin:
 
         count = len(self.selected_bookmarks)
 
-        # Delete is immediate and recoverable through persistent Trash. Session
-        # undo remains a faster path for an accidental action.
+        # Delete is immediate and recoverable through persistent Trash. The
+        # toast's Undo is the faster path for an accidental action.
         cmd = DeleteBookmarksCommand(self.bookmark_manager, list(self.selected_bookmarks))
-        self.command_stack.execute(cmd)
-
-        self.selected_bookmarks.clear()
-        self._refresh_all()
-        self._update_selection_bar()
-        self._show_toast(format_plural(
-            "Moved {count} bookmark to Trash. Undo is available from Edit.",
-            "Moved {count} bookmarks to Trash. Undo is available from Edit.",
+        if self._run_undoable(cmd, format_plural(
+            "Moved {count} bookmark to Trash",
+            "Moved {count} bookmarks to Trash",
             count, count=count,
-        ), "info")
+        )):
+            self.selected_bookmarks.clear()
+            self._update_selection_bar()

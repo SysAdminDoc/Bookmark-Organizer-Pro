@@ -87,10 +87,22 @@ class AiMenuDataMixin:
 
     def _merge_ai_tags(self):
         """Merge AI-suggested tags into user tags"""
+        from bookmark_organizer_pro.services.ai_snapshot import create_snapshot, record_snapshot_result
+
         bookmarks = self.bookmark_manager.get_all_bookmarks()
         merged = 0
         tags_added = 0
-        
+        # Undo Last Assistant Action covers this too, so it gets a snapshot.
+        suggested = [bm for bm in bookmarks if bm.ai_tags]
+        snap_id = None
+        if suggested:
+            try:
+                snap_id = create_snapshot("accept_suggested_tags", suggested)
+            except Exception as exc:
+                self._show_toast(format_message(
+                    "Accepting suggested tags without an undo snapshot: {error}", error=exc,
+                ), "warning")
+
         for bm in bookmarks:
             if bm.ai_tags:
                 # Merge AI tags into user tags (avoid duplicates)
@@ -107,6 +119,8 @@ class AiMenuDataMixin:
         
         if merged > 0:
             self.bookmark_manager.save_bookmarks()
+            if snap_id:
+                record_snapshot_result(snap_id, suggested)
             self._refresh_bookmark_list()
             messagebox.showinfo(_("Suggested Tags Accepted"),
                 format_message('Suggested tags were added to user tags.\n\nBookmarks updated: {value_0}\nTags added: {value_1}', value_0=merged, value_1=tags_added))

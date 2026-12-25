@@ -11,7 +11,7 @@ from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.ai_audit_log import log_summary, log_tag_suggestion
-from bookmark_organizer_pro.services.ai_snapshot import create_snapshot
+from bookmark_organizer_pro.services.ai_snapshot import create_snapshot, record_snapshot_result
 from bookmark_organizer_pro.services.ai_tools import AITagSuggester
 from bookmark_organizer_pro.services.ai_operation import (
     AIBudgetExceeded,
@@ -91,6 +91,7 @@ class AiEnrichmentMixin:
             self.root, title=_("AI Tag Suggestions"), total=len(bookmarks),
             width=680, height=520,
         )
+        snapshot_ids = []
 
         def _worker():
             operation = AIOperation(
@@ -105,10 +106,14 @@ class AiEnrichmentMixin:
                 dialog.signal_finish("Cancelled. No partial AI output was cached.", outcome="warning")
             except AIBudgetExceeded as exc:
                 dialog.signal_finish(format_message("Stopped: {error}", error=str(exc)), outcome="error")
+            finally:
+                # What the run wrote, so its undo leaves later edits alone.
+                for snap_id in snapshot_ids:
+                    record_snapshot_result(snap_id, bookmarks)
 
         def _run_operation(operation: AIOperation):
             try:
-                create_snapshot("ai_tags", bookmarks)
+                snapshot_ids.append(create_snapshot("ai_tags", bookmarks))
             except Exception as snap_err:
                 log.warning(f"AI snapshot failed (continuing): {snap_err}")
             operation.check()

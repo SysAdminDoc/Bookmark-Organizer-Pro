@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import time
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
 from bookmark_organizer_pro.i18n import format_plural
 from bookmark_organizer_pro.models import Bookmark
+
+_MISSING = object()
+
+
+def _batch(manager):
+    """One save for a whole command, and a rollback if that save fails."""
+    batch = getattr(manager, "batch", None)
+    return batch() if callable(batch) else contextlib.nullcontext()
 
 
 class Command:
@@ -46,6 +56,7 @@ class CommandStack:
             - AddBookmarksCommand
             - BulkCategorizeCommand
             - TagBookmarksCommand
+            - FieldChangesCommand (edits, pins, cleared tags, flattened folders)
         """
     
     def __init__(self, max_history: int = 100):
@@ -79,20 +90,26 @@ class CommandStack:
             self._undo_stack.pop(0)
     
     def undo(self) -> Optional[str]:
-        """Undo the last command"""
+        """Undo the last command.
+
+        The step leaves the stack only once its undo has worked, so a failed
+        undo (a save error, say) can be tried again instead of being lost.
+        """
         if not self._undo_stack:
             return None
-        command = self._undo_stack.pop()
+        command = self._undo_stack[-1]
         command.undo()
+        self._undo_stack.pop()
         self._redo_stack.append(command)
         return command.description()
-    
+
     def redo(self) -> Optional[str]:
-        """Redo the last undone command"""
+        """Redo the last undone command, keeping it on failure like undo."""
         if not self._redo_stack:
             return None
-        command = self._redo_stack.pop()
+        command = self._redo_stack[-1]
         command.execute()
+        self._redo_stack.pop()
         self._undo_stack.append(command)
         return command.description()
     
@@ -134,21 +151,25 @@ class MoveBookmarksCommand(Command):
         return ids
     
     def execute(self):
-        for bid in self.ids:
-            bm = self.manager.bookmarks.get(bid)
-            if bm:
-                self.previous_categories[bid] = bm.category
-                bm.category = self.new_category
-                bm.modified_at = datetime.now().isoformat()
-        self.manager.save_bookmarks()
-    
+        with _batch(self.manager):
+            for bid in self.ids:
+                bm = self.manager.bookmarks.get(bid)
+                if bm:
+                    self.previous_categories[bid] = bm.category
+                    bm.category = self.new_category
+                    bm.modified_at = datetime.now().isoformat()
+            self.manager.save_bookmarks()
+
     def undo(self):
-        for bid, old_cat in self.previous_categories.items():
-            bm = self.manager.bookmarks.get(bid)
-            if bm:
-                bm.category = old_cat
-                bm.modified_at = datetime.now().isoformat()
-        self.manager.save_bookmarks()
+        # One save for the whole move, and a bookmark moved again since keeps
+        # where the user put it.
+        with _batch(self.manager):
+            for bid, old_cat in self.previous_categories.items():
+                bm = self.manager.bookmarks.get(bid)
+                if bm and bm.category == self.new_category:
+                    bm.category = old_cat
+                    bm.modified_at = datetime.now().isoformat()
+            self.manager.save_bookmarks()
     
     def description(self) -> str:
         return format_plural(
@@ -290,20 +311,22 @@ class BulkCategorizeCommand(Command):
             ))
     
     def execute(self):
-        for bid, _, new_cat in self.changes:
-            bm = self.manager.bookmarks.get(bid)
-            if bm:
-                bm.category = new_cat
-                bm.modified_at = datetime.now().isoformat()
-        self.manager.save_bookmarks()
-    
+        with _batch(self.manager):
+            for bid, _, new_cat in self.changes:
+                bm = self.manager.bookmarks.get(bid)
+                if bm:
+                    bm.category = new_cat
+                    bm.modified_at = datetime.now().isoformat()
+            self.manager.save_bookmarks()
+
     def undo(self):
-        for bid, old_cat, _ in self.changes:
-            bm = self.manager.bookmarks.get(bid)
-            if bm:
-                bm.category = old_cat
-                bm.modified_at = datetime.now().isoformat()
-        self.manager.save_bookmarks()
+        with _batch(self.manager):
+            for bid, old_cat, new_cat in self.changes:
+                bm = self.manager.bookmarks.get(bid)
+                if bm and bm.category == new_cat:
+                    bm.category = old_cat
+                    bm.modified_at = datetime.now().isoformat()
+            self.manager.save_bookmarks()
     
     def description(self) -> str:
         return format_plural(
@@ -335,6 +358,7 @@ class TagBookmarksCommand(Command):
         self.add_tags = self._clean_tags(add_tags)
         self.remove_tags = self._clean_tags(remove_tags)
         self.previous_tags: Dict[int, List[str]] = {}
+        self.applied_tags: Dict[int, List[str]] = {}
 
     @staticmethod
     def _clean_tags(tags) -> List[str]:
@@ -352,29 +376,87 @@ class TagBookmarksCommand(Command):
         return cleaned
     
     def execute(self):
-        for bid in self.ids:
-            bm = self.manager.bookmarks.get(bid)
-            if bm:
-                self.previous_tags[bid] = bm.tags.copy()
-                for tag in self.remove_tags:
-                    remove_key = tag.lower()
-                    bm.tags = [existing for existing in bm.tags if str(existing).lower() != remove_key]
-                for tag in self.add_tags:
-                    if not any(str(existing).lower() == tag.lower() for existing in bm.tags):
-                        bm.tags.append(tag)
-                bm.modified_at = datetime.now().isoformat()
-        self.manager.save_bookmarks()
-    
+        with _batch(self.manager):
+            for bid in self.ids:
+                bm = self.manager.bookmarks.get(bid)
+                if bm:
+                    self.previous_tags[bid] = bm.tags.copy()
+                    for tag in self.remove_tags:
+                        remove_key = tag.lower()
+                        bm.tags = [existing for existing in bm.tags if str(existing).lower() != remove_key]
+                    for tag in self.add_tags:
+                        if not any(str(existing).lower() == tag.lower() for existing in bm.tags):
+                            bm.tags.append(tag)
+                    bm.modified_at = datetime.now().isoformat()
+                    self.applied_tags[bid] = list(bm.tags)
+            self.manager.save_bookmarks()
+
     def undo(self):
-        for bid, old_tags in self.previous_tags.items():
-            bm = self.manager.bookmarks.get(bid)
-            if bm:
-                bm.tags = old_tags
-                bm.modified_at = datetime.now().isoformat()
-        self.manager.save_bookmarks()
+        with _batch(self.manager):
+            for bid, old_tags in self.previous_tags.items():
+                bm = self.manager.bookmarks.get(bid)
+                if bm and list(bm.tags) == self.applied_tags.get(bid):
+                    bm.tags = old_tags
+                    bm.modified_at = datetime.now().isoformat()
+            self.manager.save_bookmarks()
     
     def description(self) -> str:
         return format_plural(
             "Update tags on {count} bookmark", "Update tags on {count} bookmarks",
             len(self.ids), count=len(self.ids),
+        )
+
+
+class FieldChangesCommand(Command):
+    """Set fields on bookmarks in one save and put back only what is still ours.
+
+    ``changes`` maps a bookmark id to the field values to write. Undo restores
+    a field only while it still holds the value this command wrote, so an
+    edit made afterward survives the undo.
+    """
+
+    def __init__(self, manager, changes: Dict[int, Dict[str, object]], label: str = ""):
+        self.manager = manager
+        self.after: Dict[int, Dict[str, object]] = {}
+        for bid, fields in (changes or {}).items():
+            try:
+                bid = int(bid)
+            except (TypeError, ValueError):
+                continue
+            fields = {name: copy.deepcopy(value) for name, value in dict(fields).items() if name != "id"}
+            if fields:
+                self.after[bid] = fields
+        self.before: Dict[int, Dict[str, object]] = {}
+        self.label = str(label or "")
+
+    def execute(self):
+        before: Dict[int, Dict[str, object]] = {}
+        with _batch(self.manager):
+            for bid, fields in self.after.items():
+                bm = self.manager.get_bookmark(bid)
+                if bm is None:
+                    continue
+                before[bid] = {name: copy.deepcopy(getattr(bm, name, None)) for name in fields}
+                self.manager.update_bookmark(bid, **copy.deepcopy(fields))
+        self.before = before
+
+    def undo(self):
+        with _batch(self.manager):
+            for bid, fields in self.before.items():
+                bm = self.manager.get_bookmark(bid)
+                if bm is None:
+                    continue
+                written = self.after.get(bid, {})
+                restore = {
+                    name: copy.deepcopy(value)
+                    for name, value in fields.items()
+                    if getattr(bm, name, _MISSING) == written.get(name, _MISSING)
+                }
+                if restore:
+                    self.manager.update_bookmark(bid, **restore)
+
+    def description(self) -> str:
+        return self.label or format_plural(
+            "Change {count} bookmark", "Change {count} bookmarks",
+            len(self.after), count=len(self.after),
         )

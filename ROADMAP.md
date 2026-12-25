@@ -20,7 +20,7 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Acceptance: Documentation names the 14-mixin coordinator, current storage and service boundaries, actual large-file seams, supported list view, six AI providers, and the real quick-add behavior; product counts come from existing contract sources; a stale-claim test covers view modes, provider names, mixin count, and command and tool counts.
   Complexity: S
   Note 2026-09-04: The README troubleshooting entry for high CPU on large imports is a symptom of R-179 and should be revisited once that lands rather than restated.
-  Note 2026-12-25: More claims to correct in the same pass. The README files Pinboard under services that shut down, and it is live and selling accounts (https://pinboard.in/). It says no host permission beyond `127.0.0.1` while both extension manifests also ask for `http://localhost/*`. Three more claims are fixed by their own items and need rewording only if those slip: Wayback submission (R-250), full undo history (R-234) and exit code 1 on a failed import (R-225). Sanitized page copies (R-216) is true now.
+  Note 2026-12-25: More claims to correct in the same pass. The README files Pinboard under services that shut down, and it is live and selling accounts (https://pinboard.in/). It says no host permission beyond `127.0.0.1` while both extension manifests also ask for `http://localhost/*`. Two more claims are fixed by their own items and need rewording only if those slip: Wayback submission (R-250) and exit code 1 on a failed import (R-225). The undo claim was reworded when the toast Undo landed. Sanitized page copies (R-216) is true now.
 
 - [ ] P2: R-173: Extract named domain modules from CLI, MCP, and desktop tools
   Why: Three large dispatch files mix unrelated domains, making cross-surface outcome contracts hard to compare and test.
@@ -57,7 +57,7 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Touches: `tests/test_services.py`, new test modules, `pyproject.toml` per-file-ignores, `bookmark_organizer_pro/mcp_server.py`
   Acceptance: The `mcp_server.py` exemption is narrowed to the specific dynamically injected global instead of the whole file; `services/zotero_interop.py` gains tests for its public entry points; a smoke test imports every module under `bookmark_organizer_pro/` in a subprocess so an undefined name anywhere fails the suite, proved by planting one and watching it fail.
   Complexity: M
-  Note 2026-12-25: Start with the AI mixins. About 3,000 lines of desktop code that edits bookmarks in bulk sit there and in the `ui/workflow_*` modules with no test, and R-232 and R-234 both change them.
+  Note 2026-12-25: Start with the AI mixins. About 3,000 lines of desktop code that edits bookmarks in bulk sit there and in the `ui/workflow_*` modules with no test. The AI search and undo work added the first focused tests for the search, move, pin and snapshot paths only.
 
 - [ ] P2: R-198: Take the build toolchain forward through a frozen-artifact regression
   Why: The recorded PyInstaller version predates a fix for a Windows-only failure in the exact artifact shape this project ships, and the Nuitka release supporting the interpreter R-189 targets is already out.
@@ -140,13 +140,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Touches: `pylock.toml`, `packaging/release_manifest.json`, `scripts/build_release.py`, `url_utils.py`, README build section, `tests/test_packaging.py`, `tests/test_egress.py`
   Acceptance: `pylock.toml` is regenerated and verified for Python 3.14 on win32, the manifest's lock entry says 3.14, and a frozen artifact built from it passes the artifact smoke. The SSRF guard unwraps 6to4 addresses itself, with a test for `2002:7f00:1::`, so its answer no longer depends on the interpreter. Follows R-198 and R-189. This item cuts no release.
   Complexity: L
-
-- [ ] P1: R-234: Give every edit an Undo in its toast
-  Why: The product acts at once with no confirmation, which only works when the action can be undone, and today only Delete and the dead-link fixes can.
-  Evidence: `command_stack.execute` has two callers (`bookmark_organizer_pro/app_mixins/bookmark_crud.py:149`, `ui/dead_links.py:544`), and the bulk command classes in `commands.py` are unused. The README promises "Full command history for all operations". `CommandStack.undo` pops before it runs, so a failed undo loses the step. AI undo (`services/ai_snapshot.py:37-45`) omits `description` and `ai_confidence` and writes old values over later edits, and "Accept suggested tags" (`app_mixins/ai_menu_data.py:88`) takes no snapshot.
-  Touches: `commands.py`, `managers/bookmarks.py`, `ui/feedback.py`, `services/ai_snapshot.py`, the AI mixins, `tests/test_immediate_actions.py`
-  Acceptance: Moving 50 bookmarks and pressing Undo in the toast restores every category in one save. Move, tag, bulk categorize, edit and pin are all undoable. A failed undo keeps its step. Undoing an AI run restores only fields that still hold the AI's value, so a title edited afterward survives.
-  Complexity: M
 
 ### P2
 

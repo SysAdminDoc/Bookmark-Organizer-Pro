@@ -521,5 +521,132 @@ def test_every_action_the_keys_reached_is_one_tab_stop_away(monkeypatch):
         assert label in labels
 
 
+# ── R-234: every edit offers Undo in its toast ───────────────────────────────
+
+
+def _library_manager(tmp_path):
+    return BookmarkManager(
+        CategoryManager(filepath=tmp_path / "categories.json"),
+        TagManager(filepath=tmp_path / "tags.json"),
+        filepath=tmp_path / "bookmarks.json",
+    )
+
+
+def _edit_harness(manager):
+    from bookmark_organizer_pro.app_mixins.bookmarks import BookmarkViewMixin
+    from bookmark_organizer_pro.app_mixins.lifecycle import LifecycleActionsMixin
+    from bookmark_organizer_pro.app_mixins.selection import SelectionActionsMixin
+    from bookmark_organizer_pro.commands import CommandStack
+
+    class Harness(SelectionActionsMixin, LifecycleActionsMixin, BookmarkViewMixin):
+        def __init__(self):
+            self.bookmark_manager = manager
+            self.command_stack = CommandStack()
+            self.root = None
+            self.selected_bookmarks = []
+            self.statuses = []
+
+        def _refresh_all(self):
+            pass
+
+        def _set_status(self, message):
+            self.statuses.append(message)
+
+    return Harness()
+
+
+def test_undo_in_the_toast_puts_fifty_moved_bookmarks_back_in_one_save(tmp_path):
+    from bookmark_organizer_pro.models import Bookmark
+
+    manager = _library_manager(tmp_path)
+    with manager.batch():
+        for number in range(50):
+            manager.add_bookmark(Bookmark(
+                id=number + 1, url=f"https://example.com/{number}", title=f"Page {number}",
+                category=f"Folder {number % 5}",
+            ))
+    before = {bm.id: bm.category for bm in manager.get_all_bookmarks()}
+    app = _edit_harness(manager)
+    app.selected_bookmarks = list(before)
+    toasts = []
+
+    with mock.patch(
+        "bookmark_organizer_pro.app_mixins.bookmarks.ToastNotification.show",
+        side_effect=lambda *args, **kwargs: toasts.append((args, kwargs)),
+    ):
+        app._send_to_category("Archive")
+        assert {bm.category for bm in manager.get_all_bookmarks()} == {"Archive"}
+        _args, toast = toasts[-1]
+        assert toast["action_label"] == "Undo"
+
+        writes = []
+        original = manager._write_storage
+        with mock.patch.object(
+            manager, "_write_storage",
+            side_effect=lambda *a, **k: writes.append(1) or original(*a, **k),
+        ):
+            toast["action"]()
+
+    assert {bm.id: bm.category for bm in manager.get_all_bookmarks()} == before
+    assert len(writes) == 1
+    reloaded = _library_manager(tmp_path)
+    assert {bm.id: bm.category for bm in reloaded.get_all_bookmarks()} == before
+
+
+def test_a_failed_undo_keeps_its_step_to_try_again():
+    from bookmark_organizer_pro.commands import Command, CommandStack
+
+    class Flaky(Command):
+        attempts = 0
+
+        def execute(self):
+            pass
+
+        def undo(self):
+            Flaky.attempts += 1
+            if Flaky.attempts == 1:
+                raise OSError("disk full")
+
+        def description(self):
+            return "flaky"
+
+    stack = CommandStack()
+    stack.execute(Flaky())
+    with pytest.raises(OSError):
+        stack.undo()
+    assert stack.can_undo() and not stack.can_redo()
+    assert stack.undo() == "flaky"
+    assert not stack.can_undo() and stack.can_redo()
+
+
+def test_undoing_an_assistant_run_leaves_a_later_edit_alone(tmp_path):
+    from bookmark_organizer_pro.models import Bookmark
+    from bookmark_organizer_pro.services.ai_snapshot import (
+        create_snapshot,
+        record_snapshot_result,
+        restore_snapshot,
+    )
+
+    manager = _library_manager(tmp_path)
+    bm = manager.add_bookmark(Bookmark(
+        id=1, url="https://example.com/post", title="Original", category="Inbox", description="",
+    ))
+    snap_id = create_snapshot("ai_categorize", [bm])
+    bm.category, bm.title = "Research", "Assistant title"
+    bm.description, bm.ai_confidence, bm.ai_tags = "Assistant reasoning", 0.9, ["ml"]
+    manager.save_bookmarks()
+    record_snapshot_result(snap_id, [bm])
+
+    manager.update_bookmark(bm.id, title="My own title")
+    assert restore_snapshot(snap_id, manager) == 1
+
+    restored = manager.get_bookmark(bm.id)
+    assert restored.title == "My own title"
+    assert restored.category == "Inbox"
+    assert restored.description == ""
+    assert restored.ai_confidence != 0.9
+    assert restored.ai_tags == []
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__]))
