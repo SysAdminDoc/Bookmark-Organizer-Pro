@@ -321,6 +321,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - Two programs saving a new library or settings file at the same moment, say
   the desktop and a browser save, could make one of them fail with "Permission
   denied". The second one now waits its turn and saves.
+- Switching themes no longer adds another window resize handler each time,
+  and the right panel no longer logs an error when a resize lands in the
+  middle of the rebuild.
 - An Ollama server on another machine now works. Typing an address like
   `http://192.168.1.20:11434` in Assistant Settings used to be swapped for
   localhost without a word, so requests went to a server you didn't pick.

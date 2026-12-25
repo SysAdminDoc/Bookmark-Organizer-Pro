@@ -703,7 +703,11 @@ class AppShellMixin:
         )
         self.bookmark_inspector.pack(fill=tk.BOTH, expand=True)
         self._set_right_rail_mode("focus")
-        self.root.bind("<Configure>", self._on_shell_viewport_configure, add="+")
+        # The shell is rebuilt on every theme change. Binding again each time
+        # stacked one more handler per rebuild on the root window.
+        if not getattr(self, "_shell_configure_bound", False):
+            self.root.bind("<Configure>", self._on_shell_viewport_configure, add="+")
+            self._shell_configure_bound = True
         self.root.after_idle(lambda: self._apply_right_rail_visibility(
             self.root.winfo_width() >= 1400
         ))
@@ -1159,7 +1163,9 @@ class AppShellMixin:
     def _apply_right_rail_visibility(self, visible: bool) -> None:
         """Show or hide the fixed rail without constraining the library viewport."""
         rail = getattr(self, "_right_sidebar", None)
-        if rail is None:
+        # A rebuild can run this from a queued idle callback after the old
+        # rail is destroyed and before the new one exists.
+        if rail is None or not rail.winfo_exists():
             return
         if visible:
             if not rail.winfo_manager():
