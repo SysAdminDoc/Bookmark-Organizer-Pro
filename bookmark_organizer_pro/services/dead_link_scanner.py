@@ -19,6 +19,7 @@ from typing import Callable, Collection, Dict, Iterable, List, Optional
 from bookmark_organizer_pro.constants import DEAD_LINKS_FILE
 from bookmark_organizer_pro.link_checker import (
     CHALLENGE_KEY,
+    CHANGED_KEY,
     NO_ANSWER_STATUSES,
     REDIRECT_HOPS_KEY,
     SIGN_IN_STATUSES,
@@ -40,10 +41,13 @@ VERDICT_UNREACHABLE = "unreachable"
 VERDICT_RATE_LIMITED = "rate_limited"
 VERDICT_REDIRECTED = "redirected"
 VERDICT_SIGN_IN = "sign_in"
+# The address answers, but with a front page, an error page or a page that no
+# longer reads like the one saved. Never broken.
+VERDICT_CHANGED = "changed"
 VERDICT_OK = "ok"
 VERDICTS = frozenset({
     VERDICT_BROKEN, VERDICT_UNREACHABLE, VERDICT_RATE_LIMITED,
-    VERDICT_REDIRECTED, VERDICT_SIGN_IN, VERDICT_OK,
+    VERDICT_REDIRECTED, VERDICT_SIGN_IN, VERDICT_CHANGED, VERDICT_OK,
 })
 
 STATE_ATTENTION = "attention"
@@ -127,6 +131,8 @@ class DeadLinkRecord:
     replacement_url: str = ""
     # Each redirect the check followed, as {"status": ..., "url": ...}.
     redirect_hops: List[dict] = field(default_factory=list)
+    # For a changed page, which CHANGE_* sign gave it away.
+    change_reason: str = ""
 
     def __post_init__(self) -> None:
         if self.last_verdict not in VERDICTS:
@@ -175,6 +181,7 @@ class DeadLinkRecord:
             next_retry_at=str(data.get("next_retry_at") or ""),
             replacement_url=str(data.get("replacement_url") or ""),
             redirect_hops=_hops_from(data.get("redirect_hops")),
+            change_reason=str(data.get("change_reason") or ""),
         )
         history = data.get("history")
         if isinstance(history, list):
@@ -264,6 +271,8 @@ def _verdict_for(status: int, error: str) -> str:
         return VERDICT_RATE_LIMITED
     if error == "redirect":
         return VERDICT_REDIRECTED
+    if error == "changed":
+        return VERDICT_CHANGED
     if status in TRANSIENT_STATUSES or 500 <= status < 600:
         return VERDICT_UNREACHABLE
     return VERDICT_BROKEN
@@ -297,6 +306,8 @@ class ScanProgress:
     unconfirmed: int = 0
     no_answer: int = 0
     sign_in: int = 0
+    # Answered, but not with the page that was saved.
+    changed: int = 0
     # (bookmark id, address, skip status) for links the scan never contacted.
     skipped: List[tuple] = field(default_factory=list)
     # Stopped because no site answered at all.
@@ -640,6 +651,7 @@ class DeadLinkScanner:
                 )
                 redirect = str(bm.custom_data.get("redirect_url", "") or "")
                 hops = _hops_from(bm.custom_data.get(REDIRECT_HOPS_KEY))
+                change = str(bm.custom_data.get(CHANGED_KEY, "") or "") if is_valid else ""
                 if recorded:
                     self._verdicts[bm.url] = {
                         "is_valid": bm.is_valid, "status": status_code, "checked_at": now,
@@ -653,6 +665,9 @@ class DeadLinkScanner:
                 error = "rate-limited"
             elif not is_valid:
                 error = f"HTTP {status_code}"
+            elif change:
+                # Not the saved page any more, so a move to it isn't a new address.
+                error = "changed"
             elif redirect and redirect != bm.url:
                 error = "redirect"
             record = DeadLinkRecord(
@@ -661,6 +676,7 @@ class DeadLinkScanner:
                 last_verdict="" if error else VERDICT_OK,
                 replacement_url=redirect if error == "redirect" else "",
                 redirect_hops=hops,
+                change_reason=change if error == "changed" else "",
             )
             observed.append(record)
             # The check is still kept in the link's history, but a link the
@@ -680,6 +696,9 @@ class DeadLinkScanner:
                     progress.unconfirmed += 1
                 else:
                     progress.broken += 1
+            elif error == "changed":
+                progress.changed += 1
+                records.append(record)
             elif error == "redirect":
                 progress.redirected += 1
                 records.append(record)

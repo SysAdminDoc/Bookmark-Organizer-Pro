@@ -239,9 +239,15 @@ def test_only_a_second_failure_twelve_hours_on_marks_a_link_broken(tmp_path):
 
 
 class _Reply:
-    def __init__(self, status, location=""):
+    def __init__(self, status, location="", page=""):
         self.status_code = status
         self.headers = {"Location": location} if location else {}
+        self.body = page.encode("utf-8")
+        if page:
+            self.headers["Content-Type"] = "text/html; charset=utf-8"
+
+    def iter_content(self, chunk_size=1):
+        yield self.body
 
     def close(self):
         pass
@@ -286,6 +292,87 @@ def test_only_a_chain_of_permanent_redirects_offers_a_new_address(tmp_path, monk
     assert records[inbox].redirect_hops == [{"status": 302, "url": "https://app.example/login"}]
     assert records[inbox].state() != STATE_ATTENTION
     assert "redirect_url" not in bookmarks[0].custom_data
+
+
+TOMATOES = ("Tomatoes grown in pots need more water than tomatoes in the ground, because "
+            "the soil volume is small and dries out quickly in full sun.")
+HARBOUR = ("<html><head><title>Council approves the harbour plan</title></head><body><p>The "
+           "council voted on Tuesday to approve the harbour redevelopment, ending a two year "
+           "consultation. Work begins in spring.</p></body></html>")
+
+
+def test_a_page_that_answers_but_is_not_the_saved_one_is_listed_as_changed(tmp_path, monkeypatch):
+    from bookmark_organizer_pro.services import embeddings
+    from bookmark_organizer_pro.services.egress import public_egress
+    from bookmark_organizer_pro.url_utils import URLUtilities
+
+    product, story = "https://shop.example/products/42", "https://news.example/story"
+    swapped, kept = "https://garden.example/tomatoes", "https://garden.example/pots"
+    replies = {
+        product: _Reply(301, "https://shop.example/"),
+        "https://shop.example/": _Reply(200),
+        story: _Reply(200, page="<html><head><title>Page not found</title></head>"
+                                "<body><p>Try the search box.</p></body></html>"),
+        swapped: _Reply(200, page=HARBOUR),
+        kept: _Reply(200, page="<html><head><title>Container tomatoes</title></head><body><p>"
+                               "Potted tomato plants dry out faster, so water daily.</p></body></html>"),
+    }
+    monkeypatch.setattr(URLUtilities, "check_safe_url", lambda _url: (True, "allowed"))
+    monkeypatch.setattr(public_egress, "head", lambda url, **_kwargs: replies[url])
+    monkeypatch.setattr(public_egress, "get", lambda url, **_kwargs: replies[url])
+    # The local model's answer for each page, so no model has to be on this PC.
+    monkeypatch.setattr(embeddings, "local_similarity",
+                        lambda _saved, live, _model="": 0.31 if "harbour" in live else 0.88)
+    manager, _ids = _library(tmp_path)
+    ids = {
+        url: manager.add_bookmark(Bookmark(id=None, url=url, title=title, description=TOMATOES)).id
+        for url, title in ((product, "Blue kettle"), (story, "Election night"),
+                           (swapped, "Growing tomatoes in containers"),
+                           (kept, "Growing tomatoes in containers"))
+    }
+    scanner = DeadLinkScanner(
+        get_bookmarks=lambda: [manager.get_bookmark(ids[url]) for url in ids],
+        results_file=tmp_path / "dead_links.json", sleep=lambda _seconds: None,
+    )
+    scanner.checker._rate_limit = lambda _url: None
+
+    listed = {record.url: record for record in scanner.scan_now()}
+
+    assert {url: record.change_reason for url, record in listed.items()} == {
+        product: "site_root", story: "error_page", swapped: "drifted",
+    }
+    assert scanner.progress.changed == 3 and scanner.progress.broken == 0
+    assert listed[product].replacement_url == ""
+    for url in ids:
+        bookmark = manager.get_bookmark(ids[url])
+        assert bookmark is not None and bookmark.is_valid is True and bookmark.http_status == 200
+    stored = {record.url: record for record in scanner.list_dead_links(include_hidden=True)}
+    assert {stored[url].last_verdict for url in listed} == {"changed"}
+    assert all(stored[url].state() == STATE_ATTENTION for url in listed)
+
+    dialog = _open(tmp_path, manager, scanner)
+    dialog.tree.selection_set([str(ids[swapped])])
+    dialog._selection_changed()
+    assert "no longer matches the title and text you saved" in dialog.details.cget("text")
+    assert "Changed" in dialog.details.cget("text")
+
+
+def test_without_a_local_model_a_page_is_compared_by_the_words_it_shares(monkeypatch):
+    from bookmark_organizer_pro import link_checker
+    from bookmark_organizer_pro.services import embeddings
+
+    monkeypatch.setattr(embeddings, "local_similarity", lambda *_args, **_kwargs: None)
+    saved = Bookmark(id=1, url="https://garden.example/t", title="Growing tomatoes in containers",
+                     description=TOMATOES)
+
+    assert link_checker._drifted(saved, "Council approves the harbour plan",
+                                 "The council voted to approve the harbour redevelopment.")
+    assert not link_checker._drifted(saved, "Tomatoes in pots",
+                                     "Soil in small pots dries out in full sun, so tomatoes "
+                                     "grown there need more water.")
+    # With only a title saved there is nothing to compare, so nothing is flagged.
+    assert not link_checker._drifted(Bookmark(id=2, url="https://a.example/", title="Tomatoes"),
+                                     "Council", "The council voted.")
 
 
 def test_private_and_excluded_sites_are_skipped_with_a_reason(tmp_path):

@@ -1124,7 +1124,7 @@ class ToolsActionsMixin:
         # The scanner reports counts; the UI only mirrors its latest snapshot.
         latest = {
             "done": 0, "broken": 0, "rate_limited": 0, "unconfirmed": 0,
-            "no_answer": 0, "sign_in": 0, "skipped": 0, "offline": False,
+            "no_answer": 0, "sign_in": 0, "changed": 0, "skipped": 0, "offline": False,
         }
 
         def _apply_progress(snapshot):
@@ -1145,6 +1145,7 @@ class ToolsActionsMixin:
                 "done": progress.done, "broken": progress.broken,
                 "rate_limited": progress.rate_limited, "unconfirmed": progress.unconfirmed,
                 "no_answer": progress.no_answer, "sign_in": progress.sign_in,
+                "changed": progress.changed,
                 "skipped": len(progress.skipped), "offline": progress.offline,
             }
             self._post_to_ui(lambda: _apply_progress(snapshot))
@@ -1212,6 +1213,12 @@ class ToolsActionsMixin:
                     "{count} needs you to sign in",
                     "{count} need you to sign in",
                     latest["sign_in"], count=latest["sign_in"],
+                ))
+            if latest["changed"]:
+                parts.append(format_plural(
+                    "{count} page has changed since you saved it and is listed for review",
+                    "{count} pages have changed since you saved them and are listed for review",
+                    latest["changed"], count=latest["changed"],
                 ))
             if latest["skipped"]:
                 parts.append(format_plural(

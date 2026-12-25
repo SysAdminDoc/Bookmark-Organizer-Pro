@@ -65,8 +65,10 @@ class EmbeddingService:
     """
 
     def __init__(self, model_name: Optional[str] = None,
-                 cache_dir: Path = EMBEDDINGS_DIR):
+                 cache_dir: Path = EMBEDDINGS_DIR, *, offline: bool = False):
         self._model_name_explicit = model_name is not None
+        #: Use only models already on this PC; never download one.
+        self.offline = offline
         self.model_name = model_name or DEFAULT_MODEL
         self.resolved_model_name = self.model_name
         self.cache_dir = Path(cache_dir)
@@ -142,7 +144,8 @@ class EmbeddingService:
         TextEmbedding = getattr(fe, "TextEmbedding", None)
         if TextEmbedding is None:
             return False
-        self._embedder = TextEmbedding(model_name=self.model_name)
+        local = {"local_files_only": True} if self.offline else {}
+        self._embedder = TextEmbedding(model_name=self.model_name, **local)
         # Probe
         sample = list(self._embedder.embed(["probe"]))[0]
         self._dim = len(sample)
@@ -159,6 +162,9 @@ class EmbeddingService:
         if StaticModel is None:
             return False
         selected_model = self.model_name if self._model_name_explicit else MODEL2VEC_DEFAULT
+        if self.offline and not Path(selected_model).is_dir():
+            # model2vec has no cache-only switch, so offline it reads a local folder only.
+            return False
         self._embedder = StaticModel.from_pretrained(selected_model)
         sample = self._embedder.encode(["probe"])
         self._dim = int(sample.shape[1])
@@ -175,7 +181,8 @@ class EmbeddingService:
         if SentenceTransformer is None:
             return False
         selected_model = self.model_name if self._model_name_explicit else ST_DEFAULT
-        self._embedder = SentenceTransformer(selected_model)
+        local = {"local_files_only": True} if self.offline else {}
+        self._embedder = SentenceTransformer(selected_model, **local)
         self._dim = int(self._embedder.get_sentence_embedding_dimension())
         self._backend = "sentence_transformers"
         self.resolved_model_name = selected_model
@@ -310,3 +317,36 @@ class EmbeddingService:
         return EmbeddingService.normalized_source_digest(
             EmbeddingService.bookmark_source_text(bookmark)
         )
+
+
+# One offline service per model, so a link check loads a model once, not per link.
+_OFFLINE_SERVICES: dict[str, EmbeddingService] = {}
+_OFFLINE_LOCK = threading.Lock()
+_BACKEND_PREFIXES = ("fastembed:", "model2vec:", "sentence_transformers:")
+
+
+def local_similarity(left: str, right: str, model_name: str = "") -> Optional[float]:
+    """Cosine similarity of two texts from a model already on this PC, or None.
+
+    ``model_name`` is the model a bookmark was embedded with ("" is the
+    default). Nothing is downloaded: with no backend installed or no local
+    copy of the model the answer is None, and the caller judges another way.
+    """
+    if not str(left or "").strip() or not str(right or "").strip():
+        return None
+    name = str(model_name or "").strip()
+    for prefix in _BACKEND_PREFIXES:
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+    with _OFFLINE_LOCK:
+        service = _OFFLINE_SERVICES.get(name)
+        if service is None:
+            service = _OFFLINE_SERVICES[name] = EmbeddingService(model_name=name or None, offline=True)
+    if not service.available:
+        return None
+    first, second = service.embed([left, right])
+    if not first or len(first) != len(second):
+        return None
+    dot = sum(a * b for a, b in zip(first, second))
+    norms = (sum(a * a for a in first) ** 0.5) * (sum(b * b for b in second) ** 0.5)
+    return dot / norms if norms else None

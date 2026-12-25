@@ -1502,7 +1502,7 @@ Top Domains:
 
     def _cmd_check(self, ns: argparse.Namespace):
         """Check for broken links through the polite dead-link scanner."""
-        from bookmark_organizer_pro.link_checker import SKIP_REASONS
+        from bookmark_organizer_pro.link_checker import CHANGE_REASONS, SKIP_REASONS
         from bookmark_organizer_pro.services.dead_link_scanner import (
             CONFIRM_BROKEN_HOURS,
             DeadLinkScanner,
@@ -1542,6 +1542,13 @@ Top Domains:
                 print(f"  [{record.bookmark_id}] {record.url[:50]} (status: {record.status})")
         if progress.sign_in:
             print(f"\n{progress.sign_in} links need you to sign in. They aren't counted as broken.")
+        changed = [r for r in records if r.error == "changed"]
+        if changed:
+            print(f"\n{len(changed)} pages answer but have changed since you saved them. "
+                  "They aren't counted as broken:\n")
+            for record in changed[:20]:
+                reason = CHANGE_REASONS.get(record.change_reason, record.change_reason)
+                print(f"  [{record.bookmark_id}] {record.url[:50]} ({reason})")
         if progress.skipped:
             print(f"\nSkipped {len(progress.skipped)} links without contacting them:\n")
             for bookmark_id, url, status in progress.skipped[:20]:

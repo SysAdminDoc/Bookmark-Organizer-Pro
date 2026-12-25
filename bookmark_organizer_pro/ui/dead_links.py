@@ -23,6 +23,11 @@ from bookmark_organizer_pro.i18n import (
     format_message,
     format_plural,
 )
+from bookmark_organizer_pro.link_checker import (
+    CHANGE_DRIFTED,
+    CHANGE_ERROR_PAGE,
+    CHANGE_SITE_ROOT,
+)
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.atomic_document_store import AtomicDocumentError
@@ -35,6 +40,7 @@ from bookmark_organizer_pro.services.dead_link_scanner import (
     STATE_SIGN_IN,
     STATE_WAITING,
     VERDICT_BROKEN,
+    VERDICT_CHANGED,
     VERDICT_OK,
     VERDICT_RATE_LIMITED,
     VERDICT_REDIRECTED,
@@ -77,6 +83,11 @@ VIEWS = (
 )
 SHOWN_CHECKS = 5
 MARGIN = 22
+CHANGE_DETAILS = {
+    CHANGE_SITE_ROOT: N_("The address now sends you to the site's front page."),
+    CHANGE_ERROR_PAGE: N_("The page answers, but it reads like an error page."),
+    CHANGE_DRIFTED: N_("The page no longer matches the title and text you saved."),
+}
 
 
 @dataclass(frozen=True)
@@ -109,6 +120,8 @@ def result_label(verdict: str, status: int) -> str:
         return _("Asked us to slow down")
     if verdict == VERDICT_SIGN_IN:
         return _("Needs sign-in")
+    if verdict == VERDICT_CHANGED:
+        return _("Changed")
     if verdict == VERDICT_BROKEN:
         if status == 495:
             return _("Certificate problem")
@@ -400,6 +413,8 @@ class DeadLinksDialog(tk.Toplevel):
             for entry in reversed(record.history[-SHOWN_CHECKS:])
         )
         lines = [record.url, format_message("Recent checks: {checks}", checks=checks)]
+        if record.last_verdict == VERDICT_CHANGED and record.change_reason in CHANGE_DETAILS:
+            lines.append(_(CHANGE_DETAILS[record.change_reason]))
         if record.redirect_hops:
             lines.append(format_message("Redirects: {hops}", hops=" → ".join(
                 f"{hop['status']} {hop['url']}" for hop in record.redirect_hops

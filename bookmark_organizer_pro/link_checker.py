@@ -1,5 +1,6 @@
 """Background link checker with threading, redirect detection, and per-domain rate limiting."""
 
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -8,6 +9,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
 
 from .constants import APP_VERSION
+from .logging_config import log
 from .models import Bookmark
 from .url_utils import URLUtilities
 
@@ -33,6 +35,31 @@ CHALLENGE_KEY = "link_check_challenge"
 # Each redirect the last check followed, as {"status": ..., "url": ...}.
 REDIRECT_HOPS_KEY = "redirect_hops"
 PERMANENT_REDIRECTS = frozenset({301, 308})
+# Set on the bookmark when the last check got a 2xx page that isn't the page
+# that was saved, holding one of the CHANGE_* reasons. Never a broken link.
+CHANGED_KEY = "link_check_changed"
+CHANGE_SITE_ROOT = "site_root"
+CHANGE_ERROR_PAGE = "error_page"
+CHANGE_DRIFTED = "drifted"
+CHANGE_REASONS = {
+    CHANGE_SITE_ROOT: "redirected to the site's front page",
+    CHANGE_ERROR_PAGE: "reads like an error page",
+    CHANGE_DRIFTED: "no longer matches what you saved",
+}
+# Enough of a page for its title and opening text.
+PAGE_SAMPLE_BYTES = 262_144
+# Below this cosine similarity, from the default local model, a page no longer
+# reads like the saved one. A reworded copy of the same article scores about
+# 0.86 with bge-small, a different page on the same site about 0.6.
+DRIFT_SIMILARITY = 0.7
+# Without a local model: below this share of the saved page's words still on
+# the live page, it no longer resembles what was saved.
+DRIFT_WORD_SHARE = 0.25
+_STOP_WORDS = frozenset(
+    "the and for with that this from your you are was were has have not but our its all can "
+    "will more about into than they their there what when which who how also been one".split()
+)
+_WORD_RE = re.compile(r"[^\W\d_]{3,}")
 
 # Names that only resolve on a home or work network.
 _INTRANET_SUFFIXES = (
@@ -80,6 +107,54 @@ def _is_challenge(response) -> bool:
         str(headers.get("cf-mitigated", "")).lower() == "challenge"
         or str(headers.get("x-amzn-waf-action", "")).lower() in {"challenge", "captcha"}
     )
+
+
+def _is_site_root(url: str) -> bool:
+    """Whether an address is a site's front page."""
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return False
+    return parsed.path in ("", "/") and not parsed.query
+
+
+def _is_html(response) -> bool:
+    content_type = str(response.headers.get("Content-Type", "") or "").lower()
+    return "html" in content_type
+
+
+def _terms(text: str) -> set:
+    """The meaningful words of a text, for comparing two pages without a model."""
+    return {
+        word[:-1] if word.endswith("s") else word
+        for word in (match.lower() for match in _WORD_RE.findall(text or ""))
+        if word not in _STOP_WORDS
+    }
+
+
+def _drifted(bookmark: Bookmark, live_title: str, live_text: str) -> bool:
+    """Whether a live page no longer reads like the title and text that were saved.
+
+    Judged only when something beyond the title was saved, with the local
+    embedding model when one is on this PC and by shared words when not.
+    """
+    from .services.embeddings import EmbeddingService, local_similarity
+
+    title = str(bookmark.title or "").strip()
+    saved = EmbeddingService.bookmark_source_text(bookmark).strip()
+    if not saved or saved == title:
+        return False
+    reference = " ".join(f"{title} {saved}".split())[:2000]
+    live = " ".join(f"{live_title} {live_text}".split())[:2000]
+    if not live:
+        return False
+    score = local_similarity(reference, live, str(getattr(bookmark, "embedding_model", "") or ""))
+    if score is not None:
+        return score < DRIFT_SIMILARITY
+    before = _terms(reference)
+    if len(before) < 4:
+        return False
+    return len(before & _terms(live)) / len(before) < DRIFT_WORD_SHARE
 
 
 class LinkChecker:
@@ -213,6 +288,7 @@ class LinkChecker:
                     current_url, timeout=10,
                     allow_redirects=False, headers=headers,
                 )
+                has_body = False
 
                 if response.status_code in (405, 403):
                     response.close()
@@ -221,6 +297,7 @@ class LinkChecker:
                         current_url, timeout=10,
                         allow_redirects=False, stream=True, headers=headers,
                     )
+                    has_body = True
 
                 if response.status_code in (301, 302, 303, 307, 308):
                     location = response.headers.get('Location', '')
@@ -240,13 +317,23 @@ class LinkChecker:
                 break
 
             status_code = response.status_code if response is not None else 0
+            change = ""
             if response is not None:
                 challenge = _is_challenge(response)
+                if 200 <= status_code < 300 and not challenge:
+                    change = self._page_change(
+                        bookmark, current_url, bool(redirects), response, has_body,
+                        requests, headers,
+                    )
                 with self._lock:
                     if challenge:
                         bookmark.custom_data[CHALLENGE_KEY] = True
                     else:
                         bookmark.custom_data.pop(CHALLENGE_KEY, None)
+                    if change:
+                        bookmark.custom_data[CHANGED_KEY] = change
+                    else:
+                        bookmark.custom_data.pop(CHANGED_KEY, None)
                 # Preserve the server's own pacing request so callers can back
                 # off instead of hammering a host that is rate limiting us.
                 if status_code in (429, 503):
@@ -268,8 +355,10 @@ class LinkChecker:
                 if redirects and current_url != bookmark.url:
                     data[REDIRECT_HOPS_KEY] = redirects
                     # Only a permanent move is a new address. A temporary one,
-                    # like a sign-in page for signed-out visitors, is not.
-                    if all(hop["status"] in PERMANENT_REDIRECTS for hop in redirects):
+                    # like a sign-in page for signed-out visitors, is not, and
+                    # neither is a site's front page standing in for a lost one.
+                    if change != CHANGE_SITE_ROOT and all(
+                            hop["status"] in PERMANENT_REDIRECTS for hop in redirects):
                         data['redirect_url'] = current_url
                         data['redirect_count'] = len(redirects)
                         data['redirect_chain'] = ' -> '.join(hop["url"] for hop in redirects[:5])
@@ -284,6 +373,50 @@ class LinkChecker:
             elif 'ConnectionError' in exc_type:
                 return False, 0
             return False, 0
+
+    def _page_change(self, bookmark: Bookmark, url: str, redirected: bool, response,
+                     has_body: bool, requests, headers: dict) -> str:
+        """Why a 2xx answer isn't the page that was saved, as a CHANGE_* reason, or ""."""
+        if redirected and _is_site_root(url) and not _is_site_root(bookmark.url):
+            return CHANGE_SITE_ROOT
+        if not _is_html(response):
+            return ""
+        html = self._page_sample(url, response if has_body else None, requests, headers)
+        if not html:
+            return ""
+        from .services.reader_suitability import _title_and_text, page_wall_label
+
+        title, text = _title_and_text(html)
+        if page_wall_label(title, text) == "http-error-page":
+            return CHANGE_ERROR_PAGE
+        return CHANGE_DRIFTED if _drifted(bookmark, title, text) else ""
+
+    def _page_sample(self, url: str, response, requests, headers: dict) -> str:
+        """The opening of an HTML page as text, fetched when only its headers were read."""
+        from .utils.charset import decode_page
+
+        owned = response is None
+        try:
+            if owned:
+                self._rate_limit(url)
+                response = requests.get(
+                    url, timeout=10, allow_redirects=False, stream=True, headers=headers,
+                )
+                if not 200 <= response.status_code < 300 or not _is_html(response):
+                    return ""
+            raw = bytearray()
+            for chunk in response.iter_content(chunk_size=16_384):
+                raw.extend(chunk)
+                if len(raw) >= PAGE_SAMPLE_BYTES:
+                    break
+            content_type = str(response.headers.get("Content-Type", "") or "")
+            return decode_page(bytes(raw[:PAGE_SAMPLE_BYTES]), content_type)
+        except (OSError, ValueError) as exc:
+            log.debug(f"Could not read {url} to compare it with the saved page: {exc}")
+            return ""
+        finally:
+            if owned and response is not None:
+                response.close()
 
     def get_redirected_bookmarks(self, bookmarks: List[Bookmark]) -> List[Tuple[Bookmark, str]]:
         """Get bookmarks that have been redirected to a new URL."""

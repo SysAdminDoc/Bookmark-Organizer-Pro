@@ -84,6 +84,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- The link check now spots a page that answers fine but isn't the one you
+  saved. A link that lands on the site's front page, a page that says it
+  wasn't found, or a page that no longer reads like your saved title and text
+  is listed in Dead links as Changed, with the reason. It's never counted as
+  broken and nothing is removed. The comparison uses the local embedding model
+  when it's already on this PC (nothing is downloaded for it) and falls back
+  to the words the two pages share.
 - Assistant Settings has a box for your own tagging instructions, up to 500
   characters. Whatever you write there goes into every tagging request, from
   the app, `bop` and MCP alike. Leave it empty and tagging works as before.

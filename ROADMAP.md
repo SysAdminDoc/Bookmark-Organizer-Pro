@@ -115,13 +115,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: After an import the user can open one plan that lists each item with a proposed category and tags from rules, with AI only when enabled. They can approve all, some or none and undo the whole plan. A one-at-a-time mode offers keep, read later and trash for the rest.
   Complexity: L
 
-- [ ] P3: R-263: Flag soft 404s and drifted pages
-  Why: A page that answers 200 with an error message, or now shows something else, passes every status check.
-  Evidence: Redirect and soft-404 behavior at web scale is studied in https://arxiv.org/abs/2507.22019, and https://arxiv.org/abs/2604.05711 verifies links by comparing meaning. Nothing in `bookmark_organizer_pro/link_checker.py` looks at page content.
-  Touches: `link_checker.py`, `services/dead_link_scanner.py`, `services/embeddings.py`, `ui/dead_links.py`, `tests/test_dead_link_workspace.py`
-  Acceptance: A check that gets 200 flags a page that redirected to a site root, matches error-page wording, or no longer resembles the saved title and text by local embedding similarity. Flagged links appear in the dead-link workspace as "changed", never as broken, and nothing is removed automatically.
-  Complexity: M
-
 - [ ] P3: R-264: Offer long-document and multilingual embedding models
   Why: The default model reads 512 tokens of English, and saved articles and non-English libraries need more.
   Evidence: https://huggingface.co/ibm-granite/granite-embedding-small-english-r2 keeps 384 dimensions with a context of up to 8,192 tokens, and https://huggingface.co/minishlab/potion-multilingual-128M covers 101 languages. Defaults live at `bookmark_organizer_pro/services/embeddings.py:26-29`. Whether the pinned fastembed 0.8.0 can load either is unchecked, and a newer fastembed brings a newer ONNX Runtime. Its telemetry is already switched off in `bookmark_organizer_pro/__init__.py`.
