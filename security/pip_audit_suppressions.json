@@ -1,3 +1,10 @@
 {
-  "suppressions": []
+  "suppressions": [
+    {
+      "package": "pillow",
+      "id": "CVE-2026-137940",
+      "version": "13.0.0",
+      "rationale": "Only ImageMath's integer divide and modulo can crash on this. The app never calls ImageMath, and the one locked caller, Pillow's own GIF writer, uses only max and multiply. Pillow has no fixed release yet. The entry is bound to 13.0.0, so the next Pillow lock bump drops it."
+    }
+  ]
 }
