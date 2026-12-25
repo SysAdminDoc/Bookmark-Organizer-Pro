@@ -375,6 +375,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- `python main.py add ... > log.txt` on Windows saved the bookmark and then
+  stopped with a "charmap" error and exit code 1 over the check mark it
+  prints. Commands run through `main.py` now write UTF-8 to pipes and files,
+  the way `bop` already did.
 - Undo Last Assistant Action takes back assistant summaries and accepted title
   suggestions now. Neither kept an undo record, so the undo skipped past them
   and reverted the assistant run before instead.

@@ -11,7 +11,7 @@ from pathlib import Path
 from tkinter import messagebox
 from typing import Sequence
 
-from bookmark_organizer_pro.cli import BookmarkCLI
+from bookmark_organizer_pro.cli import BookmarkCLI, _use_utf8_when_redirected
 from bookmark_organizer_pro.constants import IS_WINDOWS, LOG_FILE, ensure_directories
 from bookmark_organizer_pro.core import LibraryMovedError, StorageConflictError
 from bookmark_organizer_pro.desktop_bootstrap import (
@@ -230,6 +230,8 @@ def main(argv: Sequence[str] | None = None):
 
     # CLI mode
     if args:
+        # `python main.py add ... > log.txt` takes this path, not cli.main().
+        _use_utf8_when_redirected()
         cli = BookmarkCLI()
         rc = cli.run(args)
         raise SystemExit(rc if isinstance(rc, int) else 0)

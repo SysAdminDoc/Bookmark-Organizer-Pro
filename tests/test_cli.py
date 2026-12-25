@@ -205,6 +205,23 @@ class TestCLIAdd(CLITestBase):
             piped.flush()
         self.assertIn("\u2713", raw.getvalue().decode("utf-8"))
 
+    def test_redirected_output_through_main_py_is_utf8(self):
+        from bookmark_organizer_pro import launcher
+
+        raw = BytesIO()
+        piped = TextIOWrapper(raw, encoding="cp1252")
+        with patch.dict(os.environ), patch.object(sys, "stdout", piped), \
+             patch.object(launcher, "install_crash_handlers", lambda **_kw: None), \
+             patch.object(launcher, "setup_dpi_awareness", lambda: None), \
+             patch.object(launcher, "setup_locale", lambda _value: None), \
+             patch.object(launcher, "set_widget_window_chrome_provider", lambda _p: None):
+            os.environ.pop("PYTHONIOENCODING", None)
+            with self.assertRaises(SystemExit) as stop:
+                launcher.main(["add", "https://launcher-piped.example/", "Caf\u00e9"])
+            piped.flush()
+        self.assertEqual(stop.exception.code, 0)
+        self.assertIn("\u2713 Added: Caf\u00e9", raw.getvalue().decode("utf-8"))
+
 
 class TestCLIImportSafety(CLITestBase):
     """R-225: a bad file fails loudly and file paths from outside stay out."""
