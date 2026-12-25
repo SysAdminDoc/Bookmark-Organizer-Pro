@@ -28,6 +28,7 @@ from bookmark_organizer_pro.constants import (
     SUPPORT_BUNDLES_DIR,
 )
 from bookmark_organizer_pro.logging_config import log
+from bookmark_organizer_pro.services.settings_store import active_library_file
 from bookmark_organizer_pro.utils import clamp, safe_int
 from bookmark_organizer_pro.utils.runtime import atomic_json_write as _atomic_json_write
 
@@ -387,7 +388,7 @@ def build_diagnostics_snapshot(
         },
         "dependencies": _dependency_status(),
         "data_files": {
-            "bookmarks": _file_metadata(MASTER_BOOKMARKS_FILE),
+            "bookmarks": _file_metadata(active_library_file(MASTER_BOOKMARKS_FILE)),
             "settings": _file_metadata(SETTINGS_FILE),
             "log": _file_metadata(LOG_FILE),
         },

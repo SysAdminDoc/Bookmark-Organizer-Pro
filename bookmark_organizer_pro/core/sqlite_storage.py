@@ -9,9 +9,10 @@ import shutil
 import sqlite3
 import threading
 from contextlib import closing
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Callable, Dict, List, Tuple
 
 from bookmark_organizer_pro.constants import BACKUP_DIR
 from bookmark_organizer_pro.core.storage_manager import (
@@ -726,13 +727,108 @@ class SQLiteStorageManager:
             temporary.unlink(missing_ok=True)
 
 
+@dataclass(frozen=True)
+class SQLiteMigration:
+    """What a finished move into SQLite produced."""
+
+    count: int
+    path: Path
+    # Where the SQLite file that was already there went, or "" if there was none.
+    replaced_backup: str = ""
+
+
+def _database_files(path: Path) -> Tuple[Path, Path, Path]:
+    return path, Path(f"{path}-wal"), Path(f"{path}-shm")
+
+
+def _keep_copy_before_replacing(path: Path) -> str:
+    """Back up a SQLite file that is about to be replaced, readable or not."""
+    existing = SQLiteStorageManager(path)
+    existing.load()
+    if existing.status.recovery_required:
+        preserved = existing.recovery_copy or existing._preserve_corrupt_source()
+        if preserved is None:
+            raise StorageRecoveryRequiredError(
+                f"The SQLite file already at {path} could not be backed up"
+            )
+        kept = str(preserved)
+    else:
+        kept = existing._backup_database("replaced")
+    existing._close_wal_for_replacement()
+    return kept
+
+
+def _install_database(
+    staged: Path,
+    destination: Path,
+    identity: tuple,
+    on_installed: Callable[[], None] | None,
+) -> str:
+    """Put a checked copy in place and read it back from there.
+
+    A file that was already at the destination is backed up and set aside. If
+    any later step fails, ``on_installed`` included, that file goes back and the
+    new one is removed.
+    """
+    aside = destination.with_name(
+        f".{destination.name}.replaced-{os.getpid()}-{threading.get_ident()}.tmp"
+    )
+    replaced = destination.is_file()
+    kept = _keep_copy_before_replacing(destination) if replaced else ""
+    if replaced:
+        os.replace(destination, aside)
+    try:
+        # A write-ahead log left by another database would be replayed into
+        # this one.
+        for sidecar in _database_files(destination)[1:]:
+            sidecar.unlink(missing_ok=True)
+        os.replace(staged, destination)
+        installed = SQLiteStorageManager(destination)
+        bookmarks = installed.load()
+        if (
+            installed.status.recovery_required
+            or _migration_identity(bookmarks, installed.revision) != identity
+        ):
+            raise StorageRecoveryRequiredError(
+                "The SQLite library did not read back the same as the JSON source"
+            )
+        if on_installed is not None:
+            on_installed()
+    except BaseException:
+        for candidate in _database_files(destination):
+            candidate.unlink(missing_ok=True)
+        if replaced:
+            os.replace(aside, destination)
+        raise
+    try:
+        aside.unlink(missing_ok=True)
+    except OSError as exc:
+        log.warning("Could not remove %s after replacing it: %s", aside, exc)
+    return kept
+
+
 def migrate_json_to_sqlite(json_path: Path, sqlite_path: Path) -> int:
+    """Copy a JSON library into a new SQLite file and return the bookmark count."""
+    return switch_json_to_sqlite(json_path, sqlite_path, replace_existing=False).count
+
+
+def switch_json_to_sqlite(
+    json_path: Path,
+    sqlite_path: Path,
+    *,
+    replace_existing: bool = True,
+    on_installed: Callable[[], None] | None = None,
+) -> SQLiteMigration:
     """Stage and verify a JSON library before atomically activating SQLite.
 
     The JSON library remains untouched and authoritative throughout.  A
     verified JSON safepoint is required before any destination is staged, and
     the destination is only made visible after count, ordered IDs, revision,
     and canonical bookmark content all match.
+
+    ``on_installed`` runs once the new file is in place and reads back
+    correctly, while other JSON writers are still locked out.  If it raises,
+    the previous destination is put back.
     """
     from bookmark_organizer_pro.core.storage_manager import StorageManager
 
@@ -740,12 +836,9 @@ def migrate_json_to_sqlite(json_path: Path, sqlite_path: Path) -> int:
     destination_path = Path(sqlite_path)
     if source_path.resolve() == destination_path.resolve():
         raise ValueError("JSON source and SQLite destination must be different files")
-    destination_files = (
-        destination_path,
-        Path(f"{destination_path}-wal"),
-        Path(f"{destination_path}-shm"),
-    )
-    if any(path.exists() for path in destination_files):
+    if not replace_existing and any(
+        path.exists() for path in _database_files(destination_path)
+    ):
         raise FileExistsError(
             f"SQLite destination or a sidecar already exists: {destination_path}. "
             "Move or remove it before starting a verified migration."
@@ -794,7 +887,7 @@ def migrate_json_to_sqlite(json_path: Path, sqlite_path: Path) -> int:
     temporary = destination_path.with_name(
         f".{destination_path.name}.migration-{os.getpid()}-{threading.get_ident()}.tmp"
     )
-    temporary_files = (temporary, Path(f"{temporary}-wal"), Path(f"{temporary}-shm"))
+    temporary_files = _database_files(temporary)
     for candidate in temporary_files:
         candidate.unlink(missing_ok=True)
 
@@ -849,8 +942,10 @@ def migrate_json_to_sqlite(json_path: Path, sqlite_path: Path) -> int:
                 raise StorageConflictError(
                     "JSON source changed during SQLite migration; no destination was activated"
                 )
-            os.replace(temporary, destination_path)
-        return len(bookmarks)
+            kept = _install_database(
+                temporary, destination_path, source_identity, on_installed,
+            )
+        return SQLiteMigration(len(bookmarks), destination_path, kept)
     finally:
         for candidate in temporary_files:
             candidate.unlink(missing_ok=True)

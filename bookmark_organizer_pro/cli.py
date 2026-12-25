@@ -2279,11 +2279,11 @@ Top Domains:
         return 0
 
     def _cmd_encrypt(self, ns: argparse.Namespace):
-        from bookmark_organizer_pro.constants import MASTER_BOOKMARKS_FILE as _MBF
         from bookmark_organizer_pro.services.encryption import EncryptedStore, generate_recovery_key
+        from bookmark_organizer_pro.services.settings_store import active_library_file
         import getpass as _getpass
         passphrase = ns.passphrase
-        src = Path(ns.src) if ns.src else _MBF
+        src = Path(ns.src) if ns.src else active_library_file()
         dst = Path(ns.dst) if ns.dst else None
         use_recovery = getattr(ns, 'recovery', True)
         if not passphrase:

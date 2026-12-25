@@ -6,13 +6,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P1
 
-- [ ] P1: R-162: Activate SQLite migration safely from the desktop
-  Why: The GUI creates a database but leaves users to set an environment variable or rename files manually before it is used.
-  Evidence: `bookmark_organizer_pro/app_mixins/tools.py:1525`; JSON performance guidance in `README.md:692`; recovery primitives in `bookmark_organizer_pro/services/recovery_bundle.py`
-  Touches: desktop migration flow, settings store, storage backend resolution, SQLite migration, startup recovery, tests and README
-  Acceptance: Migration writes to a temporary database, verifies count, revision, integrity, and a canonical-record digest, atomically installs it, persists the next-launch backend choice, and confirms the restarted manager reads the same library; any failure keeps JSON active and preserves both sources; an existing destination is backed up or replaced through the same flow without manual renaming.
-  Complexity: M
-
 - [ ] P1: R-163: Capture browser selections as first-class resilient highlights
   Why: Popup and context-menu selections are truncated into bookmark notes while the reader already supports exact, context, position, digest, and re-anchoring fields.
   Evidence: `browser-extension/popup.js:37`; `browser-extension/background.js:140`; `browser-extension/shared.js:388`; `bookmark_organizer_pro/services/reader_annotations.py:30`; https://github.com/obsidianmd/obsidian-clipper

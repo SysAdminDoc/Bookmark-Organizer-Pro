@@ -20,6 +20,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   to Trash. Pick several and you get a preview first. Every address change and
   move can be undone. Links that only timed out wait 1, 6 and then 24 hours
   before they're listed, and `bop scan --list` prints the same list in a terminal.
+- **Tools > Migrate to SQLite** now finishes the job. It copies the library,
+  checks the copy against the original, switches to it on the spot and opens it
+  from then on. You used to have to set an environment variable yourself. A
+  SQLite file that's already there is backed up first, so there's nothing to
+  rename. If any check fails, your JSON library stays in use and both files are
+  left as they were. An MCP server or local API that's running at the time
+  carries on in the new file the next time it saves.
 - XBEL works from the places you'd look for it. `bop import file.xbel` and
   `bop export file.xbel` read and write it, the desktop import area and folder
   import accept `.xbel` files, and the export dialog lists XBEL beside OPML.
@@ -249,6 +256,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   a column still sorts all of them, and Ctrl+A still selects the whole view.
   The accessible table gains the most, since it used to add rows one by one.
 - Refreshing the table while zoomed in keeps the zoomed row height.
+- Restoring a recovery bundle made from a SQLite library opens that library the
+  next time you start. It used to come up empty until you set an environment
+  variable.
 - Titles with accents and other alphabets sort where you'd look for them. `Étude`
   used to land after `Zebra`. The list now follows your system's own sort order,
   or a built-in one that ignores accents and case when the system doesn't have

@@ -18,7 +18,16 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from bookmark_organizer_pro.constants import APP_VERSION, MASTER_BOOKMARKS_FILE
-from bookmark_organizer_pro.core import CategoryManager, SQLiteStorageManager, StorageManager
+from bookmark_organizer_pro.core import (
+    CategoryManager,
+    LibraryMovedError,
+    SQLiteMigration,
+    SQLiteStorageManager,
+    StorageConflictError,
+    StorageManager,
+    StorageRecoveryRequiredError,
+    switch_json_to_sqlite,
+)
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.search import SearchEngine
@@ -26,6 +35,12 @@ from bookmark_organizer_pro.services.extraction_templates import (
     format_structured_value,
     structured_metadata_fields,
     structured_metadata_payload,
+)
+from bookmark_organizer_pro.services.settings_store import (
+    STORAGE_BACKEND_ENV,
+    active_storage_backend,
+    save_storage_backend,
+    saved_storage_backend,
 )
 from bookmark_organizer_pro.utils import (
     calculate_health_score,
@@ -136,6 +151,14 @@ class BookmarkManager:
         self.storage_backend = self._resolve_storage_backend(filepath, storage_backend)
         self.filepath = self._resolve_storage_path(filepath, self.storage_backend)
         self.storage = self._create_storage(self.filepath, self.storage_backend)
+        # Nobody named a backend, so this manager goes where the library goes.
+        self._follows_saved_backend = (
+            not storage_backend
+            and not os.getenv(STORAGE_BACKEND_ENV, "").strip()
+            and self._is_default_library(filepath)
+        )
+        if self._follows_saved_backend and self.storage_backend == "json":
+            self.storage.library_has_moved = self._library_has_moved
         self.bookmarks: Dict[int, Bookmark] = OrderedDict()
         self._lock = threading.RLock()
         self._committed_bookmarks: Dict[int, Bookmark] = OrderedDict()
@@ -160,7 +183,7 @@ class BookmarkManager:
 
     @classmethod
     def _resolve_storage_backend(cls, filepath: Path, requested: Optional[str] = None) -> str:
-        backend = (requested or os.getenv("BOOKMARK_STORAGE_BACKEND", "")).strip().lower()
+        backend = (requested or os.getenv(STORAGE_BACKEND_ENV, "")).strip().lower()
         if backend in {"sqlite", "sqlite3"}:
             return "sqlite"
         if backend == "json":
@@ -168,8 +191,13 @@ class BookmarkManager:
         if backend:
             log.warning(f"Unknown bookmark storage backend {backend!r}; using JSON")
             return "json"
-        suffix = Path(filepath).suffix.lower()
-        return "sqlite" if suffix in cls.SQLITE_SUFFIXES else "json"
+        if Path(filepath).suffix.lower() in cls.SQLITE_SUFFIXES:
+            return "sqlite"
+        return active_storage_backend(filepath) if cls._is_default_library(filepath) else "json"
+
+    @staticmethod
+    def _is_default_library(filepath: Path) -> bool:
+        return Path(filepath).name == Path(MASTER_BOOKMARKS_FILE).name
 
     @classmethod
     def _resolve_storage_path(cls, filepath: Path, backend: str) -> Path:
@@ -183,6 +211,90 @@ class BookmarkManager:
         if backend == "sqlite":
             return SQLiteStorageManager(filepath)
         return StorageManager(filepath)
+
+    # --- Moving the library into SQLite -------------------------------------
+
+    def _library_has_moved(self) -> bool:
+        """Whether the JSON library this manager opened now lives in SQLite."""
+        return (
+            self.filepath.with_suffix(".sqlite").is_file()
+            and saved_storage_backend(self.filepath) == "sqlite"
+        )
+
+    def _follow_library_move(self) -> bool:
+        """Carry on in SQLite once the JSON library has been moved there.
+
+        The desktop, the MCP server and the local API are separate programs
+        with the same library open. The SQLite copy keeps the JSON revision, so
+        a manager that was up to date still is, and one that was behind reloads
+        the way it would after any other change on disk.
+        """
+        if not self._follows_saved_backend or self.storage_backend != "json":
+            return False
+        with self._lock:
+            if self.storage_backend != "json" or not self._library_has_moved():
+                return False
+            path = self._resolve_storage_path(self.filepath, "sqlite")
+            self.storage = self._create_storage(path, "sqlite")
+            self.storage_backend = "sqlite"
+            self.filepath = path
+        log.info(f"The library was moved into SQLite; now using {path}")
+        return True
+
+    def _write_storage(self, records: List[Dict], expected_revision: int) -> int:
+        """Save, and finish in SQLite if the library was moved there meanwhile."""
+        try:
+            return self.storage.save(records, expected_revision=expected_revision)
+        except LibraryMovedError:
+            if not self._follow_library_move():
+                raise
+            return self.storage.save(records, expected_revision=expected_revision)
+
+    def move_to_sqlite(self) -> SQLiteMigration:
+        """Copy the JSON library into SQLite, check the copy, and switch to it.
+
+        The JSON file is left as it was. If anything fails, a SQLite file that
+        was already there goes back and JSON stays the library.
+        """
+        if self.storage_backend == "sqlite":
+            raise ValueError("This library already uses SQLite")
+        if not self._follows_saved_backend:
+            raise ValueError(
+                f"This library was opened as JSON by name or by {STORAGE_BACKEND_ENV}, "
+                "which a saved choice can't override. Clear it and start again."
+            )
+        library = self.filepath
+        target = self._resolve_storage_path(library, "sqlite")
+
+        def remember_choice() -> None:
+            try:
+                save_storage_backend(library, "sqlite")
+                # Ask the code the next launch runs, not the value just written.
+                if self._resolve_storage_backend(library) != "sqlite":
+                    raise StorageRecoveryRequiredError(
+                        "The choice of SQLite did not read back from settings"
+                    )
+            except Exception:
+                try:
+                    save_storage_backend(library, "json")
+                except Exception as exc:
+                    log.error(f"Could not put the storage choice back to JSON: {exc}")
+                raise
+
+        for attempts_left in (2, 1, 0):
+            try:
+                result = switch_json_to_sqlite(
+                    library, target, on_installed=remember_choice,
+                )
+                break
+            except StorageConflictError:
+                # A save landed while the copy was being checked. Copy again.
+                if not attempts_left:
+                    raise
+                log.info("The library changed during the move to SQLite; copying it again")
+        self._follow_library_move()
+        self._load_bookmarks()
+        return result
 
     def _assign_unique_id(self, bookmark: Bookmark, existing: Optional[Dict[int, Bookmark]] = None):
         """Ensure an incoming bookmark cannot overwrite an existing ID."""
@@ -362,6 +474,7 @@ class BookmarkManager:
 
     def _sync_before_write(self) -> None:
         """Reload a newer persisted revision before applying a local mutation."""
+        self._follow_library_move()
         self._ensure_storage_writable()
         get_revision = getattr(self.storage, "current_revision", None)
         if not callable(get_revision):
@@ -464,9 +577,10 @@ class BookmarkManager:
 
     def _file_watch_loop(self):
         while not self._watch_stop.wait(self._watch_interval):
-            current = self._get_mtime()
-            get_revision = getattr(self.storage, "current_revision", None)
             try:
+                self._follow_library_move()
+                current = self._get_mtime()
+                get_revision = getattr(self.storage, "current_revision", None)
                 revision = get_revision() if callable(get_revision) else None
             except Exception as exc:
                 log.warning(f"Could not poll library revision: {exc}")
@@ -509,7 +623,7 @@ class BookmarkManager:
             return
         try:
             mapping = self._mapping_from_snapshot(snapshot)
-            revision = self.storage.save(
+            revision = self._write_storage(
                 [bm.to_dict() for bm in mapping.values()],
                 expected_revision=getattr(self, "_storage_revision", 0),
             )
@@ -556,7 +670,7 @@ class BookmarkManager:
                         elif self._batch_dirty:
                             snapshot = list(self.bookmarks.values())
                             mapping = self._mapping_from_snapshot(snapshot)
-                            revision = self.storage.save(
+                            revision = self._write_storage(
                                 [bm.to_dict() for bm in mapping.values()],
                                 expected_revision=revision_before,
                             )

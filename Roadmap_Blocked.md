@@ -145,8 +145,9 @@ rewritten, so `_save_snapshot` is O(n) by construction
    (safepoints, rolling backups, recovery bundles, the revision-polling file
    watcher, `StorageConflictError` semantics, and the SQLite backend) has to
    understand. That is a storage redesign, not a fix.
-3. **Make SQLite the default backend**, where row-level writes are native. This
-   is R-162's territory and a product decision about the default install.
+3. **Make SQLite the default backend.** Moving an existing library is one
+   desktop action now, so this is only a product decision about the default
+   install.
 
 **What is already true and needs no work:** bulk paths are not affected. The
 batch scope exists and is used by the import paths, so the README's "high CPU on

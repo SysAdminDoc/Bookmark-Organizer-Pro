@@ -517,3 +517,89 @@ def test_sqlite_restore_rejects_tampering_and_recovers_verified_backup(tmp_path)
         assert damaged.recovery_required
         assert damaged.restore_backup(backup_name)
         assert [bookmark.id for bookmark in damaged.load()] == [1]
+
+
+def _open_default_library(folder):
+    """Open a library the way every program does at launch, naming no backend."""
+    return BookmarkManager(object(), object(), filepath=folder / "master_bookmarks.json")
+
+
+def _ids(manager):
+    return {bookmark.id for bookmark in manager.get_all_bookmarks()}
+
+
+def test_moving_to_sqlite_carries_running_programs_and_the_next_launch(tmp_path):
+    library = tmp_path / "master_bookmarks.json"
+    desktop = _open_default_library(tmp_path)
+    desktop.add_bookmark(_bookmark(1, "First"))
+    # Left by an earlier copy. Being there doesn't make it the library.
+    SQLiteStorageManager(library.with_suffix(".sqlite")).save(
+        [_bookmark(99, "Old").to_dict()]
+    )
+    saving, server = _open_default_library(tmp_path), _open_default_library(tmp_path)
+    assert server.storage_backend == "json"
+    json_before = library.read_bytes()
+
+    moved = desktop.move_to_sqlite()
+
+    # One save that was past its checks when the move finished, one ordinary add.
+    saving.bookmarks[2] = _bookmark(2, "Second")
+    saving.save_bookmarks()
+    server.add_bookmark(_bookmark(3, "Third"))
+    desktop.add_bookmark(_bookmark(4, "Fourth"))
+
+    reopened = _open_default_library(tmp_path)
+    assert reopened.storage_backend == "sqlite"
+    assert _ids(reopened) == {1, 2, 3, 4}
+    assert moved.count == 1
+    assert library.read_bytes() == json_before
+    assert desktop.restore_backup(moved.replaced_backup)
+    assert _ids(desktop) == {99}
+
+
+def test_a_failed_move_to_sqlite_keeps_json_and_puts_the_old_database_back(tmp_path):
+    library = tmp_path / "master_bookmarks.json"
+    database = library.with_suffix(".sqlite")
+    desktop = _open_default_library(tmp_path)
+    desktop.add_bookmark(_bookmark(1, "First"))
+    SQLiteStorageManager(database).save([_bookmark(99, "Old").to_dict()])
+    json_before = library.read_bytes()
+
+    # The last step, once the new file is already in place.
+    with (
+        patch(
+            "bookmark_organizer_pro.managers.bookmarks.save_storage_backend",
+            side_effect=OSError("disk full"),
+        ),
+        pytest.raises(OSError, match="disk full"),
+    ):
+        desktop.move_to_sqlite()
+
+    assert library.read_bytes() == json_before
+    assert [bookmark.id for bookmark in SQLiteStorageManager(database).load()] == [99]
+    assert not [item.name for item in tmp_path.iterdir() if item.name.endswith(".tmp")]
+    desktop.add_bookmark(_bookmark(2, "Second"))
+    reopened = _open_default_library(tmp_path)
+    assert reopened.storage_backend == "json"
+    assert _ids(reopened) == {1, 2}
+
+
+def test_a_bundle_holds_the_moved_library_and_reopens_without_a_saved_choice(tmp_path):
+    from bookmark_organizer_pro.services.recovery_bundle import (
+        create_recovery_bundle,
+        restore_recovery_bundle,
+    )
+
+    source, restored = tmp_path / "source", tmp_path / "restored"
+    source.mkdir()
+    desktop = _open_default_library(source)
+    desktop.add_bookmark(_bookmark(1, "First"))
+    desktop.move_to_sqlite()
+    desktop.add_bookmark(_bookmark(2, "After the move"))
+
+    bundle = create_recovery_bundle(tmp_path / "library.zip", data_dir=source)
+    result = restore_recovery_bundle(bundle, data_dir=restored, dry_run=False)
+    (restored / "settings.json").unlink()
+
+    assert result.storage_backend == "sqlite"
+    assert _ids(_open_default_library(restored)) == {1, 2}

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import queue
+import threading
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -12,6 +15,7 @@ from bookmark_organizer_pro.app_mixins.filters import FilterActionsMixin
 from bookmark_organizer_pro.app_mixins.lifecycle import LifecycleActionsMixin
 from bookmark_organizer_pro.app_mixins.selection import SelectionActionsMixin
 from bookmark_organizer_pro.app_mixins.tools import ToolsActionsMixin
+from bookmark_organizer_pro.core import SQLiteMigration
 from bookmark_organizer_pro.models.bookmark import Bookmark
 from bookmark_organizer_pro.models.category import Category
 from bookmark_organizer_pro.ui.cleanup_review import CleanupApplyResult, CleanupReviewDialog
@@ -116,6 +120,50 @@ def bookmark(bookmark_id, url, category="Dev", tags=None, ai_tags=None):
         tags=tags or [],
         ai_tags=ai_tags or [],
     )
+
+
+class TestMoveToSqlite(unittest.TestCase):
+    def _run(self, move):
+        app = MaintenanceHarness([bookmark(1, "https://example.com")])
+        app.bookmark_manager.storage_backend = "json"
+        app.bookmark_manager.move_to_sqlite = move
+        posted, reports = queue.Queue(), []
+        app._post_to_ui = posted.put
+        app._show_nonblocking_report = lambda title, lines, status: reports.append(lines)
+        with patch("bookmark_organizer_pro.app_mixins.tools.messagebox.showerror") as error:
+            app._migrate_to_sqlite()
+            app._migrate_to_sqlite()
+            self.assertIn("still running", app.statuses[-1])
+            posted.get(timeout=30)()
+        self.assertTrue(posted.empty())
+        self.assertFalse(app._moving_to_sqlite)
+        return app, reports, error
+
+    def test_the_move_runs_once_off_the_ui_thread_and_reports_the_backup(self):
+        threads = []
+
+        def move():
+            threads.append(threading.current_thread())
+            return SQLiteMigration(1, Path("library.sqlite"), "library_replaced.sqlite")
+
+        app, reports, error = self._run(move)
+
+        self.assertEqual(len(threads), 1)
+        self.assertIsNot(threads[0], threading.main_thread())
+        self.assertEqual(app.refresh_count, 1)
+        self.assertEqual(app.toasts[-1], ("success", "Migrated 1 bookmark to SQLite"))
+        self.assertIn("library_replaced.sqlite", reports[0][-1])
+        error.assert_not_called()
+
+    def test_a_failed_move_says_json_is_still_in_use(self):
+        def move():
+            raise OSError("disk full")
+
+        app, reports, error = self._run(move)
+
+        self.assertIn("still in use", app.statuses[-1])
+        self.assertIn("disk full", error.call_args.args[1])
+        self.assertEqual(reports, [])
 
 
 class TestMaintenanceFlows(unittest.TestCase):

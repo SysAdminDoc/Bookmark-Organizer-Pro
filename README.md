@@ -829,12 +829,20 @@ value.
 |----------|-------------|
 | `BOOKMARK_DEBUG` | Set to `1` to enable console logging |
 | `BOOKMARK_DATA_DIR` | Override data directory location |
-| `BOOKMARK_STORAGE_BACKEND` | `json` (default) or `sqlite` |
+| `BOOKMARK_STORAGE_BACKEND` | `json` or `sqlite`, ahead of the saved choice. The default is `json` |
 
 Lookups are indexed and stay fast at any size, but the JSON backend rewrites
 the whole library on every save, which is roughly a second per 25,000 bookmarks.
-Past about 20,000 bookmarks, set `BOOKMARK_STORAGE_BACKEND=sqlite` so saves
-write incrementally instead.
+
+To keep the library in SQLite instead, use **Tools > Migrate to SQLite**. It
+copies the library, checks the copy against the JSON file, and switches to it.
+The choice is saved in `settings.json`. A SQLite file that's already there is
+backed up first, and if a check fails the JSON library stays in use.
+
+The JSON file isn't deleted or updated after the switch. Setting
+`BOOKMARK_STORAGE_BACKEND=json` opens it again as it was that day, without
+anything you've added since. `bop sqlite-migrate` only makes a copy and doesn't
+switch.
 
 ## Troubleshooting
 

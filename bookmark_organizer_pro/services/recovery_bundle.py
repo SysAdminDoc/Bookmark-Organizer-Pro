@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
 from bookmark_organizer_pro import constants as app_constants
+from bookmark_organizer_pro.services.settings_store import active_storage_backend
 
 
 BUNDLE_FORMAT = "bookmark-organizer-recovery"
@@ -130,12 +131,10 @@ def _source_storage_backend(data_dir: Path) -> str:
     requested = os.getenv("BOOKMARK_STORAGE_BACKEND", "").strip().lower()
     if requested in {"sqlite", "sqlite3"} and sqlite_exists:
         return "sqlite"
-    if requested == "json" and json_exists:
+    if requested and json_exists:
         return "json"
-    if json_exists:
-        return "json"
-    if sqlite_exists:
-        return "sqlite"
+    if json_exists or sqlite_exists:
+        return active_storage_backend(data_dir / "master_bookmarks.json")
     raise ValueError(f"No bookmark library found under {data_dir}")
 
 
@@ -190,7 +189,7 @@ def _managed_files(data_dir: Path) -> list[tuple[Path, str]]:
 def _portable_path_index(data_dir: Path) -> list[dict[str, str]]:
     library = data_dir / "master_bookmarks.json"
     items: list[Any] = []
-    if library.is_file():
+    if _source_storage_backend(data_dir) == "json":
         try:
             raw = json.loads(library.read_text(encoding="utf-8"))
             items = raw if isinstance(raw, list) else raw.get("data", [])

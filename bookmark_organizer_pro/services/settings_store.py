@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from bookmark_organizer_pro.constants import SETTINGS_FILE
+from bookmark_organizer_pro.constants import MASTER_BOOKMARKS_FILE, SETTINGS_FILE
 from bookmark_organizer_pro.services.atomic_document_store import (
     AtomicDocumentConflictError,
     AtomicDocumentRecoveryError,
@@ -256,3 +257,56 @@ def update_settings(
 ) -> SettingsSnapshot:
     """Apply a conflict-aware settings patch through the shared store."""
     return SettingsStore(filepath).patch(changes, base_snapshot=base_snapshot)
+
+
+# --- Which file holds the library ------------------------------------------
+
+STORAGE_BACKEND_KEY = "storage_backend"
+STORAGE_BACKEND_ENV = "BOOKMARK_STORAGE_BACKEND"
+
+
+def _settings_beside(library: str | Path) -> Path:
+    return Path(library).with_name(Path(SETTINGS_FILE).name)
+
+
+def save_storage_backend(library: str | Path, backend: str) -> None:
+    """Remember which backend opens the library in this folder."""
+    if backend not in {"json", "sqlite"}:
+        raise ValueError(f"unknown storage backend {backend!r}")
+    update_settings({STORAGE_BACKEND_KEY: backend}, _settings_beside(library))
+
+
+def saved_storage_backend(library: str | Path) -> str:
+    """The backend chosen for the library in this folder, or "" if none was."""
+    settings = _settings_beside(library)
+    if not settings.is_file():
+        return ""
+    value = load_settings(settings).get(STORAGE_BACKEND_KEY)
+    return value if value in {"json", "sqlite"} else ""
+
+
+def active_storage_backend(library: str | Path) -> str:
+    """The backend that holds the library when no one asked for one by name.
+
+    JSON unless SQLite was chosen. A library that exists in only one format is
+    opened in that format, which is what restoring a recovery bundle leaves
+    behind.
+    """
+    json_exists = Path(library).with_suffix(".json").is_file()
+    if not Path(library).with_suffix(".sqlite").is_file():
+        return "json"
+    if not json_exists:
+        return "sqlite"
+    return saved_storage_backend(library) or "json"
+
+
+def active_library_file(library: str | Path = MASTER_BOOKMARKS_FILE) -> Path:
+    """The file the library is read from, for code that only needs its path."""
+    requested = os.getenv(STORAGE_BACKEND_ENV, "").strip().lower()
+    if requested in {"sqlite", "sqlite3"}:
+        backend = "sqlite"
+    elif requested:
+        backend = "json"
+    else:
+        backend = active_storage_backend(library)
+    return Path(library).with_suffix(f".{backend}")

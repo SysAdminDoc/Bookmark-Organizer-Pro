@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from ..constants import BACKUP_DIR
 from ..logging_config import log
@@ -30,6 +30,10 @@ class StorageRecoveryRequiredError(RuntimeError):
 
 class StorageConflictError(RuntimeError):
     """Raised when a writer attempts to replace a newer library revision."""
+
+
+class LibraryMovedError(StorageConflictError):
+    """Raised when a JSON library is saved after it was moved into SQLite."""
 
 
 class StorageVersionError(StorageRecoveryRequiredError):
@@ -115,6 +119,9 @@ class StorageManager:
         self.filepath = Path(filepath)
         self._lock = threading.RLock()
         self.revision = 0
+        # Set by a manager that follows the saved backend choice. Asked while
+        # the file lock is held, so no save can slip in behind a move.
+        self.library_has_moved: Optional[Callable[[], bool]] = None
         self.status = StorageStatus(
             "absent" if not self.filepath.exists() else "unread",
             self.filepath,
@@ -178,6 +185,11 @@ class StorageManager:
         """Save data atomically, rejecting replacement of a newer revision."""
         self._require_writable()
         with self._lock, _exclusive_file_lock(self.filepath):
+            if self.library_has_moved is not None and self.library_has_moved():
+                raise LibraryMovedError(
+                    f"{self.filepath} is no longer the library; it was moved into SQLite. "
+                    "Reload and retry the change."
+                )
             version, persisted_revision = self._read_header()
             if version > self.CURRENT_VERSION:
                 raise StorageVersionError(

@@ -22,7 +22,6 @@ from bookmark_organizer_pro.constants import (
     APP_SUBTITLE,
     APP_VERSION,
     LOG_FILE,
-    MASTER_BOOKMARKS_FILE,
     SETTINGS_FILE,
     SUPPORT_BUNDLES_DIR,
 )
@@ -33,6 +32,7 @@ from bookmark_organizer_pro.services.local_state import (
     export_redacted_support_bundle,
     format_diagnostics,
 )
+from bookmark_organizer_pro.services.settings_store import active_library_file
 
 from .foundation import FONTS, readable_text_on
 from .tk_interactions import bind_scoped_mousewheel
@@ -336,7 +336,7 @@ PIL (Pillow):   {'Available' if HAS_PIL else 'Not installed'}
 DATA LOCATIONS
 ───────────────────────────────────
 Data Directory: {APP_DIR}
-Bookmarks:      {MASTER_BOOKMARKS_FILE.name}
+Bookmarks:      {active_library_file().name}
 Settings:       {SETTINGS_FILE.name}
 Logs:           {LOG_FILE.name}
 """

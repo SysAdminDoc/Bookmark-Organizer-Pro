@@ -1608,69 +1608,81 @@ class ToolsActionsMixin:
             )
 
     def _migrate_to_sqlite(self):
-        """Run JSON-to-SQLite migration from the GUI with a progress indicator."""
+        """Move the library into SQLite in the background and switch to it."""
         import threading
 
-        from bookmark_organizer_pro.constants import MASTER_BOOKMARKS_FILE
-
-        sqlite_path = MASTER_BOOKMARKS_FILE.with_suffix(".sqlite")
-        if sqlite_path.exists():
-            self._set_status(format_message("SQLite already exists at {path}", path=sqlite_path))
-            self._toast("SQLite database already exists; rename it before migrating again", "info")
+        manager = self.bookmark_manager
+        if manager.storage_backend == "sqlite":
+            self._set_status("Your library already uses SQLite")
+            self._toast("Your library already uses SQLite", "info")
             return
-
-        bookmarks = self.bookmark_manager.get_all_bookmarks()
-        if not bookmarks:
+        if getattr(self, "_moving_to_sqlite", False):
+            self._set_status("The move to SQLite is still running")
+            return
+        count = len(manager.get_all_bookmarks())
+        if not count:
             self._set_status("Add bookmarks before migrating to SQLite")
             self._toast("Add bookmarks before migrating to SQLite", "info")
             return
 
+        self._moving_to_sqlite = True
         self._set_status("Migrating to SQLite...")
         self._toast(format_plural(
             "Migrating {count} bookmark to SQLite",
             "Migrating {count} bookmarks to SQLite",
-            len(bookmarks), count=len(bookmarks),
+            count, count=count,
         ), "info")
 
         def _worker():
             try:
-                from bookmark_organizer_pro.core import migrate_json_to_sqlite
-                count = migrate_json_to_sqlite(MASTER_BOOKMARKS_FILE, sqlite_path)
-                self._post_to_ui(lambda: self._on_sqlite_migrate_done(count, sqlite_path))
+                result = manager.move_to_sqlite()
             except Exception as exc:
-                err = exc
-                self._post_to_ui(lambda: self._on_sqlite_migrate_error(err))
+                log.error(f"SQLite migration failed: {exc}", exc_info=True)
+                error = exc
+                self._post_to_ui(lambda: self._on_sqlite_migrate_error(error))
+            else:
+                self._post_to_ui(lambda: self._on_sqlite_migrate_done(result))
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _on_sqlite_migrate_done(self, count, path):
+    def _on_sqlite_migrate_done(self, result):
+        self._moving_to_sqlite = False
+        self._refresh_all()
         migrated = format_plural(
             "Migrated {count} bookmark to SQLite", "Migrated {count} bookmarks to SQLite",
-            count, count=count,
+            result.count, count=result.count,
         )
-        self._set_status(migrated)
         self._show_toast(migrated, "success")
-        self._show_nonblocking_report(
-            "Migration Complete",
-            [
-                format_plural(
-                    "Migrated {count} bookmark to:", "Migrated {count} bookmarks to:",
-                    count, count=count,
-                ),
-                str(path),
+        lines = [
+            format_plural(
+                "Checked {count} bookmark in the new file against your JSON library:",
+                "Checked {count} bookmarks in the new file against your JSON library:",
+                result.count, count=result.count,
+            ),
+            str(result.path),
+            "",
+            _("You're using it now, and it opens the next time you start."),
+            _("The JSON file is still there as it was before the move. It won't be updated."),
+        ]
+        if result.replaced_backup:
+            lines += [
                 "",
-                "To use SQLite as the runtime backend, set the environment variable:",
-                "  BOOKMARK_STORAGE_BACKEND=sqlite",
-                "or pass --backend sqlite to the CLI.",
-            ],
-            migrated,
-        )
+                format_message(
+                    "A SQLite file was already there. Its backup: {path}",
+                    path=result.replaced_backup,
+                ),
+            ]
+        self._show_nonblocking_report("Migration Complete", lines, migrated)
 
     def _on_sqlite_migrate_error(self, exc):
-        self._set_status("SQLite migration failed")
+        self._moving_to_sqlite = False
+        self._set_status("SQLite migration failed. Your JSON library is still in use.")
         messagebox.showerror(
             _("Migration Failed"),
-            format_message('Could not migrate to SQLite:\n\n{value_0}', value_0=exc),
+            format_message(
+                "Your library wasn't moved, and the JSON file is still in use.\n\n{reason}",
+                reason=exc,
+            ),
             parent=self.root,
         )
 

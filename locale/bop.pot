@@ -129,6 +129,10 @@ msgstr ""
 msgid "?"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:1670
+msgid "A SQLite file was already there. Its backup: {path}"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/reader_view.py:82
 msgid "A lot of the text is links to other pages."
 msgstr ""
@@ -1239,10 +1243,6 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:961
 msgid "Could not export the highlights: {error}"
-msgstr ""
-
-#: bookmark_organizer_pro/app_mixins/tools.py:1673
-msgid "Could not migrate to SQLite:\n\n{value_0}"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:319
@@ -2578,11 +2578,11 @@ msgstr ""
 msgid "Migrate to SQLite"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1628
+#: bookmark_organizer_pro/app_mixins/tools.py:1629
 msgid "Migrating to SQLite..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1672
+#: bookmark_organizer_pro/app_mixins/tools.py:1681
 msgid "Migration Failed"
 msgstr ""
 
@@ -2861,7 +2861,7 @@ msgstr ""
 msgid "No bookmarks to flatten"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1708
+#: bookmark_organizer_pro/app_mixins/tools.py:1720
 msgid "No bookmarks to graph"
 msgstr ""
 
@@ -3600,7 +3600,7 @@ msgstr ""
 msgid "Reader View"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1694
+#: bookmark_organizer_pro/app_mixins/tools.py:1706
 msgid "Reader opened for {title}"
 msgstr ""
 
@@ -4041,16 +4041,8 @@ msgstr ""
 msgid "SHA-256 {digest}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1618
-msgid "SQLite already exists at {path}"
-msgstr ""
-
-#: bookmark_organizer_pro/app_mixins/tools.py:1619
-msgid "SQLite database already exists; rename it before migrating again"
-msgstr ""
-
-#: bookmark_organizer_pro/app_mixins/tools.py:1670
-msgid "SQLite migration failed"
+#: bookmark_organizer_pro/app_mixins/tools.py:1679
+msgid "SQLite migration failed. Your JSON library is still in use."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:220
@@ -4333,7 +4325,7 @@ msgstr ""
 msgid "Select one bookmark before choosing a custom favicon"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1681
+#: bookmark_organizer_pro/app_mixins/tools.py:1693
 msgid "Select one bookmark before opening reader view"
 msgstr ""
 
@@ -4345,7 +4337,7 @@ msgstr ""
 msgid "Select one bookmark to inspect"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1680
+#: bookmark_organizer_pro/app_mixins/tools.py:1692
 msgid "Select one bookmark to open reader view"
 msgstr ""
 
@@ -4386,7 +4378,7 @@ msgstr ""
 msgid "Selected"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1686
+#: bookmark_organizer_pro/app_mixins/tools.py:1698
 msgid "Selected bookmark was not found"
 msgstr ""
 
@@ -4782,6 +4774,10 @@ msgstr ""
 msgid "The AI response was not valid JSON, so no bookmark titles were changed."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:1665
+msgid "The JSON file is still there as it was before the move. It won't be updated."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/dead_links.py:623
 msgid "The address was not changed. {error}"
 msgstr ""
@@ -4824,6 +4820,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/highlights_workspace.py:564
 msgid "The log has the list."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/tools.py:1620
+msgid "The move to SQLite is still running"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/management_dialogs.py:1231
@@ -5351,6 +5351,10 @@ msgstr ""
 msgid "You marked this link good."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:1664
+msgid "You're using it now, and it opens the next time you start."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/selection.py:252
 msgid "YouTube Transcript"
 msgstr ""
@@ -5371,8 +5375,17 @@ msgstr ""
 msgid "Your imports, edits, and searches will appear here."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:1616
+#: bookmark_organizer_pro/app_mixins/tools.py:1617
+msgid "Your library already uses SQLite"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/app_shell.py:187
 msgid "Your library stays on this device"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/tools.py:1682
+msgid "Your library wasn't moved, and the JSON file is still in use.\n\n{reason}"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/about.py:551
@@ -5947,6 +5960,13 @@ msgid_plural "Checked {checked} links, found {broken} broken"
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/app_mixins/tools.py:1657
+#, python-brace-format
+msgid "Checked {count} bookmark in the new file against your JSON library:"
+msgid_plural "Checked {count} bookmarks in the new file against your JSON library:"
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/ui/dead_links.py:450
 #, python-brace-format
 msgid "Checking {count} link…"
@@ -6080,7 +6100,7 @@ msgid_plural "Found {count} tag issue groups. Select the merges to apply."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1711
+#: bookmark_organizer_pro/app_mixins/tools.py:1723
 #, python-brace-format
 msgid "Graph opened with {count} bookmark"
 msgid_plural "Graph opened with {count} bookmarks"
@@ -6171,21 +6191,14 @@ msgid_plural "Merge {count} variants"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1647
+#: bookmark_organizer_pro/app_mixins/tools.py:1651
 #, python-brace-format
 msgid "Migrated {count} bookmark to SQLite"
 msgid_plural "Migrated {count} bookmarks to SQLite"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools.py:1656
-#, python-brace-format
-msgid "Migrated {count} bookmark to:"
-msgid_plural "Migrated {count} bookmarks to:"
-msgstr[0] ""
-msgstr[1] ""
-
-#: bookmark_organizer_pro/app_mixins/tools.py:1629
+#: bookmark_organizer_pro/app_mixins/tools.py:1630
 #, python-brace-format
 msgid "Migrating {count} bookmark to SQLite"
 msgid_plural "Migrating {count} bookmarks to SQLite"
