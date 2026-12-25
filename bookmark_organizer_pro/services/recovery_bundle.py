@@ -30,6 +30,11 @@ ROLLBACK_VERSION = 1
 ROLLBACK_MANIFEST_NAME = "rollback-manifest.json"
 MAX_MEMBERS = 100_000
 MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024 * 1024
+# A bundle written by a Trash purge holds only the purged bookmarks, so it can
+# be restored into an empty folder but never over a live library.
+TRASH_PURGE_SCOPE = "trash_purge"
+TRASH_PURGE_PATTERN = "trash_purge_*.zip"
+TRASH_PURGE_KEEP = 5
 
 # Every file and folder the app keeps in its data folder, and whether a
 # full-library bundle carries it. An empty reason means it goes in the bundle.
@@ -122,6 +127,7 @@ class BundleReport:
     storage_backend: str = ""
     actions: tuple["RestoreAction", ...] = ()
     managed_roots: tuple[str, ...] = ()
+    scope: str = ""
 
 
 @dataclass(frozen=True)
@@ -266,6 +272,10 @@ def _portable_path_index(data_dir: Path) -> list[dict[str, str]]:
                 ]
         except (sqlite3.Error, json.JSONDecodeError, OSError):
             items = []
+    return _portable_paths_for(items, data_dir)
+
+
+def _portable_paths_for(items: Any, data_dir: Path) -> list[dict[str, str]]:
     rewrites: list[dict[str, str]] = []
     root = data_dir.resolve()
     for item in items if isinstance(items, list) else []:
@@ -303,12 +313,92 @@ def create_recovery_bundle(
     root = Path(data_dir or app_constants.DATA_DIR).expanduser().resolve()
     destination = Path(destination).expanduser().resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
-    storage_backend = _source_storage_backend(root)
-    payloads = _payload_files(root)
+    return _write_bundle(
+        destination,
+        _payload_files(root),
+        storage_backend=_source_storage_backend(root),
+        portable_paths=_portable_path_index(root),
+    )
 
+
+def create_trash_purge_bundle(
+    destination: str | Path,
+    *,
+    data_dir: str | Path,
+    records: Iterable[dict[str, Any]],
+    artifacts: Iterable[str | Path] = (),
+    sidecars: dict[str, str | Path] | None = None,
+) -> Path:
+    """Bundle only the bookmarks a purge removes, their files and their sidecar rows.
+
+    ``sidecars`` maps a library file name such as ``reader_annotations.json``
+    to a copy already trimmed to the purged bookmarks.
+    """
+
+    from bookmark_organizer_pro.core import StorageManager
+
+    root = Path(data_dir).expanduser().resolve()
+    destination = Path(destination).expanduser().resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    rows = [dict(record) for record in records]
+    scratch = Path(tempfile.mkdtemp(prefix=destination.name + ".", dir=destination.parent))
+    try:
+        library = scratch / "master_bookmarks.json"
+        StorageManager(library).save(rows)
+        payloads: list[tuple[Path, str]] = [(library, "master_bookmarks.json")]
+        for name, source in sorted((sidecars or {}).items()):
+            if name not in LIBRARY_FILES or name.startswith("master_bookmarks."):
+                raise ValueError(f"Not a library sidecar file: {name}")
+            payloads.append((Path(source), name))
+        for artifact in artifacts:
+            path = Path(artifact).resolve()
+            relative = path.relative_to(root).as_posix()
+            if PurePosixPath(relative).parts[0] not in LIBRARY_DIRS:
+                raise ValueError(f"Artifact is outside the library folders: {artifact}")
+            payloads.append((path, relative))
+        return _write_bundle(
+            destination,
+            sorted(payloads, key=lambda item: item[1]),
+            storage_backend="json",
+            portable_paths=_portable_paths_for(rows, root),
+            extra_manifest={
+                "scope": TRASH_PURGE_SCOPE,
+                "bookmark_ids": sorted(int(row["id"]) for row in rows if row.get("id") is not None),
+            },
+        )
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def prune_trash_purge_bundles(directory: str | Path, *, keep: int = TRASH_PURGE_KEEP) -> list[Path]:
+    """Delete all but the newest ``keep`` purge bundles and return what went."""
+
+    folder = Path(directory)
+    if not folder.is_dir():
+        return []
+    # The name carries a sortable UTC stamp, so name order is age order.
+    bundles = sorted(path for path in folder.glob(TRASH_PURGE_PATTERN) if path.is_file())
+    removed: list[Path] = []
+    for path in bundles[: max(0, len(bundles) - max(1, int(keep)))]:
+        try:
+            path.unlink()
+        except OSError:
+            continue
+        removed.append(path)
+    return removed
+
+
+def _write_bundle(
+    destination: Path,
+    payloads: list[tuple[Path, str]],
+    *,
+    storage_backend: str,
+    portable_paths: list[dict[str, str]],
+    extra_manifest: dict[str, Any] | None = None,
+) -> Path:
     generated_index = {
         "format_version": 1,
-        "portable_paths": _portable_path_index(root),
+        "portable_paths": portable_paths,
         "rebuild": {
             "embeddings": True,
             "full_text_index": True,
@@ -354,6 +444,7 @@ def create_recovery_bundle(
                 # replaces these and leaves everything else in place.
                 "managed_roots": [*LIBRARY_FILES, *LIBRARY_DIRS],
                 "entries": entries,
+                **(extra_manifest or {}),
             }
             archive.writestr(MANIFEST_NAME, json.dumps(manifest, indent=2, ensure_ascii=False))
         report = validate_recovery_bundle(temp_name)
@@ -380,6 +471,7 @@ def validate_recovery_bundle(bundle_path: str | Path) -> BundleReport:
     total = 0
     rebuild: dict[str, Any] = {}
     managed_roots: tuple[str, ...] = ()
+    scope = ""
     try:
         with zipfile.ZipFile(Path(bundle_path).expanduser(), "r") as archive:
             infos = archive.infolist()
@@ -450,6 +542,10 @@ def validate_recovery_bundle(bundle_path: str | Path) -> BundleReport:
             extras = sorted(set(names) - expected_names)
             if extras:
                 errors.append("Unmanifested archive members: " + ", ".join(extras[:5]))
+            scope = manifest.get("scope", "")
+            if scope not in ("", TRASH_PURGE_SCOPE):
+                errors.append(f"Unsupported recovery bundle scope {scope!r}")
+                scope = ""
             declared_roots = manifest.get("managed_roots")
             if declared_roots is None:
                 managed_roots = LEGACY_MANAGED_ROOTS
@@ -509,6 +605,7 @@ def validate_recovery_bundle(bundle_path: str | Path) -> BundleReport:
         rebuild=rebuild,
         storage_backend=storage_backend,
         managed_roots=managed_roots,
+        scope=scope,
     )
 
 
@@ -772,6 +869,15 @@ def restore_recovery_bundle(
 
     report = validate_recovery_bundle(bundle_path)
     target = Path(data_dir or app_constants.DATA_DIR).expanduser().resolve()
+    if report.valid and report.scope == TRASH_PURGE_SCOPE and any(
+        (target / name).exists() for name in ("master_bookmarks.json", "master_bookmarks.sqlite")
+    ):
+        # Restoring it in place would replace the whole library with only the
+        # purged bookmarks.
+        report = replace(report, valid=False, errors=(
+            "This bundle holds only bookmarks purged from Trash. Restore it into an "
+            "empty folder, then import its bookmarks from there.",
+        ))
     if report.valid:
         report = replace(report, actions=_plan_restore_actions(bundle_path, target, report))
     if dry_run or not report.valid:

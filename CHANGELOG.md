@@ -237,6 +237,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   each credential, and the Credentials screen still shows every use when you
   open it. A rewrite of a file that's already owner-only keeps its permissions
   without starting `icacls` at all.
+- Emptying Trash no longer freezes the main window while the recovery copy is
+  written. That copy now holds only the purged bookmarks and their files instead
+  of the whole library, and only the last five are kept. The records are saved
+  before any file is removed, so a failed save can't leave a bookmark pointing
+  at files that are gone. A saved file outside the library folder no longer
+  blocks "Purge all". It's left where it is and listed when the purge finishes.
 - The search syntax help was English in every language, and its columns
   drifted in the app's font. Section titles and descriptions are now in the
   translation catalog while the query examples stay as typed, every

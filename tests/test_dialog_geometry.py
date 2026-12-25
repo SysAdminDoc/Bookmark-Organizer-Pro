@@ -54,7 +54,7 @@ def test_trash_purge_ui_is_immediate_and_runs_bundle_work_off_the_ui_thread():
     assert "threading.Thread" in source
     assert "daemon=True" in source
     assert "self.bookmark_manager.purge_trash" in source
-    assert "Creating and verifying a full recovery bundle" in source
+    assert "Saving and checking a recovery copy of these bookmarks" in source
 
 
 def test_mouse_only_labels_use_shared_keyboard_activation():

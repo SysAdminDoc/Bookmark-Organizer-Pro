@@ -61,6 +61,12 @@ from bookmark_organizer_pro.utils.url import strip_tracking_params
 from .tags import TagManager
 
 _SCRIPT_OR_DATA_SCHEMES = frozenset({"javascript", "data"})
+_ARTIFACT_FIELDS = (
+    "snapshot_path",
+    "extracted_text_path",
+    "youtube_transcript_path",
+    "screenshot_path",
+)
 
 
 def _is_script_or_data_url(url: object) -> bool:
@@ -104,6 +110,8 @@ class TrashPurgeResult:
     failed_ids: tuple[int, ...] = ()
     recovery_bundle: str = ""
     errors: tuple[str, ...] = ()
+    # Files a purged record pointed at outside the data folder. They stay put.
+    skipped_paths: tuple[str, ...] = ()
 
     @property
     def success(self) -> bool:
@@ -122,6 +130,7 @@ class TrashPurgeResult:
             "purged_count": self.purged_count,
             "recovery_bundle": self.recovery_bundle,
             "errors": list(self.errors),
+            "skipped_paths": list(self.skipped_paths),
         }
 
 
@@ -1533,6 +1542,17 @@ class BookmarkManager:
 
     def owned_artifact_paths(self, bookmark: Bookmark) -> tuple[Path, ...]:
         """Resolve every existing local artifact owned by one bookmark."""
+        owned, foreign = self.split_artifact_paths(bookmark)
+        if foreign:
+            raise ValueError(f"owned artifact is outside local library storage: {foreign[0]}")
+        return owned
+
+    def split_artifact_paths(self, bookmark: Bookmark) -> tuple[tuple[Path, ...], tuple[str, ...]]:
+        """Return a bookmark's existing files inside the library, and the paths that aren't.
+
+        A path outside the data folder, or one that can't be checked, lands in
+        the second tuple so a caller can leave it alone and report it.
+        """
         root = self.filepath.parent.resolve()
         candidates: set[Path] = set()
         for field_name in (
@@ -1552,17 +1572,20 @@ class BookmarkManager:
             if history_root.is_dir():
                 candidates.update(path for path in history_root.rglob("*") if path.is_file())
         resolved: set[Path] = set()
+        foreign: set[str] = set()
         for candidate in candidates:
             try:
                 path = candidate.resolve(strict=False)
                 if not path.exists():
                     continue
                 if not path.is_file() or not path.is_relative_to(root):
-                    raise ValueError(f"owned artifact is outside local library storage: {candidate}")
-            except (OSError, RuntimeError) as exc:
-                raise ValueError(f"owned artifact path cannot be verified: {candidate}: {exc}") from exc
+                    foreign.add(str(candidate))
+                    continue
+            except (OSError, RuntimeError):
+                foreign.add(str(candidate))
+                continue
             resolved.add(path)
-        return tuple(sorted(resolved, key=lambda path: path.as_posix()))
+        return tuple(sorted(resolved, key=lambda path: path.as_posix())), tuple(sorted(foreign))
 
     def purge_trash(
         self,
@@ -1572,7 +1595,14 @@ class BookmarkManager:
         recovery_bundle_factory: Callable | None = None,
         recovery_coverage_verifier: Callable | None = None,
     ) -> TrashPurgeResult:
-        """Permanently purge trash only after a complete bundle is verified."""
+        """Permanently purge trash once a recovery copy of those bookmarks is verified.
+
+        The manager lock is held only to read the targets and to commit, never
+        while the bundle is written, so reads stay quick during a long purge.
+        Records are saved before any file is removed, so a failed save leaves
+        every file in place. A file outside the data folder is left alone and
+        reported in ``skipped_paths``.
+        """
         if self._batch_depth:
             raise RuntimeError("Trash cannot be purged inside a bookmark batch")
         self._sync_before_write()
@@ -1587,7 +1617,11 @@ class BookmarkManager:
                     if (value := self._coerce_bookmark_id(raw)) is not None
                 }
                 requested = tuple(sorted(normalized))
-            targets = {bookmark_id: trash[bookmark_id] for bookmark_id in requested if bookmark_id in trash}
+            targets = {
+                bookmark_id: copy.deepcopy(trash[bookmark_id])
+                for bookmark_id in requested
+                if bookmark_id in trash
+            }
             missing = tuple(sorted(set(requested) - set(targets)))
             if not targets:
                 errors = ("No matching trashed bookmarks were found",) if requested else ()
@@ -1596,151 +1630,202 @@ class BookmarkManager:
                     failed_ids=missing,
                     errors=errors,
                 )
+            reference_values = {
+                value
+                for bookmark in self.bookmarks.values()
+                if int(bookmark.id) not in targets
+                for field_name in _ARTIFACT_FIELDS
+                if (value := str(getattr(bookmark, field_name, "") or "").strip())
+            }
 
-            root = self.filepath.parent.resolve()
+        root = self.filepath.parent.resolve()
+        artifacts: dict[int, tuple[Path, ...]] = {}
+        foreign: dict[int, tuple[str, ...]] = {}
+        for bookmark_id, bookmark in targets.items():
+            artifacts[bookmark_id], foreign[bookmark_id] = self.split_artifact_paths(bookmark)
+        remaining_references: set[Path] = set()
+        for value in reference_values:
             try:
-                artifacts = {
-                    bookmark_id: self.owned_artifact_paths(bookmark)
-                    for bookmark_id, bookmark in targets.items()
-                }
-            except ValueError as exc:
-                return TrashPurgeResult(
-                    requested_ids=requested,
-                    failed_ids=tuple(sorted(targets)),
-                    errors=(str(exc),),
-                )
+                remaining_references.add(Path(value).expanduser().resolve(strict=False))
+            except (OSError, RuntimeError):
+                continue
+        artifacts = {
+            bookmark_id: tuple(path for path in paths if path not in remaining_references)
+            for bookmark_id, paths in artifacts.items()
+        }
+        coverage_paths = {
+            path.relative_to(root).as_posix()
+            for paths in artifacts.values()
+            for path in paths
+        }
 
-            remaining_references: set[Path] = set()
-            for bookmark in self.bookmarks.values():
-                if int(bookmark.id) in targets:
-                    continue
-                for field_name in (
-                    "snapshot_path",
-                    "extracted_text_path",
-                    "youtube_transcript_path",
-                    "screenshot_path",
+        from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
+        from bookmark_organizer_pro.services.recovery_bundle import (
+            create_trash_purge_bundle,
+            prune_trash_purge_bundles,
+            verify_recovery_bundle_coverage,
+        )
+        from bookmark_organizer_pro.services.snapshot import SnapshotFailureStore
+        from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
+
+        recovery_bundle_factory = recovery_bundle_factory or create_trash_purge_bundle
+        recovery_coverage_verifier = recovery_coverage_verifier or verify_recovery_bundle_coverage
+        destination_root = Path(recovery_dir) if recovery_dir is not None else root / "backups" / "trash"
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
+        destination = destination_root / f"trash_purge_{stamp}.zip"
+        try:
+            destination_root.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix="bop-purge-") as scratch:
+                sidecars = self._trash_sidecar_slices(root, Path(scratch), tuple(targets))
+                coverage_paths.update(sidecars)
+                bundle = Path(recovery_bundle_factory(
+                    destination,
+                    data_dir=root,
+                    records=[bookmark.to_dict() for bookmark in targets.values()],
+                    artifacts=[path for paths in artifacts.values() for path in paths],
+                    sidecars=sidecars,
+                )).resolve()
+            recovery_coverage_verifier(
+                bundle,
+                bookmark_ids=targets,
+                relative_paths=coverage_paths,
+            )
+        except Exception as exc:
+            return TrashPurgeResult(
+                requested_ids=requested,
+                failed_ids=tuple(sorted(set(targets) | set(missing))),
+                recovery_bundle=str(destination) if destination.is_file() else "",
+                errors=(f"Recovery bundle verification failed: {exc}",),
+            )
+
+        annotations_path = root / "reader_annotations.json"
+        progress_path = root / "reader_progress.json"
+        history_path = root / "snapshot_history.json"
+        failures_path = root / "snapshot_failures.json"
+        try:
+            annotations = (
+                ReaderAnnotationStore(annotations_path)
+                if annotations_path.is_file()
+                else None
+            )
+            history = (
+                SnapshotHistoryStore(root / "snapshots")
+                if history_path.is_file()
+                else None
+            )
+            failures = (
+                SnapshotFailureStore(failures_path)
+                if failures_path.is_file()
+                else None
+            )
+        except Exception as exc:
+            return TrashPurgeResult(
+                requested_ids=requested,
+                failed_ids=tuple(sorted(set(targets) | set(missing))),
+                recovery_bundle=str(bundle),
+                errors=(f"Trash metadata could not be opened safely: {exc}",),
+            )
+
+        failed: list[int] = list(missing)
+        errors: list[str] = []
+        purged: list[int] = []
+        with self._lock:
+            for bookmark_id, snapshot in targets.items():
+                current = self.bookmarks.get(bookmark_id)
+                if (
+                    current is None
+                    or not current.is_deleted
+                    or current.deleted_at != snapshot.deleted_at
+                    or current.modified_at != snapshot.modified_at
                 ):
-                    value = str(getattr(bookmark, field_name, "") or "").strip()
-                    if not value:
-                        continue
-                    try:
-                        remaining_references.add(Path(value).expanduser().resolve(strict=False))
-                    except (OSError, RuntimeError):
-                        continue
-            artifacts = {
-                bookmark_id: tuple(path for path in paths if path not in remaining_references)
-                for bookmark_id, paths in artifacts.items()
-            }
-            coverage_paths = {
-                path.relative_to(root).as_posix()
-                for paths in artifacts.values()
-                for path in paths
-            }
-            for sidecar in (
-                "reader_annotations.json",
-                "reader_progress.json",
-                "snapshot_history.json",
-                "snapshot_failures.json",
-            ):
-                if (root / sidecar).is_file():
-                    coverage_paths.add(sidecar)
-
-            if recovery_bundle_factory is None or recovery_coverage_verifier is None:
-                from bookmark_organizer_pro.services.recovery_bundle import (
-                    create_recovery_bundle,
-                    verify_recovery_bundle_coverage,
-                )
-
-                recovery_bundle_factory = recovery_bundle_factory or create_recovery_bundle
-                recovery_coverage_verifier = (
-                    recovery_coverage_verifier or verify_recovery_bundle_coverage
-                )
-            destination_root = Path(recovery_dir) if recovery_dir is not None else root / "backups" / "trash"
-            stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
-            destination = destination_root / f"trash_purge_{stamp}.zip"
-            try:
-                destination_root.mkdir(parents=True, exist_ok=True)
-                bundle = Path(recovery_bundle_factory(destination, data_dir=root)).resolve()
-                recovery_coverage_verifier(
-                    bundle,
-                    bookmark_ids=targets,
-                    relative_paths=coverage_paths,
-                )
-            except Exception as exc:
-                return TrashPurgeResult(
-                    requested_ids=requested,
-                    failed_ids=tuple(sorted(set(targets) | set(missing))),
-                    recovery_bundle=str(destination) if destination.is_file() else "",
-                    errors=(f"Recovery bundle verification failed: {exc}",),
-                )
-
-            from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
-            from bookmark_organizer_pro.services.snapshot import SnapshotFailureStore
-            from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
-
-            annotations_path = root / "reader_annotations.json"
-            progress_path = root / "reader_progress.json"
-            history_path = root / "snapshot_history.json"
-            failures_path = root / "snapshot_failures.json"
-            try:
-                annotations = (
-                    ReaderAnnotationStore(annotations_path)
-                    if annotations_path.is_file()
-                    else None
-                )
-                history = (
-                    SnapshotHistoryStore(root / "snapshots")
-                    if history_path.is_file()
-                    else None
-                )
-                failures = (
-                    SnapshotFailureStore(failures_path)
-                    if failures_path.is_file()
-                    else None
-                )
-            except Exception as exc:
-                return TrashPurgeResult(
-                    requested_ids=requested,
-                    failed_ids=tuple(sorted(set(targets) | set(missing))),
-                    recovery_bundle=str(bundle),
-                    errors=(f"Trash metadata could not be opened safely: {exc}",),
-                )
-            purged: list[int] = []
-            failed: list[int] = list(missing)
-            errors: list[str] = []
-            for bookmark_id, bookmark in targets.items():
-                try:
-                    for path in artifacts[bookmark_id]:
-                        path.unlink(missing_ok=True)
-                    if annotations is not None:
-                        annotations.delete_for_bookmark(bookmark_id)
-                    if progress_path.is_file():
-                        self.reader_progress_store.reset(bookmark_id)
-                    if history is not None:
-                        history.clear_bookmark(bookmark_id)
-                    if failures is not None:
-                        failures.clear_for_bookmark(bookmark)
-                except Exception as exc:
                     failed.append(bookmark_id)
-                    errors.append(f"Bookmark {bookmark_id} artifact purge failed: {exc}")
+                    errors.append(
+                        f"Bookmark {bookmark_id} changed while its recovery copy was written, so it stays"
+                    )
                     continue
-                self.bookmarks.pop(bookmark_id, None)
-                self._unindex_bookmark(bookmark_id)
                 purged.append(bookmark_id)
             if purged:
+                for bookmark_id in purged:
+                    self.bookmarks.pop(bookmark_id, None)
+                    self._unindex_bookmark(bookmark_id)
                 try:
                     self._save_snapshot(list(self.bookmarks.values()))
                 except Exception as exc:
+                    # The save put the records back. Nothing on disk was touched.
                     failed.extend(purged)
                     errors.append(f"Purged bookmark records could not be committed: {exc}")
                     purged = []
-            return TrashPurgeResult(
-                requested_ids=requested,
-                purged_ids=tuple(sorted(purged)),
-                failed_ids=tuple(sorted(set(failed))),
-                recovery_bundle=str(bundle),
-                errors=tuple(errors),
-            )
+
+        for bookmark_id in purged:
+            try:
+                for path in artifacts[bookmark_id]:
+                    path.unlink(missing_ok=True)
+                if annotations is not None:
+                    annotations.delete_for_bookmark(bookmark_id)
+                if progress_path.is_file():
+                    self.reader_progress_store.reset(bookmark_id)
+                if history is not None:
+                    history.clear_bookmark(bookmark_id)
+                if failures is not None:
+                    failures.clear_for_bookmark(targets[bookmark_id])
+            except Exception as exc:
+                errors.append(
+                    f"Bookmark {bookmark_id} was purged but some of its files stayed: {exc}"
+                )
+        if purged:
+            removed = prune_trash_purge_bundles(destination_root)
+            if removed:
+                log.info(f"Removed {len(removed)} older Trash purge bundle(s)")
+        return TrashPurgeResult(
+            requested_ids=requested,
+            purged_ids=tuple(sorted(purged)),
+            failed_ids=tuple(sorted(set(failed))),
+            recovery_bundle=str(bundle),
+            errors=tuple(errors),
+            skipped_paths=tuple(
+                path for bookmark_id in sorted(purged) for path in foreign[bookmark_id]
+            ),
+        )
+
+    def _trash_sidecar_slices(
+        self, root: Path, scratch: Path, bookmark_ids: tuple[int, ...]
+    ) -> dict[str, Path]:
+        """Write the purged bookmarks' highlights, progress and snapshot history to ``scratch``."""
+        from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
+        from bookmark_organizer_pro.services.reader_progress import ReaderProgressStore
+        from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
+
+        slices: dict[str, Path] = {}
+        if (root / "reader_annotations.json").is_file():
+            live = ReaderAnnotationStore(root / "reader_annotations.json")
+            highlights = [
+                highlight
+                for bookmark_id in bookmark_ids
+                for highlight in live.list_for_bookmark(bookmark_id)
+            ]
+            if highlights:
+                ReaderAnnotationStore(scratch / "reader_annotations.json").add_many(highlights)
+                slices["reader_annotations.json"] = scratch / "reader_annotations.json"
+        if (root / "reader_progress.json").is_file():
+            rows = [
+                progress.to_dict()
+                for bookmark_id in bookmark_ids
+                if (progress := self.reader_progress_store.get(bookmark_id)) is not None
+            ]
+            if rows:
+                ReaderProgressStore(scratch / "reader_progress.json").merge(rows)
+                slices["reader_progress.json"] = scratch / "reader_progress.json"
+        if (root / "snapshot_history.json").is_file():
+            history = SnapshotHistoryStore(root / "snapshots")
+            versions = [
+                version
+                for bookmark_id in bookmark_ids
+                for version in history.list_versions(bookmark_id)
+            ]
+            if versions:
+                SnapshotHistoryStore(scratch / "snapshots").add_versions(versions)
+                slices["snapshot_history.json"] = scratch / "snapshot_history.json"
+        return slices
 
     def empty_trash(self) -> int:
         """Compatibility wrapper around recovery-backed purge-all."""

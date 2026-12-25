@@ -617,5 +617,7 @@ def test_sqlite_trash_purge_verifies_the_stored_record(tmp_path):
         bookmark_ids=[bookmark.id],
     )
     assert report.valid
-    assert report.storage_backend == "sqlite"
+    # A purge bundle holds only the purged rows, written as a small JSON library.
+    assert report.storage_backend == "json"
+    assert report.scope == "trash_purge"
     assert manager.get_bookmark(bookmark.id, include_deleted=True) is None

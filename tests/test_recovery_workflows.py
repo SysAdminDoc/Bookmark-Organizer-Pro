@@ -5,12 +5,16 @@ from __future__ import annotations
 import contextlib
 import json
 import threading
+import zipfile
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
+from bookmark_organizer_pro.core import CategoryManager
+from bookmark_organizer_pro.managers import BookmarkManager, TagManager
 from bookmark_organizer_pro.models import Bookmark, Category
 from bookmark_organizer_pro.services.category_delete_recovery import CategoryDeleteRecovery
+from bookmark_organizer_pro.services.recovery_bundle import create_trash_purge_bundle
 from bookmark_organizer_pro.services.recovery_workflow import RecoveryWorkflow
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
 
@@ -215,3 +219,117 @@ def test_category_delete_failure_rolls_back_to_durable_safepoint(tmp_path):
     assert "Dev" in categories.categories
     assert {bookmark.category for bookmark in bookmarks.bookmarks.values()} == {"Dev"}
     assert recovery.pending() is None
+
+
+def _purge_library(root: Path) -> BookmarkManager:
+    root.mkdir(parents=True, exist_ok=True)
+    return BookmarkManager(
+        CategoryManager(filepath=root / "categories.json"),
+        TagManager(filepath=root / "tags.json"),
+        filepath=root / "master_bookmarks.json",
+    )
+
+
+def _trashed_with_copy(manager: BookmarkManager, bookmark_id: int, **fields) -> Path:
+    snapshots = manager.filepath.parent / "snapshots"
+    snapshots.mkdir(exist_ok=True)
+    copy = snapshots / f"{bookmark_id}.html"
+    copy.write_text(f"<p>{bookmark_id}</p>", encoding="utf-8")
+    manager.add_bookmark(Bookmark(
+        id=bookmark_id,
+        url=f"https://example.com/purge/{bookmark_id}",
+        title=f"Purge {bookmark_id}",
+        snapshot_path=str(copy),
+        **fields,
+    ))
+    assert manager.move_to_trash(bookmark_id)
+    return copy
+
+
+def test_purge_lets_reads_through_and_bundles_only_the_purged_rows(tmp_path):
+    manager = _purge_library(tmp_path / "library")
+    kept_copy = _trashed_with_copy(manager, 2)
+    assert manager.restore_from_trash(2)
+    purged_copy = _trashed_with_copy(manager, 1)
+    entered, release = threading.Event(), threading.Event()
+
+    def slow_bundle(destination, **kwargs):
+        entered.set()
+        assert release.wait(30)
+        return create_trash_purge_bundle(destination, **kwargs)
+
+    outcome = {}
+    purge = threading.Thread(
+        target=lambda: outcome.update(result=manager.purge_trash([1], recovery_bundle_factory=slow_bundle)),
+        daemon=True,
+    )
+    purge.start()
+    assert entered.wait(30)
+    reads = {}
+    reader = threading.Thread(
+        target=lambda: reads.update(
+            live=[bookmark.id for bookmark in manager.get_all_bookmarks()],
+            trash=[bookmark.id for bookmark in manager.get_trash()],
+        ),
+        daemon=True,
+    )
+    reader.start()
+    reader.join(10)
+    alive = reader.is_alive()
+    release.set()
+    purge.join(30)
+
+    assert not alive, "a read waited on the purge"
+    assert reads == {"live": [2], "trash": [1]}
+    result = outcome["result"]
+    assert result.success, result.errors
+    assert not purged_copy.exists() and kept_copy.exists()
+    with zipfile.ZipFile(result.recovery_bundle) as archive:
+        names = set(archive.namelist())
+        rows = json.loads(archive.read("library/master_bookmarks.json"))["data"]
+    assert [row["id"] for row in rows] == [1]
+    assert "library/snapshots/1.html" in names
+    assert "library/snapshots/2.html" not in names
+
+
+def test_purge_save_failure_keeps_every_file_and_record(tmp_path):
+    manager = _purge_library(tmp_path / "library")
+    copy = _trashed_with_copy(manager, 5)
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("simulated disk error")
+
+    manager.storage.save = refuse
+    result = manager.purge_trash([5])
+
+    assert not result.success
+    assert result.purged_ids == ()
+    assert "simulated disk error" in " ".join(result.errors)
+    assert copy.read_text(encoding="utf-8") == "<p>5</p>"
+    assert manager.get_bookmark(5, include_deleted=True).is_deleted
+
+
+def test_purge_skips_a_foreign_file_and_keeps_five_bundles(tmp_path):
+    manager = _purge_library(tmp_path / "library")
+    outside = tmp_path / "elsewhere" / "notes.txt"
+    outside.parent.mkdir()
+    outside.write_text("not ours", encoding="utf-8")
+    inside = _trashed_with_copy(manager, 7, extracted_text_path=str(outside))
+    _trashed_with_copy(manager, 8)
+
+    result = manager.purge_trash(None)
+
+    assert result.success, result.errors
+    assert result.purged_ids == (7, 8)
+    assert result.skipped_paths == (str(outside),)
+    assert outside.read_text(encoding="utf-8") == "not ours"
+    assert not inside.exists()
+
+    for bookmark_id in range(20, 26):
+        _trashed_with_copy(manager, bookmark_id)
+        assert manager.purge_trash([bookmark_id]).success
+    bundles = sorted((manager.filepath.parent / "backups" / "trash").glob("trash_purge_*.zip"))
+    assert len(bundles) == 5
+    with zipfile.ZipFile(bundles[-1]) as archive:
+        rows = json.loads(archive.read("library/master_bookmarks.json"))["data"]
+    assert [row["id"] for row in rows] == [25]

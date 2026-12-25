@@ -1106,6 +1106,8 @@ Examples:
         result = self.bookmark_manager.purge_trash(bookmark_ids)
         if result.recovery_bundle:
             print(f"Recovery bundle: {result.recovery_bundle}")
+        for path in result.skipped_paths:
+            self._error(f"Warning: left a file outside the library folder in place: {path}")
         if not result.success:
             for error in result.errors or ("No bookmarks were purged",):
                 self._error(f"Trash purge failed: {error}")

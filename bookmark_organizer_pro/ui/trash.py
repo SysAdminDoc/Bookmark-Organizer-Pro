@@ -326,7 +326,7 @@ class TrashDialog(tk.Toplevel):
         self._busy = True
         self._sync_action_states()
         self._status_var.set(
-            _("Creating and verifying a full recovery bundle before anything is unlinked...")
+            _("Saving and checking a recovery copy of these bookmarks before anything is removed...")
         )
 
         def worker() -> None:
@@ -363,6 +363,16 @@ class TrashDialog(tk.Toplevel):
         if result is None:
             self._status_var.set(_("Purge failed before a result was produced."))
             return
+        skipped = ""
+        if result.skipped_paths:
+            log.warning("Trash purge left files outside the library folder: %s", result.skipped_paths)
+            skipped = " " + format_plural(
+                "Left {count} file outside the library folder in place: {paths}",
+                "Left {count} files outside the library folder in place: {paths}",
+                len(result.skipped_paths),
+                count=len(result.skipped_paths),
+                paths=", ".join(result.skipped_paths[:3]),
+            )
         if result.success:
             self._status_var.set(
                 format_message(
@@ -370,6 +380,7 @@ class TrashDialog(tk.Toplevel):
                     count=result.purged_count,
                     path=result.recovery_bundle,
                 )
+                + skipped
             )
             return
         details = "; ".join(result.errors) or _("No matching Trash records were found.")
@@ -379,4 +390,6 @@ class TrashDialog(tk.Toplevel):
                 details=details,
                 path=result.recovery_bundle,
             )
-        self._status_var.set(format_message("Purge could not finish. {details}", details=details))
+        self._status_var.set(
+            format_message("Purge could not finish. {details}", details=details) + skipped
+        )

@@ -99,13 +99,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P1
 
-- [ ] P1: R-226: Make purge safe and keep the window responsive
-  Why: Emptying Trash freezes every screen that reads the library, can leave rows whose files are already gone, and keeps a full-library archive each time with nothing pruning them.
-  Evidence: `bookmark_organizer_pro/managers/bookmarks.py:1197` holds the manager lock while the bundle is built and verified (`:1281`). Files are unlinked at `:1332` before the record save at `:1350`. One artifact path outside the data folder makes `_owned_artifact_paths` (`:1178`) raise and blocks "Purge all". Nothing prunes `backups/trash/trash_purge_*.zip`.
-  Touches: `managers/bookmarks.py`, `services/recovery_bundle.py`, `ui/trash.py`, `tests/test_recovery_workflows.py`
-  Acceptance: Reads from the UI return during a purge of a large library. An injected save failure loses no files. One foreign path is skipped and reported while the rest purge. Only the last five purge bundles are kept, and each holds only the purged records and their files.
-  Complexity: M
-
 - [ ] P1: R-230: Declare keyring and show where keys are stored
   Why: A plain install has no keyring package, so AI keys fall back to a file protected by permissions alone, and nothing on screen says so.
   Evidence: `bookmark_organizer_pro/ai.py:399` and `services/api.py:210` import `keyring`, which `pyproject.toml` never declares. It arrives only through FastMCP. Any keyring failure returns `False` silently (`ai.py:406-416`) and the key goes to `ai_config.json`.
