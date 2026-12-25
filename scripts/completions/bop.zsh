@@ -278,7 +278,7 @@ _bop() {
             _arguments -s \
                 '-h[show this help message and exit]' \
                 '--help[show this help message and exit]' \
-                '--model[Embedding model name or key]:model:' \
+                '--model[Embedding model name or key (default, granite, multilingual, nomic, minilm). With no IDs the whole library is re-embedded and search switches once it'"'"'s done]:model:' \
                 '--fts-profile[Rebuild keyword search with this analyzer profile (vectors are kept, nothing is re-embedded)]:fts_profile:(auto latin icu chinese japanese ngram)'
             return
             ;;
