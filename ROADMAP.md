@@ -186,6 +186,13 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: All three calls pass `CREATE_NO_WINDOW` with explicit standard handles on Windows. `icacls` grants to the current user's SID. Saving an AI key from the frozen build shows no console.
   Complexity: S
 
+- [ ] P2: R-300: Stop running icacls on every authorized API request
+  Why: Each request the extension or a script makes with a valid token rewrites the credential inventory, and each rewrite starts an `icacls` process, so a busy PC can take seconds to answer a plain read.
+  Evidence: `bookmark_organizer_pro/services/mcp_auth.py:1098` calls `self._store.update(inspect)` on every successful `authorize`, and `services/atomic_document_store.py:405` calls `restrict_private_file`, which runs `icacls` (`services/private_files.py:41`) on each write. Under a CPU and memory cap, `tests/test_import_sessions.py::test_authenticated_api_surfaces_session_rows_and_rollback` timed out its 3-second request inside that `icacls` call (seen 2026-12-25).
+  Touches: `services/mcp_auth.py`, `services/atomic_document_store.py`, `services/private_files.py`, `tests/test_hardening.py`
+  Acceptance: A run of authorized GET requests writes the credential store at most once per minute per credential (last-use stamps batched), and a rewrite of an already restricted file keeps its permissions without starting `icacls` again. The audit record still shows the last use within that minute.
+  Complexity: S
+
 - [ ] P2: R-243: Honor or refuse a remote Ollama address in plain sight
   Why: Assistant Settings offers a Server field, and any address that is not local is silently replaced with localhost.
   Evidence: `bookmark_organizer_pro/ai.py:326-328` rewrites a non-local URL and only logs it.
