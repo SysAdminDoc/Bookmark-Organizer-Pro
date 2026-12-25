@@ -268,6 +268,7 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Evidence: `bookmark_organizer_pro/app.py:115` sets `1540x980` and `:163` resets zoom to 115. Sort and column widths are not saved. `launcher.py:91` computes `dpi / 96.0` for `tk scaling`, whose unit is pixels per point, so the visual effect needs live validation.
   Touches: `app.py`, `launcher.py`, `SettingsStore`, `ui/treeview.py`, `scripts/visual_regression_smoke.py`
   Acceptance: Geometry clamped to the visible screens, zoom, sort column and column widths come back after a restart. Scaling uses `dpi / 72` with zoom starting at 100, and body text measures the same physical height at 100% and 150% in a hidden-desktop capture.
+  Note (2026-12-25): the `DesignTokens` sizes in `ui/foundation.py` (`SIDEBAR_WIDTH` 256, `RIGHT_SIDEBAR_WIDTH` 336, `HEADER_HEIGHT` 70) are pixels while fonts are points, so larger text overflows fixed-size containers. The main header and the sidebar footer now grow with their content, but the sidebars keep a fixed pixel width. Moving scaling to `dpi / 72` makes text larger still, so the 150% capture must also show no clipped label in the header, both sidebars and the dialog headers.
   Complexity: S
 
 - [ ] P2: R-240: Make the scheduled link check reachable and keep its verdicts

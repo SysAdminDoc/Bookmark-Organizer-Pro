@@ -144,6 +144,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- On a display scaled to 125% or more, the app name in the top left isn't cut
+  off at both ends anymore, and the line under it shows in full. The settings
+  button at the bottom of the sidebar used to vanish at that size too. It stays
+  put now, and the file name next to it gets shortened instead.
 - Renaming a category no longer flattens it. Renaming "Work" used to pull every
   bookmark from its subcategories into the renamed parent. Now subcategories keep
   their names and simply move with it, in one save. Renaming onto a name that's

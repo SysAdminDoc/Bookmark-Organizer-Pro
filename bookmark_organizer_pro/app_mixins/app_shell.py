@@ -162,16 +162,19 @@ class AppShellMixin:
         
         # ===== HEADER / TOOLBAR =====
         header = tk.Frame(
-            self.main_container, bg=theme.bg_dark, height=DesignTokens.HEADER_HEIGHT,
+            self.main_container, bg=theme.bg_dark,
             highlightbackground=theme.border_muted, highlightthickness=1
         )
         header.pack(fill=tk.X)
-        header.pack_propagate(False)
-        
+        # The token sizes are pixels and the fonts are points, so on a scaled
+        # display a fixed-size header cut the name and the subtitle off. These
+        # struts keep the token sizes as minimums and let the content grow them.
+        tk.Frame(header, bg=theme.bg_dark, width=1, height=DesignTokens.HEADER_HEIGHT).pack(side=tk.LEFT)
+
         # Brand block
-        brand = tk.Frame(header, bg=theme.bg_dark, width=294)
+        brand = tk.Frame(header, bg=theme.bg_dark)
         brand.pack(side=tk.LEFT, padx=(18, 12), pady=5, fill=tk.Y)
-        brand.pack_propagate(False)
+        tk.Frame(brand, bg=theme.bg_dark, width=294, height=1).pack(side=tk.BOTTOM)
         brand_row = tk.Frame(brand, bg=theme.bg_dark)
         brand_row.pack(anchor="w")
         tk.Label(
@@ -525,13 +528,16 @@ class AppShellMixin:
         self.sidebar_status_label.pack(side=tk.LEFT, padx=(14, 6), pady=10)
         tk.Label(
             sidebar_footer, text=_("Library.db"), bg=theme.bg_dark,
-            fg=theme.text_muted, font=FONTS.tiny(),
+            fg=theme.text_muted, font=FONTS.tiny(), anchor="w",
         ).pack(side=tk.LEFT, padx=(0, 4))
         sidebar_settings = tk.Label(
             sidebar_footer, text=_("⚙"), bg=theme.bg_dark,
             fg=theme.text_secondary, font=FONTS.body(), cursor="hand2", padx=12,
         )
-        sidebar_settings.pack(side=tk.RIGHT, pady=5)
+        # Packed ahead of the labels so a narrow sidebar squeezes the file name,
+        # not the settings button. Packed last, it lost all its space on a
+        # scaled display and disappeared.
+        sidebar_settings.pack(side=tk.RIGHT, pady=5, before=self.sidebar_status_label)
         make_keyboard_activatable(sidebar_settings, self._show_settings_menu, accessible_name=_("Open settings"))
         Tooltip(sidebar_settings, _("Open settings"))
         self.left_scroll.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
