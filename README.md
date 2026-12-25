@@ -423,7 +423,10 @@ be undone from **Tools > Import Sessions** or `bop imports`.
 
 Duplicate URLs are skipped on the canonical form of the URL, so `http` versus
 `https`, a `www.` prefix, a trailing slash, and tracking parameters all resolve
-to the same bookmark. If you have several exports piled up, import the whole
+to the same bookmark. The canonical form is only used for matching. Each
+bookmark keeps the address you saved. A link into a web app whose route sits
+after `#/` or `#!` stays its own bookmark, while a plain `#section` anchor
+matches its page. If you have several exports piled up, import the whole
 folder at once instead of one file at a time.
 
 ### Importing a folder of exports
@@ -570,7 +573,7 @@ default extraction untouched.
 - **Redirect Detection**: The link checker spots a page that moved and offers the new address, for one bookmark or a whole selection you've looked over first
 - **Batch Metadata Refresh**: Multi-threaded re-fetch of all bookmark titles/descriptions
 - **Random Bookmark**: Rediscover forgotten bookmarks
-- **Auto-Clean URLs**: Strip tracking params transparently on add
+- **Auto-Clean URLs**: Tracking params come off on add, and the rest of the address is kept as you saved it
 
 ## Installation
 

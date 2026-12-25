@@ -53,6 +53,7 @@ from bookmark_organizer_pro.utils import (
     wayback_save,
 )
 from bookmark_organizer_pro.utils.runtime import csv_safe_cell as _csv_safe_cell
+from bookmark_organizer_pro.utils.url import strip_tracking_params
 
 from .tags import TagManager
 
@@ -1597,21 +1598,18 @@ class BookmarkManager:
                             **kwargs) -> "BookmarkAddResult":
         """Add a bookmark, reporting whether a new row was actually created.
 
-        Strips tracking parameters, normalizes URL, auto-categorizes if no
-        category given, and checks for duplicates.
+        Stores the URL as given apart from known tracking parameters,
+        auto-categorizes if no category given, and checks for duplicates on the
+        normalized form, which is only ever the matching key. Normalizing the
+        stored address lost single-page-app routes and merged different pages.
         """
-        # Clean the URL
         url = str(url or "").strip()
         valid_url, error = validate_url(url)
         if not valid_url or not url.startswith(('http://', 'https://')):
             log.warning(f"Rejected invalid bookmark URL '{str(url)[:80]}': {error}")
             return BookmarkAddResult()
 
-        clean = normalize_url(url)
-        # But keep the original scheme if user explicitly used http
-        if url.startswith('http://') and clean.startswith('https://'):
-            clean = 'http://' + clean[8:]
-
+        clean = strip_tracking_params(url)
         canonical = normalize_url(url)
 
         # Auto-categorize before taking the lock (category_manager has its own

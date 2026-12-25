@@ -5,7 +5,7 @@ Academic-grade URL normalization inspired by:
 - BrowserBookmarkChecker's URL canonicalization pipeline
 """
 
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qs, unquote_plus, urlencode, urlparse, urlunparse
 
 
 # Tracking parameters to strip during normalization (60+ entries)
@@ -44,15 +44,43 @@ INDEX_FILES = frozenset({
 })
 
 
+def strip_tracking_params(url: str) -> str:
+    """The URL as the user gave it, minus known tracking parameters.
+
+    Case, ``www.``, a trailing slash, parameter order and the fragment all stay,
+    because a single-page app routes on parts :func:`normalize_url` throws
+    away. Nothing is re-encoded: kept parameters keep their original spelling,
+    and a URL with nothing to strip comes back unchanged.
+    """
+    raw = str(url or "").strip()
+    try:
+        parsed = urlparse(raw)
+    except ValueError:
+        return raw
+    if not parsed.query:
+        return raw
+    pairs = parsed.query.split("&")
+    kept = [
+        pair for pair in pairs
+        if unquote_plus(pair.split("=", 1)[0]).lower() not in TRACKING_PARAMS
+    ]
+    if len(kept) == len(pairs):
+        return raw
+    return urlunparse(parsed._replace(query="&".join(kept)))
+
+
 def normalize_url(url: str) -> str:
     """Normalize a URL for canonical deduplication.
+
+    This is a matching key, never the address to store: see
+    :func:`strip_tracking_params` for that.
 
     Applies RFC 3986 normalization plus practical web heuristics:
     - Lowercase scheme and host
     - Strip www. prefix
     - Remove default ports (80 for http, 443 for https)
     - Remove trailing slash
-    - Remove fragment (#...)
+    - Remove an in-page fragment (#section), keeping a route (#/... or #!...)
     - Remove tracking/analytics query parameters
     - Sort remaining query parameters
     - Remove default index files (index.html, etc.)
@@ -127,5 +155,12 @@ def normalize_url(url: str) -> str:
     else:
         query = ''
 
-    # Drop fragment entirely
-    return urlunparse((scheme, netloc, path, parsed.params, query, ''))
+    # A fragment starting "/" or "!" is a single-page app's route, a different
+    # page at the same address, so it stays in the key. Any other fragment is
+    # an anchor within the page and is dropped, as is an empty route.
+    fragment = ''
+    if parsed.fragment.startswith(('/', '!')):
+        fragment = parsed.fragment.rstrip('/')
+        if fragment in {'', '!'}:
+            fragment = ''
+    return urlunparse((scheme, netloc, path, parsed.params, query, fragment))

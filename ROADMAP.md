@@ -98,13 +98,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P0
 
-- [ ] P0: R-207: Store the address the user saved and match on a separate key
-  Why: Quick Add, the CLI, MCP and the extension all store a rewritten address, so links into single-page apps lose their target and different pages merge into one bookmark.
-  Evidence: `bookmark_organizer_pro/managers/bookmarks.py:1486` computes `clean = normalize_url(url)` and `:1510` stores it. `utils/url.py:130` drops the fragment. A probe reduced a Gmail message link to the inbox and an Element room link to the bare host. https://github.com/shaarli/Shaarli/issues/1444 asks only for a warning in the hash-route case, never a skip.
-  Touches: add and duplicate paths in `managers/bookmarks.py`, `utils/url.py`, the JSON and SQLite duplicate indexes, importers, `tests/test_core.py`
-  Acceptance: Adding a URL through each of the four surfaces stores it exactly as given, apart from known tracking parameters. The normalized form is used only as the duplicate key. Fragments beginning `#/` or `#!` stay in that key, so two routes on one host remain two bookmarks, and a plain in-page anchor still matches its page. Existing libraries are not rewritten.
-  Complexity: M
-
 - [ ] P0: R-209: Keep a category rename from flattening its subcategories
   Why: Renaming "Work" moves every bookmark in "Work / Python" into the renamed parent, and a rename onto an existing name merges two categories without a word.
   Evidence: `bookmark_organizer_pro/app_mixins/categories.py:244` and `ui/management_dialogs.py:308` loop over `get_bookmarks_by_category(old_name)`, which includes rows whose `parent_category` is the old name (`managers/bookmarks.py:857-866`), and set `category = new_name` on each. Both ignore the return value of `rename_category()`. The sidebar delete at `app_mixins/categories.py:265-293` moves nested bookmarks with no recovery, while the Categories dialog uses `services/category_delete_recovery.py`.

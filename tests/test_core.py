@@ -463,6 +463,63 @@ class TestURLNormalization(unittest.TestCase):
         self.assertEqual(normalize_url(None), "")
         self.assertEqual(normalize_url(123), "https://123")
 
+    def test_a_route_fragment_stays_in_the_key_and_an_anchor_does_not(self):
+        self.assertEqual(
+            normalize_url("https://app.example/#/rooms/one"), "https://app.example#/rooms/one"
+        )
+        self.assertEqual(normalize_url("https://app.example/#!/a"), "https://app.example#!/a")
+        self.assertEqual(normalize_url("https://docs.example/page#install"), "https://docs.example/page")
+        self.assertEqual(normalize_url("https://app.example/#/"), "https://app.example")
+
+
+class TestStoredAddressAndMatchKey(unittest.TestCase):
+    """R-207: the address is stored as given; the normalized form only matches."""
+
+    def _manager(self, tmp, backend):
+        from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+
+        return BookmarkManager(
+            CategoryManager(filepath=Path(tmp) / "categories.json"),
+            TagManager(filepath=Path(tmp) / "tags.json"),
+            filepath=Path(tmp) / "bookmarks.json",
+            storage_backend=backend,
+        )
+
+    def test_adds_keep_the_address_and_match_on_the_key_on_both_backends(self):
+        given = "https://Mail.Example.com/app/?b=2&utm_source=news&a=1#/inbox/123"
+        for backend in ("json", "sqlite"):
+            with self.subTest(backend=backend), tempfile.TemporaryDirectory() as tmp:
+                manager = self._manager(tmp, backend)
+                stored = manager.add_bookmark_result(url=given).bookmark
+                self.assertEqual(stored.url, "https://Mail.Example.com/app/?b=2&a=1#/inbox/123")
+                one = manager.add_bookmark_result(url="https://chat.example/#/room/one")
+                two = manager.add_bookmark_result(url="https://chat.example/#/room/two")
+                self.assertTrue(one.created and two.created)
+                page = manager.add_bookmark_result(url="https://docs.example/guide")
+                anchor = manager.add_bookmark_result(url="https://docs.example/guide#install")
+                self.assertFalse(anchor.created)
+                self.assertEqual(anchor.bookmark.id, page.bookmark.id)
+
+                reopened = self._manager(tmp, backend)
+                self.assertEqual(reopened.find_by_url("https://chat.example/#/room/two").id, two.bookmark.id)
+                self.assertEqual(reopened.find_by_url("https://chat.example/#/room/one").id, one.bookmark.id)
+                self.assertEqual(len(reopened.get_all_bookmarks()), 4)
+
+    def test_an_existing_library_is_not_rewritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = self._manager(tmp, "json")
+            # Saved the way older versions stored it, and by importers.
+            manager.add_bookmark(Bookmark(
+                id=None, url="https://WWW.Old.example/Path/?z=1&utm_medium=x#top", title="Old",
+            ))
+
+            reopened = self._manager(tmp, "json")
+            reopened.add_bookmark_result(url="https://new.example/")
+            on_disk = json.loads((Path(tmp) / "bookmarks.json").read_text(encoding="utf-8"))
+            urls = {record["url"] for record in on_disk["data"]}
+            self.assertIn("https://WWW.Old.example/Path/?z=1&utm_medium=x#top", urls)
+            self.assertIn("https://new.example/", urls)
+
 
 class TestStorageAndExportSafety(unittest.TestCase):
     """Test persistence and interchange safety guards."""

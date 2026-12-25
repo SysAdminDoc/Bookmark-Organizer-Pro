@@ -144,6 +144,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- A bookmark keeps the address you saved. Quick Add, `bop add`, the MCP server
+  and the browser extension all used to store a cleaned-up copy that dropped
+  everything after `#`, so a Gmail message link turned into the inbox and a chat
+  room link into the bare site. Now only tracking parameters come off. The
+  cleaned-up form is still how duplicates are found, and it keeps routes after
+  `#/` or `#!`, so two pages of one web app stay two bookmarks. Bookmarks you
+  already have aren't changed.
 - An import report now matches what reached your library. Importing a file a
   second time used to hand back the first report, so a file whose bookmarks you'd
   deleted or rolled back said everything was added while nothing came back. Now

@@ -183,6 +183,15 @@ class TestCLIAdd(CLITestBase):
         self.assertTrue(out, "Expected output when adding a bookmark")
         self.assertIn("Added", out)
 
+    def test_add_stores_a_single_page_app_link_as_given(self):
+        import json
+
+        given = "https://App.Chat-cli.example/#/room/!abc:matrix.org"
+        first = json.loads(self._run(["add", given, "--json"]))
+        other = json.loads(self._run(["add", "https://App.Chat-cli.example/#/room/!xyz:matrix.org", "--json"]))
+        self.assertEqual((first["url"], first["added"]), (given, True))
+        self.assertTrue(other["added"])
+
 
     def test_redirected_output_is_utf8(self):
         from bookmark_organizer_pro import cli
