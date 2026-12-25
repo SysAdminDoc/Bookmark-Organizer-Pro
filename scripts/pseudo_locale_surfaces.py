@@ -22,7 +22,11 @@ from bookmark_organizer_pro.ui.dependencies import DependencyCheckDialog
 from bookmark_organizer_pro.ui.graph_view import GraphViewDialog
 from bookmark_organizer_pro.ui.highlight_review import HighlightReviewDialog
 from bookmark_organizer_pro.ui.highlights_workspace import HighlightsWorkspaceDialog
-from bookmark_organizer_pro.ui.import_center import ImportCenterDialog, build_import_sources
+from bookmark_organizer_pro.ui.import_center import (
+    ImportCenterDialog,
+    ImportChoicesDialog,
+    build_import_sources,
+)
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
 from bookmark_organizer_pro.ui.management_dialogs import (
     CategoryManagementDialog,
@@ -172,6 +176,13 @@ SURFACES = (
             f.root, sources=build_import_sources(("chrome", "firefox")), on_select=_ignore),
     ),
     Surface(
+        "import-choices", "ui/import_center.py:ImportChoicesDialog",
+        lambda f: ImportChoicesDialog(
+            f.root, source_label="bookmarks.html", total=42,
+            folders=[("Bookmarks bar", 30), ("Reading list", 12)],
+            on_choose=_ignore, on_cancel=_ignore),
+    ),
+    Surface(
         "live-progress", "ui/live_workflow.py:LiveWorkflowDialog",
         lambda f: LiveWorkflowDialog(f.root, title="AI Categorization", total=3),
     ),
@@ -271,7 +282,7 @@ SURFACES = (
         _title_preview,
     ),
     Surface(
-        "search-syntax", "app_mixins/app_shell.py:AppShellMixin._show_search_syntax_help",
+        "search-syntax", "ui/widget_controls.py:show_search_syntax_help",
         lambda f: f.app._show_search_syntax_help(),
     ),
     Surface(
