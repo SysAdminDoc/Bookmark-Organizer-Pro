@@ -662,11 +662,12 @@ class ImportExportMixin:
         """Reopen durable work that did not reach a terminal state last run."""
         from bookmark_organizer_pro.services.import_sessions import ImportSessionManager
 
+        # A rolled-back session lists its rows as pending again, and it is done.
         reports = [
             report for report in ImportSessionManager().list(50)
-            if report.pending or report.failed or report.status in {
+            if report.status != "rolled_back" and (report.pending or report.failed or report.status in {
                 "pending", "running", "cancelled", "interrupted", "attention"
-            }
+            })
         ]
         if reports:
             self._show_incomplete_import_sessions(reports)

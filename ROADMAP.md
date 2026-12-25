@@ -105,13 +105,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P0
 
-- [ ] P0: R-206: Make an import report match what reached the library
-  Why: A repeat import, a rollback or a failed save can report every row as added while the library holds none of them, which is worse than no count at all.
-  Evidence: `bookmark_organizer_pro/services/import_sessions.py:292` returns the earlier report for a completed session, `:195` skips rows marked completed, `rollback()` at `:406` never resets row states, and `:212` marks a row completed before the surrounding `manager.batch()` saves. A probe that imported 3 links, deleted them and imported again got `added=3` with an empty library.
-  Touches: `services/import_sessions.py`, the batch commit in `managers/bookmarks.py`, report text in `ui/import_center.py`, `tests/test_import_sessions.py`
-  Acceptance: Importing a file, deleting its bookmarks and importing again ends with the bookmarks in the library. The same holds after a rollback, and after a save that fails once and is retried. In every case `added` equals the change in library size, and a row is recorded as done only after the batch has saved.
-  Complexity: M
-
 - [ ] P0: R-207: Store the address the user saved and match on a separate key
   Why: Quick Add, the CLI, MCP and the extension all store a rewritten address, so links into single-page apps lose their target and different pages merge into one bookmark.
   Evidence: `bookmark_organizer_pro/managers/bookmarks.py:1486` computes `clean = normalize_url(url)` and `:1510` stores it. `utils/url.py:130` drops the fragment. A probe reduced a Gmail message link to the inbox and an Element room link to the bare host. https://github.com/shaarli/Shaarli/issues/1444 asks only for a warning in the hash-route case, never a skip.

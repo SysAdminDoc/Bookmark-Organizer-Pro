@@ -73,6 +73,81 @@ def _bookmark(url):
     return Bookmark(id=None, url=url, title=url)
 
 
+def _real_manager(tmp_path):
+    from bookmark_organizer_pro.core import CategoryManager
+    from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+
+    return BookmarkManager(
+        CategoryManager(filepath=tmp_path / "categories.json"),
+        TagManager(filepath=tmp_path / "tags.json"),
+        filepath=tmp_path / "library" / "bookmarks.json",
+        storage_backend="json",
+    )
+
+
+def _link_file(tmp_path, count):
+    source = tmp_path / "links.txt"
+    source.write_text(
+        "".join(f"https://site{n}.example/page\n" for n in range(count)), encoding="utf-8"
+    )
+    return source
+
+
+def test_importing_again_after_a_delete_or_a_rollback_puts_the_rows_back(tmp_path):
+    source = _link_file(tmp_path, 3)
+    manager = _real_manager(tmp_path)
+    sessions = ImportSessionManager(tmp_path / "sessions.json")
+
+    def import_once():
+        before = len(manager.get_all_bookmarks())
+        report = sessions.run(manager, GenericFileSessionImporter(), source, source="generic-files")
+        assert report.added == len(manager.get_all_bookmarks()) - before
+        return report
+
+    assert import_once().added == 3
+    for bookmark in manager.get_all_bookmarks():
+        manager.move_to_trash(bookmark.id)
+    assert manager.get_all_bookmarks() == []
+
+    again = import_once()
+    assert (again.added, again.duplicates, len(manager.get_all_bookmarks())) == (3, 0, 3)
+
+    rolled_back = sessions.rollback(manager, again.session_id)
+    assert manager.get_all_bookmarks() == []
+    assert (rolled_back.status, rolled_back.added) == ("rolled_back", 0)
+
+    after_rollback = import_once()
+    assert (after_rollback.added, len(manager.get_all_bookmarks())) == (3, 3)
+    replay = import_once()
+    assert (replay.added, replay.duplicates) == (0, 3)
+
+
+def test_a_save_that_fails_leaves_its_rows_pending_for_the_retry(tmp_path):
+    source = _link_file(tmp_path, 2)
+    manager = _real_manager(tmp_path)
+    manager.save_bookmarks()
+    sessions = ImportSessionManager(tmp_path / "sessions.json")
+    real_save = manager.storage.save
+    failures = [OSError("disk full")]
+
+    def save_that_fails_once(records, **kwargs):
+        if failures:
+            raise failures.pop()
+        return real_save(records, **kwargs)
+
+    with patch.object(manager.storage, "save", side_effect=save_that_fails_once):
+        with pytest.raises(OSError, match="disk full"):
+            sessions.run(manager, GenericFileSessionImporter(), source, source="generic-files")
+        interrupted = sessions.list(1)[0]
+        assert (interrupted.status, interrupted.added, interrupted.pending) == ("interrupted", 0, 2)
+        assert manager.get_all_bookmarks() == []
+
+        retried = sessions.run(manager, GenericFileSessionImporter(), source, source="generic-files")
+
+    assert (retried.status, retried.added) == ("completed", 2)
+    assert len(manager.get_all_bookmarks()) == 2
+
+
 def test_first_import_into_an_unwritten_library_creates_a_real_safepoint(tmp_path):
     """A never-saved library has no file to snapshot; that is the normal
     first-run migration case and must not refuse the import."""

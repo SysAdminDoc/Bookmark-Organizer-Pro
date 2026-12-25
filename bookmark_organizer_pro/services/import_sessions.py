@@ -178,29 +178,39 @@ class ImportSessionManager:
             raise ValueError("This importer accepts exactly one source file")
         return list(importer.from_path(str(paths[0])))
 
-    def _apply_rows(
-        self, manager, parsed, row_map, existing, session_id, cancel_requested, on_progress
-    ) -> bool:
+    def _apply_rows(self, manager, parsed, session_id, cancel_requested, on_progress) -> bool:
         """Write pending rows in one batch. Returns True if cancelled early.
 
         The whole loop runs inside ``manager.batch()`` so the library is written
         once at the end instead of once per row; a 20k-bookmark migration would
         otherwise rewrite the entire library 20k times.
+
+        Row outcomes are held in memory and reach the ledger only after the
+        batch has saved. A row the ledger calls completed is then a row the
+        library holds, and a save that fails leaves every row of the batch
+        pending for the next attempt instead of reporting it as added.
         """
+        session = self.get(session_id) or {}
+        rows = {row["key"]: row for row in session.get("rows", [])}
+        outcomes: dict[str, tuple[str, str]] = {}
+        cancelled = False
         batch = getattr(manager, "batch", None)
         scope = batch() if callable(batch) else contextlib.nullcontext()
         with scope:
+            # Read inside the batch, which first catches up with a newer save.
+            existing = {normalize_url(bookmark.url) for bookmark in manager.get_all_bookmarks()}
             for key, bookmark in parsed:
-                row = row_map.get(key)
+                row = rows.get(key)
                 if row is None or row.get("state") in {"completed", "duplicate"}:
                     continue
                 latest = self.get(session_id) or {}
                 if latest.get("cancel_requested") or (cancel_requested and cancel_requested()):
-                    return True
+                    cancelled = True
+                    break
                 canonical = normalize_url(bookmark.url)
                 try:
                     if canonical in existing:
-                        self._set_row(session_id, key, "duplicate", "canonical URL already exists")
+                        state, cause = "duplicate", "canonical URL already exists"
                     else:
                         category = str(getattr(bookmark, "category", "") or "")
                         if category in {"", "Imported", "Uncategorized", "Uncategorized / Needs Review"}:
@@ -209,12 +219,61 @@ class ImportSessionManager:
                                 bookmark.category = categorizer(bookmark.url, bookmark.title)
                         manager.add_bookmark(bookmark)
                         existing.add(canonical)
-                        self._set_row(session_id, key, "completed", "")
+                        state, cause = "completed", ""
                 except Exception as exc:
-                    self._set_row(session_id, key, "failed", redact_job_error(exc))
+                    state, cause = "failed", redact_job_error(exc)
+                outcomes[key] = (state, str(cause or "")[:300])
+                row.update(state=state, cause=outcomes[key][1])
                 if on_progress:
-                    on_progress(self._report(self.get(session_id) or {}))
-        return False
+                    on_progress(self._report(session))
+        self._record_rows(session_id, outcomes)
+        return cancelled
+
+    def _record_rows(self, session_id: str, outcomes: dict[str, tuple[str, str]]) -> None:
+        """Write the outcomes of rows whose batch has saved, in one ledger write."""
+        if not outcomes:
+            return
+
+        def mutate(item):
+            for row in item.get("rows", []):
+                outcome = outcomes.get(row.get("key"))
+                if outcome:
+                    row.update(state=outcome[0], cause=outcome[1])
+            return item
+
+        self._update_session(session_id, mutate)
+
+    @staticmethod
+    def _is_finished(session: dict[str, Any]) -> bool:
+        """Whether running this session again is a new import of the file."""
+        if session.get("status") == "rolled_back":
+            return True
+        states = {row.get("state") for row in session.get("rows", [])}
+        return bool(states) and states <= {"completed", "duplicate"}
+
+    @staticmethod
+    def _start_new_pass(item):
+        # Every row is checked against the library again: one still there is a
+        # duplicate, one deleted or rolled back since is added again. The old
+        # safepoint predates edits made after the first pass, so the new pass
+        # takes its own.
+        for row in item.get("rows", []):
+            row.update(state="pending", cause="")
+        item.update(
+            status="pending", safepoint="", final_revision=0, duration_ms=0,
+            cancel_requested=False, terminal_cause="",
+        )
+        return item
+
+    @staticmethod
+    def _mark_rolled_back(item):
+        # The library is back where it was before this import, so none of its
+        # rows is in the library because of it. The safepoint is spent: using it
+        # again would throw away whatever was saved after the rollback.
+        for row in item.get("rows", []):
+            row.update(state="pending", cause="")
+        item.update(status="rolled_back", safepoint="", final_revision=0)
+        return item
 
     @staticmethod
     def _library_file_is_absent(manager) -> bool:
@@ -289,10 +348,12 @@ class ImportSessionManager:
         bookmarks = list(prepared.bookmarks)
         parsed = [(self._row_key(index, bookmark.url), bookmark) for index, bookmark in enumerate(bookmarks)]
         session = self._ensure_session(session_id, source, paths, digest, parsed, prepared)
-        if session["status"] == "completed" and not retry_failed:
-            return self._report(session)
         if retry_failed:
             self._update_session(session_id, lambda item: self._reset_failed(item))
+        elif self._is_finished(session):
+            # Handing back the earlier report would count rows the library may
+            # no longer hold, after a delete or a rollback.
+            self._update_session(session_id, self._start_new_pass)
         session = self.get(session_id) or session
         if not session.get("safepoint"):
             safepoint = manager.create_safepoint(f"pre-import-{session_id[:8]}") or ""
@@ -316,12 +377,10 @@ class ImportSessionManager:
 
         started = time.monotonic()
         job = self.job_ledger.start("import", backend=source)
-        existing = {normalize_url(bookmark.url) for bookmark in manager.get_all_bookmarks()}
-        row_map = {row["key"]: row for row in (self.get(session_id) or {}).get("rows", [])}
         self._update_session(session_id, lambda item: item.update(status="running", cancel_requested=False) or item)
         try:
             cancelled_early = self._apply_rows(
-                manager, parsed, row_map, existing, session_id, cancel_requested, on_progress
+                manager, parsed, session_id, cancel_requested, on_progress
             )
             if cancelled_early:
                 self._update_session(session_id, lambda item: item.update(status="cancelled") or item)
@@ -414,7 +473,7 @@ class ImportSessionManager:
         if not manager.restore_backup(session["safepoint"]):
             raise RuntimeError("Import rollback safepoint could not be restored")
         full_id = session["session_id"]
-        self._update_session(full_id, lambda item: item.update(status="rolled_back") or item)
+        self._update_session(full_id, self._mark_rolled_back)
         return self._report(self.get(full_id) or {})
 
     def list(self, limit: int = 50) -> list[ImportSessionReport]:
@@ -525,15 +584,6 @@ class ImportSessionManager:
         item["status"] = "pending"
         item["terminal_cause"] = ""
         return item
-
-    def _set_row(self, session_id: str, key: str, state: str, cause: str) -> None:
-        def mutate(item):
-            for row in item.get("rows", []):
-                if row.get("key") == key:
-                    row.update(state=state, cause=str(cause or "")[:300])
-                    break
-            return item
-        self._update_session(session_id, mutate)
 
     def _finalize(self, session_id, started, manager, on_progress):
         def mutate(item):

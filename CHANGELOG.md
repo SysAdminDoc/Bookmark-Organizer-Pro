@@ -139,6 +139,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- An import report now matches what reached your library. Importing a file a
+  second time used to hand back the first report, so a file whose bookmarks you'd
+  deleted or rolled back said everything was added while nothing came back. Now
+  it's checked against the library again and the missing bookmarks return. A
+  save that fails no longer marks its rows as done, so trying again adds them.
+  A rolled-back import also stops showing up as unfinished at startup.
 - The list in Help > Keyboard Shortcuts can be translated. Its rows used to
   stay in English in every language.
 - The browser extension sends its waiting saves by itself once the app is back.

@@ -988,7 +988,8 @@ Log file location: `~/.bookmark_organizer/logs/bookmark_organizer.log`
 - `bop export library.json` writes bookmarks, categories (empty ones too), tag
   colors, highlights, and reading positions. `bop import library.json` or the
   Import Center reads all of it back.
-- Importing the same file again adds nothing. A category or tag you've already
+- Importing the same file again adds only what your library is missing, such as
+  bookmarks you deleted or rolled back since. A category or tag you've already
   customized keeps your settings, and the most recent reading position wins.
 - Saved pages and extracted text aren't in the file. Use a recovery bundle when
   you want those too.
