@@ -790,6 +790,8 @@ class AiSettingsMixin:
         )
         test_btn.pack(anchor="w", pady=(8, 4))
 
+        self._build_keyword_search_section(body, dialog, theme)
+
         # ── Footer buttons ──
         footer = tk.Frame(dialog, bg=theme.bg_secondary, padx=20, pady=14)
         footer.pack(fill=tk.X, side=tk.BOTTOM)

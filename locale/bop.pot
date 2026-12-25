@@ -117,6 +117,10 @@ msgstr ""
 msgid "100%"
 msgstr ""
 
+#: bookmark_organizer_pro/services/vector_store.py:81
+msgid "2 and 3 character pieces, finds parts of words and identifiers"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:219
 msgid "2. Choose categories"
 msgstr ""
@@ -740,11 +744,11 @@ msgstr ""
 msgid "Assistant settings need attention"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:827
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:829
 msgid "Assistant settings saved"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:823
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:825
 msgid "Assistant settings saved. {where}."
 msgstr ""
 
@@ -767,6 +771,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:40
 msgid "Audio"
+msgstr ""
+
+#: bookmark_organizer_pro/services/vector_store.py:53
+msgid "Auto"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/dashboard.py:213
@@ -986,6 +994,14 @@ msgstr ""
 msgid "Build: {build}"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:141
+msgid "Building the {profile} keyword index. Search keeps using the current one until it's ready."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:246
+msgid "Building the {profile} keyword index…"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/about.py:277
 msgid "Built-in themes and a custom theme creator"
 msgstr ""
@@ -1019,7 +1035,7 @@ msgstr ""
 msgid "CSV file"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:830
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:832
 #: bookmark_organizer_pro/app_mixins/ai_titles.py:265
 #: bookmark_organizer_pro/app_mixins/categories.py:219
 #: bookmark_organizer_pro/app_mixins/import_export.py:224
@@ -1190,6 +1206,10 @@ msgstr ""
 msgid "Checking the backup…"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:146
+msgid "Checking the keyword index…"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/archive_storage.py:392
 msgid "Checking the package and putting its files back..."
 msgstr ""
@@ -1200,6 +1220,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:257
 msgid "Checks"
+msgstr ""
+
+#: bookmark_organizer_pro/services/vector_store.py:68
+msgid "Chinese"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/components.py:371
@@ -2655,6 +2679,22 @@ msgstr ""
 msgid "Hover Background"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:192
+msgid "How words are split when you search by keyword. Pick the profile that fits the languages your bookmarks are in."
+msgstr ""
+
+#: bookmark_organizer_pro/services/vector_store.py:63
+msgid "ICU"
+msgstr ""
+
+#: bookmark_organizer_pro/services/vector_store.py:64
+msgid "ICU dictionary word breaks, no stemming or stop words"
+msgstr ""
+
+#: bookmark_organizer_pro/services/vector_store.py:54
+msgid "ICU word breaks for every script, with stemming and stop words"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/workflow_quick_add.py:177
 msgid "Icon"
 msgstr ""
@@ -2988,6 +3028,14 @@ msgstr ""
 msgid "JSON files"
 msgstr ""
 
+#: bookmark_organizer_pro/services/vector_store.py:74
+msgid "Japanese"
+msgstr ""
+
+#: bookmark_organizer_pro/services/vector_store.py:69
+msgid "Jieba word segmentation (needs the jieba/default model)"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/import_center.py:406
 msgid "Karakeep export"
 msgstr ""
@@ -3042,6 +3090,27 @@ msgstr ""
 msgid "Keyboard-friendly navigation and command actions"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:187
+msgid "Keyword search"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:153
+msgid "Keyword search is set to the {profile} profile, but its tokenizer model isn't on this PC, so keyword matches are off. Pick another profile to switch."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:29
+msgid "Keyword search now uses the {profile} profile."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:38
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:148
+msgid "Keyword search profiles need LanceDB, which isn't installed."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:158
+msgid "Keyword search uses the {profile} profile. Picking another builds a new keyword index in the background, and search keeps using this one until it's ready."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/smart_collections.py:39
 msgid "Keywords"
 msgstr ""
@@ -3073,6 +3142,10 @@ msgstr ""
 #: bookmark_organizer_pro/ui/organization_rules.py:342
 #: bookmark_organizer_pro/ui/organization_rules.py:343
 msgid "Latest preview"
+msgstr ""
+
+#: bookmark_organizer_pro/services/vector_store.py:58
+msgid "Latin"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/filing_plan.py:53
@@ -3136,6 +3209,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:566
 msgid "Light"
+msgstr ""
+
+#: bookmark_organizer_pro/services/vector_store.py:75
+msgid "Lindera IPADIC segmentation (needs the lindera/ipadic model)"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:613
@@ -3475,6 +3552,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:124
 msgid "My Custom Theme"
+msgstr ""
+
+#: bookmark_organizer_pro/services/vector_store.py:80
+msgid "N-gram"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:187
@@ -3878,6 +3959,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:142
 msgid "Not an article"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:133
+msgid "Not available here. It needs the {model} tokenizer model in {folder}, and nothing is downloaded."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:632
@@ -4346,6 +4431,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:229
 msgid "Pick a file made with Back Up Everything or bop recovery-bundle create"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:150
+msgid "Pick a profile to build its keyword index in the background."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:755
@@ -5347,7 +5436,7 @@ msgstr ""
 msgid "Save Rejected Rows"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/ai_settings.py:829
+#: bookmark_organizer_pro/app_mixins/ai_settings.py:831
 #: bookmark_organizer_pro/app_mixins/tools.py:394
 #: bookmark_organizer_pro/app_mixins/tools.py:512
 msgid "Save Settings"
@@ -6121,6 +6210,10 @@ msgstr ""
 msgid "Sorted: {column} {direction}"
 msgstr ""
 
+#: bookmark_organizer_pro/services/vector_store.py:59
+msgid "Splits on spaces and punctuation, with stemming and stop words"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/widget_dashboard_panel.py:81
 msgid "Stale (90+ days)"
 msgstr ""
@@ -6534,6 +6627,10 @@ msgstr ""
 msgid "The https check failed: {error}"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:103
+msgid "The keyword index couldn't be checked, so the profile in use isn't shown. {error}"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/tools.py:1885
 msgid "The library check failed: {error}"
 msgstr ""
@@ -6650,6 +6747,14 @@ msgstr ""
 msgid "The scheduled link check stopped because this PC looks offline. No links were changed."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:44
+msgid "The search index changed while the {profile} keyword index was being built, so search keeps using the one it had. Pick it again to retry."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:42
+msgid "The search index files are missing. Run bop embed to rebuild them."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:74
 msgid "The search index is from an older version. Run bop embed to rebuild it."
 msgstr ""
@@ -6718,6 +6823,18 @@ msgstr ""
 msgid "The whole plan was undone."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:56
+msgid "The {profile} keyword index couldn't be built ({reason}), so search keeps using the one it had."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:50
+msgid "The {profile} keyword index didn't pass its checks, so search keeps using the one it had. The log has the details."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:32
+msgid "The {profile} profile needs its tokenizer model in {folder}. Nothing is downloaded."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:633
 msgid "Theme Import Failed"
 msgstr ""
@@ -6776,6 +6893,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/managers/bookmarks.py:1311
 msgid "There's no category named '{name}'."
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/keyword_search_settings.py:40
+msgid "There's no search index on this PC yet. Run bop embed to build it, then pick a profile here."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:69
@@ -8108,7 +8229,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:1749
-#: bookmark_organizer_pro/cli.py:1986
+#: bookmark_organizer_pro/cli.py:1990
 #, python-brace-format
 msgid "Changed {count} address"
 msgid_plural "Changed {count} addresses"
@@ -8171,7 +8292,7 @@ msgid_plural "Cleared tags from {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2228
+#: bookmark_organizer_pro/cli.py:2232
 #, python-brace-format
 msgid "Cleared {count} local job record."
 msgid_plural "Cleared {count} local job records."
@@ -8882,14 +9003,14 @@ msgid_plural "Updated {count} titles"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2407
+#: bookmark_organizer_pro/cli.py:2411
 #, python-brace-format
 msgid "Wrote {count} rejected row: {path}"
 msgid_plural "Wrote {count} rejected rows: {path}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2341
+#: bookmark_organizer_pro/cli.py:2345
 #, python-brace-format
 msgid "added {count} item"
 msgid_plural "added {count} items"
@@ -8903,21 +9024,21 @@ msgid_plural "and {count} more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2067
+#: bookmark_organizer_pro/cli.py:2071
 #, python-brace-format
 msgid "checked {count} time"
 msgid_plural "checked {count} times"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2303
+#: bookmark_organizer_pro/cli.py:2307
 #, python-brace-format
 msgid "indexed {count} chunk"
 msgid_plural "indexed {count} chunks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:3300
+#: bookmark_organizer_pro/cli.py:3304
 #, python-brace-format
 msgid "refused {count} time"
 msgid_plural "refused {count} times"
@@ -8945,7 +9066,7 @@ msgid_plural "{action} {count} YouTube transcripts…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1991
+#: bookmark_organizer_pro/cli.py:1995
 #, python-brace-format
 msgid "{count} address would change. Add --apply to save it."
 msgid_plural "{count} addresses would change. Add --apply to save them."
@@ -9198,7 +9319,7 @@ msgid_plural "{count} failed snapshots on file; {retryable} retryable."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2167
+#: bookmark_organizer_pro/cli.py:2171
 #, python-brace-format
 msgid "{count} feed failed to fetch"
 msgid_plural "{count} feeds failed to fetch"
@@ -9234,21 +9355,21 @@ msgid_plural "{count} groups selected. A safepoint will be created before change
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2851
+#: bookmark_organizer_pro/cli.py:2855
 #, python-brace-format
 msgid "{count} highlight due for review:"
 msgid_plural "{count} highlights due for review:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2961
+#: bookmark_organizer_pro/cli.py:2965
 #, python-brace-format
 msgid "{count} highlight imported, {present} already in the library"
 msgid_plural "{count} highlights imported, {present} already in the library"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2967
+#: bookmark_organizer_pro/cli.py:2971
 #, python-brace-format
 msgid "{count} highlight kept extra fields that will be written back on a JSON-LD export"
 msgid_plural "{count} highlights kept extra fields that will be written back on a JSON-LD export"
@@ -9304,7 +9425,7 @@ msgid_plural "{count} links lose their tracking parameters."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2772
+#: bookmark_organizer_pro/cli.py:2776
 #, python-brace-format
 msgid "{count} matching highlight; showing {first}-{last}"
 msgid_plural "{count} matching highlights; showing {first}-{last}"
@@ -9397,7 +9518,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: bookmark_organizer_pro/cli.py:1652
-#: bookmark_organizer_pro/cli.py:1794
+#: bookmark_organizer_pro/cli.py:1798
 #, python-brace-format
 msgid "{count} requested bookmark was not found"
 msgid_plural "{count} requested bookmarks were not found"
@@ -9425,7 +9546,7 @@ msgid_plural "{count} saved copies use {total}. The median is {median} and 95% a
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:2058
+#: bookmark_organizer_pro/cli.py:2062
 #, python-brace-format
 msgid "{count} saved dead-link result:"
 msgid_plural "{count} saved dead-link results:"

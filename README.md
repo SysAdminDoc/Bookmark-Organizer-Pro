@@ -706,7 +706,8 @@ default extraction untouched.
   to their embedder, chunker, source, and AI configuration; stale generations
   are bypassed with a clear `bop embed` rebuild instruction
 - **Keyword Search Profiles**: The keyword half of hybrid search uses the Auto
-  profile unless you pick another with `bop embed --fts-profile <name>`. Auto
+  profile unless you pick another under Keyword search in Assistant Settings,
+  or with `bop embed --fts-profile <name>`. Auto
   finds word breaks in any script with ICU and still stems English. Latin is
   the older split on spaces and punctuation, and ICU drops stemming and stop
   words. N-gram matches 2 and 3 character pieces, which helps with code names.
@@ -715,7 +716,8 @@ default extraction untouched.
   (`%LOCALAPPDATA%\lance\language_models` on Windows, or wherever
   `LANCE_LANGUAGE_MODEL_HOME` points). Nothing downloads them, and `bop doctor`
   tells you when one is missing. A switch builds a new index generation and
-  moves to it only after it passes a check
+  moves to it only after it passes a check. Searches keep using the old index
+  while the new one builds
 - **Similar Bookmarks**: The detail panel lists the saved bookmarks closest to
   the one you picked and the three categories they suggest, each with a score.
   Click one to jump to it, or File here to move the bookmark. It compares the

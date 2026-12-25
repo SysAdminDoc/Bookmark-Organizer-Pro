@@ -1748,6 +1748,10 @@ Top Domains:
                 f"The {spec['label']} keyword index didn't pass its checks, "
                 "so search keeps using the one it had. The log has the details."
             ),
+            "index_changed": (
+                f"The search index changed while the {spec['label']} keyword index was being built, "
+                "so search keeps using the one it had. Run this again."
+            ),
         }
         return self._failure(messages.get(result["reason"], f"Keyword index rebuild failed: {result['reason']}"))
 

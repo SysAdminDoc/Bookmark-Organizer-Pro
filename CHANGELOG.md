@@ -102,6 +102,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Assistant Settings has a Keyword search section that lists every keyword
+  profile. Pick one and the app builds its index in the background, then a
+  toast tells you how it went. Searches keep answering from the old index
+  until the new one is ready. Chinese and Japanese show as unavailable, and
+  can't be picked, until their tokenizer models are on this PC.
 - Keyword search can use an analyzer that fits your languages. The default,
   Auto, now breaks Chinese and Japanese text into words, so a search for 東京
   or 北京 finds pages written that way, while English searches still match

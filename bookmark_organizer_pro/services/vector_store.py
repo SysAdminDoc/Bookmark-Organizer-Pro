@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from bookmark_organizer_pro.constants import EMBEDDINGS_DIR
+from bookmark_organizer_pro.i18n import N_
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.embeddings import (
     CHUNKER_VERSION,
@@ -49,35 +50,35 @@ DEFAULT_FTS_PROFILE = "auto"
 #: model-backed tokenizer loads from Lance's language model home.
 FTS_PROFILES: Dict[str, Dict[str, Any]] = {
     "auto": {
-        "label": "Auto",
-        "summary": "ICU word breaks for every script, with stemming and stop words",
+        "label": N_("Auto"),
+        "summary": N_("ICU word breaks for every script, with stemming and stop words"),
         "options": {"base_tokenizer": "icu/split", "stem": True, "remove_stop_words": True},
     },
     "latin": {
-        "label": "Latin",
-        "summary": "Splits on spaces and punctuation, with stemming and stop words",
+        "label": N_("Latin"),
+        "summary": N_("Splits on spaces and punctuation, with stemming and stop words"),
         "options": {"base_tokenizer": "simple", "stem": True, "remove_stop_words": True},
     },
     "icu": {
-        "label": "ICU",
-        "summary": "ICU dictionary word breaks, no stemming or stop words",
+        "label": N_("ICU"),
+        "summary": N_("ICU dictionary word breaks, no stemming or stop words"),
         "options": {"base_tokenizer": "icu", "stem": False, "remove_stop_words": False},
     },
     "chinese": {
-        "label": "Chinese",
-        "summary": "Jieba word segmentation (needs the jieba/default model)",
+        "label": N_("Chinese"),
+        "summary": N_("Jieba word segmentation (needs the jieba/default model)"),
         "options": {"base_tokenizer": "jieba/default", "stem": False, "remove_stop_words": False},
         "model": "jieba/default",
     },
     "japanese": {
-        "label": "Japanese",
-        "summary": "Lindera IPADIC segmentation (needs the lindera/ipadic model)",
+        "label": N_("Japanese"),
+        "summary": N_("Lindera IPADIC segmentation (needs the lindera/ipadic model)"),
         "options": {"base_tokenizer": "lindera/ipadic", "stem": False, "remove_stop_words": False},
         "model": "lindera/ipadic",
     },
     "ngram": {
-        "label": "N-gram",
-        "summary": "2 and 3 character pieces, finds parts of words and identifiers",
+        "label": N_("N-gram"),
+        "summary": N_("2 and 3 character pieces, finds parts of words and identifiers"),
         "options": {
             "base_tokenizer": "ngram",
             "ngram_min_length": 2,
@@ -1030,6 +1031,11 @@ class VectorStore:
         id, indexed and validated there. The manifest moves to the new table
         only after that succeeds, so a failed or unavailable profile leaves
         the working index untouched. Vectors are copied, never re-embedded.
+
+        Only the copy and the switch hold the store's lock, so searches keep
+        answering from the old index while the new one builds. A write that
+        lands in the meantime isn't in the copy: the new table is dropped
+        and the result says ``index_changed``.
         """
         name = str(profile or "").strip().lower()
         result: Dict[str, Any] = {"ok": False, "profile": name, "reason": "", "generation_id": ""}
@@ -1049,28 +1055,45 @@ class VectorStore:
             if table is None or pyarrow is None:
                 result["reason"] = "generation_table_missing"
                 return result
-            analyzer = self._fts_analyzer(name)
-            generation_id = uuid.uuid4().hex
-            table_name = f"bookmarks_{generation_id[:16]}"
+            based_on = self._digest_json(self._manifest)
             try:
                 data = table.to_arrow()
-                column = data.schema.get_field_index("generation_id")
-                data = data.set_column(
-                    column,
-                    "generation_id",
-                    pyarrow.array([generation_id] * data.num_rows, type=pyarrow.string()),
-                )
-                new_table = self._create_lance_table(table_name, data)
-                self._create_fts_index(new_table, analyzer)
-                self._validate_fts_table(new_table, data.num_rows)
             except Exception as exc:
-                log.warning(f"Keyword index rebuild failed for profile {name}: {exc}")
-                try:
-                    self._lance_db.drop_table(table_name)
-                except Exception:
-                    pass
+                log.warning(f"Keyword index rebuild could not read the index for profile {name}: {exc}")
                 self._diagnostics = ["fts_rebuild_failed"]
                 result["reason"] = "build_failed"
+                return result
+        analyzer = self._fts_analyzer(name)
+        generation_id = uuid.uuid4().hex
+        table_name = f"bookmarks_{generation_id[:16]}"
+
+        def discard() -> None:
+            try:
+                self._lance_db.drop_table(table_name)
+            except Exception:
+                pass
+
+        try:
+            column = data.schema.get_field_index("generation_id")
+            data = data.set_column(
+                column,
+                "generation_id",
+                pyarrow.array([generation_id] * data.num_rows, type=pyarrow.string()),
+            )
+            new_table = self._create_lance_table(table_name, data)
+            self._create_fts_index(new_table, analyzer)
+            self._validate_fts_table(new_table, data.num_rows)
+        except Exception as exc:
+            log.warning(f"Keyword index rebuild failed for profile {name}: {exc}")
+            discard()
+            with self._lock:
+                self._diagnostics = ["fts_rebuild_failed"]
+            result["reason"] = "build_failed"
+            return result
+        with self._lock:
+            if self._digest_json(self._manifest) != based_on:
+                discard()
+                result["reason"] = "index_changed"
                 return result
             next_manifest = json.loads(json.dumps(self._manifest))
             next_manifest.update(

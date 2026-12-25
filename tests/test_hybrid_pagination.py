@@ -6,8 +6,11 @@ import importlib.util
 import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List
 from unittest.mock import patch
 
@@ -299,6 +302,40 @@ class TestKeywordProfiles(unittest.TestCase):
         self.assertEqual(kept["contract"]["fts"]["profile"], "ngram")
         self.assertEqual(other.fts_search("zebra")[0], 7)
 
+    def test_search_answers_from_the_old_index_while_a_new_profile_builds(self):
+        from bookmark_organizer_pro.services.vector_store import VectorStore
+
+        store = self._filled_store()
+        self.assertEqual(store.fts_search("username"), [])
+        before = self._manifest()
+        building, release = threading.Event(), threading.Event()
+        real_validate = VectorStore._validate_fts_table
+
+        def slow_validate(table, expected_rows):
+            real_validate(table, expected_rows)
+            if threading.current_thread().name == "keyword-rebuild":
+                building.set()
+                release.wait(30)
+
+        result = {}
+        with patch.object(VectorStore, "_validate_fts_table", staticmethod(slow_validate)):
+            worker = threading.Thread(
+                target=lambda: result.update(store.rebuild_fts("ngram")), name="keyword-rebuild")
+            worker.start()
+            try:
+                self.assertTrue(building.wait(30))
+                # The same store answers from its Auto index while N-gram builds.
+                self.assertEqual(store.fts_search("run"), [1])
+                self.assertEqual(store.fts_search("username"), [])
+                self.assertEqual(self._manifest()["generation_id"], before["generation_id"])
+            finally:
+                release.set()
+                worker.join(30)
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(store.fts_search("username")[0], 6)
+        self.assertEqual(self._manifest()["contract"]["fts"]["profile"], "ngram")
+
     def test_model_backed_profiles_report_unavailable_and_never_download(self):
         from bookmark_organizer_pro.services.vector_store import fts_profile_availability
 
@@ -315,6 +352,143 @@ class TestKeywordProfiles(unittest.TestCase):
         self.assertEqual(requested.index_status()["keyword_index"]["state"], "unavailable")
         self.assertEqual(self._manifest(), before)
         self.assertEqual(list(self.model_home.iterdir()), [])
+
+
+class _StandInRoot:
+    """Collects after() callbacks so a test runs the Tk side by hand."""
+
+    def __init__(self):
+        self.pending = []
+
+    def after(self, _ms, callback, *args):
+        self.pending.append((callback, args))
+        return f"after#{len(self.pending)}"
+
+    def after_cancel(self, _after_id):
+        pass
+
+    def pump(self):
+        ready, self.pending = self.pending, []
+        for callback, args in ready:
+            callback(*args)
+
+
+class _Var:
+    def __init__(self):
+        self.value = ""
+
+    def get(self):
+        return self.value
+
+    def set(self, value):
+        self.value = value
+
+
+class _Widget(dict):
+    def configure(self, **options):
+        self.update(options)
+
+
+class TestKeywordProfilePicker(unittest.TestCase):
+    """The Assistant Settings section that switches keyword search profiles."""
+
+    def setUp(self):
+        models = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(models.cleanup)
+        env = patch.dict(os.environ, {"LANCE_LANGUAGE_MODEL_HOME": models.name})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def _app(self, store):
+        from bookmark_organizer_pro.app_mixins.keyword_search_settings import KeywordSearchSettingsMixin
+        from bookmark_organizer_pro.ui.infrastructure import NonBlockingTaskRunner, TkEventDispatcher
+
+        class Harness(KeywordSearchSettingsMixin):
+            def __init__(self):
+                self.root = _StandInRoot()
+                self.task_runner = NonBlockingTaskRunner(self.root, dispatcher=TkEventDispatcher(self.root))
+                self.statuses, self.toasts = [], []
+
+            def _keyword_search_store(self):
+                return store
+
+            def _set_status(self, message):
+                self.statuses.append(message)
+
+            def _show_toast(self, message, style="info"):
+                self.toasts.append((message, style))
+
+            def run_until(self, done):
+                for _ in range(250):
+                    self.root.pump()
+                    if done():
+                        return
+                    time.sleep(0.02)
+                raise AssertionError("the worker never reported back")
+
+        app = Harness()
+        self.addCleanup(app.task_runner.shutdown)
+        return app
+
+    def test_every_profile_is_listed_and_a_pick_rebuilds_on_a_worker(self):
+        from bookmark_organizer_pro.app_mixins.keyword_search_settings import KeywordProfilePicker
+        from bookmark_organizer_pro.services.vector_store import FTS_PROFILE_NAMES
+
+        release = threading.Event()
+        calls = []
+
+        class Store:
+            def fts_status(self):
+                return {"profile": "auto", "state": "ready"}
+
+            def rebuild_fts(self, profile):
+                calls.append(profile)
+                release.wait(10)
+                ok = profile == "latin"
+                return {"ok": ok, "profile": profile, "reason": "" if ok else "build_failed"}
+
+        app = self._app(Store())
+        variable, note = _Var(), _Widget()
+        rows = {name: (_Widget(), _Widget()) for name in FTS_PROFILE_NAMES}
+        picker = KeywordProfilePicker(
+            variable, rows, note, SimpleNamespace(accent_warning="amber", text_muted="grey"))
+        picker.render()
+        self.assertEqual({radio["state"] for radio, _detail in rows.values()}, {"disabled"})
+
+        app._start_keyword_picker(picker)
+        app.run_until(lambda: picker.state)
+        self.assertEqual(variable.get(), "auto")
+        self.assertEqual(
+            {name: radio["state"] for name, (radio, _detail) in rows.items()},
+            {"auto": "normal", "latin": "normal", "icu": "normal",
+             "chinese": "disabled", "japanese": "disabled", "ngram": "normal"},
+        )
+        self.assertIn("jieba/default tokenizer model", rows["chinese"][1]["text"])
+        self.assertIn("uses the Auto profile", note["text"])
+
+        variable.set("chinese")
+        picker.pick()
+        self.assertEqual((variable.get(), calls), ("auto", []))
+
+        variable.set("latin")
+        picker.pick()  # returns while the rebuild is still waiting
+        self.assertEqual({radio["state"] for radio, _detail in rows.values()}, {"disabled"})
+        self.assertIn("Building the Latin keyword index", note["text"])
+        self.assertIn("Building the Latin keyword index", app.statuses[-1])
+        self.assertEqual(app.toasts, [])
+        release.set()
+        app.run_until(lambda: app.toasts)
+        self.assertEqual(calls, ["latin"])
+        self.assertEqual(app.toasts, [("Keyword search now uses the Latin profile.", "success")])
+        self.assertEqual((picker.current, rows["auto"][0]["state"]), ("latin", "normal"))
+
+        variable.set("ngram")
+        picker.pick()
+        app.run_until(lambda: len(app.toasts) == 2)
+        message, style = app.toasts[-1]
+        self.assertEqual(style, "error")
+        self.assertIn("keeps using the one it had", message)
+        self.assertEqual((variable.get(), picker.current), ("latin", "latin"))
 
 
 if __name__ == "__main__":

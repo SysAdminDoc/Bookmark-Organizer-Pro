@@ -62,11 +62,11 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: The JSON and SQLite library saves and the category save swap through `replace_with_retry`, and a stand-in `os.replace` that refuses twice and then succeeds proves a library save lands.
   Complexity: S
 
-- [ ] P3: R-335: Pick the keyword search profile from the desktop app
-  Why: Keyword analyzer profiles (Auto, Latin, ICU, Chinese, Japanese, N-gram) can only be switched with `bop embed --fts-profile`, so desktop users never see them.
-  Evidence: `VectorStore.rebuild_fts()` and `fts_profiles_report()` in `bookmark_organizer_pro/services/vector_store.py` have no caller under `app_mixins/` or `ui/`. The desktop Library doctor window shows the profile in use but can't change it.
-  Touches: Assistant Settings (or the search settings), `services/vector_store.py` callers, the shared toast and worker-thread helpers, a stand-in-root UI test
-  Acceptance: Settings lists every profile with its availability from `fts_profiles_report()`, a model-backed profile without its model is shown as unavailable and can't be picked, and choosing one runs `rebuild_fts()` on a worker thread with a toast for the result while search keeps the old index until the switch.
+- [ ] P3: R-346: Drop the LanceDB tables an index switch leaves behind
+  Why: Each keyword profile switch copies the whole search index, vectors included, into a new table and never deletes the old one, so switching back and forth grows the embeddings folder by a full copy each time.
+  Evidence: `VectorStore.rebuild_fts()` in `bookmark_organizer_pro/services/vector_store.py` calls `drop_table` only for a build that failed. Nothing else in the package drops a table. Another store that read the old manifest (the desktop's chat service keeps one for the whole session) still queries the old table, so it can't simply go at the switch.
+  Touches: `services/vector_store.py` (a cleanup of tables no manifest names, run at a safe point such as the next `bop embed` or store open), `bop doctor` reporting the reclaimable size, `tests/test_hybrid_pagination.py`
+  Acceptance: After two profile switches and a store reopen, only the active generation's table is left. A store still holding the previous manifest reloads it instead of failing, and `bop doctor` shows space it can free before the cleanup runs.
   Complexity: S
 
 - [ ] P3: R-264: Offer long-document and multilingual embedding models
