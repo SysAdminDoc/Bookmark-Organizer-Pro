@@ -1872,7 +1872,7 @@ class BookmarkManager:
         if purged:
             removed = prune_trash_purge_bundles(destination_root)
             if removed:
-                log.info(f"Removed {len(removed)} older Trash purge bundle(s)")
+                log.info(f"Older Trash purge bundles removed: {len(removed)}")
         return TrashPurgeResult(
             requested_ids=requested,
             purged_ids=tuple(sorted(purged)),
