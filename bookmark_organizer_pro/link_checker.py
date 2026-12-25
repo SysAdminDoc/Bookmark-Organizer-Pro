@@ -13,6 +13,71 @@ from .url_utils import URLUtilities
 
 _USER_AGENT = f"BookmarkOrganizerPro/{APP_VERSION} LinkChecker"
 
+# A negative status is never an HTTP answer: the link was not checked at all.
+STATUS_PRIVATE = -1
+STATUS_EXCLUDED = -2
+STATUS_NOT_WEB = -3
+SKIP_REASONS = {
+    STATUS_PRIVATE: "private, local or intranet address",
+    STATUS_EXCLUDED: "site excluded from link checks",
+    STATUS_NOT_WEB: "not an address a link check can open",
+}
+SKIPPED_STATUSES = frozenset(SKIP_REASONS)
+# No server answered: a failed DNS lookup, a refused or dropped connection, or
+# a timeout. None of these says the page is gone.
+NO_ANSWER_STATUSES = frozenset({0, 408})
+# The page is there but wants a signed-in visitor.
+SIGN_IN_STATUSES = frozenset({401, 403})
+# Set on the bookmark when the last answer was a bot check in front of the page.
+CHALLENGE_KEY = "link_check_challenge"
+
+# Names that only resolve on a home or work network.
+_INTRANET_SUFFIXES = (
+    ".local", ".localdomain", ".lan", ".home", ".home.arpa", ".internal",
+    ".intranet", ".corp",
+)
+
+
+def is_intranet_host(host: str) -> bool:
+    """Whether a host name can only mean a machine on a private network."""
+    host = str(host or "").strip().rstrip(".").lower()
+    if not host or ":" in host:
+        return False
+    if any(pattern.search(host) for pattern in URLUtilities.SSRF_ALLOW_LIST):
+        return False
+    return "." not in host or host.endswith(_INTRANET_SUFFIXES)
+
+
+def _refused_status(url: str) -> Optional[int]:
+    """Why a link check must not fetch an address, or None when it may."""
+    try:
+        parsed = urlparse(url)
+        scheme, host = parsed.scheme.lower(), parsed.hostname or ""
+    except ValueError:
+        return STATUS_NOT_WEB
+    if scheme not in ("http", "https"):
+        return STATUS_NOT_WEB
+    if is_intranet_host(host):
+        return STATUS_PRIVATE
+    allowed, reason = URLUtilities.check_safe_url(url)
+    if allowed:
+        return None
+    if reason.startswith("URL validation failed") or reason == "hostname did not resolve":
+        # The name did not resolve, which is what an offline PC sees too.
+        return 0
+    if reason == "URL credentials are not allowed":
+        return STATUS_NOT_WEB
+    return STATUS_PRIVATE
+
+
+def _is_challenge(response) -> bool:
+    """A bot check standing in front of the page, from the headers that mark one."""
+    headers = response.headers
+    return (
+        str(headers.get("cf-mitigated", "")).lower() == "challenge"
+        or str(headers.get("x-amzn-waf-action", "")).lower() in {"challenge", "captcha"}
+    )
+
 
 class LinkChecker:
     """Background link checker with threading and per-domain rate limiting."""
@@ -115,7 +180,9 @@ class LinkChecker:
             url_or_domain=bookmark.url, backend="requests",
         )
         valid, status = self._perform_check_url(bookmark)
-        if status:
+        if status in SKIPPED_STATUSES:
+            job.cancel(f"Not checked: {SKIP_REASONS[status]}")
+        elif status:
             job.succeed()
         else:
             job.fail("Link check did not receive an HTTP response", retryable=True)
@@ -133,8 +200,9 @@ class LinkChecker:
 
             seen_urls = {current_url}
             for _ in range(6):
-                if not URLUtilities._is_safe_url(current_url):
-                    return False, 0
+                refused = _refused_status(current_url)
+                if refused is not None:
+                    return False, refused
 
                 self._rate_limit(current_url)
 
@@ -159,8 +227,9 @@ class LinkChecker:
                     next_url = urljoin(current_url, location)
                     if next_url in seen_urls:
                         break
-                    if not URLUtilities._is_safe_url(next_url):
-                        return False, 0
+                    refused = _refused_status(next_url)
+                    if refused is not None:
+                        return False, refused
                     seen_urls.add(next_url)
                     redirects.append(next_url)
                     current_url = next_url
@@ -169,6 +238,12 @@ class LinkChecker:
 
             status_code = response.status_code if response is not None else 0
             if response is not None:
+                challenge = _is_challenge(response)
+                with self._lock:
+                    if challenge:
+                        bookmark.custom_data[CHALLENGE_KEY] = True
+                    else:
+                        bookmark.custom_data.pop(CHALLENGE_KEY, None)
                 # Preserve the server's own pacing request so callers can back
                 # off instead of hammering a host that is rate limiting us.
                 if status_code in (429, 503):

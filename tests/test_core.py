@@ -1015,10 +1015,12 @@ class TestNetworkSafety(unittest.TestCase):
         self.assertFalse(URLUtilities.is_shortened_url("https://notbit.ly.evil/abc"))
 
     def test_link_checker_rejects_localhost_without_network_request(self):
+        from bookmark_organizer_pro.link_checker import STATUS_PRIVATE
+
         bm = Bookmark(id=1, url="http://127.0.0.1/admin", title="Local")
         ok, status = LinkChecker()._check_url(bm)
         self.assertFalse(ok)
-        self.assertEqual(status, 0)
+        self.assertEqual(status, STATUS_PRIVATE)
 
     def test_non_global_ip_urls_are_not_safe_fetch_targets(self):
         self.assertFalse(URLUtilities._is_safe_url("http://169.254.169.254/latest"))

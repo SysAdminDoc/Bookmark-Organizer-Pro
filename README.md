@@ -552,8 +552,8 @@ default extraction untouched.
 - **Exports That Come Back**: A JSON export holds every bookmark field plus categories, tags, highlights, and reading positions, and importing it into an empty library puts all of it back. An HTML export nests folders the way your categories nest and carries notes and dates, so other browsers show the same tree
 - **Structured Metadata Templates**: Safe JSON/YAML extraction templates capture fields for GitHub, docs, papers, videos, and store pages into bookmark metadata
 - **Persistent Trash**: Desktop, CLI, REST, and MCP deletions record a separate deletion time while saved pages, extracted text, highlights, progress, and archive state stay intact. Restore is immediate. Purge removes records and owned artifacts only after a complete recovery bundle has been created and verified.
-- **URL Validation**: Check for broken links with concurrent checking
-- **Dead Link Workspace**: Links that fail a check stay on a list with their recent check history until you retry them, mark them good, dismiss them, change the address or move them to Trash. A site that just didn't answer is left alone for a while before it's listed
+- **URL Validation**: Check for broken links with concurrent checking. A link counts as broken only after two failed checks at least 12 hours apart, and a site that doesn't answer never marks one broken. When the first 10 sites all stay silent the check stops and says the PC looks offline. Private, local and intranet addresses are skipped, along with any site you list in Settings > Link Checks
+- **Dead Link Workspace**: Links that fail a check stay on a list with their recent check history until you retry them, mark them good, dismiss them, change the address or move them to Trash. A site that just didn't answer is left alone for a while before it's listed, and a page behind a sign-in or bot check sits under Needs sign-in instead
 - **Snapshot Failure Recovery**: Backend attempt reports with retry and clear actions for failed preservation runs
 - **Content-Aware Offline Copies**: Verified HTML, PDF, and raster-image artifacts with digest-bound manifests, format-preserving export, and safe local opening
 - **Smart Duplicate Detection**: Academic-grade URL normalization (strips 60+ tracking params, normalizes scheme/host/port/path, sorts query params)
@@ -808,7 +808,7 @@ That download is the only call an AI feature makes by itself. Usage reporting in
 
 **Runs when you ask for it:**
 
-- **Broken link check** reaches each bookmarked site. Control: Library tools, Check for broken links.
+- **Broken link check** reaches each bookmarked site, apart from private and intranet addresses and the sites you list to skip. Control: Library tools, Check for broken links, and Settings, Link Checks.
 - **Offline copy** reaches the page being saved and whatever it embeds. Control: the Save offline copy action, and Settings, Archiving.
 - **Reader text extraction** reaches the page being read. Control: the Reader View action.
 - **Quick Add preview** reaches the URL and custom icon you paste into Quick Add. Control: the Quick Add dialog.

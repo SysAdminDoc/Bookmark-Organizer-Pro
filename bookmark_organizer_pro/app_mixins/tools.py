@@ -82,6 +82,7 @@ class ToolsActionsMixin:
         menu.add_command(label=_("Assistant Provider Settings"), command=self._show_ai_settings)
         menu.add_command(label=_("Theme Settings"), command=lambda: ThemeSelectorDialog(self.root, self.theme_manager))
         menu.add_command(label=_("Scheduled Snapshots"), command=self._show_snapshot_settings)
+        menu.add_command(label=_("Link Checks"), command=self._show_link_check_settings)
         menu.add_command(
             label=_("Access Credentials"),
             command=self._show_credential_security,
@@ -337,6 +338,81 @@ class ToolsActionsMixin:
         ).pack(side=tk.RIGHT)
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
+    def _show_link_check_settings(self):
+        """Edit the sites a link check never contacts."""
+        from bookmark_organizer_pro.services.dead_link_scanner import (
+            excluded_link_domains,
+            save_excluded_link_domains,
+        )
+
+        theme = get_theme()
+        dialog = tk.Toplevel(self.root)
+        dialog.title(_("Link Checks"))
+        dialog.configure(bg=theme.bg_primary)
+        dialog.geometry("620x460")
+        dialog.minsize(520, 380)
+        dialog.transient(self.root)
+        dialog.grab_set()
+        apply_window_chrome(dialog)
+
+        header = tk.Frame(dialog, bg=theme.bg_dark, padx=20, pady=16)
+        header.pack(fill=tk.X)
+        tk.Label(
+            header, text=_("Link Checks"), bg=theme.bg_dark,
+            fg=theme.text_primary, font=FONTS.title(bold=True),
+        ).pack(anchor="w")
+        tk.Label(
+            header,
+            text=_("Private, local and intranet addresses are never checked. "
+                   "Add any other site a check should leave alone, such as one you "
+                   "only reach at work."),
+            bg=theme.bg_dark, fg=theme.text_secondary, font=FONTS.small(),
+            wraplength=560, justify=tk.LEFT,
+        ).pack(anchor="w", pady=(5, 0))
+
+        footer = tk.Frame(dialog, bg=theme.bg_secondary, padx=16, pady=12)
+        footer.pack(fill=tk.X, side=tk.BOTTOM)
+        body = tk.Frame(dialog, bg=theme.bg_primary, padx=20, pady=18)
+        body.pack(fill=tk.BOTH, expand=True)
+        tk.Label(
+            body, text=_("Sites to skip, one per line. Each one covers its subdomains too."),
+            bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.body(),
+            wraplength=560, justify=tk.LEFT, anchor="w",
+        ).pack(fill=tk.X, pady=(0, 8))
+        sites = accessible(tk.Text(
+            body, height=8, wrap=tk.NONE, bg=theme.bg_secondary, fg=theme.text_primary,
+            insertbackground=theme.text_primary, relief=tk.FLAT, font=FONTS.body(),
+        ), _("Sites to skip"))
+        sites.pack(fill=tk.BOTH, expand=True)
+        sites.insert("1.0", "\n".join(excluded_link_domains()))
+        sites.focus_set()
+
+        def save():
+            try:
+                saved = save_excluded_link_domains(sites.get("1.0", tk.END).splitlines())
+            except (OSError, ValueError, RuntimeError) as exc:
+                log.warning("Could not save the sites link checks skip", exc_info=True)
+                self._show_toast(format_message(
+                    "The list could not be saved. {error}", error=exc,
+                ), "error")
+                return
+            dialog.destroy()
+            self._show_toast(format_plural(
+                "Link checks skip {count} site",
+                "Link checks skip {count} sites",
+                len(saved), count=len(saved),
+            ), "success")
+
+        ModernButton(
+            footer, text=_("Cancel"), command=dialog.destroy,
+            padx=16, pady=7,
+        ).pack(side=tk.RIGHT, padx=(8, 0))
+        ModernButton(
+            footer, text=_("Save Settings"), command=save, style="success",
+            padx=18, pady=7,
+        ).pack(side=tk.RIGHT)
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+
     def _schedule_selected_snapshots(self):
         """Add the current selection to the persisted snapshot schedule."""
         bookmark_ids = [
@@ -433,6 +509,7 @@ class ToolsActionsMixin:
 
         menu.add_command(label=_("Check All Links"), command=self._check_all_links)
         menu.add_command(label=_("View Dead Links"), command=self._view_dead_links)
+        menu.add_command(label=_("Link Check Settings"), command=self._show_link_check_settings)
         menu.add_command(label=_("Schedule Selected Snapshots"), command=self._schedule_selected_snapshots)
         menu.add_command(label=_("Remove Selected Snapshot Schedules"), command=self._unschedule_selected_snapshots)
         menu.add_command(label=_("Scheduled Snapshot Settings"), command=self._show_snapshot_settings)
@@ -937,14 +1014,22 @@ class ToolsActionsMixin:
         
         import threading
 
-        from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
+        from bookmark_organizer_pro.services.dead_link_scanner import (
+            CONFIRM_BROKEN_HOURS,
+            OFFLINE_HOST_LIMIT,
+            DeadLinkScanner,
+        )
 
         total = len(bookmarks)
         # The scanner reports counts; the UI only mirrors its latest snapshot.
-        latest = {"done": 0, "broken": 0, "rate_limited": 0}
+        latest = {
+            "done": 0, "broken": 0, "rate_limited": 0, "unconfirmed": 0,
+            "no_answer": 0, "sign_in": 0, "skipped": 0, "offline": False,
+        }
 
-        def _apply_progress(done, broken, rate_limited):
-            latest.update(done=done, broken=broken, rate_limited=rate_limited)
+        def _apply_progress(snapshot):
+            latest.update(snapshot)
+            done, broken = latest["done"], latest["broken"]
             progress_fill.place(relwidth=(done / total) if total else 1.0)
             progress_label.configure(text=format_message(
                 'Checked {value_0}/{value_1} - {value_2} broken',
@@ -956,10 +1041,13 @@ class ToolsActionsMixin:
                 self.bookmark_manager.save_bookmarks()
 
         def _on_progress(progress):
-            self._post_to_ui(
-                lambda d=progress.done, b=progress.broken, r=progress.rate_limited:
-                _apply_progress(d, b, r)
-            )
+            snapshot = {
+                "done": progress.done, "broken": progress.broken,
+                "rate_limited": progress.rate_limited, "unconfirmed": progress.unconfirmed,
+                "no_answer": progress.no_answer, "sign_in": progress.sign_in,
+                "skipped": len(progress.skipped), "offline": progress.offline,
+            }
+            self._post_to_ui(lambda: _apply_progress(snapshot))
 
         def _worker():
             # A host that answers 429/503 is rate limiting us, not dead, so the
@@ -978,6 +1066,15 @@ class ToolsActionsMixin:
         def _finish():
             self.bookmark_manager.save_bookmarks()
             progress_frame.destroy()
+            if latest["offline"]:
+                self._set_status(_("Link check stopped because this PC looks offline"))
+                self._refresh_all()
+                self._show_toast(format_message(
+                    "The first {count} sites didn't answer, so this PC looks offline. "
+                    "The check stopped and no links were changed.",
+                    count=OFFLINE_HOST_LIMIT,
+                ), "warning")
+                return
             broken = latest["broken"]
             rate_limited = latest["rate_limited"]
             status = "Cancelled" if self._link_check_cancelled else "Complete"
@@ -994,17 +1091,42 @@ class ToolsActionsMixin:
                 "Checked {checked} links, found {broken} broken",
                 latest["done"], checked=latest["done"], broken=broken,
             )
+            parts = [checked]
+            if latest["unconfirmed"]:
+                parts.append(format_plural(
+                    "{count} failed for the first time and counts as broken only if "
+                    "it fails again {hours} hours later",
+                    "{count} failed for the first time and count as broken only if "
+                    "they fail again {hours} hours later",
+                    latest["unconfirmed"], count=latest["unconfirmed"],
+                    hours=CONFIRM_BROKEN_HOURS,
+                ))
+            if latest["no_answer"]:
+                parts.append(format_plural(
+                    "{count} site didn't answer and was left unchanged",
+                    "{count} sites didn't answer and were left unchanged",
+                    latest["no_answer"], count=latest["no_answer"],
+                ))
+            if latest["sign_in"]:
+                parts.append(format_plural(
+                    "{count} needs you to sign in",
+                    "{count} need you to sign in",
+                    latest["sign_in"], count=latest["sign_in"],
+                ))
+            if latest["skipped"]:
+                parts.append(format_plural(
+                    "{count} private, intranet or skipped site wasn't checked",
+                    "{count} private, intranet or skipped sites weren't checked",
+                    latest["skipped"], count=latest["skipped"],
+                ))
             if rate_limited:
-                self._show_toast("; ".join((
-                    checked,
-                    format_plural(
-                        "{limited} host rate limited and left unchanged",
-                        "{limited} hosts rate limited and left unchanged",
-                        rate_limited, limited=rate_limited,
-                    ),
-                )), "warning")
-            else:
-                self._show_toast(checked, "success" if broken == 0 else "warning")
+                parts.append(format_plural(
+                    "{limited} host rate limited and left unchanged",
+                    "{limited} hosts rate limited and left unchanged",
+                    rate_limited, limited=rate_limited,
+                ))
+            trouble = broken or latest["unconfirmed"] or latest["no_answer"] or rate_limited
+            self._show_toast("; ".join(parts), "warning" if trouble else "success")
 
         threading.Thread(target=_worker, daemon=True).start()
 

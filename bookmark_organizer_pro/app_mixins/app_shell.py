@@ -971,11 +971,22 @@ class AppShellMixin:
                     changed = True
             return changed, _("Metadata refreshed") if changed else _("Metadata was unavailable")
         if operation == "link_check":
-            from bookmark_organizer_pro.link_checker import LinkChecker
+            from bookmark_organizer_pro.link_checker import (
+                NO_ANSWER_STATUSES,
+                SKIPPED_STATUSES,
+                LinkChecker,
+            )
             from bookmark_organizer_pro.services.dead_link_scanner import apply_check_verdict
 
             valid, status = LinkChecker(max_workers=1)._check_url(bookmark)
             if not apply_check_verdict(bookmark, valid, status):
+                if status in SKIPPED_STATUSES:
+                    return True, _(
+                        "Private, local and intranet addresses aren't checked, "
+                        "so the link was left unchanged"
+                    )
+                if status in NO_ANSWER_STATUSES:
+                    return True, _("The site didn't answer, so the link was left unchanged")
                 return True, format_message(
                     "Host is rate limiting us ({status}); the link was left unchanged",
                     status=status or 0,

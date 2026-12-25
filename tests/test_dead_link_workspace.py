@@ -3,20 +3,31 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime, timedelta
 
 import pytest
 
 from bookmark_organizer_pro.commands import CommandStack
 from bookmark_organizer_pro.core import CategoryManager
+from bookmark_organizer_pro.link_checker import (
+    CHALLENGE_KEY,
+    STATUS_EXCLUDED,
+    STATUS_PRIVATE,
+    LinkChecker,
+)
 from bookmark_organizer_pro.managers import BookmarkManager, TagManager
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.dead_link_scanner import (
     STATE_ATTENTION,
     STATE_DISMISSED,
     STATE_GOOD,
+    STATE_SIGN_IN,
     STATE_WAITING,
     DeadLinkScanner,
+    apply_check_verdict,
+    excluded_link_domains,
+    save_excluded_link_domains,
 )
 from bookmark_organizer_pro.ui.dead_links import DeadLinksDialog
 from bookmark_organizer_pro.ui.foundation import contrast_ratio
@@ -66,6 +77,16 @@ def _scanner(tmp_path, manager, answers):
     return scanner
 
 
+def _failed_before(tmp_path, ids, statuses, days=2):
+    """A results file holding one failed check of each address, days ago."""
+    checked = (datetime.now() - timedelta(days=days)).isoformat()
+    (tmp_path / "dead_links.json").write_text(json.dumps([
+        {"bookmark_id": ids[url], "url": url, "status": status, "error": f"HTTP {status}",
+         "redirect_to": "", "detected_at": checked}
+        for url, status in statuses.items()
+    ]), encoding="utf-8")
+
+
 def test_an_older_results_file_keeps_its_records_and_new_decisions_stick(tmp_path):
     manager, ids = _library(tmp_path)
     checked = datetime.now() - timedelta(days=2)
@@ -107,7 +128,10 @@ def _open(tmp_path, manager, scanner, *, review=lambda *_args: None, **display):
 
 def test_changes_are_previewed_in_batches_and_can_be_undone(tmp_path):
     manager, ids = _library(tmp_path)
-    scanner = _scanner(tmp_path, manager, {GONE: 404, DOWN: 410, MOVED: 404})
+    answers = {GONE: 404, DOWN: 410, MOVED: 404}
+    # A second failure a day or more after the first is what puts a link in the list.
+    _failed_before(tmp_path, ids, answers)
+    scanner = _scanner(tmp_path, manager, answers)
     scanner.scan_now()
     previews = []
     dialog = _open(tmp_path, manager, scanner, review=lambda *args: previews.append(args))
@@ -160,3 +184,78 @@ def test_the_workspace_reads_in_every_theme_scale_and_language(tmp_path, theme, 
         # Addresses and check times are data. Everything else is translated.
         untranslated = [text for text in shown_text(dialog) if "⟦" not in text]
         assert untranslated == []
+
+
+def test_an_offline_scan_stops_after_ten_silent_sites_and_changes_nothing(tmp_path):
+    bookmarks = [Bookmark(id=i, url=f"https://site{i}.example/page", title=str(i)) for i in range(60)]
+    calls = []
+    scanner = DeadLinkScanner(
+        get_bookmarks=lambda: bookmarks, results_file=tmp_path / "dead_links.json",
+        max_workers=2, sleep=lambda _seconds: None,
+    )
+
+    def refused(bookmark):
+        # Every connection refused, the way an unplugged PC answers.
+        calls.append(bookmark.url)
+        time.sleep(0.05)
+        return False, 0
+
+    scanner.checker._check_url = refused
+
+    assert scanner.scan_now() == []
+
+    assert scanner.progress.offline is True
+    assert 10 <= len(calls) <= 20
+    assert all(b.is_valid and not b.last_checked for b in bookmarks)
+    assert scanner.list_dead_links(include_hidden=True) == []
+
+
+def test_only_a_second_failure_twelve_hours_on_marks_a_link_broken(tmp_path):
+    start = datetime(2026, 12, 1, 9, 0)
+    gone = Bookmark(id=1, url="https://gone.example/page", title="Gone")
+    for hours in (0, 6):
+        apply_check_verdict(gone, False, 404, now=start + timedelta(hours=hours))
+        assert gone.is_valid is True
+    apply_check_verdict(gone, False, 404, now=start + timedelta(hours=12))
+    assert gone.is_valid is False
+
+    # Sign-in pages and bot checks are never broken, however often they come back.
+    walled = Bookmark(id=2, url="https://intranet.example/wiki", title="Wiki")
+    challenged = Bookmark(id=3, url="https://shop.example/item", title="Shop")
+    challenged.custom_data[CHALLENGE_KEY] = True
+    for day in range(3):
+        apply_check_verdict(walled, False, 403, now=start + timedelta(days=day))
+        apply_check_verdict(challenged, False, 503, now=start + timedelta(days=day))
+    assert walled.is_valid and challenged.is_valid
+    assert "rate_limited_at" not in challenged.custom_data
+
+    # The list holds a first failure back until the second check is due.
+    manager, ids = _library(tmp_path)
+    scanner = _scanner(tmp_path, manager, {GONE: 404, DOWN: 401})
+    scanner.scan_now()
+    states = {record.url: record.state() for record in scanner.list_dead_links(include_hidden=True)}
+    assert states == {GONE: STATE_WAITING, DOWN: STATE_SIGN_IN}
+    assert manager.get_bookmark(ids[GONE]).is_valid is True
+
+
+def test_private_and_excluded_sites_are_skipped_with_a_reason(tmp_path):
+    wiki = Bookmark(id=1, url="http://wiki/start", title="Wiki")
+    assert LinkChecker()._check_url(wiki) == (False, STATUS_PRIVATE)
+
+    manager, ids = _library(tmp_path)
+    previous = excluded_link_domains()
+    save_excluded_link_domains(["https://Down.Example/", "old.example"])
+    try:
+        scanner = _scanner(tmp_path, manager, {GONE: 404})
+        checked = []
+        check = scanner.checker._check_url
+        scanner.checker._check_url = lambda bookmark: checked.append(bookmark.url) or check(bookmark)
+        scanner.scan_now()
+    finally:
+        save_excluded_link_domains(previous)
+
+    assert checked == [GONE]
+    assert sorted(scanner.progress.skipped) == sorted(
+        (ids[url], url, STATUS_EXCLUDED) for url in (DOWN, MOVED)
+    )
+    assert manager.get_bookmark(ids[DOWN]).last_checked in ("", None)

@@ -44,6 +44,17 @@ def _rule_run_counts(report) -> str:
     ))
 
 
+def _offline_message() -> str:
+    """Why a link scan stopped before it changed anything."""
+    from bookmark_organizer_pro.services.dead_link_scanner import OFFLINE_HOST_LIMIT
+
+    return format_message(
+        "The first {count} sites didn't answer, so this PC looks offline. "
+        "The check stopped and no links were changed.",
+        count=OFFLINE_HOST_LIMIT,
+    )
+
+
 # =============================================================================
 # CLI Tool
 # =============================================================================
@@ -1396,7 +1407,11 @@ Top Domains:
 
     def _cmd_check(self, ns: argparse.Namespace):
         """Check for broken links through the polite dead-link scanner."""
-        from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
+        from bookmark_organizer_pro.link_checker import SKIP_REASONS
+        from bookmark_organizer_pro.services.dead_link_scanner import (
+            CONFIRM_BROKEN_HOURS,
+            DeadLinkScanner,
+        )
 
         bookmarks = self.bookmark_manager.get_all_bookmarks()
         print(f"Checking {len(bookmarks)} bookmarks for broken links...")
@@ -1407,8 +1422,14 @@ Top Domains:
         scanner = DeadLinkScanner(get_bookmarks=lambda: bookmarks)
         records = scanner.scan_now()
         self.bookmark_manager.save_bookmarks()
+        progress = scanner.progress
+        if progress.offline:
+            return self._failure(_offline_message())
 
-        broken = [r for r in records if r.error.startswith("HTTP")]
+        by_id = {bm.id: bm for bm in bookmarks}
+        failed = [r for r in records if r.error.startswith("HTTP")]
+        broken = [r for r in failed if not getattr(by_id.get(r.bookmark_id), "is_valid", True)]
+        pending = [r for r in failed if r not in broken]
         rate_limited = [r for r in records if r.error == "rate-limited"]
 
         print(f"\n✓ Check complete. Found {len(broken)} broken links:\n")
@@ -1416,10 +1437,25 @@ Top Domains:
         for record in broken[:20]:
             print(f"  [{record.bookmark_id}] {titles.get(record.bookmark_id, '')[:40]}")
             print(f"       {record.url[:50]} (status: {record.status})")
+        if pending:
+            print(
+                f"\n{len(pending)} links failed but aren't marked broken. A link counts as "
+                f"broken after two failed checks at least {CONFIRM_BROKEN_HOURS} hours apart, "
+                "and a site that doesn't answer is never marked broken:\n"
+            )
+            for record in pending[:20]:
+                print(f"  [{record.bookmark_id}] {record.url[:50]} (status: {record.status})")
+        if progress.sign_in:
+            print(f"\n{progress.sign_in} links need you to sign in. They aren't counted as broken.")
+        if progress.skipped:
+            print(f"\nSkipped {len(progress.skipped)} links without contacting them:\n")
+            for bookmark_id, url, status in progress.skipped[:20]:
+                print(f"  [{bookmark_id}] {url[:50]} ({SKIP_REASONS[status]})")
         if rate_limited:
             print(f"\n{len(rate_limited)} links were rate limited and left unchanged:\n")
             for record in rate_limited[:20]:
                 print(f"  [{record.bookmark_id}] {record.url[:50]} (status: {record.status})")
+        return 0
 
     # ──────────────────────────────────────────────────────────────────
     # v6.0.0 commands
@@ -1741,6 +1777,8 @@ Top Domains:
             return self._list_dead_links(scanner, include_hidden=ns.all)
         records = scanner.scan_now(only_unchecked_for_hours=hours)
         self.bookmark_manager.save_bookmarks()
+        if scanner.progress.offline:
+            return self._failure(_offline_message())
         print(f"Scan complete. {len(records)} dead/redirected links recorded.")
         for r in records[:20]:
             print(f"  {r.status} {r.url}  ({r.error})")
@@ -2016,14 +2054,22 @@ Top Domains:
                 self.bookmark_manager.save_bookmarks()
             return bool(metadata.get("title") or metadata.get("description")), "metadata refreshed"
         if record.job_type == "link_check":
-            from bookmark_organizer_pro.link_checker import LinkChecker
+            from bookmark_organizer_pro.link_checker import (
+                NO_ANSWER_STATUSES,
+                SKIP_REASONS,
+                LinkChecker,
+            )
             from bookmark_organizer_pro.services.dead_link_scanner import apply_check_verdict
             valid, status = LinkChecker()._check_url(bookmark)
             recorded = apply_check_verdict(bookmark, valid, status)
             self.bookmark_manager.save_bookmarks()
+            if status in SKIP_REASONS:
+                return False, f"not checked: {SKIP_REASONS[status]}"
+            if status in NO_ANSWER_STATUSES:
+                return False, "no HTTP response; left unchanged"
             if not recorded:
                 return False, f"rate limited (HTTP {status}); left unchanged"
-            return bool(status), f"HTTP {status}" if status else "no HTTP response"
+            return True, f"HTTP {status}"
         if record.job_type == "rss":
             from bookmark_organizer_pro.services.job_ledger import safe_domain
             from bookmark_organizer_pro.services.rss_feeds import FeedIngestor, FeedRegistry

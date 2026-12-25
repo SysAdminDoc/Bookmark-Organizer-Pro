@@ -158,6 +158,14 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   cleaned-up form is still how duplicates are found, and it keeps routes after
   `#/` or `#!`, so two pages of one web app stay two bookmarks. Bookmarks you
   already have aren't changed.
+- A link check run with no internet, or from home against sites you only reach at
+  work, no longer marks your links broken. A site that doesn't answer leaves the
+  link as it was. If the first 10 sites all fail to answer, the check stops and
+  tells you the PC looks offline, without changing a thing. Private, local and
+  intranet addresses aren't checked at all, and Settings > Link Checks takes a
+  list of other sites to skip. A link now counts as broken only after it fails
+  two checks at least 12 hours apart. Pages that ask you to sign in or put up a
+  bot check are listed as needing sign-in and never as broken.
 - An import report now matches what reached your library. Importing a file a
   second time used to hand back the first report, so a file whose bookmarks you'd
   deleted or rolled back said everything was added while nothing came back. Now

@@ -32,13 +32,16 @@ from bookmark_organizer_pro.services.dead_link_scanner import (
     STATE_DISMISSED,
     STATE_GOOD,
     STATE_RESOLVED,
+    STATE_SIGN_IN,
     STATE_WAITING,
     VERDICT_BROKEN,
     VERDICT_OK,
     VERDICT_RATE_LIMITED,
     VERDICT_REDIRECTED,
+    VERDICT_SIGN_IN,
     DeadLinkRecord,
     DeadLinkScanner,
+    excluded_domain_for,
 )
 from bookmark_organizer_pro.services.snapshot import open_snapshot_file
 from bookmark_organizer_pro.utils.validators import validate_url
@@ -60,6 +63,7 @@ VIEW_ALL = "all"
 VIEWS = (
     (STATE_ATTENTION, N_("Needs attention")),
     (STATE_WAITING, N_("Waiting to retry")),
+    (STATE_SIGN_IN, N_("Needs sign-in")),
     (STATE_DISMISSED, N_("Dismissed")),
     (STATE_GOOD, N_("Marked good")),
     (STATE_RESOLVED, N_("Working again")),
@@ -97,6 +101,8 @@ def result_label(verdict: str, status: int) -> str:
         return _("Moved")
     if verdict == VERDICT_RATE_LIMITED:
         return _("Asked us to slow down")
+    if verdict == VERDICT_SIGN_IN:
+        return _("Needs sign-in")
     if verdict == VERDICT_BROKEN:
         if status == 495:
             return _("Certificate problem")
@@ -302,6 +308,10 @@ class DeadLinksDialog(tk.Toplevel):
         previous = [str(bookmark_id) for bookmark_id in self._selected_ids()]
         order = list(self.tree.get_children(""))
         records = self.scanner.list_dead_links(include_hidden=True)
+        if self._view() != VIEW_ALL:
+            # Sites the user told link checks to skip are only on file now.
+            excluded = self.scanner.excluded_domains()
+            records = [record for record in records if not excluded_domain_for(record.url, excluded)]
         self._records = {record.bookmark_id: record for record in records}
         bookmarks = {
             bookmark.id: bookmark for bookmark in self.bookmark_manager.get_all_bookmarks()
@@ -477,6 +487,9 @@ class DeadLinksDialog(tk.Toplevel):
             return
         if error:
             self._refresh(format_message("The check could not finish. {error}", error=error))
+            return
+        if self.scanner.progress.offline:
+            self._refresh(_("No site answered, so this PC looks offline. Nothing was changed."))
             return
         self._refresh()
         working = sum(

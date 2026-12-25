@@ -114,13 +114,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: With focus in the search box, Ctrl+A and Delete change only the text. No root-level key binding remains apart from Escape and the navigation keys. Every action those keys reached is still reachable by Tab and Enter through a menu or a button. The manifests carry no suggested key. A source test fails on a new root-level accelerator.
   Complexity: S
 
-- [ ] P1: R-213: Keep an offline or blocked link check from marking links broken
-  Why: A scan with no internet, or from home against work-only hosts, flips the broken filter and the dashboard count for the whole library.
-  Evidence: `bookmark_organizer_pro/link_checker.py:197-205` returns `(False, 0)` for DNS and connection errors and `(False, 408)` for timeouts, and `:137` does the same for private addresses. `services/dead_link_scanner.py:241-245` then writes `is_valid = False` for everything except 429 and 503, although its own docstring says a host that never answered "has not told us the link is dead". A user whose work bookmarks sit behind a VPN reports a home scan that "marks them all as 'dead'" (https://old.reddit.com/r/chrome_extensions/comments/1r19m2f/i_built_a_free_extension_to_find_and_remove_dead/odln3gu/). start.me does not flag timeouts or sign-in pages (https://support.start.me/en/articles/9182823-broken-link-checker-pro).
-  Touches: `link_checker.py`, `services/dead_link_scanner.py`, `ui/dead_links.py`, `search.py` status filters, `tests/test_dead_link_workspace.py`
-  Acceptance: With every connection refused, no bookmark's `is_valid` changes, and the scan stops after the first ten hosts fail to connect with a message that the PC looks offline. A private or intranet host is skipped with a reason and can be excluded by domain. A link is marked broken only after two failed checks at least twelve hours apart. Replies of 401 and 403 and challenge pages are reported as needing sign-in, never as broken.
-  Complexity: M
-
 - [ ] P1: R-214: Offer a new address only for a permanent redirect
   Why: A working bookmark that sends signed-out visitors to a login page is listed with the login page as its suggested new address, and one click applies that to a whole selection.
   Evidence: `bookmark_organizer_pro/link_checker.py:154` follows 301, 302, 303, 307 and 308 alike and keeps only the final URL. `services/dead_link_scanner.py:504` stores any redirect as `replacement_url`, and `ui/dead_links.py:587` applies it.

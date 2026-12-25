@@ -286,6 +286,10 @@ SURFACES = (
         "snapshot-schedule", "app_mixins/tools.py:ToolsActionsMixin._show_snapshot_settings",
         lambda f: f.app._show_snapshot_settings(),
     ),
+    Surface(
+        "link-checks", "app_mixins/tools.py:ToolsActionsMixin._show_link_check_settings",
+        lambda f: f.app._show_link_check_settings(),
+    ),
 )
 
 # Assistant Settings is the most crowded dialog in the app, and Themes is one

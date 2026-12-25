@@ -17,7 +17,14 @@ from pathlib import Path
 from typing import Callable, Collection, Dict, Iterable, List, Optional
 
 from bookmark_organizer_pro.constants import DEAD_LINKS_FILE
-from bookmark_organizer_pro.link_checker import LinkChecker
+from bookmark_organizer_pro.link_checker import (
+    CHALLENGE_KEY,
+    NO_ANSWER_STATUSES,
+    SIGN_IN_STATUSES,
+    SKIPPED_STATUSES,
+    STATUS_EXCLUDED,
+    LinkChecker,
+)
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.atomic_document_store import (
@@ -31,17 +38,31 @@ VERDICT_BROKEN = "broken"
 VERDICT_UNREACHABLE = "unreachable"
 VERDICT_RATE_LIMITED = "rate_limited"
 VERDICT_REDIRECTED = "redirected"
+VERDICT_SIGN_IN = "sign_in"
 VERDICT_OK = "ok"
 VERDICTS = frozenset({
     VERDICT_BROKEN, VERDICT_UNREACHABLE, VERDICT_RATE_LIMITED,
-    VERDICT_REDIRECTED, VERDICT_OK,
+    VERDICT_REDIRECTED, VERDICT_SIGN_IN, VERDICT_OK,
 })
 
 STATE_ATTENTION = "attention"
 STATE_WAITING = "waiting"
 STATE_DISMISSED = "dismissed"
 STATE_GOOD = "good"
+STATE_SIGN_IN = "sign_in"
 STATE_RESOLVED = "resolved"
+
+# A link counts as broken only after two failed checks at least this far apart,
+# so one bad hour on a site does not flag it.
+CONFIRM_BROKEN_HOURS = 12
+# When the first failure of the current run was seen, kept on the bookmark so
+# every path that applies a verdict counts the same way.
+LINK_FAILED_SINCE_KEY = "link_failed_since"
+# This many different sites failing to answer before any site has answered
+# means the PC is offline, so the scan stops without changing anything.
+OFFLINE_HOST_LIMIT = 10
+# Settings key holding the sites a scan never contacts.
+EXCLUDED_DOMAINS_SETTING = "link_check_excluded_domains"
 
 # Answers that say "try again later" rather than "this page is gone", along
 # with every 5xx. 0 is no answer at all, which covers a dropped connection and
@@ -88,6 +109,8 @@ class DeadLinkRecord:
             return STATE_RESOLVED
         if self.manual_good:
             return STATE_GOOD
+        if self.last_verdict == VERDICT_SIGN_IN:
+            return STATE_SIGN_IN
         if self.dismissed_until and _isoparse(self.dismissed_until) > moment:
             return STATE_DISMISSED
         if self.next_retry_at and _isoparse(self.next_retry_at) > moment:
@@ -157,16 +180,27 @@ class DeadLinkRecord:
         )._with_retry()
 
     def _with_retry(self) -> "DeadLinkRecord":
-        """Set the time a temporary failure may be listed again."""
+        """Set the time a temporary or unconfirmed failure may be listed again."""
         self.next_retry_at = ""
-        if self.last_verdict not in {VERDICT_UNREACHABLE, VERDICT_RATE_LIMITED}:
-            return self
-        failures = 0
+        run = []
         for entry in reversed(self.history):
             if entry.get("verdict") != self.last_verdict:
                 break
-            failures += 1
-        failures = max(1, failures)
+            run.append(entry)
+        if self.last_verdict == VERDICT_BROKEN:
+            # Broken only once a second failure comes at least
+            # CONFIRM_BROKEN_HOURS after the first one in this run.
+            first = min(
+                (_isoparse(str(entry.get("checked_at") or "")) for entry in run),
+                default=_isoparse(self.detected_at),
+            )
+            confirm_at = first + timedelta(hours=CONFIRM_BROKEN_HOURS)
+            if first != datetime.min and _isoparse(self.detected_at) < confirm_at:
+                self.next_retry_at = confirm_at.isoformat()
+            return self
+        if self.last_verdict not in {VERDICT_UNREACHABLE, VERDICT_RATE_LIMITED}:
+            return self
+        failures = max(1, len(run))
         if failures > len(TRANSIENT_RETRY_HOURS) and self.last_verdict == VERDICT_UNREACHABLE:
             return self
         hours = TRANSIENT_RETRY_HOURS[min(failures, len(TRANSIENT_RETRY_HOURS)) - 1]
@@ -177,6 +211,8 @@ class DeadLinkRecord:
 
 
 def _verdict_for(status: int, error: str) -> str:
+    if error == "sign-in" or status in SIGN_IN_STATUSES:
+        return VERDICT_SIGN_IN
     if error == "rate-limited" or status in RATE_LIMIT_STATUSES:
         return VERDICT_RATE_LIMITED
     if error == "redirect":
@@ -210,6 +246,14 @@ class ScanProgress:
     redirected: int = 0
     rate_limited: int = 0
     cached: int = 0
+    # Failed once, and not broken until a check CONFIRM_BROKEN_HOURS later fails too.
+    unconfirmed: int = 0
+    no_answer: int = 0
+    sign_in: int = 0
+    # (bookmark id, address, skip status) for links the scan never contacted.
+    skipped: List[tuple] = field(default_factory=list)
+    # Stopped because no site answered at all.
+    offline: bool = False
 
 
 # A server asking us to slow down is not a dead link. Reporting 429/503 as
@@ -222,29 +266,94 @@ MAX_BACKOFF_SECONDS = 30.0
 CANCEL_POLL_SECONDS = 0.25
 
 
+def needs_sign_in(bookmark: Bookmark, status_code: int) -> bool:
+    """Whether the last answer was a sign-in page or a bot check."""
+    return status_code in SIGN_IN_STATUSES or bookmark.custom_data.get(CHALLENGE_KEY) is True
+
+
 def apply_check_verdict(bookmark: Bookmark, is_valid: bool, status_code: int, *,
                         rate_limited: Optional[bool] = None,
                         now: Optional[datetime] = None) -> bool:
-    """Record one link-check result, leaving `is_valid` alone for a rate limit.
+    """Record one link-check result on the bookmark.
 
-    A host answering 429/503, or one that never answered at all, has not told
-    us the link is dead. Writing `is_valid=False` there marks the bookmark
-    broken in `find_broken_links`, `is:broken`, the broken quick filter, and
-    the dashboard badge. An address the user has marked good stays good whatever
-    the server answers. Returns True when a real verdict was recorded.
+    `is_valid=False` marks the bookmark broken in `find_broken_links`,
+    `is:broken`, the broken quick filter and the dashboard badge, so only a
+    site's own error answer can set it, and only once a second failure comes
+    at least CONFIRM_BROKEN_HOURS after the first. A host answering 429/503,
+    one that never answered, a skipped address, a sign-in page and a bot check
+    have not told us the link is dead. An address the user has marked good
+    stays good whatever the server answers. Returns True when a real verdict
+    was recorded.
     """
-    stamp = (now or datetime.now()).isoformat()
+    if status_code in SKIPPED_STATUSES:
+        return False
+    moment = now or datetime.now()
+    stamp = moment.isoformat()
+    data = bookmark.custom_data
+    sign_in = needs_sign_in(bookmark, status_code)
     if rate_limited is None:
         rate_limited = status_code in RATE_LIMIT_STATUSES
     bookmark.last_checked = stamp
     bookmark.http_status = status_code
-    if rate_limited:
-        bookmark.custom_data["rate_limited_at"] = stamp
+    if rate_limited and not sign_in:
+        data["rate_limited_at"] = stamp
         return False
-    marked_good = bookmark.custom_data.get(LINK_GOOD_KEY) == bookmark.url
-    bookmark.is_valid = bool(is_valid or marked_good)
-    bookmark.custom_data.pop("rate_limited_at", None)
+    if not is_valid and not sign_in and status_code in NO_ANSWER_STATUSES:
+        return False
+    data.pop("rate_limited_at", None)
+    if is_valid or sign_in or data.get(LINK_GOOD_KEY) == bookmark.url:
+        bookmark.is_valid = True
+        data.pop(LINK_FAILED_SINCE_KEY, None)
+        return True
+    since = _isoparse(str(data.get(LINK_FAILED_SINCE_KEY) or ""))
+    if since == datetime.min or since > moment:
+        data[LINK_FAILED_SINCE_KEY] = stamp
+    elif moment - since >= timedelta(hours=CONFIRM_BROKEN_HOURS):
+        bookmark.is_valid = False
     return True
+
+
+def normalize_domain(text: str) -> str:
+    """A host name from whatever was typed: a bare domain or a whole address."""
+    value = str(text or "").strip().lower()
+    if "://" in value:
+        value = _host_of(value)
+    value = value.split("/", 1)[0].strip().strip(".")
+    if value.startswith("*."):
+        value = value[2:]
+    return value
+
+
+def excluded_link_domains() -> List[str]:
+    """The sites the user has told link checks to leave alone."""
+    from bookmark_organizer_pro.services.settings_store import load_settings
+
+    try:
+        stored = load_settings().get(EXCLUDED_DOMAINS_SETTING) or []
+    except (OSError, ValueError, AtomicDocumentError) as exc:
+        log.warning("Could not read the sites link checks skip: %s", exc)
+        return []
+    if not isinstance(stored, list):
+        return []
+    return sorted({domain for domain in map(normalize_domain, stored) if domain})
+
+
+def save_excluded_link_domains(domains: Iterable[str]) -> List[str]:
+    """Store the sites link checks skip and return them as saved."""
+    from bookmark_organizer_pro.services.settings_store import update_settings
+
+    clean = sorted({domain for domain in map(normalize_domain, domains) if domain})
+    update_settings({EXCLUDED_DOMAINS_SETTING: clean})
+    return clean
+
+
+def excluded_domain_for(url: str, domains: Iterable[str]) -> str:
+    """The excluded site an address belongs to, or an empty string."""
+    host = _host_of(url)
+    for domain in domains:
+        if host == domain or host.endswith("." + domain):
+            return domain
+    return ""
 
 
 def _default_sleep(seconds: float) -> None:
@@ -332,8 +441,16 @@ class DeadLinkScanner:
                  results_file: Path = DEAD_LINKS_FILE,
                  max_workers: int = 8,
                  per_host_workers: int = 2,
-                 sleep: Optional[Callable[[float], None]] = None):
+                 sleep: Optional[Callable[[float], None]] = None,
+                 excluded_domains: Optional[Iterable[str]] = None):
         self.get_bookmarks = get_bookmarks
+        # None reads the saved list at the start of every scan, so a change in
+        # Settings reaches a scheduled scanner that is already running.
+        self._excluded_override = (
+            None if excluded_domains is None
+            else [domain for domain in map(normalize_domain, excluded_domains) if domain]
+        )
+        self._excluded: List[str] = list(self._excluded_override or [])
         self.results_file = Path(results_file)
         self.checker = LinkChecker(callback=None, max_workers=max_workers)
         self._stop = threading.Event()
@@ -367,6 +484,8 @@ class DeadLinkScanner:
                 return True
             return bool(should_cancel is not None and should_cancel())
 
+        if excluded_domain_for(bm.url, self._excluded):
+            return False, STATUS_EXCLUDED, False
         host = _host_of(bm.url)
         status_code = 0
         for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
@@ -409,8 +528,14 @@ class DeadLinkScanner:
         verdicts, the partial results are persisted, and the scan is not
         recorded as a completed pass. ``bookmark_ids`` limits the check to a
         few bookmarks, which is never recorded as a completed pass either.
+
+        Until some site answers, results with no answer are held back. If
+        OFFLINE_HOST_LIMIT different sites fail that way first, the PC is
+        offline: the scan stops, ``progress.offline`` is set and nothing held
+        is written to a bookmark or the saved results.
         """
         from concurrent.futures import ThreadPoolExecutor, as_completed
+        self.excluded_domains()
         bookmarks = list(self.get_bookmarks())
         whole_library = bookmark_ids is None
         if bookmark_ids is not None:
@@ -459,6 +584,69 @@ class DeadLinkScanner:
         started_at = datetime.now()
         now = started_at.isoformat()
         cancelled = False
+
+        def take(bm: Bookmark, is_valid: bool, status_code: int, rate_limited: bool) -> None:
+            with self._lock:
+                recorded = apply_check_verdict(
+                    bm, is_valid, status_code,
+                    rate_limited=rate_limited, now=started_at,
+                )
+                redirect = str(bm.custom_data.get("redirect_url", "") or "")
+                if recorded:
+                    self._verdicts[bm.url] = {
+                        "is_valid": bm.is_valid, "status": status_code, "checked_at": now,
+                    }
+            sign_in = needs_sign_in(bm, status_code)
+            error = ""
+            if sign_in:
+                error = "sign-in"
+            elif rate_limited:
+                # Unknown, not dead: the host never gave us an answer.
+                error = "rate-limited"
+            elif not is_valid:
+                error = f"HTTP {status_code}"
+            elif redirect and redirect != bm.url:
+                error = "redirect"
+            record = DeadLinkRecord(
+                bookmark_id=bm.id, url=bm.url, status=status_code,
+                error=error, redirect_to=redirect, detected_at=now,
+                last_verdict="" if error else VERDICT_OK,
+                replacement_url=redirect if error == "redirect" else "",
+            )
+            observed.append(record)
+            # The check is still kept in the link's history, but a link the
+            # user has marked good is not reported as a problem again.
+            if bm.custom_data.get(LINK_GOOD_KEY) == bm.url:
+                return
+            if sign_in:
+                progress.sign_in += 1
+            elif rate_limited:
+                progress.rate_limited += 1
+                records.append(record)
+            elif not is_valid:
+                records.append(record)
+                if status_code in NO_ANSWER_STATUSES:
+                    progress.no_answer += 1
+                elif bm.is_valid:
+                    progress.unconfirmed += 1
+                else:
+                    progress.broken += 1
+            elif error == "redirect":
+                progress.redirected += 1
+                records.append(record)
+
+        def report() -> None:
+            if progress_callback:
+                try:
+                    progress_callback(progress)
+                except Exception:
+                    pass
+
+        # No-answer results held until some site answers, and the sites they
+        # came from. Ten silent sites and no answer at all means offline.
+        held: List[tuple] = []
+        silent_hosts: set = set()
+        answered = False
         with ThreadPoolExecutor(max_workers=self.checker.max_workers) as ex:
             futures = {
                 ex.submit(self._check_with_backoff, bm, should_cancel): bm
@@ -478,48 +666,29 @@ class DeadLinkScanner:
                     cancelled = True
                     ex.shutdown(wait=False, cancel_futures=True)
                     break
-                with self._lock:
-                    recorded = apply_check_verdict(
-                        bm, is_valid, status_code,
-                        rate_limited=rate_limited, now=started_at,
-                    )
-                    redirect = str(bm.custom_data.get("redirect_url", "") or "")
-                    if recorded:
-                        self._verdicts[bm.url] = {
-                            "is_valid": bm.is_valid, "status": status_code, "checked_at": now,
-                        }
                 progress.done += 1
-                error = ""
-                if rate_limited:
-                    # Unknown, not dead: the host never gave us an answer.
-                    error = "rate-limited"
-                elif not is_valid:
-                    error = f"HTTP {status_code}"
-                elif redirect and redirect != bm.url:
-                    error = "redirect"
-                record = DeadLinkRecord(
-                    bookmark_id=bm.id, url=bm.url, status=status_code,
-                    error=error, redirect_to=redirect, detected_at=now,
-                    last_verdict="" if error else VERDICT_OK,
-                    replacement_url=redirect if error == "redirect" else "",
-                )
-                observed.append(record)
-                # The check is still kept in the link's history, but a link the
-                # user has marked good is not reported as a problem again.
-                if rate_limited:
-                    progress.rate_limited += 1
-                    records.append(record)
-                elif not is_valid and not bm.is_valid:
-                    progress.broken += 1
-                    records.append(record)
-                elif error == "redirect":
-                    progress.redirected += 1
-                    records.append(record)
-                if progress_callback:
-                    try:
-                        progress_callback(progress)
-                    except Exception:
-                        pass
+                if status_code in SKIPPED_STATUSES:
+                    progress.skipped.append((bm.id, bm.url, status_code))
+                elif not answered and status_code in NO_ANSWER_STATUSES:
+                    held.append((bm, is_valid, status_code, rate_limited))
+                    silent_hosts.add(_host_of(bm.url))
+                    if len(silent_hosts) >= OFFLINE_HOST_LIMIT:
+                        log.warning(
+                            "Link check stopped: the first %d sites did not answer, "
+                            "so this PC looks offline", OFFLINE_HOST_LIMIT,
+                        )
+                        progress.offline = True
+                        held.clear()
+                        cancelled = True
+                        ex.shutdown(wait=False, cancel_futures=True)
+                        break
+                else:
+                    answered = True
+                    for item in held:
+                        take(*item)
+                    held.clear()
+                    take(bm, is_valid, status_code, rate_limited)
+                report()
                 # Checked AFTER the verdict is applied, so a cancelled scan
                 # keeps everything that had already finished rather than
                 # discarding it while its side effects stay on the bookmark.
@@ -527,6 +696,10 @@ class DeadLinkScanner:
                     cancelled = True
                     ex.shutdown(wait=False, cancel_futures=True)
                     break
+        # Fewer than ten sites were tried and none answered: not enough to
+        # call the PC offline, so these count as ordinary checks.
+        for item in held:
+            take(*item)
 
         if whole_library and not cancelled:
             # A cancelled scan is partial, so recording it as the last full
@@ -534,12 +707,13 @@ class DeadLinkScanner:
             with self._lock:
                 self._last_scan = datetime.now()
         self._persist(observed)
-        if progress_callback:
-            try:
-                progress_callback(progress)
-            except Exception:
-                pass
+        report()
         return records
+
+    @property
+    def progress(self) -> ScanProgress:
+        """Counts from the scan running now, or the last one."""
+        return self._progress
 
     # ---- background loop ---------------------------------------------------
     def start(self, interval_hours: int = 24):
@@ -641,15 +815,26 @@ class DeadLinkScanner:
 
         Only the ones that need a decision unless ``include_hidden`` is set.
         That leaves out links that work again, ones marked good or dismissed,
-        and temporary failures whose retry time has not come.
+        and temporary failures whose retry time has not come, along with
+        sites the user told link checks to skip.
         """
         addresses = {bookmark.id: bookmark.url for bookmark in self.get_bookmarks()}
         now = datetime.now()
+        excluded = [] if include_hidden else self.excluded_domains()
         return [
             record for record in self._load_records()
             if addresses.get(record.bookmark_id) == record.url
-            and (include_hidden or record.state(now) == STATE_ATTENTION)
+            and (include_hidden or (
+                record.state(now) == STATE_ATTENTION
+                and not excluded_domain_for(record.url, excluded)
+            ))
         ]
+
+    def excluded_domains(self) -> List[str]:
+        """The sites this scanner leaves alone, read fresh from Settings."""
+        if self._excluded_override is None:
+            self._excluded = excluded_link_domains()
+        return list(self._excluded)
 
     # ---- decisions ---------------------------------------------------------
     # Each returns how many records changed, and raises with nothing changed
@@ -685,7 +870,8 @@ class DeadLinkScanner:
 
         def restore_bookmark(record: DeadLinkRecord, bookmark: Bookmark) -> None:
             bookmark.custom_data.pop(LINK_GOOD_KEY, None)
-            if record.last_verdict in {VERDICT_BROKEN, VERDICT_UNREACHABLE}:
+            # A site that never answered has not said the link is dead.
+            if record.last_verdict == VERDICT_BROKEN:
                 bookmark.is_valid = False
 
         return self._decide(bookmark_ids, restore, restore_bookmark)

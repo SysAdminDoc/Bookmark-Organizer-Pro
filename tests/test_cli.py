@@ -239,6 +239,7 @@ class TestCLISearchAndCheck(CLITestBase):
     def test_scan_accepts_space_separated_hours(self, scanner_cls):
         scanner = scanner_cls.return_value
         scanner.scan_now.return_value = []
+        scanner.progress.offline = False
 
         out = self._run(["scan", "--hours", "12"])
 
@@ -249,6 +250,7 @@ class TestCLISearchAndCheck(CLITestBase):
     def test_scan_accepts_equals_hours(self, scanner_cls):
         scanner = scanner_cls.return_value
         scanner.scan_now.return_value = []
+        scanner.progress.offline = False
 
         out = self._run(["scan", "--hours=8"])
 
