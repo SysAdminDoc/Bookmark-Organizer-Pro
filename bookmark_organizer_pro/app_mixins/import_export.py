@@ -18,7 +18,12 @@ from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.recovery_workflow import RecoveryWorkflow
 from bookmark_organizer_pro.ui.bookmark_workflows import SelectiveExportDialog
 from bookmark_organizer_pro.ui.foundation import FONTS
-from bookmark_organizer_pro.ui.import_center import ImportCenterDialog, ImportSource, build_import_sources
+from bookmark_organizer_pro.ui.import_center import (
+    ImportCenterDialog,
+    ImportChoicesDialog,
+    ImportSource,
+    build_import_sources,
+)
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
 from bookmark_organizer_pro.ui.widgets import ModernButton, get_theme
 from bookmark_organizer_pro.ui.tk_interactions import accessible
@@ -315,6 +320,23 @@ class ImportExportMixin:
         def prepared(preflight):
             self._report_import_preflight(label, preflight)
 
+            def declined():
+                self.import_area.set_importing(False)
+                self._set_status(
+                    _("Import from {source} cancelled before anything was saved").format(source=label)
+                )
+
+            # Nothing is written until the user picks folders and a duplicate choice.
+            ImportChoicesDialog(
+                self.root,
+                source_label=label,
+                total=preflight.total,
+                folders=preflight.folders,
+                on_choose=lambda choices: run_import(preflight, choices),
+                on_cancel=declined,
+            )
+
+        def run_import(preflight, choices):
             cancelled = threading.Event()
             activity = LiveWorkflowDialog(
                 self.root,
@@ -326,15 +348,24 @@ class ImportExportMixin:
             )
 
             def progress(report):
-                processed = report.added + report.duplicates + report.failed
+                processed = (
+                    report.added + report.updated + report.merged + report.duplicates
+                    + report.excluded + report.failed
+                )
                 activity.add_result(
                     status="error" if report.failed else "ok",
                     title=_("Processed {processed} of {total}").format(
                         processed=processed, total=report.total,
                     ),
-                    detail=_("{added} added · {duplicates} duplicates · {failed} failed").format(
+                    detail=_(
+                        "{added} added · {updated} updated · {merged} merged · "
+                        "{duplicates} duplicates · {excluded} left out · {failed} failed"
+                    ).format(
                         added=report.added,
+                        updated=report.updated,
+                        merged=report.merged,
                         duplicates=report.duplicates,
+                        excluded=report.excluded,
                         failed=report.failed,
                     ),
                 )
@@ -348,6 +379,7 @@ class ImportExportMixin:
                     cancel_requested=cancelled.is_set,
                     on_progress=progress,
                     prepared=preflight,
+                    **choices.run_options(),
                 )
 
             def complete(report):
@@ -359,12 +391,16 @@ class ImportExportMixin:
                 # leaves is whether everything in the file arrived, and a
                 # session ID does not answer it.
                 reconciliation = _(
-                    "{found} in the file · {added} added · {duplicates} already saved · "
+                    "{found} in the file · {added} added · {updated} updated · {merged} merged · "
+                    "{duplicates} already saved · {excluded} left out by folder · "
                     "{failed} failed · {losses} could not be read."
                 ).format(
                     found=report.found,
                     added=report.added,
+                    updated=report.updated,
+                    merged=report.merged,
                     duplicates=report.duplicates,
+                    excluded=report.excluded,
                     failed=report.failed,
                     losses=report.losses,
                 )

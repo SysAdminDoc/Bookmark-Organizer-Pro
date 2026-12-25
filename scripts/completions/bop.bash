@@ -192,8 +192,23 @@ _bop_completions() {
                 -h
                 --help
                 --dry-run
+                --duplicates
+                --folder
             )
             case "$prev" in
+                --duplicates)
+                    local -a values=(
+                        skip
+                        update
+                        merge
+                    )
+                    _bop_complete_array "$cur" "${values[@]}"
+                    return 0
+                    return 0
+                    ;;
+                --folder)
+                    return 0
+                    ;;
             esac
             if [[ "$cur" == -* ]]; then
                 _bop_complete_array "$cur" "${options[@]}"

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from bookmark_organizer_pro.constants import DATA_DIR
 from bookmark_organizer_pro.i18n import format_plural
@@ -26,9 +26,70 @@ CHECKPOINT_ROWS = 500
 #: How often, in rows, an import looks for a stop request from another process.
 _CANCEL_POLL_ROWS = 25
 
+#: What an import does with a row whose address is already saved: leave the
+#: saved bookmark alone, overwrite it with the imported title, folder, tags and
+#: notes, or add the imported tags and notes to it (and its folder if it has none).
+DUPLICATE_POLICIES = ("skip", "update", "merge")
+
+#: Categories that mean "no folder" rather than a folder the source had.
+_PLACEHOLDER_CATEGORIES = frozenset({"", "Imported", "Uncategorized", "Uncategorized / Needs Review"})
+
+# States a row is finished in: running the import again leaves it alone.
+_SETTLED_ROW_STATES = frozenset({"completed", "duplicate", "updated", "merged", "excluded"})
+
 # Every state a row can end in that one of the report's counters covers. A row
 # outside this set is a record with no reported outcome.
-_COUNTED_ROW_STATES = frozenset({"completed", "duplicate", "failed", "pending"})
+_COUNTED_ROW_STATES = _SETTLED_ROW_STATES | {"failed", "pending"}
+
+
+def import_folder(bookmark: Any) -> str:
+    """The folder a row came from in its source, or "" when it had none."""
+    category = str(getattr(bookmark, "category", "") or "").strip()
+    return "" if category in _PLACEHOLDER_CATEGORIES else category
+
+
+def _incoming_changes(current: Any, incoming: Any, policy: str) -> dict[str, Any]:
+    """The fields ``policy`` would change on ``current`` from ``incoming``."""
+    folder = import_folder(incoming)
+    url = str(getattr(incoming, "url", "") or "")
+    title = str(getattr(incoming, "title", "") or "").strip()
+    title = "" if title == url else title
+    notes = str(getattr(incoming, "notes", "") or "").strip()
+    description = str(getattr(incoming, "description", "") or "").strip()
+    tags = list(getattr(incoming, "tags", None) or [])
+    saved_tags = list(getattr(current, "tags", None) or [])
+    saved_notes = str(getattr(current, "notes", "") or "").strip()
+    saved_description = str(getattr(current, "description", "") or "").strip()
+    changes: dict[str, Any] = {}
+    if policy == "update":
+        if title and title != current.title:
+            changes["title"] = title
+        if folder and folder != current.category:
+            changes["category"] = folder
+        if tags and tags != saved_tags:
+            changes["tags"] = tags
+        if notes and notes != saved_notes:
+            changes["notes"] = notes
+        if description and description != saved_description:
+            changes["description"] = description
+        return changes
+    seen = {tag.lower() for tag in saved_tags}
+    extra = []
+    for tag in tags:
+        if tag.lower() not in seen:
+            seen.add(tag.lower())
+            extra.append(tag)
+    if extra:
+        changes["tags"] = saved_tags + extra
+    if notes and notes not in saved_notes:
+        changes["notes"] = f"{saved_notes}\n\n{notes}" if saved_notes else notes
+    if folder and str(current.category or "") in _PLACEHOLDER_CATEGORIES:
+        changes["category"] = folder
+    if description and not saved_description:
+        changes["description"] = description
+    if title and str(current.title or "").strip() in {"", str(current.url or "")}:
+        changes["title"] = title
+    return changes
 
 
 def _now() -> str:
@@ -63,6 +124,11 @@ class ImportSessionReport:
     #: Damage to the source file. A truncated export parses into fewer records
     #: with no error, so an import can only be called complete when this is "".
     malformed_source: str = ""
+    #: Saved bookmarks the import overwrote or added to, by duplicate choice.
+    updated: int = 0
+    merged: int = 0
+    #: Rows left out because their folder wasn't chosen.
+    excluded: int = 0
 
     @property
     def found(self) -> int:
@@ -77,7 +143,10 @@ class ImportSessionReport:
     @property
     def accounted(self) -> int:
         """Records this import can say an outcome for."""
-        return self.added + self.duplicates + self.failed + self.pending + self.losses
+        return (
+            self.added + self.duplicates + self.updated + self.merged + self.excluded
+            + self.failed + self.pending + self.losses
+        )
 
     @property
     def balances(self) -> bool:
@@ -121,6 +190,9 @@ class ImportPreflight:
     #: Categories, tags, highlights and reading positions from the app's own
     #: exports, applied once the rows are in.
     library_extras: tuple[dict, ...] = field(default=(), repr=False, compare=False)
+    #: Each source folder with its row count, in file order ("" is no folder),
+    #: so the user can choose which to bring in.
+    folders: tuple[tuple[str, int], ...] = ()
 
 
 class ImportSessionManager:
@@ -183,7 +255,10 @@ class ImportSessionManager:
             raise ValueError("This importer accepts exactly one source file")
         return list(importer.from_path(str(paths[0])))
 
-    def _apply_rows(self, manager, parsed, session_id, cancel_requested, on_progress) -> bool:
+    def _apply_rows(
+        self, manager, parsed, session_id, cancel_requested, on_progress,
+        policy: str = "skip", folders: frozenset[str] | None = None,
+    ) -> bool:
         """Write pending rows a chunk at a time. Returns True if cancelled early.
 
         Each chunk of up to ``CHECKPOINT_ROWS`` rows runs inside one
@@ -201,12 +276,12 @@ class ImportSessionManager:
         rows = {row["key"]: row for row in session.get("rows", [])}
         pending = [
             (key, bookmark) for key, bookmark in parsed
-            if key in rows and rows[key].get("state") not in {"completed", "duplicate"}
+            if key in rows and rows[key].get("state") not in _SETTLED_ROW_STATES
         ]
         # A report covers every row, so building one per row is quadratic.
         report_every = max(1, len(rows) // 100)
         ledger_seen = [file_signature(self.path)]
-        existing: set[str] | None = None
+        existing: dict[str, Any] | None = None
         done = 0
         for start in range(0, len(pending), CHECKPOINT_ROWS):
             outcomes: dict[str, tuple[str, str]] = {}
@@ -216,14 +291,16 @@ class ImportSessionManager:
             with scope:
                 if existing is None:
                     # Read inside the batch, which first catches up with a newer save.
-                    existing = {normalize_url(bookmark.url) for bookmark in manager.get_all_bookmarks()}
+                    existing = {
+                        normalize_url(bookmark.url): bookmark.id for bookmark in manager.get_all_bookmarks()
+                    }
                 for key, bookmark in pending[start:start + CHECKPOINT_ROWS]:
                     if (cancel_requested and cancel_requested()) or (
                         done % _CANCEL_POLL_ROWS == 0 and self._cancel_recorded(session_id, ledger_seen)
                     ):
                         cancelled = True
                         break
-                    state, cause = self._apply_row(manager, bookmark, existing)
+                    state, cause = self._apply_row(manager, bookmark, existing, policy, folders)
                     outcomes[key] = (state, cause)
                     rows[key].update(state=state, cause=cause)
                     done += 1
@@ -235,21 +312,46 @@ class ImportSessionManager:
         return False
 
     @staticmethod
-    def _apply_row(manager, bookmark, existing: set[str]) -> tuple[str, str]:
+    def _apply_row(
+        manager, bookmark, existing: dict[str, Any], policy: str = "skip",
+        folders: frozenset[str] | None = None,
+    ) -> tuple[str, str]:
         canonical = normalize_url(bookmark.url)
         try:
+            if folders is not None and import_folder(bookmark) not in folders:
+                return "excluded", "folder not chosen for this import"
             if canonical in existing:
-                return "duplicate", "canonical URL already exists"
+                if policy == "skip":
+                    return "duplicate", "canonical URL already exists"
+                return ImportSessionManager._fold_into(manager, existing[canonical], bookmark, policy)
             category = str(getattr(bookmark, "category", "") or "")
-            if category in {"", "Imported", "Uncategorized", "Uncategorized / Needs Review"}:
+            if category in _PLACEHOLDER_CATEGORIES:
                 categorizer = getattr(getattr(manager, "category_manager", None), "categorize_url", None)
                 if categorizer:
                     bookmark.category = categorizer(bookmark.url, bookmark.title)
             manager.add_bookmark(bookmark)
-            existing.add(canonical)
+            existing[canonical] = bookmark.id
             return "completed", ""
         except Exception as exc:
             return "failed", str(redact_job_error(exc) or "")[:300]
+
+    @staticmethod
+    def _fold_into(manager, bookmark_id, incoming, policy: str) -> tuple[str, str]:
+        """Update or merge an imported row into the bookmark already saved."""
+        current = manager.get_bookmark(bookmark_id)
+        if current is None:
+            return "failed", "the saved copy of this address is no longer in the library"
+        changes = _incoming_changes(current, incoming, policy)
+        if not changes:
+            return "duplicate", "saved bookmark already matches the import"
+
+        def apply(bookmark):
+            for name, value in changes.items():
+                setattr(bookmark, name, value)
+
+        if manager.edit_bookmark(bookmark_id, apply) is None:
+            return "failed", "the saved copy of this address is no longer in the library"
+        return ("updated" if policy == "update" else "merged"), ""
 
     def _cancel_recorded(self, session_id: str, seen: list) -> bool:
         """Whether ``bop imports cancel`` or the local API asked this import to stop.
@@ -283,7 +385,7 @@ class ImportSessionManager:
         if session.get("status") == "rolled_back":
             return True
         states = {row.get("state") for row in session.get("rows", [])}
-        return bool(states) and states <= {"completed", "duplicate"}
+        return bool(states) and states <= _SETTLED_ROW_STATES
 
     @staticmethod
     def _start_new_pass(item):
@@ -347,10 +449,13 @@ class ImportSessionManager:
             for cause, count in raw_causes.items()
             if str(cause).strip()
         }
-        placeholders = {"", "Imported", "Uncategorized", "Uncategorized / Needs Review"}
+        folders: dict[str, int] = {}
+        for bookmark in bookmarks:
+            name = import_folder(bookmark)
+            folders[name] = folders.get(name, 0) + 1
         coverage = {
             "title": sum(bool(str(bookmark.title or "").strip()) for bookmark in bookmarks),
-            "folder": sum(str(bookmark.category or "").strip() not in placeholders for bookmark in bookmarks),
+            "folder": sum(count for name, count in folders.items() if name),
             "tags": sum(bool(bookmark.tags) for bookmark in bookmarks),
             "notes": sum(bool(str(bookmark.notes or bookmark.description or "").strip()) for bookmark in bookmarks),
             "source date": sum(bool(str(bookmark.add_date or "").strip()) for bookmark in bookmarks),
@@ -366,6 +471,7 @@ class ImportSessionManager:
             bookmarks=tuple(bookmarks),
             malformed_source=str(getattr(stats, "malformed_source", "") or "")[:300],
             library_extras=tuple(getattr(stats, "library_extras", None) or ()),
+            folders=tuple(folders.items()),
         )
 
     def run(
@@ -379,7 +485,20 @@ class ImportSessionManager:
         cancel_requested: Callable[[], bool] | None = None,
         on_progress: Callable[[ImportSessionReport], None] | None = None,
         prepared: ImportPreflight | None = None,
+        duplicate_policy: str = "skip",
+        folders: Iterable[str] | None = None,
     ) -> ImportSessionReport:
+        """Import ``source_path``, checkpointing every row.
+
+        ``duplicate_policy`` is one of ``DUPLICATE_POLICIES``. ``folders``
+        names the source folders to bring in ("" for rows with no folder);
+        None brings in all of them. Rows left out are counted as excluded.
+        """
+        if duplicate_policy not in DUPLICATE_POLICIES:
+            raise ValueError(
+                f"Unknown duplicate choice {duplicate_policy!r}; use one of {', '.join(DUPLICATE_POLICIES)}"
+            )
+        chosen = None if folders is None else frozenset(str(name).strip() for name in folders)
         paths = self._source_paths(source_path)
         digest = self.digest_sources(paths)
         if prepared is None:
@@ -419,10 +538,15 @@ class ImportSessionManager:
 
         started = time.monotonic()
         job = self.job_ledger.start("import", backend=source)
-        self._update_session(session_id, lambda item: item.update(status="running", cancel_requested=False) or item)
+        # The choices are kept so a resume or retry applies the same ones.
+        self._update_session(session_id, lambda item: item.update(
+            status="running", cancel_requested=False, duplicate_policy=duplicate_policy,
+            folders=None if chosen is None else sorted(chosen),
+        ) or item)
         try:
             cancelled_early = self._apply_rows(
-                manager, parsed, session_id, cancel_requested, on_progress
+                manager, parsed, session_id, cancel_requested, on_progress,
+                policy=duplicate_policy, folders=chosen,
             )
             if cancelled_early:
                 self._update_session(session_id, lambda item: item.update(status="cancelled") or item)
@@ -482,6 +606,7 @@ class ImportSessionManager:
             source_paths,
             source=session["source"],
             retry_failed=True,
+            **self._stored_choices(session),
         )
 
     def resume(self, manager, session_id: str) -> ImportSessionReport:
@@ -491,7 +616,18 @@ class ImportSessionManager:
         importer = self._importer_for_source(session.get("source", ""))
         source_paths = self._paths_for_session(session)
         self._validate_retry_sources(session, source_paths)
-        return self.run(manager, importer, source_paths, source=session["source"])
+        return self.run(
+            manager, importer, source_paths, source=session["source"], **self._stored_choices(session)
+        )
+
+    @staticmethod
+    def _stored_choices(session: dict[str, Any]) -> dict[str, Any]:
+        policy = str(session.get("duplicate_policy") or "skip")
+        folders = session.get("folders")
+        return {
+            "duplicate_policy": policy if policy in DUPLICATE_POLICIES else "skip",
+            "folders": folders if isinstance(folders, list) else None,
+        }
 
     @staticmethod
     def _paths_for_session(session: dict[str, Any]) -> list[Path]:
@@ -533,7 +669,7 @@ class ImportSessionManager:
         rejected = []
         for row in session.get("rows", []):
             state = str(row.get("state") or "pending")
-            if state in {"completed", "duplicate"}:
+            if state in _SETTLED_ROW_STATES:
                 continue
             rejected.append({
                 "position": int(row.get("index", 0)) + 1,
@@ -733,4 +869,7 @@ class ImportSessionManager:
             causes=causes,
             safepoint=str(session.get("safepoint") or ""),
             malformed_source=str(session.get("malformed_source") or ""),
+            updated=states.count("updated"),
+            merged=states.count("merged"),
+            excluded=states.count("excluded"),
         )

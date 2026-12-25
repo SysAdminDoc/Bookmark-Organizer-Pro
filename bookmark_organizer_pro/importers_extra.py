@@ -951,15 +951,16 @@ class EdgeCollectionsImporter:
         return out
 
 
-def import_into(manager, importer, path: str) -> Tuple[int, int]:
+def import_into(manager, importer, path: str, **choices) -> Tuple[int, int]:
     """Run an importer through a durable, resumable import session.
 
-    Returns (added, duplicates).
+    ``choices`` are ``duplicate_policy`` and ``folders`` for
+    ``ImportSessionManager.run``. Returns (added, duplicates).
     """
     from bookmark_organizer_pro.services.import_sessions import ImportSessionManager
 
     source = importer.__class__.__name__.removesuffix("Importer").lower()
     sessions = ImportSessionManager()
-    report = sessions.run(manager, importer, path, source=source)
+    report = sessions.run(manager, importer, path, source=source, **choices)
     importer.last_session_report = report
     return report.added, report.duplicates

@@ -156,6 +156,13 @@ class BookmarkCLI:
         p.add_argument("file", help="File or directory path to import")
         p.add_argument("--dry-run", action="store_true",
                        help="For a directory, show the batch plan without importing")
+        p.add_argument("--duplicates", choices=["skip", "update", "merge"],
+                       help="An address that's already saved: skip it (default), update it with the "
+                            "imported title, folder, tags and notes, or merge in the imported tags "
+                            "and notes (and the folder if it has none)")
+        p.add_argument("--folder", action="append", metavar="NAME",
+                       help="Bring in only rows from this source folder (repeatable; \"\" means "
+                            "rows with no folder)")
         p.set_defaults(func=self._cmd_import)
 
         p = sub.add_parser("migration", help="Preflight or apply a competitor export")
@@ -1201,13 +1208,20 @@ Examples:
             self._error(f"Error: File not found: {filepath}")
             return 1
 
+        choices = {}
+        if getattr(ns, "duplicates", None) or getattr(ns, "folder", None) is not None:
+            choices = {"duplicate_policy": ns.duplicates or "skip", "folders": ns.folder}
+
         if Path(filepath).is_dir():
-            return self._import_directory(filepath, dry_run=getattr(ns, "dry_run", False))
+            return self._import_directory(filepath, dry_run=getattr(ns, "dry_run", False), **choices)
 
         if getattr(ns, "dry_run", False):
             return self._usage_error(
                 "--dry-run previews a folder of exports; pass a directory instead of a file"
             )
+
+        if choices:
+            return self._import_file_with_choices(filepath, choices)
 
         lower_path = filepath.lower()
         if lower_path.endswith(".html") or lower_path.endswith(".htm"):
@@ -1256,7 +1270,39 @@ Examples:
         print(f"✓ Imported {added} bookmarks ({dupes} duplicates skipped)")
         return 0
 
-    def _import_directory(self, directory: str, *, dry_run: bool = False):
+    def _import_file_with_choices(self, filepath: str, choices: dict) -> int:
+        """Import one file through a session that applies the duplicate and folder choices."""
+        from bookmark_organizer_pro.importers import (
+            FirefoxBookmarkBackupImporter,
+            GenericFileSessionImporter,
+        )
+        from bookmark_organizer_pro.importers_extra import import_into
+
+        suffix = Path(filepath).suffix.lower()
+        if suffix == ".jsonlz4" or (
+            suffix == ".json" and FirefoxBookmarkBackupImporter.looks_like_backup(filepath)
+        ):
+            importer = FirefoxBookmarkBackupImporter()
+        elif suffix in GenericFileSessionImporter.SUPPORTED_SUFFIXES:
+            importer = GenericFileSessionImporter()
+        else:
+            return self._failure(
+                "Error: Unsupported file format "
+                f"(use {', '.join(sorted(GenericFileSessionImporter.SUPPORTED_SUFFIXES))})"
+            )
+        try:
+            added, _dupes = import_into(self.bookmark_manager, importer, filepath, **choices)
+        except ValueError as exc:
+            return self._failure(f"Import failed: {exc}")
+        report = importer.last_session_report
+        print(
+            f"✓ Imported {added} bookmarks ({report.updated} updated, {report.merged} merged, "
+            f"{report.duplicates} already saved, {report.excluded} left out by folder)"
+        )
+        self._print_import_session(importer)
+        return 0
+
+    def _import_directory(self, directory: str, *, dry_run: bool = False, **choices):
         """Import every export in a folder as one deduplicated batch."""
         from bookmark_organizer_pro.services.batch_import import BatchDirectoryImporter
         from bookmark_organizer_pro.services.import_sessions import ImportSessionManager
@@ -1307,9 +1353,14 @@ Examples:
 
         paths = [source.path for source in plan.unique_files]
         report = ImportSessionManager().run(
-            self.bookmark_manager, importer, paths, source="batch-directory"
+            self.bookmark_manager, importer, paths, source="batch-directory", **choices
         )
         print(f"✓ Imported {report.added} bookmarks ({report.duplicates} already in library)")
+        if report.updated or report.merged or report.excluded:
+            print(
+                f"  {report.updated} updated, {report.merged} merged, "
+                f"{report.excluded} left out by folder"
+            )
         if report.safepoint:
             print(f"  restore safepoint {report.safepoint}")
         return 0
@@ -2105,7 +2156,8 @@ Top Domains:
         # The reconciliation answers "did all of it arrive", which is the
         # question a large import leaves a user with.
         print(
-            f"  found={report.found} added={report.added} duplicates={report.duplicates} "
+            f"  found={report.found} added={report.added} updated={report.updated} "
+            f"merged={report.merged} duplicates={report.duplicates} excluded={report.excluded} "
             f"failed={report.failed} losses={report.losses} pending={report.pending}"
         )
         if report.malformed_source:

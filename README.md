@@ -466,7 +466,17 @@ be undone from **Tools > Import Sessions** or `bop imports`.
 | RSS subscriptions | OPML | `bop import file.opml` |
 | KDE, GNOME, Buku and other XBEL tools | XBEL | `bop import file.xbel` |
 
-Duplicate URLs are skipped on the canonical form of the URL, so `http` versus
+Before anything is saved, the desktop app asks two things once the file is
+read. You can untick source folders you don't want, and you pick what happens
+to an address you already have. **Skip** leaves the saved bookmark alone.
+**Update** replaces its title, folder, tags and notes with the imported ones.
+**Merge** adds the imported tags and notes to it, and fills in its folder only
+if it has none. The report counts added, updated, merged, already saved and
+left-out rows, and they add up to what the file held. On the command line it's
+`bop import file.html --duplicates merge --folder Work` (repeat `--folder` for
+more, and `--folder ""` means rows with no folder).
+
+Duplicate URLs are matched on the canonical form of the URL, so `http` versus
 `https`, a `www.` prefix, a trailing slash, and tracking parameters all resolve
 to the same bookmark. The canonical form is only used for matching. Each
 bookmark keeps the address you saved. A link into a web app whose route sits
@@ -714,7 +724,7 @@ Bookmark Organizer Pro never starts pip or another installer at runtime.
 1. Click **Import**
 2. Choose the source card that matches your export or browser
 3. Review the accepted file type, privacy note, duplicate policy, and next step
-4. Select the file/profile and review the import summary
+4. Select the file/profile, untick any folders you don't want, choose skip, update or merge for bookmarks you already have, and review the import summary
 
 Supported paths:
 - Chrome/Firefox/Edge/Brave/Vivaldi/Opera/Zen: Detected local profiles when available, or bookmark HTML export

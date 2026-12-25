@@ -146,7 +146,9 @@ _bop() {
             _arguments -s \
                 '-h[show this help message and exit]' \
                 '--help[show this help message and exit]' \
-                '--dry-run[For a directory, show the batch plan without importing]'
+                '--dry-run[For a directory, show the batch plan without importing]' \
+                '--duplicates[An address that'"'"'s already saved: skip it (default), update it with the imported title, folder, tags and notes, or merge in the imported tags and notes (and the folder if it has none)]:duplicates:(skip update merge)' \
+                '--folder[Bring in only rows from this source folder (repeatable; "" means rows with no folder)]:folder:'
             return
             ;;
         migration)

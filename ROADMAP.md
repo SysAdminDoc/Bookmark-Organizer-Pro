@@ -214,13 +214,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: For a dead link the user can pull readable text from the archived copy on request, stored and labeled as coming from the Wayback Machine. A row action submits a page for archiving and reports the result. Both are user-started and both appear in the README network inventory.
   Complexity: M
 
-- [ ] P2: R-252: Let the user choose what an import does
-  Why: Every source can only skip duplicates, so tags, notes and folders in the incoming file are thrown away for anything already saved.
-  Evidence: The duplicate branch at `bookmark_organizer_pro/services/import_sessions.py:202` only skips. Raindrop's 7.0 beta adds import choices (https://blog.raindrop.io/v7/), and Zotero's merge keeps "all of the collections and tags of the merged items" (https://www.zotero.org/support/duplicate_detection).
-  Touches: `services/import_sessions.py`, `ui/import_center.py`, `cli.py`, `tests/test_import_sessions.py`
-  Acceptance: Before anything is written the Import Center offers folder selection and a duplicate choice of skip, update the existing bookmark, or merge tags, notes and folder. The report counts each outcome and the counts add up to the rows read. The same choices exist as `bop import` options. Follows R-206.
-  Complexity: M
-
 - [ ] P2: R-253: Repair addresses in bulk
   Why: Sites move hosts and drop plain HTTP, and fixing that one bookmark at a time does not scale.
   Evidence: https://github.com/sissbruecker/linkding/issues/1082 has 12 reactions. `check_https_available` at `bookmark_organizer_pro/url_utils.py:175` has no caller. Duplicate search ignores the `redirect_url` the scanner already stores.

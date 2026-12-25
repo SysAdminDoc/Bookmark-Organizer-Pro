@@ -961,7 +961,12 @@ class BookmarkManager:
                 raise
             bookmark.modified_at = datetime.now().isoformat()
             self._index_bookmark(bookmark)
-            self._save_snapshot(list(self.bookmarks.values()))
+            if self._batch_depth > 0:
+                # The batch saves once at the end, so an import that updates
+                # thousands of rows doesn't copy the library for each one.
+                self._batch_dirty = True
+            else:
+                self._save_snapshot(list(self.bookmarks.values()))
             return self.bookmarks.get(bookmark_id)
 
     def delete_bookmark(self, bookmark_id: int) -> bool:

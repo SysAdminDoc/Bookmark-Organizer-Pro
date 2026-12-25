@@ -55,6 +55,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Imports ask before they save anything. Once the file is read you can untick
+  the source folders you don't want, and choose what happens to a bookmark you
+  already have: skip it, update it with the imported title, folder, tags and
+  notes, or merge in the imported tags and notes (plus the folder, if it has
+  none). The report counts each outcome, and they add up to what the file held.
+  `bop import` takes the same choices as `--duplicates skip|update|merge` and
+  `--folder NAME`. A resumed or retried import keeps the choices it started with.
 - Edge Collections come back. Edge 149 removed them and moved only plain links
   into Favorites, but each profile usually still holds the database.
   `bop import-browser edge-collections` and the new **Edge Collections** card in

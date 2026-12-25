@@ -169,6 +169,8 @@ complete -c bop -n "__fish_seen_subcommand_from search" -l help -d "show this he
 complete -c bop -n "__fish_seen_subcommand_from import" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from import" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from import" -l dry-run -d "For a directory, show the batch plan without importing"
+complete -c bop -n "__fish_seen_subcommand_from import" -l duplicates -d "An address that's already saved: skip it (default), update it with the imported title, folder, tags and notes, or merge in the imported tags and notes (and the folder if it has none)" -r -a "skip" -a "update" -a "merge"
+complete -c bop -n "__fish_seen_subcommand_from import" -l folder -d "Bring in only rows from this source folder (repeatable; \"\" means rows with no folder)" -r
 complete -c bop -n "__fish_seen_subcommand_from migration" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from migration" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from migration" -l report -d "Optional JSON report output path" -r

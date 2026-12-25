@@ -956,3 +956,120 @@ def test_edge_collections_say_plainly_when_missing_or_unreadable(tmp_path, capsy
     cards = {source.key: source for source in build_import_sources([], edge_collections=["Default"])}
     assert cards["edge-collections"].action_label == "Import Edge Collections"
     assert "Default" in cards["edge-collections"].description
+
+
+_CHOICES_EXPORT = (
+    "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n"
+    "<DT><H3>Work</H3>\n<DL><p>\n"
+    '<DT><A HREF="https://dup.example/a" TAGS="new,old">New A</A>\n'
+    "<DD>from file\n"
+    '<DT><A HREF="https://dup.example/b" TAGS="fresh">B</A>\n'
+    '<DT><A HREF="https://new.example/c">C</A>\n'
+    "</DL><p>\n"
+    "<DT><H3>Games</H3>\n<DL><p>\n"
+    '<DT><A HREF="https://games.example/d">D</A>\n'
+    "</DL><p>\n</DL><p>\n"
+)
+
+
+def test_duplicate_choices_and_folder_picks_each_get_counted(tmp_path):
+    source = tmp_path / "export.html"
+    source.write_text(_CHOICES_EXPORT, encoding="utf-8")
+    manager = _real_manager(tmp_path)
+    manager.add_bookmark(Bookmark(id=None, url="https://dup.example/a", title="Old A",
+                                  category="Saved", tags=["old"], notes="mine"))
+    manager.add_bookmark(Bookmark(id=None, url="https://dup.example/b", title="Old B",
+                                  category="Uncategorized / Needs Review"))
+    sessions = ImportSessionManager(tmp_path / "sessions.json")
+
+    preflight = sessions.preflight(GenericFileSessionImporter(), source, source="generic-files")
+    assert preflight.folders == (("Work", 3), ("Games", 1))
+
+    merged = sessions.run(manager, GenericFileSessionImporter(), source, source="generic-files",
+                          duplicate_policy="merge", folders=["Work"])
+
+    assert (merged.found, merged.added, merged.merged, merged.excluded, merged.duplicates) == (4, 1, 2, 1, 0)
+    assert merged.balances
+    a = manager.find_by_url("https://dup.example/a")
+    assert (a.title, a.category, a.tags, a.notes) == ("Old A", "Saved", ["old", "new"], "mine\n\nfrom file")
+    assert manager.find_by_url("https://dup.example/b").category == "Work"
+    assert manager.find_by_url("https://games.example/d") is None
+
+    updated = sessions.run(manager, GenericFileSessionImporter(), source, source="generic-files",
+                           duplicate_policy="update")
+
+    assert (updated.found, updated.added, updated.updated, updated.duplicates, updated.excluded) == (4, 1, 2, 1, 0)
+    assert updated.balances
+    a = manager.find_by_url("https://dup.example/a")
+    assert (a.title, a.category, a.tags, a.notes) == ("New A", "Work", ["new", "old"], "from file")
+    assert manager.find_by_url("https://games.example/d") is not None
+
+
+def test_bop_import_takes_the_same_choices(tmp_path, capsys):
+    from bookmark_organizer_pro.cli import BookmarkCLI
+
+    source = tmp_path / "cli-export.html"
+    source.write_text(_CHOICES_EXPORT.replace("dup.example", "cli-dup.example"), encoding="utf-8")
+    cli = BookmarkCLI()
+    cli.bookmark_manager.add_bookmark(Bookmark(id=None, url="https://cli-dup.example/a", title="Old A",
+                                               category="Saved", tags=["old"]))
+
+    code = cli.run(["import", str(source), "--duplicates", "merge", "--folder", "Games"])
+
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "added=1 updated=0 merged=0 duplicates=0 excluded=3" in out
+    assert cli.bookmark_manager.find_by_url("https://cli-dup.example/a").tags == ["old"]
+
+
+def test_the_desktop_asks_for_choices_before_anything_is_written(monkeypatch):
+    from types import SimpleNamespace
+
+    from bookmark_organizer_pro.app_mixins import import_export
+    from bookmark_organizer_pro.services import import_sessions
+    from bookmark_organizer_pro.ui.import_center import ImportChoices, resolve_import_choices
+
+    asked, runs, importing = [], [], []
+
+    class _Sessions:
+        def preflight(self, _importer, _paths, *, source):
+            return SimpleNamespace(total=3, folders=(("Work", 2), ("", 1)))
+
+        def run(self, *_args, **kwargs):
+            runs.append(kwargs)
+
+    class _Runner:
+        def run_task(self, name, work, on_complete=None, on_error=None):
+            result = work()
+            if name.startswith("import-preflight"):
+                on_complete(result)
+
+    class _Activity:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(import_sessions, "ImportSessionManager", _Sessions)
+    monkeypatch.setattr(import_export, "LiveWorkflowDialog", _Activity)
+    monkeypatch.setattr(import_export, "ImportChoicesDialog", lambda _root, **kwargs: asked.append(kwargs))
+    app = SimpleNamespace(
+        root=None, bookmark_manager=object(), task_runner=_Runner(),
+        import_area=SimpleNamespace(set_importing=importing.append),
+        _set_status=lambda _text: None, _report_import_preflight=lambda *_args: None,
+    )
+
+    import_export.ImportExportMixin._begin_import_session(
+        app, "Chrome", object(), "export.html", source="generic-files", next_action="",
+    )
+
+    assert asked[0]["folders"] == (("Work", 2), ("", 1)) and runs == []
+    asked[0]["on_choose"](ImportChoices("merge", frozenset({"Work"})))
+    assert (runs[0]["duplicate_policy"], runs[0]["folders"]) == ("merge", frozenset({"Work"}))
+    asked[0]["on_cancel"]()
+    assert importing == [True, False]
+
+    assert resolve_import_choices("update", {"Work": True, "": True}) == ImportChoices("update", None)
+    assert resolve_import_choices("merge", {"Work": True, "": False}).folders == frozenset({"Work"})
+    assert resolve_import_choices("skip", {"Work": False}) is None

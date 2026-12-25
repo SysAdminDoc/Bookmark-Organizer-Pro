@@ -5,12 +5,12 @@ from __future__ import annotations
 import tkinter as tk
 from dataclasses import dataclass
 from tkinter import ttk
-from typing import Callable, Iterable, List, Optional
+from typing import Callable, Iterable, List, Mapping, Optional, Sequence, Tuple
 
-from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.i18n import N_, _, format_message, format_plural
 
 from .foundation import FONTS
-from .tk_interactions import bind_scoped_mousewheel
+from .tk_interactions import accessible, bind_scoped_mousewheel
 from .widgets import ModernButton, apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
 
@@ -31,6 +31,158 @@ class ImportSource:
     action_kind: str
     action_arg: str = ""
     enabled: bool = True
+
+
+@dataclass(frozen=True)
+class ImportChoices:
+    """What the user picked before an import writes anything."""
+
+    duplicate_policy: str = "skip"
+    #: Source folders to bring in ("" is rows with no folder); None is all.
+    folders: Optional[frozenset] = None
+
+    def run_options(self) -> dict:
+        return {"duplicate_policy": self.duplicate_policy, "folders": self.folders}
+
+
+#: The three answers to "this address is already saved", in the order shown.
+DUPLICATE_CHOICES = (
+    ("skip", N_("Skip it and leave the saved bookmark as it is")),
+    ("update", N_("Update it with the imported title, folder, tags and notes")),
+    ("merge", N_("Merge in the imported tags and notes, and the folder if it has none")),
+)
+
+
+def folder_choice_label(name: str, count: int) -> str:
+    return format_plural(
+        "{folder} ({count} bookmark)", "{folder} ({count} bookmarks)", count,
+        folder=name or _("No folder"), count=count,
+    )
+
+
+def resolve_import_choices(policy: str, selected: Mapping[str, bool]) -> Optional[ImportChoices]:
+    """The choices for the run, or None when every folder was unticked."""
+    chosen = frozenset(name for name, ticked in selected.items() if ticked)
+    if selected and not chosen:
+        return None
+    known = {key for key, _label in DUPLICATE_CHOICES}
+    return ImportChoices(
+        duplicate_policy=policy if policy in known else "skip",
+        folders=None if len(chosen) == len(selected) else chosen,
+    )
+
+
+class ImportChoicesDialog(tk.Toplevel):
+    """Folder picks and the duplicate choice, asked once the file is read."""
+
+    def __init__(
+        self,
+        parent: tk.Widget,
+        *,
+        source_label: str,
+        total: int,
+        folders: Sequence[Tuple[str, int]],
+        on_choose: Callable[[ImportChoices], None],
+        on_cancel: Callable[[], None],
+    ):
+        super().__init__(parent)
+        self._theme = get_theme()
+        self._on_choose = on_choose
+        self._on_cancel = on_cancel
+        self._policy = tk.StringVar(value="skip")
+        self._ticks = {name: tk.BooleanVar(value=True) for name, _count in folders}
+
+        self.title(_("Import options"))
+        self.configure(bg=self._theme.bg_primary)
+        apply_screen_aware_geometry(self, 640, 580)
+        self.minsize(520, 420)
+        self.transient(parent)
+        self.grab_set()
+        self.focus_set()
+        apply_window_chrome(self)
+
+        self._build(source_label, total, folders)
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
+        self.bind("<Escape>", lambda _event: self._cancel())
+        self.bind("<Return>", lambda _event: self._choose())
+
+    def _build(self, source_label: str, total: int, folders: Sequence[Tuple[str, int]]) -> None:
+        theme = self._theme
+        tk.Label(
+            self,
+            text=format_plural(
+                "{count} bookmark read from {source}. Nothing is saved until you choose.",
+                "{count} bookmarks read from {source}. Nothing is saved until you choose.",
+                total, count=total, source=source_label,
+            ),
+            bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.body(bold=True),
+            wraplength=580, justify=tk.LEFT,
+        ).pack(anchor="w", padx=20, pady=(18, 10))
+
+        tk.Label(
+            self, text=_("Folders to bring in"), bg=theme.bg_primary, fg=theme.text_secondary,
+            font=FONTS.small(bold=True),
+        ).pack(anchor="w", padx=20)
+        body = tk.Frame(self, bg=theme.bg_secondary, highlightthickness=1,
+                        highlightbackground=theme.border_muted)
+        body.pack(fill=tk.BOTH, expand=True, padx=20, pady=(4, 12))
+        canvas = tk.Canvas(body, bg=theme.bg_secondary, highlightthickness=0, height=180)
+        scrollbar = ttk.Scrollbar(body, orient=tk.VERTICAL, command=canvas.yview)
+        rows = tk.Frame(canvas, bg=theme.bg_secondary)
+        rows.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
+        rows_window = canvas.create_window((0, 0), window=rows, anchor="nw")
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(rows_window, width=event.width))
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self._wheel_binding = bind_scoped_mousewheel(
+            canvas, lambda units, _event: canvas.yview_scroll(units, "units")
+        )
+        for name, count in folders:
+            accessible(tk.Checkbutton(
+                rows, text=folder_choice_label(name, count), variable=self._ticks[name],
+                bg=theme.bg_secondary, fg=theme.text_primary,
+                activebackground=theme.bg_secondary, activeforeground=theme.text_primary,
+                selectcolor=theme.bg_primary, font=FONTS.body(), anchor="w",
+            )).pack(fill=tk.X, padx=10, pady=1)
+
+        tk.Label(
+            self, text=_("When a bookmark is already saved"), bg=theme.bg_primary,
+            fg=theme.text_secondary, font=FONTS.small(bold=True),
+        ).pack(anchor="w", padx=20)
+        for value, text in DUPLICATE_CHOICES:
+            accessible(tk.Radiobutton(
+                self, text=_(text), variable=self._policy, value=value,
+                bg=theme.bg_primary, fg=theme.text_primary,
+                activebackground=theme.bg_primary, activeforeground=theme.text_primary,
+                selectcolor=theme.bg_secondary, font=FONTS.body(), anchor="w",
+            )).pack(fill=tk.X, padx=24, pady=1)
+
+        self._message = tk.Label(self, text="", bg=theme.bg_primary, fg=theme.accent_error, font=FONTS.small())
+        self._message.pack(anchor="w", padx=20, pady=(8, 0))
+        footer = tk.Frame(self, bg=theme.bg_primary)
+        footer.pack(fill=tk.X, padx=20, pady=(6, 18))
+        ModernButton(footer, text=_("Cancel"), command=self._cancel, padx=16, pady=8).pack(side=tk.RIGHT)
+        self._import_button = ModernButton(
+            footer, text=_("Import"), command=self._choose, style="primary", padx=18, pady=8,
+        )
+        self._import_button.pack(side=tk.RIGHT, padx=(0, 8))
+
+    def _choose(self) -> None:
+        choices = resolve_import_choices(
+            self._policy.get(), {name: var.get() for name, var in self._ticks.items()}
+        )
+        if choices is None:
+            self._message.configure(text=_("Tick at least one folder to import."))
+            return
+        self.grab_release()
+        self.destroy()
+        self._on_choose(choices)
+
+    def _cancel(self) -> None:
+        self.grab_release()
+        self.destroy()
+        self._on_cancel()
 
 
 # Browsers whose local profile can be read directly when it is present.
