@@ -812,7 +812,12 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
         declared_floor = tuple(int(part) for part in declared_mcp.group(1).split("."))
         self.assertGreaterEqual(declared_floor, (1, 28))
         self.assertLess(declared_floor[:2], (2, 0))
-        self.assertRegex(pyproject_text, re.compile(r'"fastmcp>=3\.4\.1,<4\.0"'))
+        # Same for fastmcp: the floor follows its security fixes (3.4.17 for
+        # GHSA-8wrm-97hg-3347), and staying below 4.0 is the contract.
+        declared_fastmcp = re.search(r'"fastmcp>=(\d+(?:\.\d+)*),<4\.0"', pyproject_text)
+        self.assertIsNotNone(declared_fastmcp, "fastmcp must declare a floor and a <4.0 cap")
+        fastmcp_floor = tuple(int(part) for part in declared_fastmcp.group(1).split("."))
+        self.assertGreaterEqual(fastmcp_floor, (3, 4, 17))
         self.assertIn(".[ai,encryption,mcp,sunvalley,themedetect]", requirements_text)
         # The contract is the declared RANGE, not one patch line: pinning the
         # lock to 1.28.x contradicted "mcp>=1.28,<2.0" above and failed the
