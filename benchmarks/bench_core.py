@@ -49,6 +49,8 @@ CASE_ORDER = (
     "save",
     "dedupe",
     "incremental_add",
+    # The same add in a SQLite library, which writes only the changed rows.
+    "incremental_add_sqlite",
     "duplicate_scan",
     "session_import",
 )
@@ -65,6 +67,7 @@ CASE_THRESHOLDS_MS = {
     "save": 3_000.0,
     "dedupe": 3_000.0,
     "incremental_add": 5_000.0,
+    "incremental_add_sqlite": 5_000.0,
     "duplicate_scan": 5_000.0,
     "table_refresh": 750.0,
     "session_import": 8_000.0,
@@ -87,6 +90,7 @@ CASE_GROWTH = {
     "save": "linear",
     "dedupe": "linear",
     "incremental_add": "linear",
+    "incremental_add_sqlite": "linear",
     "duplicate_scan": "linear",
     # Each row is checked and added once and the ledger is written every 500
     # rows, so the whole import grows with the row count.
@@ -175,7 +179,7 @@ def _write_support_files(directory: Path) -> tuple[Path, Path]:
     return categories, tags
 
 
-def _manager(library: Path, categories: Path, tags: Path):
+def _manager(library: Path, categories: Path, tags: Path, backend: str = "json"):
     from bookmark_organizer_pro.core import CategoryManager
     from bookmark_organizer_pro.managers import BookmarkManager, TagManager
 
@@ -185,7 +189,7 @@ def _manager(library: Path, categories: Path, tags: Path):
         category_manager,
         tag_manager,
         filepath=library,
-        storage_backend="json",
+        storage_backend=backend,
     )
 
 
@@ -319,8 +323,16 @@ def _worker_case(case: str, library: Path, save_target: Path, categories: Path, 
             "duplicates": sum(len(items) - 1 for items in duplicate_groups.values()),
         }
 
-    if case == "incremental_add":
-        manager = _manager(library, categories, tags)
+    if case in {"incremental_add", "incremental_add_sqlite"}:
+        if case == "incremental_add":
+            manager = _manager(library, categories, tags)
+        else:
+            from bookmark_organizer_pro.core.sqlite_storage import SQLiteStorageManager
+
+            target = save_target.parent / "incremental-sqlite" / "library.sqlite"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            SQLiteStorageManager(target).save([bookmark.to_dict() for bookmark in bookmarks])
+            manager = _manager(target, categories, tags, backend="sqlite")
         started = time.perf_counter()
         bookmark = manager.add_bookmark_clean(
             url="https://benchmark-incremental.example.test/new-entry",

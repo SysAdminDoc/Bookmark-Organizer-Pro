@@ -60,13 +60,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P3
 
-- [ ] P2: R-204: Stop copying the whole library in memory on every save
-  Why: One added bookmark costs about 2 seconds of CPU at 25,000 bookmarks on either backend, and close to half of it is `BookmarkManager` deep-copying every bookmark to keep a rollback copy. It hides the gain from SQLite writing only changed rows, so moving to SQLite doesn't make saves faster.
-  Evidence: Measured 2026-12-25 with one `add_bookmark` at 25,000 records: JSON 4.1 s wall and 2.1 s CPU, SQLite 4.8 s and 1.7 s. A profile of the SQLite save put 6.8 of 14.6 profiled seconds in the `copy.deepcopy(mapping)` in `_record_committed_state` (`bookmark_organizer_pro/managers/bookmarks.py`), and most of the rest in `Bookmark.from_dict` and `to_dict` over every record in `SQLiteStorageManager.save`.
-  Touches: `bookmark_organizer_pro/managers/bookmarks.py`, `bookmark_organizer_pro/core/sqlite_storage.py`, `benchmarks/bench_core.py`, `README.md`, `tests/test_storage_coordination.py`
-  Acceptance: The rollback copy is refreshed only for records that changed since the last save, and a failed add, update, delete or nested batch still restores memory, revision and disk exactly, including when a caller edited a live `Bookmark` before the save; no write is delayed and the per-save backup stays; `incremental_add` is measured on both backends at 25,000 records before and after, and the README's sentence on save time is updated from the result. This is separate from R-179 in `Roadmap_Blocked.md`, which is about the file write itself.
-  Complexity: M
-
 ## Research-Driven Additions (2026-12-25)
 
 Line numbers refer to commit `7021596`. Check a line before relying on it.

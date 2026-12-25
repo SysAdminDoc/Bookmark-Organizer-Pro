@@ -6,6 +6,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- Saving one change in a big library is quicker. The app used to copy every
+  bookmark in memory after each save, so it could put the library back if a
+  later save failed. Now it copies only what changed. SQLite libraries also
+  skip re-reading rows that haven't changed. At 25,000 bookmarks, adding one
+  went from about 2.3 to 1.3 seconds of CPU time with JSON, and from about 1.8
+  to half a second with SQLite.
 - Page text extraction moves to trafilatura 2.4. Ad and sponsored blocks are
   taken out before extraction, since the newer extractor would otherwise keep
   lines like "Sponsored: buy boats now" in reader view, content search and

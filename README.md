@@ -1071,8 +1071,10 @@ value.
 | `BOOKMARK_STORAGE_BACKEND` | `json` or `sqlite`, ahead of the saved choice. The default is `json` |
 
 Lookups are indexed and stay fast at any size, but a save takes longer as the
-library grows, up to a few seconds at 25,000 bookmarks. JSON and SQLite take
-about the same time, so switching won't speed it up.
+library grows. At 25,000 bookmarks, adding one costs about 1.3 seconds of CPU
+time with JSON, which rewrites the whole file. SQLite writes only the rows that
+changed and takes about half a second, or closer to a second for the first save
+after the library opens.
 
 To keep the library in SQLite instead, use **Tools > Migrate to SQLite**. It
 copies the library, checks the copy against the JSON file, and switches to it.

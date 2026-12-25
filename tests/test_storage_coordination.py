@@ -379,6 +379,62 @@ def test_nested_batch_failure_rolls_back_even_when_inner_error_is_caught(tmp_pat
     assert path.read_bytes() == before_bytes
 
 
+@pytest.mark.parametrize("backend,suffix", [("json", ".json"), ("sqlite", ".sqlite")])
+def test_the_rollback_copy_follows_in_place_edits_and_copies_only_what_changed(
+    tmp_path, monkeypatch, backend, suffix
+):
+    from bookmark_organizer_pro.managers import bookmarks as bookmarks_module
+
+    path = tmp_path / f"rollback{suffix}"
+    manager = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    with manager.batch():
+        for bookmark_id in range(1, 41):
+            manager.add_bookmark(_bookmark(bookmark_id, f"Row{bookmark_id}"))
+
+    copies = []
+    real_clone = bookmarks_module._clone_bookmark
+
+    def counted_clone(bookmark):
+        copies.append(bookmark.id)
+        return real_clone(bookmark)
+
+    monkeypatch.setattr(bookmarks_module, "_clone_bookmark", counted_clone)
+    # Edited in place, nested data included, then saved through the legacy path.
+    first = manager.get_bookmark(1)
+    first.custom_data["source_id"] = "edited in place"
+    first.tags.append("kept")
+    manager.update_bookmark(1, title="Saved edit")
+    # One save of one changed record copies that record and nothing else.
+    assert copies == [1]
+    saved_state = [bookmark.to_dict() for bookmark in manager.get_all_bookmarks()]
+    saved_revision = manager._storage_revision
+    saved_bytes = path.read_bytes()
+
+    first.title = "Lost"
+    first.tags.append("lost")
+    first.custom_data["source_id"] = "lost"
+    manager.get_bookmark(2).custom_data["source_id"] = "lost too"
+    monkeypatch.setattr(
+        manager.storage, "save",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("disk full")),
+    )
+    with pytest.raises(OSError, match="disk full"):
+        manager.save_bookmarks()
+
+    assert [bookmark.to_dict() for bookmark in manager.get_all_bookmarks()] == saved_state
+    assert manager.get_bookmark(1).tags == ["preserved", "kept"]
+    assert manager.get_bookmark(1).custom_data["source_id"] == "edited in place"
+    assert manager._storage_revision == saved_revision
+    assert path.read_bytes() == saved_bytes
+    monkeypatch.undo()
+    reread = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend=backend)
+    assert [bookmark.to_dict() for bookmark in reread.get_all_bookmarks()] == saved_state
+
+    # The restored copies are live again: editing one leaves the rollback copy alone.
+    manager.get_bookmark(1).custom_data["source_id"] = "after restore"
+    assert manager._committed_bookmarks[1].custom_data["source_id"] == "edited in place"
+
+
 def test_bookmark_update_rejects_identity_changes_and_repairs_live_alias(tmp_path):
     manager = BookmarkManager(
         NO_CATEGORIES, object(), filepath=tmp_path / "immutable-id.json", storage_backend="json"
@@ -620,6 +676,34 @@ def test_sqlite_save_writes_only_the_rows_that_changed(tmp_path):
     assert [(item.id, item.title) for item in SQLiteStorageManager(path).load()] == [
         (1, "A"), (2, "B, renamed"), (4, "D"),
     ]
+
+
+def test_sqlite_save_reparses_only_changed_records_and_sees_nested_edits(tmp_path):
+    from bookmark_organizer_pro.core import sqlite_storage
+
+    path = tmp_path / "bookmarks.sqlite"
+    storage = SQLiteStorageManager(path)
+    rows = [_bookmark(i, f"Row{i}") for i in range(1, 6)]
+    rows[0].custom_data["history"] = ["first"]
+    storage.save([item.to_dict() for item in rows])
+
+    parsed = []
+    real_from_dict = Bookmark.from_dict
+
+    def counted_from_dict(data):
+        parsed.append(data.get("id"))
+        return real_from_dict(data)
+
+    # Edited inside a list the record shares with the live bookmark, so only
+    # its contents differ from the last save.
+    rows[0].custom_data["history"].append("second")
+    with patch.object(sqlite_storage.Bookmark, "from_dict", side_effect=counted_from_dict):
+        storage.save([item.to_dict() for item in rows], expected_revision=storage.revision)
+
+    assert parsed == [1]
+    reloaded = SQLiteStorageManager(path).load()
+    assert reloaded[0].custom_data["history"] == ["first", "second"]
+    assert [item.to_dict() for item in reloaded] == [item.to_dict() for item in rows]
 
 
 def test_sqlite_restore_rejects_tampering_and_recovers_verified_backup(tmp_path):

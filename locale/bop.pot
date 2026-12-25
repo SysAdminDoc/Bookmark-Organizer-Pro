@@ -142,7 +142,7 @@ msgstr ""
 msgid "A SQLite file was already there. Its backup: {path}"
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1249
+#: bookmark_organizer_pro/managers/bookmarks.py:1287
 msgid "A category named '{name}' already exists, so nothing was renamed."
 msgstr ""
 
@@ -6262,7 +6262,7 @@ msgstr ""
 msgid "The requests package is required to download favicon URLs."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1245
+#: bookmark_organizer_pro/managers/bookmarks.py:1283
 msgid "The review category can't be renamed."
 msgstr ""
 
@@ -6414,7 +6414,7 @@ msgstr ""
 msgid "There's no assistant action to undo"
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1243
+#: bookmark_organizer_pro/managers/bookmarks.py:1281
 msgid "There's no category named '{name}'."
 msgstr ""
 
@@ -6606,7 +6606,7 @@ msgstr ""
 msgid "Type a different address first."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1247
+#: bookmark_organizer_pro/managers/bookmarks.py:1285
 msgid "Type a new name with at least one visible character."
 msgstr ""
 

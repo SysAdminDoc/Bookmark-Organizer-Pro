@@ -83,6 +83,44 @@ def _is_script_or_data_url(url: object) -> bool:
     return cleaned.lower() in _SCRIPT_OR_DATA_SCHEMES
 
 
+def _clone_bookmark(bookmark: Bookmark) -> Bookmark:
+    """A copy that shares nothing a caller can edit in place.
+
+    A bookmark is flat apart from its tag lists and custom data, so only those
+    are copied deeply. That costs a fraction of ``copy.deepcopy``.
+    """
+    clone = copy.copy(bookmark)
+    state = vars(clone)
+    for name, value in list(state.items()):
+        if isinstance(value, (list, dict, set)):
+            state[name] = copy.deepcopy(value)
+    return clone
+
+
+def _frozen_copies(
+    mapping: Dict[int, Bookmark], reuse: Dict[int, Bookmark],
+) -> Dict[int, Bookmark]:
+    """Private copies of ``mapping``, reusing each copy in ``reuse`` that still matches.
+
+    The copies in ``reuse`` are never handed out or edited, so one that equals
+    the live bookmark field for field can stand in for a fresh copy. Only the
+    bookmarks that changed are copied, which keeps a one-record save from
+    costing the size of the library.
+    """
+    frozen: Dict[int, Bookmark] = OrderedDict()
+    for key, bookmark in mapping.items():
+        kept = reuse.get(key)
+        if kept is None or kept is bookmark or vars(kept) != vars(bookmark):
+            kept = _clone_bookmark(bookmark)
+        frozen[key] = kept
+    return frozen
+
+
+def _live_copies(mapping: Dict[int, Bookmark]) -> Dict[int, Bookmark]:
+    """Copies of saved state that can go back into memory and be edited."""
+    return OrderedDict((key, _clone_bookmark(bookmark)) for key, bookmark in mapping.items())
+
+
 @dataclass(frozen=True)
 class BookmarkAddResult:
     """Outcome of one clean add, separating a new row from an existing one.
@@ -366,12 +404,12 @@ class BookmarkManager:
                 self._assign_unique_id(bm)
                 self.bookmarks[bm.id] = bm
             self.reader_progress_store.apply_to_bookmarks(self.bookmarks.values())
-            self._committed_bookmarks = copy.deepcopy(self.bookmarks)
+            self._committed_bookmarks = _frozen_copies(self.bookmarks, self._committed_bookmarks)
             self._rebuild_url_index()
 
     def _restore_committed_state(self) -> None:
         """Restore the last successfully persisted in-memory representation."""
-        self.bookmarks = copy.deepcopy(self._committed_bookmarks)
+        self.bookmarks = _live_copies(self._committed_bookmarks)
         self._invalidate_url_index()
 
     # ---- normalized URL index ---------------------------------------------
@@ -483,7 +521,7 @@ class BookmarkManager:
     def _record_committed_state(self, mapping: Dict[int, Bookmark], revision: int) -> None:
         self.bookmarks = mapping
         self._storage_revision = revision
-        self._committed_bookmarks = copy.deepcopy(mapping)
+        self._committed_bookmarks = _frozen_copies(mapping, self._committed_bookmarks)
         # Another program may have saved right after this one, so the next
         # refresh asks storage instead of trusting the stamp taken now.
         self._seen_signature = None
@@ -838,7 +876,7 @@ class BookmarkManager:
             outermost = self._batch_depth == 0
             if outermost:
                 self._sync_before_write()
-                self._batch_snapshot = copy.deepcopy(self.bookmarks)
+                self._batch_snapshot = _frozen_copies(self.bookmarks, self._committed_bookmarks)
                 self._batch_revision = getattr(self, "_storage_revision", 0)
                 self._batch_dirty = False
                 self._batch_failed = False
@@ -856,7 +894,7 @@ class BookmarkManager:
                     conflict = None
                     try:
                         if self._batch_failed:
-                            self.bookmarks = snapshot_before
+                            self.bookmarks = _live_copies(snapshot_before)
                             self._invalidate_url_index()
                             self._storage_revision = revision_before
                         elif self._batch_dirty:
@@ -874,7 +912,7 @@ class BookmarkManager:
                             else:
                                 self._record_committed_state(mapping, revision)
                     except Exception:
-                        self.bookmarks = snapshot_before
+                        self.bookmarks = _live_copies(snapshot_before)
                         self._invalidate_url_index()
                         self._storage_revision = revision_before
                         raise

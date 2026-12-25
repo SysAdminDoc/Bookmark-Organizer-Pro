@@ -26,6 +26,10 @@ from bookmark_organizer_pro.core.storage_manager import (
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 
+# One encoder for every row a save writes. json.dumps with options builds a new
+# one per call, which shows at tens of thousands of rows.
+_ROW_ENCODER = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"))
+
 
 def _canonical_bookmark_digest(bookmarks: List[Bookmark]) -> str:
     """Return a stable digest over the complete, ordered bookmark payload."""
@@ -73,6 +77,10 @@ class SQLiteStorageManager:
         self.filepath = Path(filepath)
         self._lock = threading.RLock()
         self.revision = 0
+        # bookmark id -> (the record as it was given, its columns, its payload)
+        # from the last save, so a record that has not changed since is not
+        # parsed and encoded again.
+        self._prepared_rows: Dict[str, Tuple[str, Tuple, str]] = {}
         self.recovery_copy: Path | None = None
         self.status = StorageStatus(
             "absent" if not self.filepath.exists() else "unread",
@@ -458,25 +466,53 @@ class SQLiteStorageManager:
 
         prepared = []
         seen_ids = set()
+        previous_rows = self._prepared_rows
+        prepared_rows: Dict[str, Tuple[str, Tuple, str]] = {}
         for position, item in enumerate(data):
             if not isinstance(item, dict):
                 raise ValueError(f"SQLite save rejected bookmark at index {position}: not an object")
             try:
-                bookmark = Bookmark.from_dict(item)
-                payload = bookmark.to_dict()
-                encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-            except Exception as exc:
-                raise ValueError(
-                    f"SQLite save rejected bookmark at index {position} "
-                    f"(id={item.get('id', '?')}): {exc}"
-                ) from exc
-            bookmark_id = str(bookmark.id)
+                # The record as text is what a later save compares against.
+                # Text can't change when a caller edits the bookmark in place.
+                given = _ROW_ENCODER.encode(item)
+            except (TypeError, ValueError):
+                given = None
+            reused = previous_rows.get(str(item.get("id")))
+            if given is not None and reused is not None and reused[0] == given:
+                bookmark_id, columns, encoded = str(item.get("id")), reused[1], reused[2]
+            else:
+                try:
+                    bookmark = Bookmark.from_dict(item)
+                    payload = bookmark.to_dict()
+                    encoded = _ROW_ENCODER.encode(payload)
+                except Exception as exc:
+                    raise ValueError(
+                        f"SQLite save rejected bookmark at index {position} "
+                        f"(id={item.get('id', '?')}): {exc}"
+                    ) from exc
+                bookmark_id = str(bookmark.id)
+                columns = (
+                    bookmark.url,
+                    bookmark.title,
+                    bookmark.category,
+                    bookmark.parent_category,
+                    bookmark.created_at,
+                    bookmark.modified_at,
+                    int(bookmark.is_pinned),
+                    int(bookmark.read_later),
+                )
             if bookmark_id in seen_ids:
                 raise ValueError(
                     f"SQLite save rejected duplicate bookmark id {bookmark_id} at index {position}"
                 )
             seen_ids.add(bookmark_id)
-            prepared.append((position, bookmark, encoded))
+            # A record without its own id or creation time gets a fresh one
+            # each time it is read, so only a record that reads back the same
+            # every time is remembered.
+            if given is not None and item.get("created_at") and str(item.get("id")) == bookmark_id:
+                prepared_rows[bookmark_id] = (encoded if given == encoded else given, columns, encoded)
+            prepared.append((position, bookmark_id, columns, encoded))
+        self._prepared_rows = prepared_rows
 
         payload_meta = dict(metadata or {})
         payload_meta.setdefault("saved_at", datetime.now().isoformat())
@@ -520,21 +556,9 @@ class SQLiteStorageManager:
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     [
-                        (
-                            str(bookmark.id),
-                            position,
-                            bookmark.url,
-                            bookmark.title,
-                            bookmark.category,
-                            bookmark.parent_category,
-                            bookmark.created_at,
-                            bookmark.modified_at,
-                            int(bookmark.is_pinned),
-                            int(bookmark.read_later),
-                            encoded,
-                        )
-                        for position, bookmark, encoded in prepared
-                        if stored.get(str(bookmark.id)) != (position, encoded)
+                        (bookmark_id, position, *columns, encoded)
+                        for position, bookmark_id, columns, encoded in prepared
+                        if stored.get(bookmark_id) != (position, encoded)
                     ],
                 )
                 persisted_count = conn.execute("SELECT COUNT(*) FROM bookmarks").fetchone()[0]
