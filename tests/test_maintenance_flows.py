@@ -998,3 +998,94 @@ class TestDuplicateScanCoverageAccounting(unittest.TestCase):
         self.assertFalse(report.truncated)
         self.assertEqual(0, report.pairwise_skipped)
         self.assertEqual("Compared all 7 bookmarks.", report.coverage_summary())
+
+
+class _QuickAddVar:
+    def __init__(self, value=""):
+        self.value = value
+
+    def get(self):
+        return self.value
+
+    def set(self, value):
+        self.value = value
+
+
+class _QuickAddFeedback:
+    def configure(self, **options):
+        self.__dict__.update(options)
+
+
+class QuickAddStandIn:
+    """The parts of QuickAddDialog that a multi-link add touches, without a window."""
+
+    from bookmark_organizer_pro.ui.workflow_quick_add import QuickAddDialog as _Dialog
+
+    _add = _Dialog._add
+    _add_many = _Dialog._add_many
+
+    def __init__(self, text, on_add_many):
+        self.url_var = _QuickAddVar(text)
+        self.category_var = _QuickAddVar("Reading")
+        self.url_feedback = _QuickAddFeedback()
+        self.on_add_many = on_add_many
+        self.link_results = []
+        self.shown = ""
+
+    def _show_link_results(self, text):
+        self.shown = text
+
+    def _show_url_error(self, message):
+        raise AssertionError(message)
+
+
+class TestQuickAddManyLinks(unittest.TestCase):
+    def test_pasted_links_are_listed_with_results_and_added_in_one_save(self):
+        from bookmark_organizer_pro.core import CategoryManager
+        from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+        from bookmark_organizer_pro.ui.quick_add import add_pasted_links
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manager = BookmarkManager(
+                CategoryManager(filepath=root / "categories.json"),
+                TagManager(filepath=root / "tags.json"),
+                filepath=root / "master_bookmarks.json",
+            )
+            manager.add_bookmark_result(url="https://b.example.org/", title="Already here")
+            saves = []
+            real_save = manager.storage.save
+            manager.storage.save = lambda *args, **kwargs: saves.append(1) or real_save(*args, **kwargs)
+            pasted = (
+                "Links from the chat: https://a.example.com/x, and (https://b.example.org/)\n"
+                "this one is broken ftp://nope.example and https://a.example.com/x again\n"
+                "example.net\n"
+            )
+            dialog = QuickAddStandIn(
+                pasted,
+                lambda text, category: add_pasted_links(manager, text, category=category),
+            )
+
+            dialog._add()
+
+            self.assertEqual(
+                [(item.text, item.status) for item in dialog.link_results],
+                [
+                    ("https://a.example.com/x", "added"),
+                    ("https://b.example.org/", "already_saved"),
+                    ("ftp://nope.example", "invalid"),
+                    ("example.net", "added"),
+                ],
+            )
+            self.assertEqual(len(saves), 1)
+            self.assertIn("Added: https://a.example.com/x", dialog.shown)
+            self.assertIn("Already saved: https://b.example.org/", dialog.shown)
+            self.assertIn("Invalid: ftp://nope.example", dialog.shown)
+            self.assertEqual(dialog.url_feedback.text, "2 added, 1 already saved, 1 invalid.")
+            self.assertEqual(dialog.url_var.get(), "ftp://nope.example")
+            saved = {bm.url for bm in manager.get_all_bookmarks()}
+            self.assertTrue({"https://a.example.com/x", "https://example.net"} <= saved)
+            self.assertEqual(
+                {bm.category for bm in manager.get_all_bookmarks() if bm.url != "https://b.example.org/"},
+                {"Reading"},
+            )

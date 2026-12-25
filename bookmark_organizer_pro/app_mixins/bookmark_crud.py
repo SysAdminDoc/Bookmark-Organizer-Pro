@@ -9,6 +9,7 @@ from bookmark_organizer_pro.commands import DeleteBookmarksCommand, FieldChanges
 from bookmark_organizer_pro.i18n import format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.ui.bookmark_workflows import QuickAddDialog
+from bookmark_organizer_pro.ui.quick_add import LINK_ADDED, add_pasted_links
 from bookmark_organizer_pro.ui.widgets import BookmarkEditorDialog
 from bookmark_organizer_pro.utils.validators import validate_url
 
@@ -25,9 +26,29 @@ class BookmarkCrudMixin:
         """Add new bookmark"""
         QuickAddDialog(
             self.root, self.category_manager.get_sorted_categories(),
-            on_add=self._on_bookmark_added
+            on_add=self._on_bookmark_added,
+            on_add_many=self._on_links_pasted,
         )
-    
+
+    def _on_links_pasted(self, text: str, category: str) -> list:
+        """Add every good link from a paste in one save and report each one."""
+        results = add_pasted_links(
+            self.bookmark_manager, text,
+            category=category,
+            categories=self.category_manager.get_sorted_categories(),
+        )
+        added = [item for item in results if item.status == LINK_ADDED]
+        for item in added:
+            self.favicon_manager.download_async(item.bookmark.domain, item.bookmark.id)
+        if added:
+            self._refresh_all()
+        message = format_plural(
+            "Added {count} bookmark", "Added {count} bookmarks", len(added), count=len(added),
+        )
+        self._set_status(message)
+        self._show_toast(message, "success" if added else "info")
+        return results
+
     def _on_bookmark_added(self, data: Dict):
         """Handle new bookmark"""
         url = str(data.get("url", "")).strip()

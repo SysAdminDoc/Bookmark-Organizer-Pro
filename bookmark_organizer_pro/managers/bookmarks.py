@@ -1969,6 +1969,18 @@ class BookmarkManager:
                     raise
                 log.info("The library changed during an add; checking for the URL again")
 
+    def add_bookmark_results(self, rows: Iterable[Dict[str, Any]]) -> List["BookmarkAddResult"]:
+        """Add several bookmarks with one save, reporting for each whether it was new.
+
+        Each row holds :meth:`add_bookmark_result` keyword arguments. A failed
+        save raises and leaves the library as it was.
+        """
+        rows = list(rows)
+        if not rows:
+            return []
+        with self.batch():
+            return [self.add_bookmark_result(**row) for row in rows]
+
     def _add_new_or_existing(self, canonical, clean, title, category, tags, kwargs):
         # Another program may have saved since this copy was read, and the
         # duplicate check has to see what it saved.

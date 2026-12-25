@@ -193,13 +193,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: A tool replaces a hostname or prefix across matching bookmarks with a preview and a safepoint. A second action tests the `https` form of `http://` links and offers the working ones as a previewed batch. Duplicate review can group by final address. All three can be undone.
   Complexity: M
 
-- [ ] P2: R-254: Paste several links into Quick Add
-  Why: A list of links copied from a chat or a document has to be added one at a time.
-  Evidence: Grimoire v1.3.0 of 2026-09-28 added paste-many-links with a failure list per link (https://github.com/goniszewski/grimoire/releases). `bookmark_organizer_pro/ui/workflow_quick_add.py` takes one URL.
-  Touches: `ui/workflow_quick_add.py`, `managers/bookmarks.py` batch add, `tests/test_maintenance_flows.py`
-  Acceptance: Pasting text that holds several URLs lists each with its result (added, already saved, invalid) and adds the good ones in one batch.
-  Complexity: S
-
 - [ ] P2: R-255: Add a library doctor
   Why: Missing files, orphaned page copies and a stale index are found today only when something else breaks.
   Evidence: No command or screen checks artifact paths against the files on disk. Purge can leave rows whose files are gone (`bookmark_organizer_pro/managers/bookmarks.py:1332-1350`), and JSON import can carry foreign paths (`:785`).

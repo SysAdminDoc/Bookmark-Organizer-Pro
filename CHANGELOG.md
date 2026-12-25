@@ -59,6 +59,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Quick Add takes several links at once. Paste a list, or a chat message with
+  links in it, and every good link is added with one save. The dialog then
+  lists each one as added, already saved or invalid, and leaves the invalid
+  ones in the field to fix.
 - Imports ask before they save anything. Once the file is read you can untick
   the source folders you don't want, and choose what happens to a bookmark you
   already have: skip it, update it with the imported title, folder, tags and

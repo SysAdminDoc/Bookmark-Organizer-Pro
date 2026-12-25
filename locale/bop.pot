@@ -312,7 +312,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/command_palette.py:16
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:40
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:68
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:78
 msgid "Add Bookmark"
 msgstr ""
 
@@ -344,8 +344,8 @@ msgstr ""
 #: bookmark_organizer_pro/app_mixins/app_shell.py:259
 #: bookmark_organizer_pro/ui/feedback.py:340
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:55
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:82
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:216
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:92
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:227
 msgid "Add bookmark"
 msgstr ""
 
@@ -407,6 +407,10 @@ msgstr ""
 msgid "Add useful context"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:282
+msgid "Added"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/smart_collections.py:45
 msgid "Added after"
 msgstr ""
@@ -419,7 +423,7 @@ msgstr ""
 msgid "Added before"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:66
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:87
 msgid "Added bookmark: {title}"
 msgstr ""
 
@@ -499,7 +503,11 @@ msgstr ""
 msgid "All types"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:57
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:283
+msgid "Already saved"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:78
 msgid "Already saved: {title}"
 msgstr ""
 
@@ -778,11 +786,11 @@ msgstr ""
 msgid "Bookmark Graph"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:67
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:88
 msgid "Bookmark added"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:56
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:77
 msgid "Bookmark already saved"
 msgstr ""
 
@@ -790,12 +798,12 @@ msgstr ""
 msgid "Bookmark saved"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:49
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:50
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:70
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:71
 msgid "Bookmark was not added"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:36
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:57
 msgid "Bookmark was not added: {error}"
 msgstr ""
 
@@ -847,7 +855,7 @@ msgstr ""
 msgid "Broken links"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:196
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:206
 msgid "Browse"
 msgstr ""
 
@@ -938,7 +946,7 @@ msgstr ""
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:72
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:199
 #: bookmark_organizer_pro/ui/workflow_bulk_tags.py:132
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:212
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:223
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:83
 msgid "Cancel"
 msgstr ""
@@ -998,8 +1006,8 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:164
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:170
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:149
 #: bookmark_organizer_pro/ui/workflow_quick_add.py:159
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:169
 msgid "Category"
 msgstr ""
 
@@ -1135,7 +1143,7 @@ msgstr ""
 msgid "Choose an assistant provider to continue"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:381
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:469
 msgid "Choose an image smaller than 1 MB."
 msgstr ""
 
@@ -1615,8 +1623,8 @@ msgstr ""
 msgid "Custom Favicon"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:173
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:188
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:183
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:198
 msgid "Custom favicon (optional)"
 msgstr ""
 
@@ -1864,7 +1872,7 @@ msgstr ""
 msgid "Edit title, collection, tags, notes, and URL"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:124
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:145
 msgid "Edit {title}"
 msgstr ""
 
@@ -2109,13 +2117,13 @@ msgstr ""
 msgid "Fallback icon proxy"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:351
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:358
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:367
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:439
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:446
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:455
 msgid "Favicon Not Available"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:380
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:468
 msgid "Favicon Too Large"
 msgstr ""
 
@@ -2431,7 +2439,7 @@ msgstr ""
 msgid "Hover Background"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:167
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:177
 msgid "Icon"
 msgstr ""
 
@@ -2709,6 +2717,10 @@ msgstr ""
 msgid "Interpret the query as natural language"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:284
+msgid "Invalid"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:377
 msgid "Invalid File"
 msgstr ""
@@ -2901,6 +2913,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/dead_links.py:196
 msgid "Links that failed a check stay here until you decide about them. Failures that look temporary come back once they are due for another try."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:278
+msgid "Links were not added: {error}"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/import_center.py:377
@@ -3936,8 +3952,8 @@ msgstr ""
 msgid "PNG image"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:112
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:233
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:122
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:253
 msgid "Paste a full URL, or enter a domain and https:// will be added."
 msgstr ""
 
@@ -4062,7 +4078,7 @@ msgstr ""
 msgid "Primary Text"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:352
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:440
 msgid "Private or unsupported favicon URLs cannot be downloaded."
 msgstr ""
 
@@ -4646,6 +4662,10 @@ msgstr ""
 msgid "Results below this confidence retry with the failover provider"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:316
+msgid "Results for each pasted link"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:954
 msgid "Resume"
 msgstr ""
@@ -4857,7 +4877,7 @@ msgstr ""
 msgid "Save URL"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:87
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:97
 msgid "Save a link locally, then organize it so it is easy to find again."
 msgstr ""
 
@@ -4907,7 +4927,7 @@ msgstr ""
 msgid "Saved and recent searches"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:126
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:147
 msgid "Saved changes to {title}"
 msgstr ""
 
@@ -5169,7 +5189,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/management_dialogs.py:465
 #: bookmark_organizer_pro/ui/management_dialogs.py:504
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:284
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:372
 msgid "Select Favicon Image"
 msgstr ""
 
@@ -5859,7 +5879,7 @@ msgstr ""
 msgid "The default review category cannot be deleted."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:368
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:456
 msgid "The favicon URL returned HTTP {value_0}."
 msgstr ""
 
@@ -5932,7 +5952,7 @@ msgstr ""
 msgid "The requests package is required before link checks can run."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:359
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:447
 msgid "The requests package is required to download favicon URLs."
 msgstr ""
 
@@ -6164,8 +6184,8 @@ msgstr ""
 #: bookmark_organizer_pro/ui/trash.py:156
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:147
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:155
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:126
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:138
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:136
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:148
 msgid "Title"
 msgstr ""
 
@@ -6288,8 +6308,8 @@ msgstr ""
 #: bookmark_organizer_pro/ui/trash.py:157
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:129
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:137
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:96
-#: bookmark_organizer_pro/ui/workflow_quick_add.py:108
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:106
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:118
 msgid "URL"
 msgstr ""
 
@@ -6744,6 +6764,10 @@ msgstr ""
 msgid "{added} added · {updated} updated · {merged} merged · {duplicates} duplicates · {excluded} left out · {failed} failed"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:299
+msgid "{added} added, {saved} already saved, {invalid} invalid."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/about.py:237
 msgid "{app_name} keeps your bookmarks, offline page copies, highlights and search index on this computer. AI help and the MCP server are optional and stay off until you turn them on."
 msgstr ""
@@ -6834,6 +6858,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/graph_view.py:492
 msgid "{label}, {type}"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:290
+msgid "{line} ({detail})"
 msgstr ""
 
 #: bookmark_organizer_pro/model_catalog.py:221
@@ -7154,6 +7182,13 @@ msgid_plural "Add {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:45
+#, python-brace-format
+msgid "Added {count} bookmark"
+msgid_plural "Added {count} bookmarks"
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/ui/widget_controls.py:891
 #, python-brace-format
 msgid "Added {count} tag."
@@ -7301,7 +7336,7 @@ msgid_plural "Confidence {confidence}; {count} duplicate bookmarks will be remov
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:147
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:168
 #, python-brace-format
 msgid "Copied {count} URL"
 msgid_plural "Copied {count} URLs"
@@ -7553,7 +7588,7 @@ msgid_plural "Moved {count} bookmarks to '{category}'"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:180
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:201
 #, python-brace-format
 msgid "Moved {count} bookmark to Trash"
 msgid_plural "Moved {count} bookmarks to Trash"
@@ -7893,7 +7928,7 @@ msgid_plural "Update tags on {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:160
+#: bookmark_organizer_pro/app_mixins/bookmark_crud.py:181
 #, python-brace-format
 msgid "Updated pin state for {count} bookmark"
 msgid_plural "Updated pin state for {count} bookmarks"
@@ -8261,6 +8296,13 @@ msgstr[1] ""
 #, python-brace-format
 msgid "{count} import row failed"
 msgid_plural "{count} import rows failed"
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/ui/workflow_quick_add.py:246
+#, python-brace-format
+msgid "{count} link found. Add bookmark saves every good one at once."
+msgid_plural "{count} links found. Add bookmark saves every good one at once."
 msgstr[0] ""
 msgstr[1] ""
 

@@ -722,6 +722,8 @@ Bookmark Organizer Pro never starts pip or another installer at runtime.
 4. Add tags (optional)
 5. Click Save
 
+To add a batch, paste text holding several links into the URL field, whether it's a list or a chat message. The dialog finds every link, saves the good ones with a single save and lists each one as added, already saved or invalid. Invalid ones stay in the field so you can fix them and add again.
+
 #### Importing Bookmarks
 1. Click **Import**
 2. Choose the source card that matches your export or browser

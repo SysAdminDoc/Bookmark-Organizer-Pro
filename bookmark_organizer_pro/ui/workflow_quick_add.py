@@ -9,7 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import Callable, List, Optional
 from urllib.parse import urlparse
 
-from bookmark_organizer_pro.i18n import _, format_message
+from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.services.egress import public_egress as requests
 from bookmark_organizer_pro.services.favicons import FAVICON_IMAGE_FORMATS
 
@@ -29,7 +29,11 @@ from bookmark_organizer_pro.url_utils import URLUtilities
 from .foundation import FONTS
 from .quick_add import (
     FAVICON_PLACEHOLDER,
+    LINK_ADDED,
+    LINK_ALREADY_SAVED,
+    LINK_INVALID,
     TITLE_PLACEHOLDER,
+    find_pasted_links,
     pick_default_category,
     prepare_quick_add_payload,
 )
@@ -52,12 +56,18 @@ from .tk_interactions import accessible
 class QuickAddDialog(tk.Toplevel, ThemedWidget):
     """Dialog for adding a bookmark with optional custom favicon"""
     
-    def __init__(self, parent, categories: List[str], 
+    def __init__(self, parent, categories: List[str],
                  initial_url: str = "",
-                 on_add: Callable = None):
+                 on_add: Callable = None,
+                 on_add_many: Callable = None):
         super().__init__(parent)
         self.categories = categories or []
         self.on_add = on_add
+        # Takes the pasted text and the category, adds the good links in one
+        # save and returns a PastedLinkResult for each link.
+        self.on_add_many = on_add_many
+        self.link_results: list = []
+        self._results_text = None
         self.result = None
         self.custom_favicon_path = None
         self._title_placeholder_active = True
@@ -207,6 +217,7 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
         # Buttons
         btn_frame = tk.Frame(self, bg=theme.bg_primary)
         btn_frame.pack(fill=tk.X, padx=24, pady=(12, 20))
+        self._button_frame = btn_frame
         
         ModernButton(
             btn_frame, text=_("Cancel"), command=self.destroy
@@ -219,6 +230,7 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
         
         # Enter in the address field adds; Tab reaches the buttons.
         self.url_entry.bind("<Return>", lambda e: self._add())
+        self.url_entry.bind("<<Paste>>", self._paste_links)
         self.bind("<Escape>", lambda e: self.destroy())
         
         # Focus URL entry
@@ -229,11 +241,87 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
 
     def _clear_url_feedback(self):
         theme = get_theme()
-        self.url_feedback.configure(
-            text=_("Paste a full URL, or enter a domain and https:// will be added."),
-            fg=theme.text_muted,
-        )
+        count = len(find_pasted_links(self.url_var.get()))
+        if count > 1 and self.on_add_many:
+            text = format_plural(
+                "{count} link found. Add bookmark saves every good one at once.",
+                "{count} links found. Add bookmark saves every good one at once.",
+                count,
+                count=count,
+            )
+        else:
+            text = _("Paste a full URL, or enter a domain and https:// will be added.")
+        self.url_feedback.configure(text=text, fg=theme.text_muted)
         self.url_entry.configure(highlightbackground=theme.border_muted)
+
+    def _paste_links(self, event=None):
+        """Put a pasted list of links on one line so the field can hold them all."""
+        if not self.on_add_many:
+            return None
+        try:
+            pasted = self.clipboard_get()
+        except tk.TclError:
+            return None
+        links = find_pasted_links(pasted)
+        if len(links) < 2:
+            return None
+        self.url_var.set(" ".join(links))
+        self.url_entry.icursor(tk.END)
+        return "break"
+
+    def _add_many(self, text: str) -> None:
+        """Add several pasted links at once and list what happened to each."""
+        try:
+            results = list(self.on_add_many(text, self.category_var.get()) or [])
+        except Exception as exc:
+            log.exception("Adding pasted links failed")
+            self._show_url_error(format_message("Links were not added: {error}", error=exc))
+            return
+        self.link_results = results
+        labels = {
+            LINK_ADDED: _("Added"),
+            LINK_ALREADY_SAVED: _("Already saved"),
+            LINK_INVALID: _("Invalid"),
+        }
+        lines = []
+        for item in results:
+            line = f"{labels.get(item.status, item.status)}: {item.text}"
+            if item.detail:
+                line = format_message("{line} ({detail})", line=line, detail=item.detail)
+            lines.append(line)
+        self._show_link_results("\n".join(lines))
+        counts = {status: sum(1 for item in results if item.status == status) for status in labels}
+        # Leave the bad ones in the field so they can be fixed and added again.
+        # Setting the field resets the hint, so the summary goes in after it.
+        self.url_var.set(" ".join(item.text for item in results if item.status == LINK_INVALID))
+        theme = get_theme()
+        self.url_feedback.configure(
+            text=format_message(
+                "{added} added, {saved} already saved, {invalid} invalid.",
+                added=counts[LINK_ADDED],
+                saved=counts[LINK_ALREADY_SAVED],
+                invalid=counts[LINK_INVALID],
+            ),
+            fg=theme.accent_error if counts[LINK_INVALID] else theme.text_muted,
+        )
+
+    def _show_link_results(self, text: str) -> None:
+        theme = get_theme()
+        if self._results_text is None:
+            self._results_text = accessible(tk.Text(
+                self, height=8, wrap="word", bd=0,
+                bg=theme.bg_secondary, fg=theme.text_primary,
+                insertbackground=theme.text_primary, font=FONTS.small(),
+                highlightthickness=1, highlightbackground=theme.border_muted,
+            ), _("Results for each pasted link"))
+            self._results_text.pack(
+                fill=tk.BOTH, expand=True, padx=24, pady=(0, 8), before=self._button_frame,
+            )
+            apply_screen_aware_geometry(self, 600, 680)
+        self._results_text.configure(state=tk.NORMAL)
+        self._results_text.delete("1.0", tk.END)
+        self._results_text.insert("1.0", text)
+        self._results_text.configure(state=tk.DISABLED)
 
     def _show_url_error(self, message: str):
         theme = get_theme()
@@ -410,7 +498,11 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
             return None
     
     def _add(self):
-        """Add the bookmark"""
+        """Add the bookmark, or every link when several were pasted."""
+        text = self.url_var.get()
+        if self.on_add_many and len(find_pasted_links(text)) > 1:
+            self._add_many(text)
+            return
         payload, error = prepare_quick_add_payload(
             url=self.url_var.get(),
             title=self.title_var.get(),
