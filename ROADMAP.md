@@ -84,13 +84,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P2
 
-- [ ] P2: R-235: Scope ambiguous tracking parameters to named hosts
-  Why: Names like `ref`, `source` and `feature` are real page parameters on many sites, so stripping them everywhere merges different pages and rewrites stored addresses.
-  Evidence: `TRACKING_PARAMS` in `bookmark_organizer_pro/utils/url.py` strips `ref`, `source`, `feature`, `si` and `pp` on every host. `clean_url()` at `models/bookmark.py:214-231` keeps a second, different list, drops blank parameters and rewrites stored URLs from "Clean Tracking Parameters". ClearURLs and Brave both scope such names per host (https://github.com/ClearURLs/Rules, https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/clean-urls.json).
-  Touches: `utils/url.py`, `models/bookmark.py`, `managers/bookmarks.py`, `tests/test_core.py`
-  Acceptance: One shared table strips `utm_*`, `fbclid`, `gclid` and their kind everywhere and strips ambiguous names only on listed hosts. Blank parameters are kept. "Clean Tracking Parameters" previews each change before writing. Two repository URLs that differ only in `?ref=` stay two bookmarks. Follows R-207.
-  Complexity: M
-
 - [ ] P2: R-236: Back up and restore everything from the desktop
   Why: A full backup and six export formats exist only on the command line, and "an easy way to export everything manually to a file" is what users ask of any bookmark tool (https://news.ycombinator.com/item?id=49630480).
   Evidence: No screen under `bookmark_organizer_pro/app_mixins/` or `ui/` creates or restores a recovery bundle. The desktop restore dialog lists only library-file backups. Atom, JSON Feed, OPDS, graph, Obsidian and ZIP export and `encrypt` have no desktop caller.

@@ -395,6 +395,46 @@ class TestMaintenanceFlows(unittest.TestCase):
         self.assertEqual(1, app.bookmark_manager.save_count)
         self.assertEqual(1, app.refresh_count)
 
+    def test_clean_tracking_parameters_previews_each_change_then_cleans_picked_sites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _categories, manager, _parent, _child = _nested_library(tmp)
+            with manager.batch():
+                video = manager.add_bookmark(Bookmark(
+                    id=None, url="https://www.youtube.com/watch?v=abc&si=share1", title="Video",
+                ))
+                item = manager.add_bookmark(Bookmark(
+                    id=None, url="https://shop.example/item?id=7&utm_source=mail&flag", title="Item",
+                ))
+                repo = manager.add_bookmark(Bookmark(
+                    id=None, url="https://github.com/o/r?ref=main", title="Repo",
+                ))
+            app = MaintenanceHarness([])
+            app.bookmark_manager = manager
+
+            app._clean_urls()
+
+            [review] = app.review_dialogs
+            self.assertEqual(
+                [group.key for group in review["groups"]],
+                ["tracking:shop.example", "tracking:youtube.com"],
+            )
+            items = {group.key: group.items for group in review["groups"]}
+            self.assertEqual(
+                items["tracking:shop.example"],
+                (f"#{item.id} https://shop.example/item?id=7&flag (removes utm_source)",),
+            )
+            self.assertIn("(removes si)", items["tracking:youtube.com"][0])
+            # Nothing is written while the preview is open.
+            self.assertEqual(manager.get_bookmark(item.id).url, "https://shop.example/item?id=7&utm_source=mail&flag")
+
+            result = review["on_apply"](["tracking:shop.example"])
+
+            self.assertIn("Cleaned 1 link", result)
+            self.assertEqual(manager.get_bookmark(item.id).url, "https://shop.example/item?id=7&flag")
+            self.assertEqual(manager.get_bookmark(video.id).url, "https://www.youtube.com/watch?v=abc&si=share1")
+            self.assertEqual(manager.get_bookmark(repo.id).url, "https://github.com/o/r?ref=main")
+            self.assertTrue(app._last_maintenance_safepoint)
+
     def test_tag_lint_review_applies_selected_merges(self):
         from bookmark_organizer_pro.services.tag_linter import TagLinter
 

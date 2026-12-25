@@ -37,7 +37,9 @@ from bookmark_organizer_pro.ui.cleanup_review import (
                 build_address_change_review_groups,
                 build_hybrid_duplicate_review_groups,
                 build_tag_lint_review_groups,
+                build_tracking_cleanup_review_groups,
                 build_url_duplicate_review_groups,
+                tracking_cleanup_group_key,
 )
 from bookmark_organizer_pro.ui.feedback import ToastNotification
 from bookmark_organizer_pro.ui.foundation import FONTS, readable_text_on
@@ -1628,18 +1630,51 @@ class ToolsActionsMixin:
         self._toast(cleared_label, "success")
 
     def _clean_urls(self):
-        """Clean tracking params"""
-        self._begin_maintenance_workflow()
-        if not self._create_maintenance_safepoint("clean-tracking-params"):
+        """Show every address that would change, then clean the sites picked."""
+        changes = self.bookmark_manager.preview_tracking_cleanup()
+        if not changes:
+            self._set_status(_("No tracking parameters to clean"))
+            self._toast(_("No tracking parameters to clean"), "success")
             return
-        count = self.bookmark_manager.clean_tracking_params()
-        self._refresh_all()
-        self._set_status(format_message(
-            "Cleaned {count} URLs; restore available from Tools", count=count,
-        ))
-        self._toast(format_message(
-            "Cleaned {count} URLs; safepoint ready", count=count,
-        ), "success")
+        groups = build_tracking_cleanup_review_groups(changes)
+        by_group: dict[str, list] = {}
+        for change in changes:
+            by_group.setdefault(tracking_cleanup_group_key(change[1]), []).append(change)
+
+        def _apply(selected_keys):
+            selected = [change for key in selected_keys for change in by_group.get(key, [])]
+            if not selected:
+                return _("No sites selected.")
+            if not self._create_maintenance_safepoint("clean-tracking-params"):
+                return CleanupApplyResult(
+                    _("No changes made because a recovery safepoint could not be created."),
+                    retryable=True,
+                )
+            count = self.bookmark_manager.clean_tracking_params(selected)
+            self._refresh_all()
+            self._set_status(format_plural(
+                "Cleaned {count} link; restore available from Tools",
+                "Cleaned {count} links; restore available from Tools",
+                count, count=count,
+            ))
+            self._toast(format_plural(
+                "Cleaned {count} link; safepoint ready",
+                "Cleaned {count} links; safepoint ready",
+                count, count=count,
+            ), "success")
+            return format_plural(
+                "Cleaned {count} link. Restore is available from this dialog or Tools.",
+                "Cleaned {count} links. Restore is available from this dialog or Tools.",
+                count, count=count,
+            )
+
+        self._show_cleanup_review_dialog(
+            _("Clean Tracking Parameters"),
+            _("Each address below loses only the parameters named beside it. "
+              "Pick the sites to clean. A safepoint is made first."),
+            groups,
+            _apply,
+        )
 
     # ── Address repair ───────────────────────────────────────────────
 

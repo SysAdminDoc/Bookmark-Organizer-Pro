@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, List, Optional
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+from urllib.parse import urlparse
 
 
 def _clean_tag_list(value) -> List[str]:
@@ -212,22 +212,10 @@ class Bookmark:
         self.modified_at = self.last_visited
 
     def clean_url(self) -> str:
-        """URL with tracking parameters removed."""
-        try:
-            parsed = urlparse(self.url)
-            params = parse_qs(parsed.query)
-            tracking = {
-                'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
-                'fbclid', 'gclid', 'msclkid', 'ref', 'source', 'mc_cid', 'mc_eid',
-                '_ga', '_gl', 'yclid', 'twclid', 'igshid'
-            }
-            cleaned = {k: v for k, v in params.items() if k.lower() not in tracking}
-            return urlunparse((
-                parsed.scheme, parsed.netloc, parsed.path,
-                parsed.params, urlencode(cleaned, doseq=True), parsed.fragment
-            ))
-        except Exception:
-            return self.url
+        """URL with tracking parameters removed, by the shared table."""
+        from bookmark_organizer_pro.utils.url import strip_tracking_params
+
+        return strip_tracking_params(self.url)
 
     def to_dict(self) -> Dict:
         return {

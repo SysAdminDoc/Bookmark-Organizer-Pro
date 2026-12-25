@@ -2135,24 +2135,44 @@ class BookmarkManager:
                 domain_counts[domain] = domain_counts.get(domain, 0) + 1
         return sorted(domain_counts.items(), key=lambda x: -x[1])
     
-    def clean_tracking_params(self) -> int:
-        """Clean tracking parameters from all URLs"""
+    def preview_tracking_cleanup(self) -> List[Tuple[int, str, str]]:
+        """Every live bookmark whose address would change, as (id, current, cleaned)."""
+        changes = []
+        for bm in self._iter_snapshot():
+            cleaned = strip_tracking_params(bm.url)
+            if cleaned != bm.url:
+                changes.append((bm.id, bm.url, cleaned))
+        return changes
+
+    def clean_tracking_params(
+        self, changes: Optional[Iterable[Tuple[int, str, str]]] = None
+    ) -> int:
+        """Remove tracking parameters, from only the previewed rows when given.
+
+        ``changes`` comes from :meth:`preview_tracking_cleanup`. A row whose
+        address changed after the preview is left alone, so nothing is written
+        that the user didn't see.
+        """
         self._ensure_storage_writable()
         with self._lock:
+            if changes is None:
+                planned = {
+                    bm.id: (bm.url, strip_tracking_params(bm.url))
+                    for bm in self.bookmarks.values()
+                }
+            else:
+                planned = {bookmark_id: (old, new) for bookmark_id, old, new in changes}
             cleaned = 0
-            for bm in self.bookmarks.values():
-                if bm.is_deleted:
+            for bookmark_id, (old_url, clean_url) in planned.items():
+                bm = self.bookmarks.get(bookmark_id)
+                if bm is None or bm.is_deleted or bm.url != old_url or clean_url == old_url:
                     continue
-                clean_url = bm.clean_url()
-                if clean_url != bm.url:
-                    bm.url = clean_url
-                    bm.modified_at = datetime.now().isoformat()
-                    # clean_url() and normalize_url() disagree about blank
-                    # query values, so a cleaned URL can land under a different
-                    # index key. Reindex here or the bookmark becomes invisible
-                    # to the duplicate check and can be added again.
-                    self._index_bookmark(bm)
-                    cleaned += 1
+                bm.url = clean_url
+                bm.modified_at = datetime.now().isoformat()
+                # Reindex, or a cleaned bookmark whose matching key moved
+                # becomes invisible to the duplicate check.
+                self._index_bookmark(bm)
+                cleaned += 1
             if cleaned > 0:
                 snapshot = list(self.bookmarks.values())
                 self._save_snapshot(snapshot)

@@ -433,6 +433,34 @@ class TestURLNormalization(unittest.TestCase):
         self.assertNotIn("utm_source", normalized)
         self.assertIn("real=1", normalized)
 
+    def test_ambiguous_names_are_tracking_only_on_listed_hosts(self):
+        from bookmark_organizer_pro.utils.url import strip_tracking_params
+
+        cases = (
+            # Everywhere: utm_* of any kind and click IDs. A blank one stays.
+            ("https://shop.example/p?utm_anything=x&flag&fbclid=1&id=7", "https://shop.example/p?flag&id=7"),
+            # Real page parameters on an unlisted host.
+            ("https://search.example/?q=a&source=web&feature=b&ref=c&si=d&pp=e",
+             "https://search.example/?q=a&source=web&feature=b&ref=c&si=d&pp=e"),
+            ("https://github.com/o/r/tree?ref=main", "https://github.com/o/r/tree?ref=main"),
+            # Tracking on the hosts that use them for it.
+            ("https://m.youtube.com/watch?v=x&si=a&pp=b&feature=c", "https://m.youtube.com/watch?v=x"),
+            ("https://medium.com/@a/post?source=rss", "https://medium.com/@a/post"),
+            ("https://x.com/a/status/1?s=20&t=abc", "https://x.com/a/status/1"),
+        )
+        for raw, expected in cases:
+            with self.subTest(url=raw):
+                self.assertEqual(strip_tracking_params(raw), expected)
+                self.assertEqual(Bookmark(id=1, url=raw, title="T").clean_url(), expected)
+        self.assertNotEqual(
+            normalize_url("https://github.com/o/r?ref=main"),
+            normalize_url("https://github.com/o/r?ref=dev"),
+        )
+        self.assertEqual(
+            normalize_url("https://www.youtube.com/watch?v=x&si=a"),
+            normalize_url("https://youtube.com/watch?v=x&feature=share"),
+        )
+
     def test_strips_www(self):
         url = "https://www.example.com/page"
         normalized = normalize_url(url)
@@ -4160,13 +4188,28 @@ class TestNormalizedURLIndex(unittest.TestCase):
         self.manager.add_bookmark(bookmark)
         self.manager.clean_tracking_params()
 
-        self._assert_matches_scan(bookmark.url, "https://track.test/page?q=1")
+        # The blank "flag" is a real parameter and stays.
+        self._assert_matches_scan(bookmark.url, "https://track.test/page?flag&q=1")
         before = len(self.manager.get_all_bookmarks())
         self.manager.add_bookmark_clean(url=bookmark.url, title="Duplicate attempt")
         self.assertEqual(
             len(self.manager.get_all_bookmarks()), before,
             "a cleaned bookmark must still be found by the duplicate check",
         )
+
+    def test_repository_links_that_differ_only_in_ref_stay_two_bookmarks(self):
+        main = self.manager.add_bookmark_clean(url="https://github.com/o/r/blob/x.py?ref=main", title="Main")
+        dev = self.manager.add_bookmark_clean(url="https://github.com/o/r/blob/x.py?ref=dev", title="Dev")
+        shared = self.manager.add_bookmark_clean(
+            url="https://www.youtube.com/watch?v=abc&si=one&feature=share", title="Video",
+        )
+        again = self.manager.add_bookmark_clean(url="https://youtube.com/watch?v=abc&si=two", title="Video")
+
+        self.assertNotEqual(main.id, dev.id)
+        self.assertEqual(dev.url, "https://github.com/o/r/blob/x.py?ref=dev")
+        self.assertEqual(shared.url, "https://www.youtube.com/watch?v=abc")
+        self.assertEqual(again.id, shared.id)
+        self.assertEqual(self.manager.preview_tracking_cleanup(), [])
 
     def test_index_matches_a_full_scan_under_random_operations(self):
         """Differential check: the index must agree with a brute-force scan

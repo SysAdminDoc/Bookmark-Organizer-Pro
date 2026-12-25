@@ -150,6 +150,53 @@ def build_hybrid_duplicate_review_groups(report, bookmarks_by_id: Mapping[int, B
     return groups
 
 
+def tracking_cleanup_group_key(url: str) -> str:
+    """The review group a tracking cleanup of ``url`` belongs to: its site."""
+    from urllib.parse import urlsplit
+
+    return "tracking:" + (urlsplit(url).hostname or "").lower().removeprefix("www.")
+
+
+def build_tracking_cleanup_review_groups(changes: Iterable[tuple]) -> List[CleanupReviewGroup]:
+    """One group per site from BookmarkManager.preview_tracking_cleanup output.
+
+    Each line names a bookmark, its address and the parameters that go.
+    """
+    from bookmark_organizer_pro.utils.url import tracking_params_in
+
+    by_key: dict[str, list] = {}
+    for bookmark_id, current, cleaned in changes:
+        by_key.setdefault(tracking_cleanup_group_key(current), []).append(
+            (bookmark_id, current, cleaned)
+        )
+    groups: List[CleanupReviewGroup] = []
+    for key in sorted(by_key):
+        rows = by_key[key]
+        host = key.removeprefix("tracking:")
+        groups.append(CleanupReviewGroup(
+            key=key,
+            title=host or _("Other links"),
+            subtitle=format_plural(
+                "{count} link loses its tracking parameters.",
+                "{count} links lose their tracking parameters.",
+                len(rows), count=len(rows),
+            ),
+            items=tuple(
+                format_message(
+                    "#{id} {url} (removes {names})",
+                    id=bookmark_id,
+                    url=truncate_middle(cleaned, 90),
+                    names=", ".join(tracking_params_in(current)),
+                )
+                for bookmark_id, current, cleaned in rows
+            ),
+            action_label=format_plural(
+                "Clean {count} link", "Clean {count} links", len(rows), count=len(rows),
+            ),
+        ))
+    return groups
+
+
 def build_tag_lint_review_groups(report) -> List[CleanupReviewGroup]:
     """Build review groups from TagLinter reports."""
     suggestions = getattr(report, "suggestions", report or [])

@@ -5,10 +5,15 @@ Academic-grade URL normalization inspired by:
 - BrowserBookmarkChecker's URL canonicalization pipeline
 """
 
+from functools import lru_cache
+from typing import FrozenSet, List
 from urllib.parse import parse_qs, unquote_plus, urlencode, urlparse, urlunparse
 
 
-# Tracking parameters to strip during normalization (60+ entries)
+# The one table every cleaner and the duplicate check share.
+#
+# Stripped on every host: these names carry click and campaign IDs and are
+# not used for page content anywhere worth worrying about.
 TRACKING_PARAMS = frozenset({
     # Google Analytics / Ads
     'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
@@ -23,18 +28,81 @@ TRACKING_PARAMS = frozenset({
     'twclid',
     # Instagram
     'igshid', 'igsh',
-    # YouTube
-    'si', 'feature', 'pp', 'embeds_referring_euri', 'source_ve_path',
     # Mailchimp
     'mc_cid', 'mc_eid',
     # HubSpot
     'hsa_cam', 'hsa_grp', 'hsa_mt', 'hsa_src', 'hsa_ad', 'hsa_acc',
     'hsa_net', 'hsa_ver', 'hsa_la', 'hsa_ol', 'hsa_kw', 'hsa_tgt',
-    # Generic tracking
-    'ref', 'source', 'ref_src', 'ref_url', 'referrer',
-    'clickid', 'click_id', 'campaign_id', 'ad_id', 'adgroup_id',
-    'yclid', '_hsenc', '_hsmi', '_openstat', 'spm',
+    # Generic click IDs
+    'clickid', 'click_id', 'yclid', '_hsenc', '_hsmi', '_openstat', 'spm',
 })
+
+# Any name starting with one of these is tracking on every host too.
+TRACKING_PREFIXES = ('utm_', 'hsa_')
+
+# Names that are real page parameters on many sites (``ref`` picks a branch on
+# GitHub, ``source`` and ``feature`` filter plenty of search pages) and are
+# tracking only on the hosts named here. A host also covers its subdomains.
+_AMAZON_TRACKING = frozenset({
+    'ref', 'ref_', 'pf_rd_i', 'pf_rd_m', 'pf_rd_p', 'pf_rd_r', 'pf_rd_s', 'pf_rd_t',
+    'pd_rd_i', 'pd_rd_r', 'pd_rd_w', 'pd_rd_wg', 'content-id', 'crid', 'sprefix', 'qid',
+})
+_TWITTER_TRACKING = frozenset({'ref_src', 'ref_url', 's', 't'})
+HOST_TRACKING_PARAMS = {
+    'youtube.com': frozenset({'si', 'feature', 'pp', 'embeds_referring_euri', 'source_ve_path'}),
+    'youtu.be': frozenset({'si', 'feature'}),
+    'spotify.com': frozenset({'si'}),
+    'twitter.com': _TWITTER_TRACKING,
+    'x.com': _TWITTER_TRACKING,
+    'medium.com': frozenset({'source'}),
+    'reddit.com': frozenset({'share_id', 'ref', 'ref_source', 'rdt'}),
+    'facebook.com': frozenset({'ref', 'fref', 'hc_ref', '__tn__', '__cft__', 'mibextid'}),
+    'linkedin.com': frozenset({'trk', 'trackingid', 'refid', 'lipi'}),
+    'tiktok.com': frozenset({'_r', '_t', 'is_from_webapp', 'sender_device', 'is_copy_url', 'refer'}),
+    'producthunt.com': frozenset({'ref'}),
+    'google.com': frozenset({'ved', 'ei', 'usg', 'oq', 'gs_lcp', 'gs_lp', 'sclient', 'sxsrf', 'aqs', 'rlz'}),
+    'amazon.com': _AMAZON_TRACKING,
+    'amazon.ca': _AMAZON_TRACKING,
+    'amazon.co.uk': _AMAZON_TRACKING,
+    'amazon.de': _AMAZON_TRACKING,
+    'amazon.fr': _AMAZON_TRACKING,
+    'amazon.com.au': _AMAZON_TRACKING,
+}
+
+
+@lru_cache(maxsize=1024)
+def host_tracking_params(host: str) -> FrozenSet[str]:
+    """The ambiguous names that count as tracking on ``host``."""
+    host = str(host or '').lower().rstrip('.')
+    names: set = set()
+    for listed, params in HOST_TRACKING_PARAMS.items():
+        if host == listed or host.endswith('.' + listed):
+            names.update(params)
+    return frozenset(names)
+
+
+def is_tracking_param(name: str, host: str = '') -> bool:
+    """Whether the query parameter ``name`` is tracking on ``host``."""
+    key = str(name or '').lower()
+    return (
+        key in TRACKING_PARAMS
+        or key.startswith(TRACKING_PREFIXES)
+        or key in host_tracking_params(host)
+    )
+
+
+def tracking_params_in(url: str) -> List[str]:
+    """The tracking parameter names :func:`strip_tracking_params` would remove."""
+    try:
+        parsed = urlparse(str(url or '').strip())
+    except ValueError:
+        return []
+    names: List[str] = []
+    for pair in parsed.query.split('&') if parsed.query else ():
+        name = unquote_plus(pair.split('=', 1)[0])
+        if is_tracking_param(name, parsed.hostname or '') and name not in names:
+            names.append(name)
+    return names
 
 # Default index filenames to strip from paths
 INDEX_FILES = frozenset({
@@ -50,7 +118,7 @@ def strip_tracking_params(url: str) -> str:
     Case, ``www.``, a trailing slash, parameter order and the fragment all stay,
     because a single-page app routes on parts :func:`normalize_url` throws
     away. Nothing is re-encoded: kept parameters keep their original spelling,
-    and a URL with nothing to strip comes back unchanged.
+    a blank one included, and a URL with nothing to strip comes back unchanged.
     """
     raw = str(url or "").strip()
     try:
@@ -59,10 +127,11 @@ def strip_tracking_params(url: str) -> str:
         return raw
     if not parsed.query:
         return raw
+    host = parsed.hostname or ""
     pairs = parsed.query.split("&")
     kept = [
         pair for pair in pairs
-        if unquote_plus(pair.split("=", 1)[0]).lower() not in TRACKING_PARAMS
+        if not is_tracking_param(unquote_plus(pair.split("=", 1)[0]), host)
     ]
     if len(kept) == len(pairs):
         return raw
@@ -149,7 +218,7 @@ def normalize_url(url: str) -> str:
         params = parse_qs(parsed.query, keep_blank_values=True)
         filtered = {
             k: v for k, v in params.items()
-            if k.lower() not in TRACKING_PARAMS
+            if not is_tracking_param(k, host)
         }
         query = urlencode(sorted(filtered.items()), doseq=True)
     else:

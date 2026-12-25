@@ -266,6 +266,15 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Tracking cleanup no longer merges different pages. Names like `ref`,
+  `source`, `feature` and `si` are real parameters on plenty of sites (on
+  GitHub, `?ref=` picks a branch), and they used to come off everywhere. Now
+  `utm_` parameters and click IDs like `fbclid` and `gclid` come off on every
+  site, and the ambiguous names only on the sites that use them for tracking,
+  such as YouTube, Medium and X. Two repository links that differ only in
+  `?ref=` stay two bookmarks. Blank parameters are kept, and **Clean Tracking
+  Parameters** now lists every address it would change, grouped by site, so
+  you pick what gets cleaned before anything is written.
 - Importing organization rules now runs the checks a rule typed into the editor
   gets. A regex that repeats a group that already repeats, like `(a+)+`, can
   hang matching, so both the editor and an import refuse it. An import error
