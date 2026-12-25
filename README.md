@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 74 CLI subcommands, 41 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 52 UI modules, and 58 test files.
+Executable product contract: 74 CLI subcommands, 41 MCP tools, 6 AI providers, 3 extension surfaces, 60 service modules, 52 UI modules, and 59 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.16.0-2dd4bf.svg)

@@ -43,13 +43,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
 
 ### P2
 
-- [ ] P2: R-320: Test the desktop code that edits bookmarks in bulk
-  Why: The AI mixins and several `ui/workflow_*` modules change many bookmarks at once, and nothing but the import smoke loads them, so a wrong field or a missed save there reaches users unseen.
-  Evidence: On 2026-12-25 no test names `app_mixins/ai_actions.py`, `ai_categorization.py`, `ai_enrichment.py`, `ai_processing.py`, `ai_support.py`, `ai_titles.py`, `ai_menu_data.py`, `app_mixins/zoom.py`, or `ui/workflow_bulk_tags.py`, `workflow_reports.py`, `workflow_runtime.py`, `workflow_selective_export.py`, `workflow_smart_filters.py`. `tests/test_packaging.py::test_every_module_in_the_package_imports` only proves they load.
-  Touches: new focused tests beside `tests/test_ai_*.py` and `tests/test_maintenance_flows.py`, using stand-in roots and fake widgets as `tests/test_hardening.py` does
-  Acceptance: Each action in those modules that writes bookmarks has a test that runs it on a small library and checks the saved records, one save per action, and the undo entry where the action offers one.
-  Complexity: M
-
 - [ ] P2: R-198: Rebuild with Nuitka 4.4.4 on Python 3.14 and smoke the result
   Why: Nuitka is the second build path, and it has not been run since the toolchain moved. The PyInstaller half of this item is done: the release pins PyInstaller 6.22.3, and on 2026-12-25 builds on the verified 3.11 lock and on Python 3.14 with Tk 9 both passed the artifact smoke from a normal folder and from a directory junction. The 6.22.3 build is the same size as the 6.21.0 one (309,598,390 against 309,573,454 bytes), and start times were within the noise of a busy PC.
   Evidence: `packaging/release_manifest.json` records Nuitka 4.4.4 under `optional_build_tools` and `pyproject.toml` asks for `Nuitka>=4.4,<5.0`, but no Nuitka build of the app has been made with either. MSVC 14.44 from VS 2022 Build Tools is installed for it.
