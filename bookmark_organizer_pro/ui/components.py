@@ -490,9 +490,11 @@ class ScrollableFrame(tk.Frame):
         # Configure scrolling
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
         
-        # Pack widgets
-        self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        # Pack widgets. The scrollbar goes first: a canvas asks for 10 cm, which
+        # grows with display scaling, and packed first it took the whole width
+        # of a narrow sidebar and left the scrollbar no room at all.
         self.scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         
         # Bind events
         self.inner.bind("<Configure>", self._on_frame_configure)

@@ -965,7 +965,10 @@ def _expanded_text_problem(widget, text: str) -> str:
             for line in text.splitlines()
         )
         wraps_at = int(str(widget.cget("wraplength")) or 0) if "wraplength" in options else 0
-        needed = min(needed, wraps_at) if wraps_at else needed
+        if wraps_at and needed > wraps_at:
+            # Wrapped lines break between words, so they end short of the wrap
+            # length. The widget asks for the width its longest line takes.
+            needed = widget.winfo_reqwidth() - LAYOUT_TOLERANCE
     else:
         # Themed widgets keep their font in a style, so go by what they ask for.
         needed = widget.winfo_reqwidth() - LAYOUT_TOLERANCE
@@ -976,11 +979,12 @@ def _expanded_text_problem(widget, text: str) -> str:
     return ""
 
 
-def assert_expanded_text_fits(window) -> None:
+def assert_expanded_text_fits(window, *, every_label: bool = False) -> None:
     """Fail when expanded text is cut off or pushes a widget out of its container.
 
-    Only translated text is measured. Titles and addresses from the library are
-    shortened on purpose, and a table heading can be widened by hand.
+    Only translated text is measured unless every_label is set (the scaled
+    display pass, where English text grows too). Titles and addresses from the
+    library are shortened on purpose, and a table heading can be widened by hand.
     """
     window.update_idletasks()
     failures: list[str] = []
@@ -1014,7 +1018,7 @@ def assert_expanded_text_fits(window) -> None:
                 top < inner_top - LAYOUT_TOLERANCE or bottom > inner_bottom + LAYOUT_TOLERANCE)
         ):
             failures.append(f"{label} is outside its container")
-        elif EXPANDED_TEXT_MARK in text:
+        elif text.strip() and (every_label or EXPANDED_TEXT_MARK in text):
             problem = _expanded_text_problem(widget, text)
             if problem:
                 failures.append(f"{label} {problem}")
@@ -1282,6 +1286,63 @@ def verify_desktop_viewports(
         assert_keyboard_traversal_reaches_every_control(root)
     finally:
         _set_scaling(root, baseline, 1.0)
+        root.withdraw()
+
+
+def verify_display_scaling(root, theme_manager, app, output_dir: Path) -> CaptureResult:
+    """Text keeps its physical size from 100% to 150%, and the shell still fits at 150%.
+
+    Physical size is pixels over DPI, so body text 1.5 times taller in pixels at
+    144 DPI than at 96 DPI is the same height on the glass.
+    """
+    import tkinter.font as tkfont
+
+    from bookmark_organizer_pro.launcher import _configure_tk_scaling
+    from bookmark_organizer_pro.ui.foundation import FONTS
+    from bookmark_organizer_pro.ui.management_dialogs import CategoryManagementDialog
+    from bookmark_organizer_pro.ui.widget_analytics import AnalyticsDashboard
+
+    baseline = float(root.tk.call("tk", "scaling"))
+    _prepare_background_window(root)
+    try:
+        heights = {}
+        for dpi in (96, 144):
+            _configure_tk_scaling(root, dpi=dpi)
+            heights[dpi] = tkfont.Font(root=root, font=FONTS.body()).metrics("linespace")
+        ratio = heights[144] / heights[96]
+        if not 1.35 <= ratio <= 1.65:
+            raise VisualSmokeError(
+                f"body text is {heights[96]} px tall at 96 DPI and {heights[144]} px at 144 DPI "
+                f"(ratio {ratio:.2f}, wanted 1.5), so its physical size changed with the display"
+            )
+
+        # A theme change rebuilds the shell, so its pixel sizes are worked out at 150%.
+        _configure_tk_scaling(root, dpi=144)
+        _apply_theme(theme_manager, "github_light")
+        _apply_theme(theme_manager, "github_dark")
+        _verify_viewport(root, 1920, 1080)
+        # Wrap lengths follow <Configure>, which needs one more pass to settle.
+        root.update()
+        assert_expanded_text_fits(root, every_label=True)
+        result = capture_tk_window(root, output_dir, "desktop-scaled-150", ())
+        _prepare_background_window(root)
+
+        for build in (
+            lambda: CategoryManagementDialog(root, app.category_manager, app.bookmark_manager),
+            lambda: AnalyticsDashboard(root, app.bookmark_manager),
+        ):
+            dialog = build()
+            try:
+                _prepare_background_window(dialog)
+                dialog.update()
+                assert_expanded_text_fits(dialog, every_label=True)
+            finally:
+                destroy_window(dialog)
+        return result
+    finally:
+        root.tk.call("tk", "scaling", baseline)
+        _apply_theme(theme_manager, "github_light")
+        _apply_theme(theme_manager, "github_dark")
         root.withdraw()
 
 
@@ -1594,11 +1655,11 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
         collapsible_rail=lambda: app._right_sidebar,
         output_dir=output_dir,
     )
+    results: list[CaptureResult] = [verify_display_scaling(root, theme_manager, app, output_dir)]
     root.geometry("1540x980")
     _apply_theme(theme_manager, "github_dark")
     root.update()
 
-    results: list[CaptureResult] = []
     try:
         empty_table = app.tree.semantic_snapshot()
         if empty_table["state"] != "empty" or empty_table["rows"]:

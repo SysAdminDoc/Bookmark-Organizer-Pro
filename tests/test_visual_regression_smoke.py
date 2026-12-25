@@ -234,9 +234,10 @@ def test_root_minimum_allows_documented_laptop_viewport():
     root = Path(__file__).resolve().parents[1]
     app_source = (root / "bookmark_organizer_pro" / "app.py").read_text(encoding="utf-8")
     empty_state_source = (root / "bookmark_organizer_pro" / "ui" / "feedback.py").read_text(encoding="utf-8")
-    assert "self.root.minsize(1180, 680)" in app_source
+    assert "min(1180, max(320, self.root.winfo_screenwidth() - 48))" in app_source
+    assert "min(680, max(280, self.root.winfo_screenheight() - 96))" in app_source
     assert 'self.bind("<Configure>", self._on_viewport_configure' in empty_state_source
-    assert "int(event.height) < 680" in empty_state_source
+    assert "int(event.height) < scaled_px(self, 680)" in empty_state_source
 
 
 def test_primary_dialog_headers_share_design_token():
@@ -247,7 +248,7 @@ def test_primary_dialog_headers_share_design_token():
         "bookmark_organizer_pro/ui/management_dialogs.py",
     ):
         source = (root / relative).read_text(encoding="utf-8")
-        assert "height=DesignTokens.HEADER_HEIGHT" in source
+        assert "height=scaled_px(header, DesignTokens.HEADER_HEIGHT)" in source
 
 
 class TestThemeActivationIsChecked(unittest.TestCase):

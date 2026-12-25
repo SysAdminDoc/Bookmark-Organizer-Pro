@@ -31,7 +31,7 @@ def prepare_workspace(window, parent, title: str, width: int, height: int,
     scale = display_scale(window)
     window.title(title)
     window.configure(bg=get_theme().bg_primary)
-    geometry = apply_screen_aware_geometry(window, int(width * scale), int(height * scale))
+    geometry = apply_screen_aware_geometry(window, width, height)
     window.minsize(
         min(int(min_width * scale), geometry.width),
         min(int(min_height * scale), geometry.height),

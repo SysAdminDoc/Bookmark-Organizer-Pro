@@ -11,7 +11,7 @@ from bookmark_organizer_pro.i18n import _, format_message
 from bookmark_organizer_pro.managers import TagManager
 from bookmark_organizer_pro.models import Bookmark
 
-from .foundation import FONTS, DesignTokens, readable_text_on
+from .foundation import FONTS, DesignTokens, readable_text_on, scaled_px
 from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
 from .widget_controls import ModernButton, TagEditor, ThemedWidget
 from .widget_runtime import _open_external_url, apply_window_chrome, get_theme
@@ -47,10 +47,13 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
         
         apply_window_chrome(self)
         
-        # Header
-        header = tk.Frame(self, bg=theme.bg_dark, height=DesignTokens.HEADER_HEIGHT)
+        # Header. The token height is a minimum the text can grow, since a fixed
+        # pixel height cut the two lines off on a scaled display.
+        header = tk.Frame(self, bg=theme.bg_dark)
         header.pack(fill=tk.X)
-        header.pack_propagate(False)
+        tk.Frame(
+            header, bg=theme.bg_dark, width=1, height=scaled_px(header, DesignTokens.HEADER_HEIGHT),
+        ).pack(side=tk.LEFT)
 
         title = _("Edit bookmark") if bookmark else _("Add bookmark")
         tk.Label(

@@ -10,7 +10,7 @@ from bookmark_organizer_pro.i18n import _, format_date, format_message, format_p
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 
-from .foundation import FONTS, readable_text_on
+from .foundation import FONTS, readable_text_on, scaled_px
 from .tk_interactions import make_keyboard_activatable, route_pointer_to_control
 from .widgets import ModernButton, get_theme
 
@@ -163,9 +163,13 @@ class EmptyState(tk.Frame):
                 "organize, and rediscover what matters.")
             ),
             bg=theme.bg_primary, fg=theme.text_secondary,
-            font=FONTS.body(), justify=tk.LEFT, wraplength=690
+            font=FONTS.body(), justify=tk.LEFT, wraplength=scaled_px(stage, 690)
         )
         self._intro.pack(anchor="w", pady=(15, 24))
+        # Wrap to the room there is, never wider than the design line length.
+        stage.bind("<Configure>", lambda event: self._intro.configure(
+            wraplength=max(240, min(scaled_px(stage, 690), int(event.width)))
+        ), add="+")
 
         btn_row = tk.Frame(stage, bg=theme.bg_primary)
         btn_row.pack(anchor="w")
@@ -242,7 +246,7 @@ class EmptyState(tk.Frame):
 
     def _on_viewport_configure(self, event) -> None:
         """Compact first-run spacing when the root is at laptop height."""
-        compact = int(event.height) < 680
+        compact = int(event.height) < scaled_px(self, 680)
         if compact == self._compact_layout:
             return
         self._compact_layout = compact

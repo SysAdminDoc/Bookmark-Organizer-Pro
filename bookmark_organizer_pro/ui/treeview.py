@@ -18,7 +18,7 @@ from bookmark_organizer_pro.services.settings_store import (
     SettingsStore,
     load_settings,
 )
-from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens
+from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, scaled_px
 from bookmark_organizer_pro.ui.tk_interactions import accessible
 
 try:  # pragma: no cover - exercised when the optional GUI dependency exists
@@ -551,6 +551,10 @@ class SortableTreeview(PagedTableMixin, ttk.Treeview):
         """Return the active column and reverse flag for shell reconstruction."""
         return self._sort_column, self._sort_reverse
 
+    def current_column_widths(self) -> Dict[str, int]:
+        """Each column's width now, after any drag by the user."""
+        return {column: int(self.column(column, "width")) for column in self._logical_columns()}
+
     def restore_sort_state(self, column: str | None, reverse: bool = False):
         """Restore an existing sort without toggling its direction."""
         if column is None:
@@ -728,7 +732,7 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
         self._item_values: Dict[str, tuple] = {}
         self._item_text: Dict[str, str] = {}
         self._item_tags: Dict[str, tuple] = {}
-        self._row_height = DesignTokens.TREEVIEW_ROW_HEIGHT
+        self._row_height = scaled_px(self, DesignTokens.TREEVIEW_ROW_HEIGHT)
         self._selected_ids: List[str] = []
         self._sort_column: str | None = None
         self._sort_reverse = False
@@ -745,8 +749,8 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
             show_row_index=False,
             show_x_scrollbar=False,
             show_y_scrollbar=True,
-            default_row_height=DesignTokens.TREEVIEW_ROW_HEIGHT,
-            default_header_height=DesignTokens.TABLE_HEADER_HEIGHT,
+            default_row_height=self._row_height,
+            default_header_height=scaled_px(self, DesignTokens.TABLE_HEADER_HEIGHT),
             align="w",
             header_align="w",
             font=FONTS.body(),
@@ -1242,6 +1246,14 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
     def sort_state(self) -> tuple[str | None, bool]:
         """Return the active column and reverse flag for shell reconstruction."""
         return self._sort_column, self._sort_reverse
+
+    def current_column_widths(self) -> Dict[str, int]:
+        """Each column's width now, after any drag by the user."""
+        try:
+            widths = self._sheet.get_column_widths()
+        except Exception:
+            return {column: width for column, width in self._column_widths.items() if width}
+        return {column: int(width) for column, width in zip(self._columns, widths)}
 
     def restore_sort_state(self, column: str | None, reverse: bool = False):
         """Restore an existing sort without toggling its direction."""

@@ -8,10 +8,11 @@ from typing import Any, Dict
 
 from bookmark_organizer_pro.i18n import _, format_message
 
-from .foundation import FONTS, DesignTokens, truncate_middle
+from .foundation import FONTS, DesignTokens, scaled_px, truncate_middle
 from .tk_interactions import bind_scoped_mousewheel
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import apply_window_chrome, get_theme
+from .window_geometry import apply_screen_aware_geometry
 
 
 # =============================================================================
@@ -28,18 +29,21 @@ class AnalyticsDashboard(tk.Toplevel, ThemedWidget):
         theme = get_theme()
         
         self.title(_("Analytics"))
-        self.geometry("800x650")
+        apply_screen_aware_geometry(self, 800, 650)
         self.configure(bg=theme.bg_primary)
         self.transient(parent)
         
         apply_window_chrome(self)
         self.bind("<Escape>", lambda _event: self.destroy())
 
-        # Header
-        header = tk.Frame(self, bg=theme.bg_dark, height=DesignTokens.HEADER_HEIGHT)
+        # Header. The token height is a minimum the text can grow, since a fixed
+        # pixel height cut the two lines off on a scaled display.
+        header = tk.Frame(self, bg=theme.bg_dark)
         header.pack(fill=tk.X)
-        header.pack_propagate(False)
-        
+        tk.Frame(
+            header, bg=theme.bg_dark, width=1, height=scaled_px(header, DesignTokens.HEADER_HEIGHT),
+        ).pack(side=tk.LEFT)
+
         tk.Label(
             header, text=_("Collection Analytics"), bg=theme.bg_dark,
             fg=theme.text_primary, font=FONTS.title(bold=True)
@@ -65,6 +69,15 @@ class AnalyticsDashboard(tk.Toplevel, ThemedWidget):
         for i in range(4):
             cards_frame.columnconfigure(i, weight=1)
         
+        # Close button, packed ahead of the scrolling area so a short window
+        # shrinks the content instead of the button row.
+        btn_frame = tk.Frame(self, bg=theme.bg_primary)
+        btn_frame.pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=15)
+
+        ModernButton(
+            btn_frame, text=_("Close"), command=self.destroy
+        ).pack(side=tk.RIGHT)
+
         # Main content with scrollable area
         main_frame = tk.Frame(self, bg=theme.bg_primary)
         main_frame.pack(fill=tk.BOTH, expand=True, padx=20)
@@ -79,7 +92,9 @@ class AnalyticsDashboard(tk.Toplevel, ThemedWidget):
             lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
         )
         
-        canvas.create_window((0, 0), window=content, anchor="nw", width=760)
+        content_window = canvas.create_window((0, 0), window=content, anchor="nw")
+        # Keep the sections as wide as the canvas, whatever the display scale.
+        canvas.bind("<Configure>", lambda e: canvas.itemconfig(content_window, width=e.width))
         canvas.configure(yscrollcommand=scrollbar.set)
         
         canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -142,15 +157,7 @@ class AnalyticsDashboard(tk.Toplevel, ThemedWidget):
         issues = self._get_issues()
         if issues:
             self._create_section(content, "Issues to Address", issues)
-        
-        # Close button
-        btn_frame = tk.Frame(self, bg=theme.bg_primary)
-        btn_frame.pack(fill=tk.X, padx=20, pady=15)
-        
-        ModernButton(
-            btn_frame, text=_("Close"), command=self.destroy
-        ).pack(side=tk.RIGHT)
-        
+
         self.center_window()
     
     def _create_stat_card(self, parent, title: str, value: str, icon: str, col: int):

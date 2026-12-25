@@ -20,7 +20,13 @@ from bookmark_organizer_pro.services.processing_timeline import (
 from bookmark_organizer_pro.services.reader_suitability import MARGINAL, SUITABLE
 from bookmark_organizer_pro.ui.components import DragDropImportArea, ScrollableFrame
 from bookmark_organizer_pro.ui.feedback import EmptyState, FilteredEmptyState
-from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, readable_text_on, truncate_middle
+from bookmark_organizer_pro.ui.foundation import (
+    FONTS,
+    DesignTokens,
+    readable_text_on,
+    scaled_px,
+    truncate_middle,
+)
 from bookmark_organizer_pro.ui.reader_view import suitability_message
 from bookmark_organizer_pro.ui.shell_widgets import ViewMode
 from bookmark_organizer_pro.ui.tk_interactions import (
@@ -149,7 +155,9 @@ class AppShellMixin:
         # The token sizes are pixels and the fonts are points, so on a scaled
         # display a fixed-size header cut the name and the subtitle off. These
         # struts keep the token sizes as minimums and let the content grow them.
-        tk.Frame(header, bg=theme.bg_dark, width=1, height=DesignTokens.HEADER_HEIGHT).pack(side=tk.LEFT)
+        tk.Frame(
+            header, bg=theme.bg_dark, width=1, height=scaled_px(header, DesignTokens.HEADER_HEIGHT),
+        ).pack(side=tk.LEFT)
 
         # Brand block
         brand = tk.Frame(header, bg=theme.bg_dark)
@@ -294,11 +302,12 @@ class AppShellMixin:
         
         # ----- LEFT SIDEBAR (Scrollable) -----
         left_sidebar = tk.Frame(
-            content, bg=theme.bg_dark, width=DesignTokens.SIDEBAR_WIDTH,
+            content, bg=theme.bg_dark, width=scaled_px(content, DesignTokens.SIDEBAR_WIDTH),
             highlightbackground=theme.border_muted, highlightthickness=1,
         )
         left_sidebar.pack(side=tk.LEFT, fill=tk.Y)
         left_sidebar.pack_propagate(False)
+        self._left_sidebar = left_sidebar
         
         # Scrollable container for left sidebar
         self.left_scroll = ScrollableFrame(left_sidebar, bg=theme.bg_dark)
@@ -670,7 +679,7 @@ class AppShellMixin:
 
         # ----- RIGHT SIDEBAR (Scrollable) - CONTEXTUAL FOCUS -----
         right_sidebar = tk.Frame(
-            content, bg=theme.bg_dark, width=DesignTokens.RIGHT_SIDEBAR_WIDTH,
+            content, bg=theme.bg_dark, width=scaled_px(content, DesignTokens.RIGHT_SIDEBAR_WIDTH),
             highlightbackground=theme.border_muted, highlightthickness=1,
         )
         right_sidebar.pack(side=tk.RIGHT, fill=tk.Y, before=self.content_area)

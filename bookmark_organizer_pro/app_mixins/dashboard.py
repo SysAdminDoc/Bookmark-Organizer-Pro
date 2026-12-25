@@ -9,7 +9,7 @@ from tkinter import ttk
 from bookmark_organizer_pro.constants import APP_VERSION
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.ui.components import EnhancedProgressBar, FaviconStatusDisplay
-from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, format_compact_count
+from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, format_compact_count, scaled_px
 from bookmark_organizer_pro.ui.tk_interactions import accessible
 from bookmark_organizer_pro.ui.view_models import build_collection_summary
 from bookmark_organizer_pro.ui.widgets import ModernButton, get_theme
@@ -252,8 +252,16 @@ class DashboardActionsMixin:
         """Create enhanced status bar with counts and progress"""
         theme = get_theme()
         
-        self.status_bar = tk.Frame(self.root, bg=theme.bg_dark, height=DesignTokens.STATUS_BAR_HEIGHT)
-        self.status_bar.pack(fill=tk.X, side=tk.BOTTOM)
+        self.status_bar = tk.Frame(
+            self.root, bg=theme.bg_dark, height=scaled_px(self.root, DesignTokens.STATUS_BAR_HEIGHT),
+        )
+        # Packed ahead of the main area, or a window shorter than its content
+        # squeezed the status bar down to a sliver.
+        main = getattr(self, "main_container", None)
+        if main is not None and main.winfo_exists():
+            self.status_bar.pack(fill=tk.X, side=tk.BOTTOM, before=main)
+        else:
+            self.status_bar.pack(fill=tk.X, side=tk.BOTTOM)
         self.status_bar.pack_propagate(False)
         
         # Left section: status message
@@ -276,7 +284,7 @@ class DashboardActionsMixin:
         
         # Progress bar for long operations
         self.main_progress = EnhancedProgressBar(
-            self.status_bar, height=32, show_label=True, show_percentage=True
+            self.status_bar, height=scaled_px(self.root, 32), show_label=True, show_percentage=True
         )
         
         # Right section: counts and version

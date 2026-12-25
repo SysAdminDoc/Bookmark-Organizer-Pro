@@ -25,7 +25,7 @@ from bookmark_organizer_pro.services.mcp_auth import (
     REST_WRITE_SCOPE,
 )
 
-from .foundation import FONTS, DesignTokens
+from .foundation import FONTS, DesignTokens, scaled_px
 from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
 from .widgets import ModernButton, Tooltip, apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
@@ -60,11 +60,14 @@ class CategoryManagementDialog(tk.Toplevel):
         self.focus_set()
         apply_window_chrome(self)
         
-        # Header
-        header = tk.Frame(self, bg=theme.bg_dark, height=DesignTokens.HEADER_HEIGHT)
+        # Header. The token height is a minimum the text can grow, since a fixed
+        # pixel height cut the two lines off on a scaled display.
+        header = tk.Frame(self, bg=theme.bg_dark)
         header.pack(fill=tk.X)
-        header.pack_propagate(False)
-        
+        tk.Frame(
+            header, bg=theme.bg_dark, width=1, height=scaled_px(header, DesignTokens.HEADER_HEIGHT),
+        ).pack(side=tk.LEFT)
+
         tk.Label(
             header, text=_("Manage Categories"), bg=theme.bg_dark,
             fg=theme.text_primary, font=FONTS.title(bold=True)
@@ -132,7 +135,9 @@ class CategoryManagementDialog(tk.Toplevel):
         self._populate_categories()
         
         footer = tk.Frame(self, bg=theme.bg_primary)
-        footer.pack(fill=tk.X, padx=20, pady=(0, 18))
+        # Packed ahead of the list so a short window shrinks the list, never
+        # the Close and Restore buttons.
+        footer.pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=(0, 18), before=list_frame)
 
         self.status_var = tk.StringVar(value="")
         tk.Label(

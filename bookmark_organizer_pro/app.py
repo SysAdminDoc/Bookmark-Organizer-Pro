@@ -35,6 +35,7 @@ from bookmark_organizer_pro.ui.infrastructure import NonBlockingTaskRunner, TkEv
 from bookmark_organizer_pro.ui.shell_widgets import ViewMode
 from bookmark_organizer_pro.ui.style_manager import style_manager
 from bookmark_organizer_pro.ui.widgets import ThemedWidget, apply_window_chrome
+from bookmark_organizer_pro.ui.window_geometry import load_window_layout, restore_window_geometry
 
 
 # =============================================================================
@@ -112,8 +113,20 @@ class FinalBookmarkOrganizerApp(
         )
         self.theme_manager.add_theme_change_callback(self._theme_change_callback)
         self.root.title(f"{APP_NAME} v{APP_VERSION}")
-        self.root.geometry("1540x980")
-        self.root.minsize(1180, 680)
+        # Size, zoom, sort and column widths come back from the last session,
+        # kept on a screen that is actually there now (a 1366x768 laptop, or a
+        # monitor that has since been unplugged).
+        self._window_layout = load_window_layout()
+        restore_window_geometry(self.root, self._window_layout.get("geometry"), 1540, 980)
+        self.root.minsize(
+            min(1180, max(320, self.root.winfo_screenwidth() - 48)),
+            min(680, max(280, self.root.winfo_screenheight() - 96)),
+        )
+        if self._window_layout.get("state") == "zoomed":
+            try:
+                self.root.state("zoomed")
+            except tk.TclError:
+                pass  # not every window manager has a zoomed state
         
         theme = get_theme()
         self.root.configure(bg=theme.bg_primary)
@@ -159,9 +172,13 @@ class FinalBookmarkOrganizerApp(
         self.selection_bar = None
         self.selection_count_label = None
         self.zoom_label = None
-        self.zoom_level = 115
         self.zoom_min = 75
         self.zoom_max = 200
+        saved_zoom = self._window_layout.get("zoom", 100)
+        self.zoom_level = (
+            max(self.zoom_min, min(self.zoom_max, int(saved_zoom)))
+            if isinstance(saved_zoom, (int, float)) and not isinstance(saved_zoom, bool) else 100
+        )
         self.search_var = None
         self.search_entry = None
         self._search_after = None
@@ -180,6 +197,7 @@ class FinalBookmarkOrganizerApp(
         
         # Apply initial zoom (scales all fonts for readability)
         self._apply_zoom()
+        self._restore_table_layout(self._window_layout)
 
         # Load data
         self._load_and_display_data()

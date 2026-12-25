@@ -645,6 +645,7 @@ default extraction untouched.
 - **Advanced Tagging**: User tags + AI-suggested tags with color coding
 - **Premium Library Workspace**: Guided first-run capture, organization, and rediscovery actions; a dense searchable bookmark table; a contextual Focus inspector with one state-aware next action; and cohesive empty, multi-selection, and on-demand assistant states
 - **Full-text Search**: Advanced syntax with filters, boolean operators, and highlighting
+- **Remembers your layout**: The window opens where you left it, at the size, zoom, sort and column widths you had, and always on a screen that's actually there. Text is sized for your display's real scaling, so 11-point text looks the same size at 100% and 150%
 - **Smart Collections**: Pick the keywords, tags, categories, sites, dates or reading state you care about, see how many bookmarks fit, and show the result in the main table. A collection keeps itself up to date as your library changes
 - **Saved Searches**: Name a search, put your list in order and run it from the search box or the command palette. Recent searches are listed there too, unless you switch that off
 - **Undo/Redo**: Deleting, moving, pinning, editing, re-categorizing and clearing tags each show an **Undo** in their toast, and Undo and Redo in the More menu walk the history. Undoing an assistant run puts back only the fields you haven't changed since.

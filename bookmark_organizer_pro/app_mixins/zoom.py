@@ -7,7 +7,8 @@ import tkinter.font as tkfont
 from tkinter import ttk
 
 from bookmark_organizer_pro.i18n import format_message
-from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens
+from bookmark_organizer_pro.ui.foundation import FONTS, DesignTokens, scaled_px
+from bookmark_organizer_pro.ui.window_geometry import save_window_layout
 
 
 class ZoomActionsMixin:
@@ -24,6 +25,62 @@ class ZoomActionsMixin:
         if self.zoom_level > self.zoom_min:
             self.zoom_level = max(self.zoom_level - 15, self.zoom_min)
             self._apply_zoom()
+
+    def _restore_table_layout(self, layout: dict) -> None:
+        """Put back the saved column widths and sort. Unknown columns are ignored."""
+        tree = getattr(self, "tree", None)
+        if tree is None or not isinstance(layout, dict):
+            return
+        widths = layout.get("columns")
+        if isinstance(widths, dict):
+            known = set(tree.current_column_widths())
+            for column, design_width in widths.items():
+                if column not in known or not isinstance(design_width, (int, float)):
+                    continue
+                width = max(40, min(2000, scaled_px(tree, design_width)))
+                try:
+                    tree.column(column, width=width)
+                except tk.TclError:
+                    pass
+        sort = layout.get("sort")
+        if isinstance(sort, (list, tuple)) and len(sort) == 2 and isinstance(sort[0], str):
+            try:
+                tree.restore_sort_state(sort[0], bool(sort[1]))
+            except ValueError:
+                pass  # a column that no longer exists
+
+    def _save_window_layout(self) -> bool:
+        """Remember size, zoom, sort and column widths for the next start."""
+        layout = dict(getattr(self, "_window_layout", None) or {})
+        try:
+            state = str(self.root.state())
+            if state == "normal":
+                layout["geometry"] = str(self.root.geometry())
+            if state in ("normal", "zoomed"):
+                layout["state"] = state
+        except tk.TclError:
+            pass
+        layout["zoom"] = int(self.zoom_level)
+        layout.update(self._table_layout_snapshot())
+        return save_window_layout(layout)
+
+    def _table_layout_snapshot(self) -> dict:
+        """The table's sort and column widths, widths at the 96 DPI design size."""
+        tree = getattr(self, "tree", None)
+        if tree is None:
+            return {}
+        try:
+            column, reverse = tree.sort_state()
+            factor = scaled_px(tree, 1000) / 1000.0
+            return {
+                "sort": [column, bool(reverse)] if column else None,
+                "columns": {
+                    name: int(round(width / factor))
+                    for name, width in tree.current_column_widths().items() if width
+                },
+            }
+        except (tk.TclError, AttributeError):
+            return {}
 
     def _on_mousewheel_zoom(self, event):
         """Handle Ctrl+Scroll for zoom"""
@@ -49,8 +106,12 @@ class ZoomActionsMixin:
         FONTS.size_small = max(7, int(10 * scale))
         FONTS.size_tiny = max(7, int(9 * scale))
 
-        # Scale treeview
-        row_height = max(24, min(84, int(DesignTokens.TREEVIEW_ROW_HEIGHT * scale)))
+        # Scale treeview. Row heights are pixels, so they grow with the display
+        # scale as well as the zoom, or taller text would be cut off.
+        row_height = max(
+            scaled_px(self.root, 24),
+            min(scaled_px(self.root, 84), int(scaled_px(self.root, DesignTokens.TREEVIEW_ROW_HEIGHT) * scale)),
+        )
         style = ttk.Style()
         style.configure("Treeview", rowheight=row_height, font=FONTS.body())
         style.configure("Treeview.Heading", font=FONTS.small(bold=True))
@@ -81,28 +142,22 @@ class ZoomActionsMixin:
         self._set_status(format_message("Zoom: {level}%", level=self.zoom_level))
 
     def _rescale_layout(self, scale: float):
-        """Resize header, sidebar, status bar, and padding based on zoom scale."""
-        # Header height
-        max(60, int(76 * scale))
-        for child in self.main_container.winfo_children():
+        """Resize the sidebars and button padding for the zoom and the display scale."""
+        # The left rail never gets narrower than its minimum, and neither grows
+        # past 1.6 times its design width, so a large zoom leaves room for the table.
+        for attr, design, minimum in (
+            ("_left_sidebar", DesignTokens.SIDEBAR_WIDTH, DesignTokens.SIDEBAR_MIN_WIDTH),
+            ("_right_sidebar", DesignTokens.RIGHT_SIDEBAR_WIDTH, DesignTokens.RIGHT_SIDEBAR_WIDTH * 0.8),
+        ):
+            sidebar = getattr(self, attr, None)
+            if sidebar is None:
+                continue
             try:
-                if child.winfo_height() and child.cget("height"):
-                    pass
-            except Exception:
+                width = scaled_px(sidebar, design) * scale
+                width = max(scaled_px(sidebar, minimum), min(scaled_px(sidebar, design * 1.6), width))
+                sidebar.configure(width=int(width))
+            except tk.TclError:
                 pass
-
-        # Sidebar width  (clamp 200–400)
-        sidebar_w = max(200, min(400, int(256 * scale)))
-        for child in self.main_container.winfo_children():
-            # content frame holds left/right sidebars
-            for sub in child.winfo_children():
-                try:
-                    if sub.cget("width") and int(sub.cget("width")) >= 200:
-                        current_w = int(sub.cget("width"))
-                        if 230 <= current_w <= 300:
-                            sub.configure(width=sidebar_w)
-                except (tk.TclError, ValueError):
-                    pass
 
         # Scale button padding by updating all ModernButton instances recursively
         self._rescale_buttons(self.root, scale)
@@ -113,8 +168,8 @@ class ZoomActionsMixin:
         try:
             for child in widget.winfo_children():
                 if isinstance(child, ModernButton):
-                    pad_x = max(6, int(14 * scale))
-                    pad_y = max(4, int(7 * scale))
+                    pad_x = max(scaled_px(child, 6), int(scaled_px(child, 14) * scale))
+                    pad_y = max(scaled_px(child, 4), int(scaled_px(child, 7) * scale))
                     child.label.configure(padx=pad_x, pady=pad_y)
                 self._rescale_buttons(child, scale)
         except Exception:

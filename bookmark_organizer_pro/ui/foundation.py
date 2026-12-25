@@ -145,6 +145,28 @@ class DesignTokens:
     PRIMARY_TARGET_MIN = 44
 
 
+# The token sizes above are pixels on a 96 DPI display. Fonts are points, and
+# Tk's scaling is pixels per point, so on a scaled display text grows while a
+# fixed pixel box doesn't. scaled_px grows a token by the same factor as text.
+_DESIGN_PIXELS_PER_POINT = 96.0 / 72.0
+
+
+def pixel_scale(widget) -> float:
+    """How much larger than the 96 DPI design the display draws text."""
+    from tkinter import TclError
+
+    try:
+        return max(1.0, float(widget.tk.call("tk", "scaling")) / _DESIGN_PIXELS_PER_POINT)
+    except (AttributeError, TypeError, ValueError, TclError):
+        # A stand-in without Tk, or a destroyed window, keeps the design size.
+        return 1.0
+
+
+def scaled_px(widget, value: float) -> int:
+    """A design size in pixels for this display."""
+    return int(round(float(value) * pixel_scale(widget)))
+
+
 # Re-exported so existing UI imports keep working; the helpers live in
 # text_format so non-UI callers do not have to import this package.
 plural_of = plural_of

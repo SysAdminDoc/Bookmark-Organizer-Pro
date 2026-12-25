@@ -12,6 +12,15 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   skip re-reading rows that haven't changed. At 25,000 bookmarks, adding one
   went from about 2.3 to 1.3 seconds of CPU time with JSON, and from about 1.8
   to half a second with SQLite.
+- The main window remembers its size and position, zoom, sort column and
+  column widths between sessions, and it always opens on a screen that's
+  still connected. The first start no longer opens a window bigger than a
+  1366x768 laptop screen.
+- Text now follows Windows display scaling properly. At 125% or 150% it used
+  to be drawn a quarter smaller than it should, with zoom set to 115% to make
+  up part of it. Zoom starts at 100% now, and dialogs, the sidebars, header
+  and table rows grow with the text instead of cutting it off. Close buttons
+  and the status bar no longer get squeezed out when a window is short.
 - Page text extraction moves to trafilatura 2.4. Ad and sponsored blocks are
   taken out before extraction, since the newer extractor would otherwise keep
   lines like "Sponsored: buy boats now" in reader view, content search and

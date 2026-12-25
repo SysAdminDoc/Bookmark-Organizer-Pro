@@ -288,3 +288,104 @@ def test_reader_undo_is_a_button_not_a_shortcut_key():
     assert "<Control-z>" not in source and "<Command-z>" not in source
     assert 'text=_("Undo")' in source
     assert 'state="disabled"' in source
+
+
+class _GeometryWindow:
+    def __init__(self, screen=(1366, 768)):
+        self.screen = screen
+        self.applied = []
+
+    def winfo_screenwidth(self):
+        return self.screen[0]
+
+    def winfo_screenheight(self):
+        return self.screen[1]
+
+    def geometry(self, text):
+        self.applied.append(text)
+
+
+def test_main_window_comes_back_on_a_screen_that_is_still_there():
+    from bookmark_organizer_pro.launcher import tk_scaling_for_dpi
+    from bookmark_organizer_pro.ui.window_geometry import parse_geometry, restore_window_geometry
+
+    assert parse_geometry("1540x980+-1600+40") == (1540, 980, -1600, 40)
+    assert parse_geometry("garbage") is None
+    # Tk scaling is pixels per point: 96 DPI is 4/3, 150% (144 DPI) is 2.
+    assert tk_scaling_for_dpi(144) == 2.0
+
+    laptop = (0, 0, 1366, 728)  # 1366x768 with a 40 px taskbar
+    monitors = {"left": (-1920, 0, 0, 1040), "main": laptop}
+
+    def work_area(x, y, width, height):
+        middle = (x + width // 2, y + height // 2)
+        for left, top, right, bottom in monitors.values():
+            if left <= middle[0] < right and top <= middle[1] < bottom:
+                return (left, top, right, bottom)
+        return None
+
+    window = _GeometryWindow()
+    # Too big for the laptop: shrunk to its work area and kept on it.
+    placed = restore_window_geometry(window, "1540x980+100+50", 1540, 980, work_area_for=work_area)
+    assert (placed.width, placed.height, placed.x, placed.y) == (1366, 728, 0, 0)
+    # On the second monitor, which is still plugged in: kept there as saved.
+    placed = restore_window_geometry(window, "1200x800-1700+60".replace("-", "+-"), 1540, 980,
+                                     work_area_for=work_area)
+    assert (placed.x, placed.y, placed.width, placed.height) == (-1700, 60, 1200, 800)
+    # That monitor is gone now: back to a centered default that fits the laptop.
+    del monitors["left"]
+    placed = restore_window_geometry(window, "1200x800+-1700+60", 1540, 980, work_area_for=work_area)
+    assert placed.x >= 0 and placed.x + placed.width <= 1366
+    assert placed.y >= 0 and placed.y + placed.height <= 768
+    assert window.applied[-1] == f"{placed.width}x{placed.height}+{placed.x}+{placed.y}"
+
+
+def test_zoom_sort_and_column_widths_survive_a_restart_at_a_new_display_scale(tmp_path, monkeypatch):
+    from bookmark_organizer_pro.app_mixins.zoom import ZoomActionsMixin
+    from bookmark_organizer_pro.ui import window_geometry
+
+    settings = tmp_path / "settings.json"
+    monkeypatch.setattr(
+        "bookmark_organizer_pro.app_mixins.zoom.save_window_layout",
+        lambda layout: window_geometry.save_window_layout(layout, settings),
+    )
+
+    class FakeTree:
+        def __init__(self, scaling):
+            self.tk = SimpleNamespace(call=lambda *_args: scaling)
+            self.widths = {"#0": 180, "title": 280, "saved": 92}
+            self.sort = (None, False)
+
+        def current_column_widths(self):
+            return dict(self.widths)
+
+        def column(self, name, width=None):
+            self.widths[name] = width
+
+        def sort_state(self):
+            return self.sort
+
+        def restore_sort_state(self, column, reverse=False):
+            if column not in self.widths:
+                raise ValueError(column)
+            self.sort = (column, reverse)
+
+    class Shell(ZoomActionsMixin):
+        pass
+
+    before = Shell()
+    before.root = SimpleNamespace(state=lambda: "normal", geometry=lambda: "1300x700+20+10")
+    before.zoom_level = 130
+    before.tree = FakeTree(scaling=96 / 72)  # a 100% display
+    before.tree.widths["title"] = 400  # dragged wider
+    before.tree.sort = ("saved", True)
+    assert before._save_window_layout()
+
+    layout = window_geometry.load_window_layout(settings)
+    assert layout["geometry"] == "1300x700+20+10" and layout["zoom"] == 130
+    after = Shell()
+    after.tree = FakeTree(scaling=144 / 72)  # the same library opened on a 150% display
+    after._restore_table_layout(layout | {"columns": layout["columns"] | {"gone": 50}})
+    assert after.tree.widths["title"] == 600  # same width on the glass
+    assert "gone" not in after.tree.widths
+    assert after.tree.sort == ("saved", True)

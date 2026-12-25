@@ -85,14 +85,34 @@ def _show_first_run_privacy_notice(root: tk.Tk):
     )
 
 
-def _configure_tk_scaling(root: tk.Tk):
-    """Apply Tk scaling for high-DPI displays when Tk reports a larger DPI."""
+def tk_scaling_for_dpi(dpi: float) -> float:
+    """Tk's scaling is pixels per point, and a point is 1/72 inch."""
+    return float(dpi) / 72.0
+
+
+def _screen_dpi(root: tk.Tk) -> float:
+    """The display's DPI, read from the OS where Tk's own figure can't be trusted."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            dpi = int(ctypes.windll.user32.GetDpiForSystem())
+            if dpi > 0:
+                return float(dpi)
+        except (AttributeError, OSError):
+            pass  # GetDpiForSystem needs Windows 10 1607 or later
+    # winfo_fpixels follows the current tk scaling, which Tk derives from the
+    # screen everywhere else, so this leaves the scaling as Tk set it.
+    return float(root.winfo_fpixels("1i"))
+
+
+def _configure_tk_scaling(root: tk.Tk, dpi: float | None = None):
+    """Size points for the real display, so 11-point text is 11 points tall on screen."""
     try:
-        dpi = root.winfo_fpixels('1i')
-        scale = dpi / 96.0
-        if scale > 1.0:
-            root.tk.call('tk', 'scaling', scale)
-            log.debug(f"Set tk scaling to {scale} (DPI: {dpi})")
+        dpi = float(dpi) if dpi else _screen_dpi(root)
+        scale = tk_scaling_for_dpi(dpi)
+        root.tk.call('tk', 'scaling', scale)
+        log.debug(f"Set tk scaling to {scale:.3f} (DPI: {dpi:g})")
     except Exception as e:
         log.warning(f"Could not set tk scaling: {e}")
 

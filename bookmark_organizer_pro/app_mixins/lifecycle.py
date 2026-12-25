@@ -500,6 +500,9 @@ class LifecycleActionsMixin:
     def _on_close(self):
         """Handle close — stop timers and background work before tearing down."""
         self._closing = True
+        save_layout = getattr(self, "_save_window_layout", None)
+        if callable(save_layout):
+            save_layout()  # logs and carries on if the settings file can't be written
 
         for attr in ("_credential_poll_id", "_grid_after_id", "_search_after"):
             after_id = getattr(self, attr, None)

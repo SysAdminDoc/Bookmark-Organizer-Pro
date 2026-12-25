@@ -46,6 +46,8 @@ class ThemeActionsMixin:
             table_sort_state = self.tree.sort_state()
         except Exception:
             pass
+        snapshot = getattr(self, "_table_layout_snapshot", None)
+        table_layout = snapshot() if callable(snapshot) else {}
         right_rail_mode = getattr(self, "_right_rail_active_mode", "focus")
         chat_state = None
         try:
@@ -89,6 +91,9 @@ class ThemeActionsMixin:
             self.tree.restore_sort_state(*table_sort_state)
         except Exception:
             pass
+        restore_table = getattr(self, "_restore_table_layout", None)
+        if callable(restore_table) and table_layout.get("columns"):
+            restore_table({"columns": table_layout["columns"]})
         for filter_name in self.filter_buttons:
             self._set_filter_visual(filter_name, filter_name == active_filter)
         valid_selection = [

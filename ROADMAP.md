@@ -76,14 +76,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: Settings offers "Back up everything" and "Restore" on a worker thread, with the dry-run report shown first. A bundle made and restored from the desktop matches the CLI result. The export dialog lists every format the CLI can write.
   Complexity: M
 
-- [ ] P2: R-239: Remember the window layout and correct Tk scaling
-  Why: The window opens larger than a 1366x768 screen every time, forgets zoom, sort and column widths, and may size text wrongly on scaled displays.
-  Evidence: `bookmark_organizer_pro/app.py:115` sets `1540x980` and `:163` resets zoom to 115. Sort and column widths are not saved. `launcher.py:91` computes `dpi / 96.0` for `tk scaling`, whose unit is pixels per point, so the visual effect needs live validation.
-  Touches: `app.py`, `launcher.py`, `SettingsStore`, `ui/treeview.py`, `scripts/visual_regression_smoke.py`
-  Acceptance: Geometry clamped to the visible screens, zoom, sort column and column widths come back after a restart. Scaling uses `dpi / 72` with zoom starting at 100, and body text measures the same physical height at 100% and 150% in a hidden-desktop capture.
-  Note (2026-12-25): the `DesignTokens` sizes in `ui/foundation.py` (`SIDEBAR_WIDTH` 256, `RIGHT_SIDEBAR_WIDTH` 336, `HEADER_HEIGHT` 70) are pixels while fonts are points, so larger text overflows fixed-size containers. The main header and the sidebar footer now grow with their content, but the sidebars keep a fixed pixel width. Moving scaling to `dpi / 72` makes text larger still, so the 150% capture must also show no clipped label in the header, both sidebars and the dialog headers.
-  Complexity: S
-
 - [ ] P2: R-247: Find similar bookmarks and suggest where to file
   Why: Raindrop charges for Find similar, DEVONthink is known for it, and this product already has local embeddings to do it with.
   Evidence: Raindrop's 7.0 beta of 2026-12-03 adds Find similar (https://blog.raindrop.io/v7/). DEVONthink lists suggested groups with a relevance score beside similar documents (https://download.devontechnologies.com/download/devonthink/3.8.2/DEVONthink.help/Contents/Resources/pgs/inspectors-seealso.html). Nothing in the app lists the nearest saved items for a bookmark. The hybrid matcher in `bookmark_organizer_pro/services/dup_hybrid.py` only pairs duplicates.
@@ -100,9 +92,9 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 - [ ] P2: R-272: Fit every desktop window at translated text length
   Why: Translated text is usually longer than English, and with the pseudo-locale's one-third padding (`i18n.py` `pseudo_localize`) most dialogs at 125% scaling cut off labels, buttons and check boxes, so a translated build would ship with clipped controls.
-  Evidence: The pseudo-locale phase of `scripts/visual_regression_smoke.py` on Python 3.12 at 125% (2026-12-25) fails 40 of its captures while every English capture passes. Most report "expanded text does not fit" (a label needing 560 px with 507, buttons with "no room in its container"). `assistant-settings`, `rtl-assistant-settings` and `emoji-picker` report horizontal overflow, `bulk-tags` clips an actionable check box, and `smart-collections` realizes a 1232x700 viewport where 1232x672 was expected. In English, the sidebar's HIGHLIGHTS DUE row cuts its Review link to "vi" at 125%. Fixed pixel widths and wrap lengths in the dialogs (see the R-239 note on `DesignTokens`) don't grow with point-sized text.
+  Evidence: The pseudo-locale phase of `scripts/visual_regression_smoke.py` on Python 3.12 at 125% (2026-12-25) fails 40 of its captures while every English capture passes. Most report "expanded text does not fit" (a label needing 560 px with 507, buttons with "no room in its container"). `assistant-settings`, `rtl-assistant-settings` and `emoji-picker` report horizontal overflow, `bulk-tags` clips an actionable check box, and `smart-collections` realizes a 1232x700 viewport where 1232x672 was expected. In English, the sidebar's HIGHLIGHTS DUE row cuts its Review link to "vi" at 125%. Fixed pixel widths and wrap lengths in the dialogs don't grow with point-sized text. Design sizes are 96 DPI pixels, so pass them through `scaled_px` (`ui/foundation.py`), as dialog geometry, sidebars and table rows now do.
   Touches: the dialogs under `bookmark_organizer_pro/ui/` named by the failing captures, `ui/foundation.py`, `app_mixins/app_shell.py` (sidebar rows), `scripts/visual_regression_smoke.py` only if a check is wrong
-  Acceptance: The full visual smoke, pseudo-locale and RTL phases included, passes at 125% on Python 3.12 and 3.14 on a private desktop. Wrap lengths and widths come from the container or the measured text, not fixed pixels. The HIGHLIGHTS DUE row shows its whole Review link. Follows R-239, whose scaling change moves every text size first.
+  Acceptance: The full visual smoke, pseudo-locale and RTL phases included, passes at 125% on Python 3.12 and 3.14 on a private desktop. Wrap lengths and widths come from the container or the measured text, not fixed pixels. The HIGHLIGHTS DUE row shows its whole Review link. Re-measure first: the 2026-12-25 failure count predates the corrected Tk scaling, which made text a quarter larger and grew every dialog with the display.
   Complexity: L
 
 ### P3
