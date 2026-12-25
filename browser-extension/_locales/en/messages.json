@@ -289,6 +289,15 @@
   "markSavedPagesFailed": {
     "message": "The browser did not change that permission."
   },
+  "hideConsentOverlays": {
+    "message": "Leave cookie banners out of page copies"
+  },
+  "hideConsentOverlaysOn": {
+    "message": "Page copies leave out cookie banners and scroll again."
+  },
+  "hideConsentOverlaysOff": {
+    "message": "Page copies keep the page as it was, cookie banners included."
+  },
   "pairBeforeSaving": {
     "message": "This browser is not paired with the app yet. Pair it in Options, then save again."
   },

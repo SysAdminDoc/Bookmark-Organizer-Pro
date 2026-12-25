@@ -300,6 +300,70 @@ CAFE_FEED = (f'<?xml version="1.0"?><rss version="2.0"><channel><title>{CAFE}</t
              f"<item><title>{CAFE}</title><link>https://news.example/cafe</link></item></channel></rss>")
 
 
+CONSENT_OVERLAY_PAGE = f"""<!doctype html>
+<html><head><title>Council approves the harbour plan</title></head>
+<body style="overflow:hidden" class="sp-message-open">
+<main><h1>Council approves the harbour plan</h1>
+<p>The council voted on Tuesday to approve the harbour redevelopment.</p>{PARAGRAPHS}</main>
+<div id="onetrust-consent-sdk"><div id="onetrust-banner-sdk">We value your privacy.
+<span>Accept all cookies</span></div></div>
+<div id="sp_message_container_1077"><p>Choose your consent options</p></div>
+</body></html>
+"""
+
+
+class TestConsentOverlays(unittest.TestCase):
+    """A page copy leaves out the cookie banner unless the user keeps pages as they were."""
+
+    def _capture(self, root: Path, **options) -> str:
+        from bookmark_organizer_pro.services.snapshot import SnapshotArchiver, SnapshotFailureStore
+        from bookmark_organizer_pro.services.snapshot_history import SnapshotHistoryStore
+
+        snapshots = root / "snapshots"
+        archiver = SnapshotArchiver(
+            snapshots, failure_store=SnapshotFailureStore(root / "failures.json"),
+            job_ledger=JobLedger(root / "jobs.json"), history_store=SnapshotHistoryStore(snapshots),
+            **options,
+        )
+
+        def backend(_url, out_path):
+            out_path.write_text(CONSENT_OVERLAY_PAGE, encoding="utf-8")
+            archiver._last_provenance = {
+                "resolved_url": "https://news.example/harbour", "status_code": 200,
+                "mime_type": "text/html", "artifact_path": str(out_path),
+            }
+            return True, str(out_path)
+
+        for name in ("_snapshot_monolith", "_snapshot_singlefile", "_snapshot_python"):
+            setattr(archiver, name, lambda *_args: (False, "missing"))
+        archiver._snapshot_playwright = backend
+        bookmark = Bookmark(id=11, url="https://news.example/harbour", title="Harbour")
+        with patch.object(type(archiver.egress_policy), "check_url", staticmethod(lambda _url: (True, ""))):
+            self.assertTrue(archiver.snapshot(bookmark)[0])
+        return Path(bookmark.snapshot_path).read_text(encoding="utf-8")
+
+    def test_the_banner_goes_and_scrolling_comes_back_unless_the_page_is_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch(
+                "bookmark_organizer_pro.services.settings_store.load_settings", return_value={},
+            ):
+                hidden = self._capture(root / "default")
+            with patch(
+                "bookmark_organizer_pro.services.settings_store.load_settings",
+                return_value={"snapshot_hide_consent_overlays": False},
+            ):
+                kept = self._capture(root / "kept")
+
+        self.assertIn("approve the harbour redevelopment", hidden)
+        self.assertNotIn("We value your privacy", hidden)
+        self.assertNotIn("Choose your consent options", hidden)
+        self.assertIn("html,body{overflow:auto!important}", hidden)
+        self.assertIn("We value your privacy", kept)
+        self.assertIn("Choose your consent options", kept)
+        self.assertNotIn("overflow:auto!important", kept)
+
+
 class _NoCharsetReply:
     """What requests hands back for text/* with no charset: ISO-8859-1 as .encoding and .text."""
 

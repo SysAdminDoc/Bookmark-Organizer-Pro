@@ -81,6 +81,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - Assistant Settings has a box for your own tagging instructions, up to 500
   characters. Whatever you write there goes into every tagging request, from
   the app, `bop` and MCP alike. Leave it empty and tagging works as before.
+- Saved page copies leave out cookie banners from the common consent managers
+  and let the page scroll again, both in the app and in the browser
+  extension's copies. Settings > Hide cookie banners in saved pages turns it
+  off for the app, and the extension's Options page has its own box.
 - The Import Center can bring in a folder of saved web pages. Pages saved with
   SingleFile, Save Page WE or a browser's Save Page As each become a bookmark,
   with the address read from the note the saving tool left in the file and the

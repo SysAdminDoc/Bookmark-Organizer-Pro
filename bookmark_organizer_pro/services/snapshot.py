@@ -500,21 +500,77 @@ def _inline_stylesheet(href: str) -> str | None:
     return raw.decode("utf-8", errors="replace")
 
 
+#: Containers of the consent managers most sites use. A page copy behind one of
+#: these is mostly banner. Keep in step with CONSENT_OVERLAY_SELECTORS in
+#: browser-extension/shared.js, which hides the same ones in browser captures.
+CONSENT_OVERLAY_SELECTORS = (
+    "#onetrust-consent-sdk",
+    "#onetrust-banner-sdk",
+    "#CybotCookiebotDialog",
+    "#CybotCookiebotDialogBodyUnderlay",
+    "#didomi-host",
+    "#qc-cmp2-container",
+    "#usercentrics-root",
+    "#usercentrics-cmp-ui",
+    "[id^=sp_message_container_]",
+    "#truste-consent-track",
+    "#consent_blackbar",
+    ".truste_overlay",
+    ".truste_box_overlay",
+    "#iubenda-cs-banner",
+    "#cmplz-cookiebanner-container",
+    ".cky-consent-container",
+    ".cky-overlay",
+    ".osano-cm-window",
+    ".cc-window",
+    "#cookie-law-info-bar",
+    "#cookie-notice",
+    "#BorlabsCookieBox",
+    "#cmpbox",
+    "#cmpbox2",
+    ".fc-consent-root",
+    "#axeptio_overlay",
+    "#termly-code-snippet-support",
+    "#_evidon_banner",
+    "#klaro",
+    "#lanyard_root",
+    "#shopify-pc__banner",
+)
+#: Consent managers lock scrolling while their banner is up.
+_RESTORE_SCROLLING_CSS = "html,body{overflow:auto!important}"
+HIDE_CONSENT_OVERLAYS_SETTING = "snapshot_hide_consent_overlays"
+
+
+def consent_overlays_hidden() -> bool:
+    """Whether new page copies leave out cookie banners (on unless turned off)."""
+    from bookmark_organizer_pro.services.atomic_document_store import AtomicDocumentError
+    from bookmark_organizer_pro.services.settings_store import load_settings
+
+    try:
+        return load_settings().get(HIDE_CONSENT_OVERLAYS_SETTING, True) is not False
+    except (OSError, TypeError, ValueError, AtomicDocumentError) as exc:
+        log.warning("Could not read the cookie banner setting: %s", exc)
+        return True
+
+
 def is_sanitized_snapshot(payload: bytes) -> bool:
     """True when an HTML copy starts with the sanitizer's own head."""
     head = payload[:8192].decode("utf-8", errors="replace")
     return _SANITIZED_PREFIX_RE.match(head) is not None
 
 
-def sanitize_snapshot_html(html: str, *, notice: str = "") -> tuple[str, int, int]:
+def sanitize_snapshot_html(
+    html: str, *, notice: str = "", hide_overlays: bool = False,
+) -> tuple[str, int, int]:
     """Make a saved page inert before anyone opens it from disk.
 
     Scripts, frames, forms, embedded objects, meta refreshes and every other
     meta or link element go. So do event handlers, remote sources, unsafe link
     schemes and remote CSS. What is left opens under a policy that blocks all
     scripts and network access. ``notice`` becomes a note at the top of the
-    page. Returns the UTF-8 document and how many elements and attributes were
-    removed.
+    page. ``hide_overlays`` also takes out known cookie consent banners and
+    lets the page scroll again. Returns the UTF-8 document and how many
+    elements and attributes were removed.
     """
     bs4 = _try_import("bs4")
     if bs4 is None:
@@ -522,6 +578,14 @@ def sanitize_snapshot_html(html: str, *, notice: str = "") -> tuple[str, int, in
     soup = bs4.BeautifulSoup(str(html or ""), "html.parser")
     removed_elements = 0
     removed_attributes = 0
+    overlays = 0
+    if hide_overlays:
+        for selector in CONSENT_OVERLAY_SELECTORS:
+            for element in soup.select(selector):
+                if not element.decomposed:
+                    element.decompose()
+                    overlays += 1
+    removed_elements += overlays
     declarations = (
         bs4.element.Doctype, bs4.element.Declaration, bs4.element.ProcessingInstruction,
     )
@@ -587,6 +651,10 @@ def sanitize_snapshot_html(html: str, *, notice: str = "") -> tuple[str, int, in
     head = soup.head.extract()
     head.attrs = {}
     document.insert(0, head)
+    if overlays:
+        scrolling = soup.new_tag("style")
+        scrolling.string = _RESTORE_SCROLLING_CSS
+        head.append(scrolling)
     kept = {}
     for name in ("lang", "dir"):
         value = str(document.get(name) or "")
@@ -869,8 +937,14 @@ class SnapshotArchiver:
         history_store: SnapshotHistoryStore | None = None,
         max_history_versions: int = 10,
         include_media: bool = True,
+        hide_consent_overlays: bool | None = None,
     ):
         self.include_media = include_media
+        #: None follows the setting. Browser captures are left alone here:
+        #: the extension hides banners itself, by its own option.
+        self.hide_consent_overlays = (
+            consent_overlays_hidden() if hide_consent_overlays is None else bool(hide_consent_overlays)
+        )
         self.snapshots_dir = Path(snapshots_dir)
         self.snapshots_dir.mkdir(parents=True, exist_ok=True)
         self.failure_store = failure_store or SnapshotFailureStore()
@@ -1048,7 +1122,8 @@ class SnapshotArchiver:
         if detected.representation == "bundled-html" and not sanitized:
             # Whatever backend made the copy, it opens from disk inert.
             document, _elements, _attributes = sanitize_snapshot_html(
-                payload.decode("utf-8", errors="replace")
+                payload.decode("utf-8", errors="replace"),
+                hide_overlays=self.hide_consent_overlays,
             )
             payload = document.encode("utf-8")
             staged_path.write_bytes(payload)
@@ -1247,7 +1322,9 @@ class SnapshotArchiver:
         detected, error = classify_snapshot_payload(payload, "text/html")
         if detected is None or detected.representation != "bundled-html":
             raise ValueError(error or "the file is not an HTML page")
-        document, _elements, _attributes = sanitize_snapshot_html(decode_page(payload))
+        document, _elements, _attributes = sanitize_snapshot_html(
+            decode_page(payload), hide_overlays=self.hide_consent_overlays,
+        )
         try:
             saved_at = datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat()
         except (OSError, OverflowError, ValueError):

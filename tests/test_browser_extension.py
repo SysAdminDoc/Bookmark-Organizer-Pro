@@ -699,6 +699,145 @@ vm.runInContext(`(async () => {
         for html in (popup_html, sidepanel_html):
             self.assertIn("cookies are never sent", html)
 
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the capture harness")
+    def test_capture_leaves_consent_banners_out_unless_options_keep_the_page(self):
+        from bookmark_organizer_pro.services.snapshot import CONSENT_OVERLAY_SELECTORS
+
+        shared_js = (EXT_DIR / "shared.js").read_text(encoding="utf-8")
+        listed = re.search(r"const CONSENT_OVERLAY_SELECTORS = (\[.*?\]);", shared_js, re.DOTALL)
+        self.assertEqual(json.loads(listed.group(1)), list(CONSENT_OVERLAY_SELECTORS))
+
+        harness = r"""
+const fs = require("fs");
+const vm = require("vm");
+// Just enough of the DOM for the capture code, with a small selector matcher.
+let doc;
+class El {
+  constructor(tag, attrs = {}, children = [], text = "") {
+    this.localName = tag;
+    this.attrs = { ...attrs };
+    this.children = [];
+    this.parent = null;
+    this.text = text;
+    for (const child of children) this.appendChild(child);
+  }
+  get ownerDocument() { return doc; }
+  get attributes() { return Object.entries(this.attrs).map(([name, value]) => ({ name, value })); }
+  getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attrs, name) ? this.attrs[name] : null; }
+  setAttribute(name, value) { this.attrs[name] = String(value); }
+  removeAttribute(name) { delete this.attrs[name]; }
+  get textContent() { return this.text; }
+  set textContent(value) { this.text = String(value); }
+  appendChild(child) { child.parent = this; this.children.push(child); return child; }
+  remove() {
+    if (!this.parent) return;
+    this.parent.children = this.parent.children.filter(child => child !== this);
+    this.parent = null;
+  }
+  contains(other) { for (let node = other; node; node = node.parent) if (node === this) return true; return false; }
+  cloneNode() { return new El(this.localName, this.attrs, this.children.map(child => child.cloneNode()), this.text); }
+  descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
+  matches(selector) {
+    let rest = selector;
+    const tag = /^([a-zA-Z][\w-]*|\*)/.exec(rest);
+    if (tag) {
+      if (tag[1] !== "*" && tag[1].toLowerCase() !== this.localName) return false;
+      rest = rest.slice(tag[0].length);
+    }
+    while (rest) {
+      let match;
+      if ((match = /^#([\w-]+)/.exec(rest))) {
+        if (this.attrs.id !== match[1]) return false;
+      } else if ((match = /^\.([\w-]+)/.exec(rest))) {
+        if (!String(this.attrs.class || "").split(/\s+/).includes(match[1])) return false;
+      } else if ((match = /^\[([\w-]+)(?:([~^]?=)"?([^"\]]*)"?)?\]/.exec(rest))) {
+        const value = this.getAttribute(match[1]);
+        if (value === null) return false;
+        if (match[2] === "=" && value !== match[3]) return false;
+        if (match[2] === "^=" && !value.startsWith(match[3])) return false;
+        if (match[2] === "~=" && !value.split(/\s+/).includes(match[3])) return false;
+      } else {
+        throw new Error("selector not supported by the stand-in: " + selector);
+      }
+      rest = rest.slice(match[0].length);
+    }
+    return true;
+  }
+  querySelectorAll(selector) {
+    const parts = selector.split(",").map(part => part.trim());
+    return this.descendants().filter(element => parts.some(part => element.matches(part)));
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  get outerHTML() {
+    const attrs = Object.entries(this.attrs).map(([name, value]) => ` ${name}="${value}"`).join("");
+    return `<${this.localName}${attrs}>${this.text}${this.children.map(child => child.outerHTML).join("")}</${this.localName}>`;
+  }
+}
+const page = new El("html", {}, [
+  new El("head", {}, [new El("title", {}, [], "Story")]),
+  new El("body", { style: "overflow:hidden" }, [
+    new El("article", {}, [new El("p", {}, [], "Kept article text")]),
+    new El("div", { id: "onetrust-consent-sdk" }, [new El("p", {}, [], "We value your privacy")]),
+    new El("div", { id: "sp_message_container_991" }, [new El("p", {}, [], "Accept to continue")])
+  ])
+]);
+doc = {
+  documentElement: page,
+  title: "Story",
+  querySelectorAll: selector => page.querySelectorAll(selector),
+  createElement: tag => new El(tag)
+};
+const state = {};
+const chrome = {
+  storage: { local: {
+    async get(keys) {
+      const result = {};
+      for (const [key, fallback] of Object.entries(keys || {})) {
+        result[key] = Object.prototype.hasOwnProperty.call(state, key) ? state[key] : fallback;
+      }
+      return result;
+    },
+    async set(values) { Object.assign(state, values); }
+  } },
+  runtime: { sendMessage: async () => ({}), getURL: path => path },
+  scripting: { executeScript: async details => [{ result: await details.func(...details.args) }] }
+};
+const context = vm.createContext({
+  chrome, console, document: doc, window: { getSelection: () => "" },
+  location: { href: "https://news.example/story", origin: "https://news.example" },
+  TextEncoder, URL, Date, Math, setTimeout, clearTimeout, AbortController, btoa,
+  fetch: async () => { throw new Error("no network in this harness"); }
+});
+context.globalThis = context;
+context.state = state;
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
+vm.runInContext(`(async () => {
+  const hidden = await captureSanitizedPage(1, { inlineResources: false });
+  state.hideConsentOverlays = false;
+  const kept = await captureSanitizedPage(1, { inlineResources: false });
+  globalThis.result = { hidden: hidden.html, hiddenCount: hidden.resources.removed_overlays,
+                        kept: kept.html, keptCount: kept.resources.removed_overlays };
+})()`, context).then(
+  () => process.stdout.write(JSON.stringify(context.result)),
+  error => process.stdout.write(JSON.stringify({ rejected: String(error && error.stack) }))
+);
+"""
+        completed = subprocess.run(
+            ["node", "-e", harness, str(EXT_DIR / "shared.js")],
+            capture_output=True, text=True, check=False, timeout=15,
+        )
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        result = json.loads(completed.stdout)
+        self.assertNotIn("rejected", result, result.get("rejected"))
+        self.assertEqual((result["hiddenCount"], result["keptCount"]), (2, 0))
+        self.assertIn("Kept article text", result["hidden"])
+        self.assertNotIn("We value your privacy", result["hidden"])
+        self.assertNotIn("Accept to continue", result["hidden"])
+        self.assertIn("html,body{overflow:auto!important}", result["hidden"])
+        self.assertIn("We value your privacy", result["kept"])
+        self.assertNotIn("overflow:auto!important", result["kept"])
+
     @unittest.skipUnless(
         importlib.util.find_spec("playwright"),
         "Playwright is required for the authenticated capture fixture",

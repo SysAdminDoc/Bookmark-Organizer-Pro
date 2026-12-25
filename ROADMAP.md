@@ -122,13 +122,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: After an import the user can open one plan that lists each item with a proposed category and tags from rules, with AI only when enabled. They can approve all, some or none and undo the whole plan. A one-at-a-time mode offers keep, read later and trash for the rest.
   Complexity: L
 
-- [ ] P3: R-261: Hide consent overlays in saved pages
-  Why: A page copy covered by a cookie banner is of little use, and it was Linkwarden's most-reacted capture request until it shipped.
-  Evidence: https://github.com/linkwarden/linkwarden/issues/138 has 27 reactions, and v2.18.0 of 2026-12-22 hides cookie banners and ads before preserving a page. Nothing in `bookmark_organizer_pro/services/snapshot.py` removes overlays. Needs live validation on real pages.
-  Touches: `services/snapshot.py`, the extension capture script, a small bundled selector list, `tests/test_extraction_fixtures.py`
-  Acceptance: Extension captures and the Python backend remove known consent-overlay containers and restore page scrolling before the copy is stored. A fixture page with an overlay is saved without it. An option keeps the page as it was.
-  Complexity: M
-
 - [ ] P3: R-263: Flag soft 404s and drifted pages
   Why: A page that answers 200 with an error message, or now shows something else, passes every status check.
   Evidence: Redirect and soft-404 behavior at web scale is studied in https://arxiv.org/abs/2507.22019, and https://arxiv.org/abs/2604.05711 verifies links by comparing meaning. Nothing in `bookmark_organizer_pro/link_checker.py` looks at page content.

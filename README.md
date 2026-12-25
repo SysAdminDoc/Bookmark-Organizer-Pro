@@ -372,7 +372,11 @@ HTML is bundled as HTML and sanitized, whichever backend made it. Scripts,
 frames, forms, event handlers, meta refreshes and remote resources are removed,
 and every page copy opens under a content policy that blocks scripts and network
 access. A copy saved by an older version is sanitized the first time you open
-it. Verified PDF, PNG, JPEG, GIF, and WebP responses retain their original
+it. Cookie banners from the common consent managers (OneTrust, Cookiebot,
+Didomi, Quantcast, Sourcepoint, Usercentrics, TrustArc and others) are left
+out of new copies, and the page is allowed to scroll again. If you'd rather keep
+pages exactly as they were, untick **Settings > Hide cookie banners in saved
+pages**. Verified PDF, PNG, JPEG, GIF, and WebP responses retain their original
 bytes and safe extension. Unsupported or
 MIME-conflicting responses leave no new artifact, and so does a reply outside
 2xx or a page that turns out to be a sign-in page, bot check, cookie wall or
@@ -597,7 +601,9 @@ active signed-in page. Capture removes scripts, forms, event handlers, remote
 assets, cookies, and storage client-side; the authenticated API enforces an
 extension Origin, a versioned header, strict size/source checks, and a second
 sanitization pass before atomic storage. Only embedded `data:` assets survive.
-Native messaging remains on the roadmap.
+The same cookie banners are left out of browser copies too. The extension's
+Options page has its own **Leave cookie banners out of page copies** box for
+keeping the page as it was. Native messaging remains on the roadmap.
 
 ### Fixing sites the reader gets wrong
 

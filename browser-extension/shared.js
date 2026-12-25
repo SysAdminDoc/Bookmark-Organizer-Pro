@@ -20,6 +20,43 @@ const REPLAY_CLAIM_MS = 60000;
 // Both limits match what the local API accepts for a highlight.
 const SELECTION_CONTEXT_CHARS = 64;
 const SELECTION_MAX_CHARS = 10000;
+// Containers of the consent managers most sites use, left out of page copies
+// unless Options says to keep the page as it was. Keep in step with
+// CONSENT_OVERLAY_SELECTORS in bookmark_organizer_pro/services/snapshot.py.
+const HIDE_CONSENT_OVERLAYS_KEY = "hideConsentOverlays";
+const CONSENT_OVERLAY_SELECTORS = [
+  "#onetrust-consent-sdk",
+  "#onetrust-banner-sdk",
+  "#CybotCookiebotDialog",
+  "#CybotCookiebotDialogBodyUnderlay",
+  "#didomi-host",
+  "#qc-cmp2-container",
+  "#usercentrics-root",
+  "#usercentrics-cmp-ui",
+  "[id^=sp_message_container_]",
+  "#truste-consent-track",
+  "#consent_blackbar",
+  ".truste_overlay",
+  ".truste_box_overlay",
+  "#iubenda-cs-banner",
+  "#cmplz-cookiebanner-container",
+  ".cky-consent-container",
+  ".cky-overlay",
+  ".osano-cm-window",
+  ".cc-window",
+  "#cookie-law-info-bar",
+  "#cookie-notice",
+  "#BorlabsCookieBox",
+  "#cmpbox",
+  "#cmpbox2",
+  ".fc-consent-root",
+  "#axeptio_overlay",
+  "#termly-code-snippet-support",
+  "#_evidon_banner",
+  "#klaro",
+  "#lanyard_root",
+  "#shopify-pc__banner"
+];
 
 function normalizeDefaultCategory(value) {
   const category = typeof value === "string" ? value.trim() : "";
@@ -556,6 +593,25 @@ async function capturePageInDocument(options = {}) {
     for (const element of clone.querySelectorAll("[style]")) {
       element.setAttribute("style", await inlineCss(element.getAttribute("style"), location.href));
     }
+    // After the image pass, which pairs live and cloned images by position.
+    let removedOverlays = 0;
+    for (const selector of Array.isArray(options.consentSelectors) ? options.consentSelectors : []) {
+      let matches = [];
+      try { matches = [...clone.querySelectorAll(selector)]; } catch { continue; }
+      for (const element of matches) {
+        if (!clone.contains(element)) continue;
+        element.remove();
+        removedOverlays += 1;
+      }
+    }
+    if (removedOverlays) {
+      // Consent managers lock scrolling while their banner is up. CSS, not UI text.
+      const restoreScrolling = "html,body{overflow:auto!important}";
+      const scrolling = clone.ownerDocument.createElement("style");
+      scrolling.textContent = restoreScrolling;
+      (clone.querySelector("head") || clone).appendChild(scrolling);
+      removedElements += removedOverlays;
+    }
     const blocked = "script,iframe,frame,frameset,object,embed,applet,portal,base,meta,link,form,input,button,select,textarea";
     for (const element of clone.querySelectorAll(blocked)) {
       element.remove();
@@ -589,13 +645,24 @@ async function capturePageInDocument(options = {}) {
       resources: {
         ...diagnostics,
         removed_elements: removedElements,
-        removed_attributes: removedAttributes
+        removed_attributes: removedAttributes,
+        removed_overlays: removedOverlays
       }
     };
 }
 
+async function consentOverlaysHidden() {
+  try {
+    const stored = await storageGet({ [HIDE_CONSENT_OVERLAYS_KEY]: true });
+    return stored[HIDE_CONSENT_OVERLAYS_KEY] !== false;
+  } catch {
+    return true;
+  }
+}
+
 async function captureSanitizedPage(tabId, options = {}) {
-  const frames = await executeScript(tabId, capturePageInDocument, [options]);
+  const consentSelectors = await consentOverlaysHidden() ? CONSENT_OVERLAY_SELECTORS : [];
+  const frames = await executeScript(tabId, capturePageInDocument, [{ consentSelectors, ...options }]);
   const result = frames && frames[0] ? frames[0].result : null;
   if (!result) throw new Error("The page did not allow browser capture.");
   if (result.error) throw new Error(result.error);

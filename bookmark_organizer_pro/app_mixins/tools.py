@@ -29,7 +29,12 @@ from bookmark_organizer_pro.services.favicons import (
 )
 from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager
 from bookmark_organizer_pro.services.settings_store import load_settings, update_settings
-from bookmark_organizer_pro.services.snapshot import SnapshotArchiver, SnapshotFailureStore
+from bookmark_organizer_pro.services.snapshot import (
+    HIDE_CONSENT_OVERLAYS_SETTING,
+    SnapshotArchiver,
+    SnapshotFailureStore,
+    consent_overlays_hidden,
+)
 from bookmark_organizer_pro.ui.archive_storage import ArchiveStorageDialog
 from bookmark_organizer_pro.ui.cleanup_review import (
                 CleanupApplyResult,
@@ -105,6 +110,12 @@ class ToolsActionsMixin:
         menu.add_command(label=_("Assistant Provider Settings"), command=self._show_ai_settings)
         menu.add_command(label=_("Theme Settings"), command=lambda: ThemeSelectorDialog(self.root, self.theme_manager))
         menu.add_command(label=_("Scheduled Snapshots"), command=self._show_snapshot_settings)
+        self._hide_consent_overlays_var = tk.BooleanVar(value=consent_overlays_hidden())
+        menu.add_checkbutton(
+            label=_("Hide cookie banners in saved pages"),
+            variable=self._hide_consent_overlays_var,
+            command=self._save_consent_overlay_preference,
+        )
         menu.add_command(label=_("Link Checks"), command=self._show_link_check_settings)
         menu.add_command(
             label=_("Access Credentials"),
@@ -192,6 +203,22 @@ class ToolsActionsMixin:
         mode = _("enabled") if enabled else _("disabled")
         self._show_toast(
             _("Accessible bookmark table {mode}; applies on next launch").format(mode=mode),
+            "success",
+        )
+
+    def _save_consent_overlay_preference(self):
+        """Store whether new page copies leave out cookie banners."""
+        hidden = bool(self._hide_consent_overlays_var.get())
+        try:
+            update_settings({HIDE_CONSENT_OVERLAYS_SETTING: hidden})
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            log.warning("Could not save the cookie banner setting", exc_info=True)
+            self._hide_consent_overlays_var.set(not hidden)
+            self._show_toast(format_message("The setting could not be saved. {error}", error=exc), "error")
+            return
+        self._show_toast(
+            _("New page copies leave out cookie banners") if hidden
+            else _("New page copies keep the page as it was, cookie banners included"),
             "success",
         )
 

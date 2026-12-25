@@ -1,4 +1,5 @@
-/* global DEFAULTS, api, storageGet, storageSet, runtimeMessage, pairExtension */
+/* global DEFAULTS, api, storageGet, storageSet, runtimeMessage, pairExtension,
+          HIDE_CONSENT_OVERLAYS_KEY, consentOverlaysHidden */
 
 function setStatus(message, tone = "info") {
   const status = document.getElementById("status");
@@ -202,10 +203,29 @@ function changeMarkSavedPages(event) {
   });
 }
 
+async function loadHideConsentOverlays() {
+  document.getElementById("hideConsentOverlays").checked = await consentOverlaysHidden();
+}
+
+function changeHideConsentOverlays(event) {
+  const box = event.target;
+  const hidden = box.checked;
+  storageSet({ [HIDE_CONSENT_OVERLAYS_KEY]: hidden }).then(() => {
+    setStatus(hidden
+      ? extensionMessage("hideConsentOverlaysOn", [], "Page copies leave out cookie banners and scroll again.")
+      : extensionMessage("hideConsentOverlaysOff", [], "Page copies keep the page as it was, cookie banners included."), "success");
+  }).catch(() => {
+    box.checked = !hidden;
+    setStatus(extensionMessage("optionsSaveFailed", [], "Could not save options."), "error");
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   loadOptions().catch(() => setStatus(extensionMessage("optionsLoadFailed", [], "Could not load options."), "error"));
   loadMarkSavedPages().catch(() => {});
+  loadHideConsentOverlays().catch(() => {});
   document.getElementById("markSavedPages").addEventListener("change", changeMarkSavedPages);
+  document.getElementById("hideConsentOverlays").addEventListener("change", changeHideConsentOverlays);
   document.getElementById("saveOptions").addEventListener("click", () => {
     saveOptions().catch(() => setStatus(extensionMessage("optionsSaveFailed", [], "Could not save options."), "error"));
   });
