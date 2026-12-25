@@ -6268,6 +6268,13 @@ msgid_plural "indexed {count} chunks"
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/cli.py:2939
+#, python-brace-format
+msgid "refused {count} time"
+msgid_plural "refused {count} times"
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/services/recovery_workflow.py:49
 #, python-brace-format
 msgid "storage reports {count} bookmark, but {loaded} loaded"

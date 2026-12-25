@@ -2936,8 +2936,12 @@ Top Domains:
             for row in rows:
                 print(describe(row))
             for burst in manager.list_failures(limit=5):
+                refused = format_plural(
+                    "refused {count} time", "refused {count} times",
+                    burst["count"], count=burst["count"],
+                )
                 print(
-                    f"  refused {burst['count']} time(s), last {burst['last_at'][:16]}: "
+                    f"  {refused}, last {burst['last_at'][:16]}: "
                     f"{burst['name'] or 'unknown credential'} from {burst['peer']} "
                     f"({burst['reason'].replace('_', ' ')})"
                 )
