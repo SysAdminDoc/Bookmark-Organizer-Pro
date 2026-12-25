@@ -428,6 +428,25 @@ class TestExtractionFixtures(unittest.TestCase):
         # trafilatura 2.1.0 discards table markup entirely.
         self.assertNotIn("Maximum rows returned", text)
 
+    def test_ad_blocks_go_but_near_miss_names_and_sponsored_articles_stay(self):
+        from bookmark_organizer_pro.services.ingest import _drop_ad_blocks
+
+        page = """<html><body>
+        <div class="ad">Ad one</div><div id="ad-slot-3">Ad two</div>
+        <section class="Sponsored-Content wide">Ad three</section>
+        <div class="add-to-cart">Cart button</div><div class="header">Header</div>
+        <div id="admin">Admin</div><p class="lead">Lead paragraph</p>
+        <article class="sponsored"><h1>Paid post</h1><p>Paid body</p></article>
+        </body></html>"""
+        kept = _drop_ad_blocks(page)
+
+        for gone in ("Ad one", "Ad two", "Ad three"):
+            self.assertNotIn(gone, kept)
+        for stays in ("Cart button", "Header", "Admin", "Lead paragraph", "Paid post", "Paid body"):
+            self.assertIn(stays, kept)
+        self.assertEqual(_drop_ad_blocks("plain words, no markup"), "plain words, no markup")
+        self.assertEqual(_drop_ad_blocks(""), "")
+
     def test_fallback_matches_the_contract_when_trafilatura_is_absent(self):
         # The BS4 fallback must satisfy the same shape, since it runs whenever
         # the optional dependency is missing.

@@ -33,9 +33,9 @@ dependencies = [
 
 [project.optional-dependencies]
 ai = [
-    # 2.3 and 2.4 keep text 2.2 drops as boilerplate ("Sponsored" lines in the
-    # news fixture), so stay on 2.2 until the extraction fixtures are re-read.
-    "trafilatura>=2.2,<2.3",
+    # 2.3 and later keep ad blocks in recall mode, so services/ingest.py takes
+    # them out before extraction (R-256).
+    "trafilatura>=2.4,<3",
     # lingua 2.2 raised its floor to Python 3.12, and 2.1 has no wheel for 3.14,
     # while the app still installs on 3.11. Without this marker an install on
     # 3.11 either fails or silently pins an older version.

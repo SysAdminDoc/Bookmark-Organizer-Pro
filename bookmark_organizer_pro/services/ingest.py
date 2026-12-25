@@ -217,12 +217,51 @@ def _detect_language(text: str) -> str:
     return "en" if ascii_count > 800 else ""
 
 
+# Class and id words that mark an ad block. A word matches whole or as the part
+# before its first hyphen ("ad-slot", "sponsored-content"), so "add-to-cart",
+# "header" and "admin" stay. trafilatura 2.3 and later keep these blocks in
+# recall mode, so they're taken out before extraction.
+_AD_BLOCK_WORDS = frozenset({
+    "ad", "ads", "advert", "adverts", "advertisement", "advertising", "sponsored", "promoted",
+})
+# Never dropped even when marked: a sponsored post's article is still the page.
+_AD_BLOCK_KEEP_TAGS = frozenset({"html", "body", "main", "article"})
+
+
+def _is_ad_block(element) -> bool:
+    if not isinstance(element.tag, str) or element.tag.lower() in _AD_BLOCK_KEEP_TAGS:
+        return False
+    words = f"{element.get('class', '')} {element.get('id', '')}".lower().split()
+    if not any(word in _AD_BLOCK_WORDS or word.split("-", 1)[0] in _AD_BLOCK_WORDS for word in words):
+        return False
+    return not element.xpath(".//h1")
+
+
+def _drop_ad_blocks(html: str) -> str:
+    """Return the page without its ad and sponsored blocks, or unchanged if it can't be parsed."""
+    try:
+        from lxml import etree
+        from lxml import html as lxml_html
+        tree = lxml_html.fromstring(html)
+    except ImportError:
+        return html
+    except (ValueError, etree.ParserError):
+        return html
+    marked = [element for element in tree.iter() if _is_ad_block(element)]
+    if not marked:
+        return html
+    for element in marked:
+        if element.getparent() is not None:
+            element.drop_tree()
+    return lxml_html.tostring(tree, encoding="unicode")
+
+
 def _trafilatura_extract(html: str, url: str) -> Optional[Dict[str, str]]:
     traf = _try_import("trafilatura")
     if traf is None:
         return None
     try:
-        text = traf.extract(html, url=url, favor_recall=True,
+        text = traf.extract(_drop_ad_blocks(html), url=url, favor_recall=True,
                             include_comments=False, include_tables=False)
         if not text:
             return None

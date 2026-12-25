@@ -6,6 +6,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- Page text extraction moves to trafilatura 2.4. Ad and sponsored blocks are
+  taken out before extraction, since the newer extractor would otherwise keep
+  lines like "Sponsored: buy boats now" in reader view, content search and
+  embeddings. A sponsored post's own article is never removed.
 - AI keys go to Windows Credential Manager (or the macOS Keychain, or the
   system keyring) on every install now. A plain install used to leave the
   keyring package out, so keys quietly landed in a settings file. Assistant

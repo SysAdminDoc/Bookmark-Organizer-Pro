@@ -569,17 +569,6 @@ url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8ced
 sha256 = "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe"
 
 [[packages]]
-name = "justext"
-version = "5.1.1"
-
-[[packages.wheels]]
-name = "justext-5.1.1-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/1a/75/6148e571618cfd48244ce626ee49be2a171ace60fe94fcf63cc8ba730b79/justext-5.1.1-py3-none-any.whl"
-
-[packages.wheels.hashes]
-sha256 = "d8ddf24bbf8d780f75fa754ba7ab711607172aa7f62cc5500f0ee26b2fcb86fe"
-
-[[packages]]
 name = "keyring"
 version = "25.7.0"
 
@@ -1087,14 +1076,14 @@ sha256 = "85558f511c7d71e6695637939f3ff5997d54100abeca44df0d02903fe9368808"
 
 [[packages]]
 name = "sse-starlette"
-version = "4.0.1"
+version = "4.0.2"
 
 [[packages.wheels]]
-name = "sse_starlette-4.0.1-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/35/a0/be6debe162562af0b4cfbe5eaf75b153bd506d10bb7027ee5f559718b5aa/sse_starlette-4.0.1-py3-none-any.whl"
+name = "sse_starlette-4.0.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/ef/a7/23048865d42f11e6123915fa829dfe96c15aac737e930827161bf61a9561/sse_starlette-4.0.2-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "6541e721b83e15231fff916d9880249e60a857076ef4366e0006b379584074c5"
+sha256 = "e35ab25d2e5331e7e3bdb86dff5b962561445e599f0e3877bc63721dd5d8b0d3"
 
 [[packages]]
 name = "starlette"
@@ -1153,14 +1142,14 @@ sha256 = "5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e"
 
 [[packages]]
 name = "trafilatura"
-version = "2.2.0"
+version = "2.4.0"
 
 [[packages.wheels]]
-name = "trafilatura-2.2.0-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/c3/01/af18878398102a5a5afa0811f4f8f2a8a94a60cc16e8e9cf54bc95f96808/trafilatura-2.2.0-py3-none-any.whl"
+name = "trafilatura-2.4.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/42/16/7e6a86c1c05481006591e85248c94285fa0c7665340d824cf503b774cc17/trafilatura-2.4.0-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "ac43592a6201264dfc4f9c361cbe3eb3fea96e54437010a159d5e7365360ed98"
+sha256 = "49dec72fb60d8bc0bb393a8b447706b511593fe88cfb1fd10d47e35ea2e2bf77"
 
 [[packages]]
 name = "truststore"

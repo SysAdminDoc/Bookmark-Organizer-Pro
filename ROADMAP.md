@@ -113,13 +113,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: A bookmark can carry a remind-on date set from the detail panel, the CLI and MCP. Due items appear on the dashboard, in the digest and in a `remind:due` search. Nothing depends on a background service or a network call. The field survives JSON, SQLite and native export round trips.
   Complexity: M
 
-- [ ] P2: R-256: Take trafilatura 2.4 with the fixtures re-read
-  Why: The newest extractor changes what counts as boilerplate, and the range is capped below it until the product's own handling catches up.
-  Evidence: On 2026-12-25 a Python 3.14 environment installed without the lock resolved trafilatura 2.4.0 and `tests/test_extraction_fixtures.py` failed its news case because a "Sponsored" line was kept. The lock pins 2.2.0. Version 2.4.0 needs urllib3 2.8 or newer.
-  Touches: `pyproject.toml`, `bookmark_organizer_pro/services/ingest.py`, `tests/test_extraction_fixtures.py`
-  Acceptance: The news, article, docs and forum fixtures pass on trafilatura 2.4.0, and the cap in `pyproject.toml` is lifted. `pylock.toml` is regenerated on Python 3.14 to match.
-  Complexity: S
-
 - [ ] P2: R-257: Keep the test suite off the real credential store and off wall-clock races
   Why: A test run reads, and can create, the real API token in Windows Credential Manager, and several tests fail only when the PC is busy.
   Evidence: `_api_token` at `tests/test_browser_extension.py:975-987` falls back to `keyring.get_password`, and `bookmark_organizer_pro/services/api.py:211-245` reads and may write the `bookmark-organizer-pro` entry during a run, because `conftest.py` isolates only the data folder. `tests/test_browser_extension.py:1182` waits one second for a handler. It failed three of four runs on a loaded machine and then passed six of six.
