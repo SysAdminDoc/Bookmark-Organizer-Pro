@@ -90,7 +90,7 @@ WALL_RESIDUE_LIMIT = 12
 # footers appear on plenty of perfectly good articles.
 INTERSTITIAL_TEXT_LIMIT = 800
 # Site-name tails such as " - Example News" carry no meaning of their own.
-_SITE_SUFFIX = re.compile(r"\s*[|–—-]\s*[^|–—-]{1,40}$")
+_SITE_SUFFIX = re.compile(r"\s*[|\u2013\u2014-]\s*[^|\u2013\u2014-]{1,40}$")
 
 # Measured in words, or the nearest equivalent for scripts without spaces.
 SHORT_TEXT_WORDS = 150
