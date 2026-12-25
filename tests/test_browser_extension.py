@@ -13,6 +13,7 @@ import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from unittest import mock
@@ -1975,6 +1976,63 @@ class TestBrowserExtensionApiRoundTrip(SharedExtensionRegistryGuard, unittest.Te
             finally:
                 api.stop()
 
+    def test_a_saved_page_is_found_by_url_and_its_details_replaced(self):
+        """R-245: the popup looks a page up by URL and edits what it holds."""
+        import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = self._make_manager(tmp)
+            api = main.BookmarkAPI(
+                manager, port=0, extension_origins_file=Path(tmp) / "approved-origins.json",
+            )
+            try:
+                api.start()
+                token = self._api_token()
+                base_url = f"http://127.0.0.1:{api.port}"
+                url = "https://saved.example.com/page?a=1&b=2"
+                status, body = self._post_json(
+                    base_url,
+                    {"url": url, "title": "Kept title", "category": "Reading", "tags": ["old"], "notes": "Old"},
+                    token,
+                )
+                self.assertEqual(status, 201, body)
+
+                quoted = urllib.parse.quote(url, safe="")
+                status, found = self._get_json(base_url, f"/bookmarks?url={quoted}", token)
+                self.assertEqual((status, found["count"]), (200, 1))
+                self.assertEqual(
+                    (found["bookmarks"][0]["category"], found["bookmarks"][0]["tags"]), ("Reading", ["old"])
+                )
+                status, missing = self._get_json(
+                    base_url, "/bookmarks?url=" + urllib.parse.quote("https://new.example.com/", safe=""), token
+                )
+                self.assertEqual((status, missing["bookmarks"]), (200, []))
+
+                status, body = self._post_json(
+                    base_url,
+                    {"url": url, "category": "Work", "tags": "fresh, Fresh, two", "notes": "", "read_later": True},
+                    token,
+                    path="/bookmarks/update",
+                )
+                self.assertEqual(status, 200, body)
+                stored = manager.find_by_url(url)
+                self.assertEqual(
+                    (stored.title, stored.category, stored.tags, stored.notes, stored.read_later),
+                    ("Kept title", "Work", ["fresh", "two"], "", True),
+                )
+                self.assertEqual(body["category"], "Work")
+
+                status, _ = self._post_json(
+                    base_url, {"url": url, "category": "  "}, token, path="/bookmarks/update"
+                )
+                self.assertEqual((status, manager.find_by_url(url).category), (400, "Work"))
+                status, _ = self._post_json(
+                    base_url, {"url": "https://missing.example.com/", "tags": []}, token, path="/bookmarks/update"
+                )
+                self.assertEqual(status, 404)
+            finally:
+                api.stop()
+
     def test_authenticated_browser_snapshot_is_sanitized_and_stored(self):
         import main
 
@@ -2648,6 +2706,7 @@ const vm = require("vm");
 const folder = path.dirname(process.argv[1]);
 const state = {};
 const badge = { text: "", title: "" };
+const tabBadges = {};
 const posted = [];
 let token = "t";
 let optionsOpened = 0;
@@ -2664,7 +2723,10 @@ const chrome = {
     async remove(_keys) {}
   } },
   action: {
-    async setBadgeText({ text }) { badge.text = text; },
+    async setBadgeText({ tabId, text }) {
+      if (tabId === undefined) badge.text = text;
+      else tabBadges[tabId] = text;
+    },
     async setBadgeBackgroundColor(_details) {},
     async setTitle({ title }) { badge.title = title; }
   },
@@ -2696,7 +2758,7 @@ async function run(name, info, respond, tokenValue = "t") {
   answer = respond;
   const outcome = await clicked({ menuItemId: "save-to-bop", pageUrl: tab.url, ...info }, tab);
   results[name] = {
-    outcome: outcome.outcome, badge: { ...badge }, optionsOpened,
+    outcome: outcome.outcome, badge: { ...badge }, optionsOpened, tabBadge: tabBadges[tab.id] ?? null,
     posted: posted.map(item => ({ url: item.url, title: item.title })),
     alert: state.pendingSavesAlert ? state.pendingSavesAlert.kind : null
   };
@@ -2822,6 +2884,12 @@ const ids = popup
 
         self.assertEqual(results["existing"]["badge"]["text"], "\u2713")
         self.assertIn("Already in your library", results["existing"]["badge"]["title"])
+        # R-245: the saved page's tab keeps a mark, a saved link marks nothing,
+        # and an alert takes the mark away again.
+        self.assertEqual(
+            (link["tabBadge"], results["existing"]["tabBadge"], results["failed"]["tabBadge"]),
+            (None, "\u2713", None),
+        )
 
         unsupported = results["unsupported"]
         self.assertEqual((unsupported["badge"]["text"], unsupported["posted"]), ("\u00d7", []))
@@ -2877,6 +2945,161 @@ const ids = popup
                 )
                 self.assertIn("Added your tags and notes", merged["status"])
                 self.assertFalse(merged["offered"])
+
+
+class TestSavedPageInTheExtension(unittest.TestCase):
+    """R-245: a saved page shows its details, and the lists are the user's own."""
+
+    POPUP_HARNESS = r"""
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const folder = process.argv[1];
+const elements = {};
+function element(id) {
+  if (!elements[id]) {
+    elements[id] = {
+      id, value: "", checked: false, hidden: false, disabled: false, textContent: "", children: [],
+      set innerHTML(_value) { this.children = []; },
+      dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      addEventListener() {}, setAttribute() {}, replaceChildren() { this.children = []; },
+      appendChild(child) { this.children.push(child); }, querySelectorAll: () => []
+    };
+  }
+  return elements[id];
+}
+let created = 0;
+const document = {
+  getElementById: element,
+  createElement: () => element(`created-${created++}`),
+  querySelectorAll: () => [],
+  addEventListener() {}
+};
+const tab = { id: 7, url: "https://example.com/article", title: "The article" };
+const state = {};
+const tabBadges = {};
+const requests = [];
+let offline = false;
+const saved = { url: tab.url, category: "Reading", tags: ["old", "two"], notes: "A note", read_later: false };
+const chrome = {
+  storage: {
+    local: {
+      async get(keys) {
+        return JSON.parse(JSON.stringify(Object.fromEntries(
+          Object.entries(keys).map(([key, fallback]) => [key, key in state ? state[key] : fallback])
+        )));
+      },
+      async set(values) { Object.assign(state, JSON.parse(JSON.stringify(values))); }
+    },
+    onChanged: { addListener() {} }
+  },
+  action: {
+    async setBadgeText({ tabId, text }) { if (tabId !== undefined) tabBadges[tabId] = text; },
+    async setBadgeBackgroundColor(_details) {},
+    async setTitle(_details) {}
+  },
+  runtime: {
+    getURL: name => name,
+    sendMessage: async (_message) => ({ ok: true, config: { apiPort: 8765, apiToken: "t" } })
+  },
+  tabs: { query: async (_info) => [tab] },
+  scripting: { executeScript: async (_details) => [] }
+};
+const fetch = async (url, request = {}) => {
+  if (!url.startsWith("http")) {
+    const text = fs.readFileSync(path.join(folder, url), "utf8");
+    return { status: 200, ok: true, json: async () => JSON.parse(text) };
+  }
+  if (offline) throw new TypeError("Failed to fetch");
+  const parsed = new URL(url);
+  const body = request.body ? JSON.parse(request.body) : null;
+  requests.push({ method: request.method || "GET", path: parsed.pathname, query: parsed.search, body });
+  const reply = (status, value) => ({ status, ok: status < 400, json: async () => value });
+  if (parsed.pathname === "/bookmarks" && !body) return reply(200, { count: 1, bookmarks: [saved] });
+  if (parsed.pathname === "/categories") {
+    return reply(200, { count: 2, categories: [{ name: "Reading", count: 1 }, { name: "Work", count: 0 }] });
+  }
+  if (parsed.pathname === "/tags") return reply(200, { count: 1, tags: [{ name: "old", count: 1 }] });
+  if (parsed.pathname === "/bookmarks/update") return reply(200, { ...saved, ...body });
+  return reply(500, {});
+};
+const context = vm.createContext({ chrome, console, document, fetch, URL, setTimeout: () => 0, clearTimeout() {} });
+for (const file of ["i18n.js", "shared.js", "popup.js"]) {
+  vm.runInContext(fs.readFileSync(path.join(folder, file), "utf8"), context);
+}
+const run = code => vm.runInContext(`(async () => { ${code} })()`, context);
+const names = id => element(id).children.map(option => option.value);
+(async () => {
+  await run("await loadPopup();");
+  const opened = {
+    lookup: requests.find(item => item.path === "/bookmarks").query,
+    panelShown: !element("savedPanel").hidden,
+    summary: element("savedSummary").textContent,
+    form: [element("category").value, element("tags").value, element("notes").value],
+    button: element("saveBookmark").textContent,
+    tabBadge: tabBadges[tab.id] ?? null,
+    categories: names("categoryList"),
+    cached: [state.cachedCategories, state.cachedTags]
+  };
+
+  requests.length = 0;
+  element("category").value = "Work";
+  element("tags").value = "fresh";
+  element("notes").value = "New note";
+  element("readLater").checked = true;
+  await run("await saveBookmark();");
+  const updated = {
+    requests: requests.map(item => [item.method, item.path]),
+    body: requests.find(item => item.path === "/bookmarks/update").body,
+    status: element("status").textContent,
+    summary: element("savedSummary").textContent
+  };
+
+  offline = true;
+  const config = "{ apiPort: 8765, apiToken: 't' }";
+  const fromCache = await run(`return [await loadCategoryNames(${config}), await loadTagVocabulary(${config})];`);
+  delete state.cachedCategories;
+  const firstRun = await run(`return await loadCategoryNames(${config});`);
+  process.stdout.write(JSON.stringify({ opened, updated, offline: { fromCache: [...fromCache], firstRun: [...firstRun] } }));
+})().catch(error => { console.error(error.stack); process.exit(1); });
+"""
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the extension popup harness")
+    def test_the_popup_shows_and_updates_a_saved_page_and_keeps_the_lists_offline(self):
+        completed = subprocess.run(
+            ["node", "-e", self.POPUP_HARNESS, str(EXT_DIR)],
+            capture_output=True, text=True, encoding="utf-8", check=False, timeout=20,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        result = json.loads(completed.stdout)
+
+        opened = result["opened"]
+        self.assertEqual(opened["lookup"], "?url=https%3A%2F%2Fexample.com%2Farticle")
+        self.assertTrue(opened["panelShown"])
+        for part in ("Reading", "old, two", "A note"):
+            self.assertIn(part, opened["summary"])
+        self.assertEqual(opened["form"], ["Reading", "old, two", "A note"])
+        self.assertEqual(opened["button"], "Update Bookmark")
+        self.assertEqual(opened["tabBadge"], "\u2713")
+        self.assertEqual(opened["categories"], ["Reading", "Work"])
+        self.assertEqual(opened["cached"], [["Reading", "Work"], ["old"]])
+
+        updated = result["updated"]
+        # The row is edited in place. Nothing is posted as a new bookmark.
+        self.assertEqual(updated["requests"], [["POST", "/bookmarks/update"]])
+        self.assertEqual(
+            updated["body"],
+            {"url": "https://example.com/article", "category": "Work", "tags": ["fresh"],
+             "notes": "New note", "read_later": True},
+        )
+        self.assertIn("Bookmark updated", updated["status"])
+        self.assertIn("Work", updated["summary"])
+
+        offline = result["offline"]
+        self.assertEqual(offline["fromCache"], [["Reading", "Work"], ["old"]])
+        # The bundled starter list only stands in before the app ever answered.
+        bundled = json.loads((EXT_DIR / "categories.json").read_text(encoding="utf-8"))
+        self.assertEqual(offline["firstRun"], bundled)
 
 
 class TestDesktopAcceptsBrowserSaves(SharedExtensionRegistryGuard, unittest.TestCase):

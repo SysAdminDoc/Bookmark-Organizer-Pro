@@ -228,13 +228,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
   Acceptance: `has:highlights`, `has:snapshot`, `has:transcript` and `has:redirect` filter correctly. A single quoted word matches whole words only. Parentheses group OR and exclusion. The search help lists each addition. CLI, REST and MCP search share the parser.
   Complexity: M
 
-- [ ] P2: R-245: Show "already saved" and the user's own categories in the extension
-  Why: People save a page twice because nothing tells them it is already in the library, and the popup offers a bundled category list in place of their own.
-  Evidence: https://github.com/obsidianmd/obsidian-clipper/issues/112 has 17 reactions and https://github.com/karakeep-app/karakeep/issues/3082 asks for the same. The extension's category list is a static file (`browser-extension/shared.js:443`). The manager already has `find_by_url`.
-  Touches: `browser-extension/popup.js`, `sidepanel.js`, `background.js`, `shared.js`, `services/api.py`, `tests/test_browser_extension.py`
-  Acceptance: Opening the popup on a saved page shows its category, tags and note with an option to update them. The action badge marks saved pages when the API is reachable. Categories and tags come from `GET /categories` and `GET /tags` and are cached for offline use.
-  Complexity: M
-
 - [ ] P2: R-246: Search the library from the address bar
   Why: Reaching the library takes more clicks than the browser's own bookmarks, and a typed keyword closes that gap without a hotkey.
   Evidence: Linkwarden v2.17.0 of 2026-11-10 added "type `lw`, press space, then type what you're looking for" (https://github.com/linkwarden/linkwarden/releases). Neither manifest here declares an `omnibox` key.

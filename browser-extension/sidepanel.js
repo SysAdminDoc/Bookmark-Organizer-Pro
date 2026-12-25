@@ -2,7 +2,8 @@
           baseUrl, authHeaders, isSaveableUrl, loadCategories, saveBookmarkPayload, captureSanitizedPage,
           getPendingSaves, retryPendingSaves, clearPendingSaves, getClearedPendingSaves,
           restoreClearedPendingSaves, renderPendingSaves, exportPendingSaves, loadTagsForInput,
-          normalizeTagInput, onPendingSavesChanged, typedDetailsFor, mergeBookmarkDetails */
+          normalizeTagInput, onPendingSavesChanged, typedDetailsFor, mergeBookmarkDetails, markSavedTab,
+          normalizeConfig, renderDefaultCategoryAffordance */
 
 const RECENT_PAGE_SIZE = 30;
 const SEARCH_PAGE_SIZE = 30;
@@ -457,6 +458,7 @@ async function saveBookmark() {
           ? extensionMessage("savedWithOfflineCopy", [], "Saved with a sanitized offline copy. No cookies were sent.")
           : extensionMessage("savedToLibrary", [], "Saved to your library."), copy), copy ? "warning" : "success");
       offerMerge(attached ? typedDetailsFor(payload) : null);
+      await markSavedTab(Number(titleEl.dataset.tabId), true);
       loadRecent();
     } else if (result.status === 409) {
       // The row stays as it was, so what was typed here would be lost unless
@@ -466,6 +468,7 @@ async function saveBookmark() {
         ? extensionMessage("alreadyInLibraryDetailsNotAdded", [], "Already in your library. Your tags and notes were not added to it.")
         : extensionMessage("alreadyInLibrary", [], "Already in your library."), copy), "success");
       offerMerge(typed);
+      await markSavedTab(Number(titleEl.dataset.tabId), true);
     } else {
       setAddStatus(extensionMessage("saveFailed", [String(result.status)], `Save failed (${result.status}).`), "error");
     }
@@ -709,7 +712,10 @@ document.addEventListener("DOMContentLoaded", () => {
   renderDefaultCategoryAffordance(
     "addCategory", "addCategoryDefault", "addCategoryHint", DEFAULTS.defaultCategory,
   );
-  loadCategories("categoryList");
+  getConfig()
+    .catch(() => normalizeConfig(DEFAULTS))
+    .then(config => loadCategories("categoryList", config))
+    .catch(() => {});
 });
 
 if (api.tabs && api.tabs.onActivated) {

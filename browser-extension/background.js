@@ -274,5 +274,30 @@ api.contextMenus.onClicked.addListener(async (info, tab) => {
   // Ignoring the outcome was how a failed, queued or refused capture became
   // invisible.
   await reportQuickSave(result, url);
+  if (result.saved && url === pageUrl && tab) await markSavedTab(tab.id, true);
   return result;
+});
+
+// Without the optional "tabs" permission a tab's address is only readable once
+// the user has opened the extension on it, so other tabs are left alone.
+async function markTabFromUrl(tabId, url) {
+  if (!url) return;
+  const config = await getTrustedConfig();
+  if (!config.apiToken) return;
+  const lookup = await lookupSavedBookmark(url, config);
+  // An unreachable API leaves no mark, rather than a stale one.
+  await markSavedTab(tabId, lookup.reachable && Boolean(lookup.bookmark));
+}
+
+api.tabs?.onActivated?.addListener(({ tabId }) => {
+  Promise.resolve(api.tabs.get(tabId))
+    .then(tab => markTabFromUrl(tabId, tab && tab.url))
+    .catch(() => null);
+});
+api.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
+  if (!changeInfo.url && changeInfo.status !== "loading") return;
+  const url = changeInfo.url || (tab && tab.url);
+  // A new page drops the old page's mark. Without the address to look up,
+  // the tab stays unmarked until the extension is opened on it.
+  (url ? markTabFromUrl(tabId, url) : markSavedTab(tabId, false)).catch(() => null);
 });

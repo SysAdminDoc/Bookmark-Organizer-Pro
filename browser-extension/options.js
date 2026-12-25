@@ -1,4 +1,4 @@
-/* global DEFAULTS, storageGet, storageSet, runtimeMessage, pairExtension */
+/* global DEFAULTS, api, storageGet, storageSet, runtimeMessage, pairExtension */
 
 function setStatus(message, tone = "info") {
   const status = document.getElementById("status");
@@ -171,8 +171,41 @@ async function testConnection() {
   }
 }
 
+// Reading every tab's address is an optional permission, asked for only here.
+const TAB_ADDRESS_PERMISSION = { permissions: ["tabs"] };
+
+async function loadMarkSavedPages() {
+  const box = document.getElementById("markSavedPages");
+  if (!api.permissions) {
+    box.disabled = true;
+    return;
+  }
+  box.checked = Boolean(await api.permissions.contains(TAB_ADDRESS_PERMISSION));
+}
+
+function changeMarkSavedPages(event) {
+  const box = event.target;
+  const wanted = box.checked;
+  // A browser grants a permission only from inside the click that asked for it.
+  const change = wanted
+    ? api.permissions.request(TAB_ADDRESS_PERMISSION)
+    : api.permissions.remove(TAB_ADDRESS_PERMISSION);
+  Promise.resolve(change).then(done => {
+    const on = wanted ? Boolean(done) : !done;
+    box.checked = on;
+    setStatus(on
+      ? extensionMessage("markSavedPagesOn", [], "Pages already in your library get a check mark on the toolbar button.")
+      : extensionMessage("markSavedPagesOff", [], "Pages are marked only after you open the extension on them."), on || !wanted ? "success" : "info");
+  }).catch(() => {
+    box.checked = !wanted;
+    setStatus(extensionMessage("markSavedPagesFailed", [], "The browser did not change that permission."), "error");
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   loadOptions().catch(() => setStatus(extensionMessage("optionsLoadFailed", [], "Could not load options."), "error"));
+  loadMarkSavedPages().catch(() => {});
+  document.getElementById("markSavedPages").addEventListener("change", changeMarkSavedPages);
   document.getElementById("saveOptions").addEventListener("click", () => {
     saveOptions().catch(() => setStatus(extensionMessage("optionsSaveFailed", [], "Could not save options."), "error"));
   });

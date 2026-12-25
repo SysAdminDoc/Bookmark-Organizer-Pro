@@ -498,12 +498,26 @@ side panel offer to add the tags, notes and Read Later you typed to the saved
 bookmark. Nothing on it gets replaced. Scripts can do the same with
 `POST /bookmarks/merge`.
 
+Open the popup on a page that's already saved and it shows that bookmark's
+category, tags and note. They're filled into the form, so change what you like
+and press **Update Bookmark**. The saved row is edited in place. The toolbar
+button shows a green check on a saved page once you've opened the extension on
+that tab or saved it. To have every tab checked as you browse, turn on **Mark
+pages already in my library** in Options. The browser asks for its tab
+permission at that point, since the extension can't read other tabs' addresses
+without it, and turning the option off hands the permission back. Nothing is
+marked while the app is closed. The category and tag suggestions come from your
+own library, and the extension keeps the last copy for when the app isn't
+running. The bundled starter list is only used before the app has ever
+answered. Scripts can do the same lookup with `GET /bookmarks?url=` and the
+same edit with `POST /bookmarks/update`.
+
 The popup and side panel can optionally save a sanitized offline copy of the
 active signed-in page. Capture removes scripts, forms, event handlers, remote
 assets, cookies, and storage client-side; the authenticated API enforces an
 extension Origin, a versioned header, strict size/source checks, and a second
 sanitization pass before atomic storage. Only embedded `data:` assets survive.
-Native messaging and offline category/tag suggestions remain on the roadmap.
+Native messaging remains on the roadmap.
 
 ### Fixing sites the reader gets wrong
 

@@ -857,8 +857,8 @@ class BookmarkAPI:
             def _route_template(path_parts):
                 if not path_parts:
                     return "/"
-                if path_parts == ["bookmarks", "merge"]:
-                    return "/bookmarks/merge"
+                if path_parts in (["bookmarks", "merge"], ["bookmarks", "update"]):
+                    return "/" + "/".join(path_parts)
                 if path_parts[0] == "bookmarks" and len(path_parts) > 1:
                     return "/bookmarks/:id"
                 if path_parts[0] == "trash" and len(path_parts) > 1:
@@ -882,6 +882,7 @@ class BookmarkAPI:
                             "GET /bookmarks/:id",
                             "POST /bookmarks",
                             "POST /bookmarks/merge",
+                            "POST /bookmarks/update",
                             "DELETE /bookmarks/:id",
                             "GET /trash",
                             "POST /trash/:id/restore",
@@ -1016,6 +1017,17 @@ class BookmarkAPI:
                             self._send_json(asdict(bm))
                         else:
                             self._send_json({"error": "Not found"}, 404)
+                    elif params.get('url', [''])[0]:
+                        # The extension asks whether the page it is on is saved.
+                        found = bookmark_manager.find_by_url(params['url'][0].strip())
+                        matches = [asdict(found)] if found is not None else []
+                        self._send_json({
+                            "count": len(matches),
+                            "returned": len(matches),
+                            "next_offset": None,
+                            "has_more": False,
+                            "bookmarks": matches,
+                        })
                     else:
                         # List bookmarks
                         category = params.get('category', [None])[0]
@@ -1254,6 +1266,83 @@ class BookmarkAPI:
                     "anchor_status": highlight.anchor_status,
                 }
 
+            def _read_saved_row_request(self, bookmark_manager):
+                """Read a JSON body naming a saved page by URL.
+
+                Returns ``(data, bookmark)``, or ``None`` once the request has
+                been answered with the reason it cannot go on.
+                """
+                body = self._read_request_body(_MAX_BOOKMARK_BODY_BYTES, label="Request body")
+                if body is None:
+                    return None
+                try:
+                    data = json.loads(body)
+                except json.JSONDecodeError:
+                    self._send_json({"error": "Invalid JSON"}, 400)
+                    return None
+                if not isinstance(data, dict):
+                    self._send_json({"error": "JSON body must be an object"}, 400)
+                    return None
+                existing = bookmark_manager.find_by_url(str(data.get('url') or '').strip())
+                if existing is None:
+                    self._send_json({"error": "Bookmark not found"}, 404)
+                    return None
+                return data, existing
+
+            @staticmethod
+            def _tags_from(value) -> list[str]:
+                if isinstance(value, str):
+                    value = value.split(',')
+                elif not isinstance(value, list):
+                    value = []
+                tags, seen = [], set()
+                for tag in (str(item).strip() for item in value):
+                    if tag and tag.casefold() not in seen:
+                        seen.add(tag.casefold())
+                        tags.append(tag)
+                return tags
+
+            def _update_saved_details(self, bookmark_manager) -> None:
+                """Replace a saved row's category, tags, notes or read-later flag.
+
+                The extension shows these for a page that is already saved and
+                lets the user change them. Fields the request leaves out stay.
+                """
+                request = self._read_saved_row_request(bookmark_manager)
+                if request is None:
+                    return
+                data, existing = request
+                changes = {}
+                if 'category' in data:
+                    category = str(data.get('category') or '').strip()
+                    if not category:
+                        self._send_json({"error": "Category cannot be blank"}, 400)
+                        return
+                    changes['category'] = category[:500]
+                if 'tags' in data:
+                    changes['tags'] = self._tags_from(data.get('tags'))
+                if 'notes' in data:
+                    changes['notes'] = str(data.get('notes') or '')[:5000]
+                if 'read_later' in data:
+                    read_later = _coerce_bool(data.get('read_later'))
+                    if read_later and not existing.read_later:
+                        changes['read_later'] = True
+                        changes['read_later_position'] = sum(
+                            1 for bookmark in bookmark_manager.get_all_bookmarks()
+                            if bookmark.read_later
+                        )
+                    elif not read_later and existing.read_later:
+                        changes['read_later'] = False
+                        changes['read_later_position'] = 0
+                updated = (
+                    bookmark_manager.update_bookmark(existing.id, **changes)
+                    if changes else existing
+                )
+                if updated is None:
+                    self._send_json({"error": "Bookmark not found"}, 404)
+                    return
+                self._send_json(asdict(updated))
+
             def _merge_typed_details(self, bookmark_manager) -> None:
                 """Add a form's tags, notes and read-later flag to a saved row.
 
@@ -1261,31 +1350,15 @@ class BookmarkAPI:
                 as it was, so the extension offers this afterward. Nothing on
                 the row is replaced: tags are added, notes are appended once.
                 """
-                body = self._read_request_body(_MAX_BOOKMARK_BODY_BYTES, label="Request body")
-                if body is None:
+                request = self._read_saved_row_request(bookmark_manager)
+                if request is None:
                     return
-                try:
-                    data = json.loads(body)
-                except json.JSONDecodeError:
-                    self._send_json({"error": "Invalid JSON"}, 400)
-                    return
-                if not isinstance(data, dict):
-                    self._send_json({"error": "JSON body must be an object"}, 400)
-                    return
-                existing = bookmark_manager.find_by_url(str(data.get('url') or '').strip())
-                if existing is None:
-                    self._send_json({"error": "Bookmark not found"}, 404)
-                    return
-                typed_tags = data.get('tags', [])
-                if isinstance(typed_tags, str):
-                    typed_tags = typed_tags.split(',')
-                elif not isinstance(typed_tags, list):
-                    typed_tags = []
+                data, existing = request
                 tags = list(existing.tags or [])
                 known = {tag.casefold() for tag in tags}
                 added_tags = []
-                for tag in (str(value).strip() for value in typed_tags):
-                    if tag and tag.casefold() not in known:
+                for tag in self._tags_from(data.get('tags', [])):
+                    if tag.casefold() not in known:
                         known.add(tag.casefold())
                         tags.append(tag)
                         added_tags.append(tag)
@@ -1365,6 +1438,10 @@ class BookmarkAPI:
 
                 if path_parts == ['bookmarks', 'merge']:
                     self._merge_typed_details(bookmark_manager)
+                    return
+
+                if path_parts == ['bookmarks', 'update']:
+                    self._update_saved_details(bookmark_manager)
                     return
 
                 if (

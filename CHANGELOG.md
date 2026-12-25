@@ -37,6 +37,15 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   do. Each pass checks links that weren't checked within that time and saves
   what it finds, so the results are still there after a restart. The old
   setting for this could never be turned on, and a scheduled pass never saved.
+- Open the extension on a page you've already saved and it says so. The popup
+  shows that bookmark's category, tags and note, fills them into the form, and
+  the button turns into **Update Bookmark**, which edits the saved row in place
+  instead of being turned away. The toolbar button gets a green check on saved
+  pages. That happens after you open the extension on a tab or save it, and on
+  every tab once you turn on **Mark pages already in my library** in Options
+  (the browser asks for its tab permission first). The category and tag lists
+  are now your own from the app, and the extension keeps a copy so they still
+  show while the app is closed.
 - The visual smoke opens the main window and every dialog with stretched text,
   the way a longer language would fill them, and again from right to left. It
   lists each place where text is cut off or a button is pushed out of view.

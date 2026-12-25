@@ -7,6 +7,9 @@ const PENDING_SAVES_KEY = "pendingSaves";
 const PENDING_ALERT_KEY = "pendingSavesAlert";
 const CLEARED_SAVES_KEY = "lastClearedPendingSaves";
 const REPLAY_CLAIM_KEY = "pendingReplayClaim";
+const CATEGORY_CACHE_KEY = "cachedCategories";
+const TAG_CACHE_KEY = "cachedTags";
+const SAVED_TABS_KEY = "savedTabMarks";
 const QUEUE_LOCK = "bop-pending-saves";
 const REPLAY_ALARM = "bop-replay-pending-saves";
 const REPLAY_ALARM_MINUTES = 1;
@@ -184,6 +187,41 @@ function typedDetailsFor(payload) {
   const notes = String(payload.notes || "").trim();
   if (!tags.length && !notes && !payload.read_later) return null;
   return { url: payload.url, tags, notes, read_later: Boolean(payload.read_later) };
+}
+
+// Asks the library whether a page is saved. `reachable` is false when the API
+// could not answer, which is not the same as the page being new.
+async function lookupSavedBookmark(url, config, { timeoutMs = 5000 } = {}) {
+  if (!config || !config.apiToken || !isSaveableUrl(url)) return { reachable: false, bookmark: null };
+  try {
+    const response = await fetch(`${baseUrl(config)}/bookmarks?url=${encodeURIComponent(url)}`, {
+      headers: authHeaders(config),
+      ...(timeoutMs && typeof AbortSignal === "function" ? { signal: AbortSignal.timeout(timeoutMs) } : {})
+    });
+    if (!response.ok) return { reachable: false, bookmark: null };
+    const body = await response.json();
+    return { reachable: true, bookmark: (body.bookmarks || [])[0] || null };
+  } catch {
+    return { reachable: false, bookmark: null };
+  }
+}
+
+// Replaces the saved category, tags, notes and read-later flag of a page.
+async function updateSavedBookmark(details, config) {
+  const response = await fetch(`${baseUrl(config)}/bookmarks/update`, {
+    method: "POST",
+    headers: authHeaders(config),
+    body: JSON.stringify({
+      url: details.url,
+      category: normalizeDefaultCategory(details.category || config?.defaultCategory),
+      tags: uniqueTagValues(details.tags || []),
+      notes: details.notes || "",
+      read_later: Boolean(details.read_later)
+    })
+  });
+  let body = {};
+  try { body = await response.json(); } catch { /* response body is optional */ }
+  return { status: response.status, body };
 }
 
 async function mergeBookmarkDetails(details, config) {
@@ -568,17 +606,56 @@ function isSaveableUrl(url) {
   return /^https?:\/\//i.test(url || "");
 }
 
-async function loadCategories(datalistId) {
+async function readCachedList(key) {
   try {
-    const datalist = document.getElementById(datalistId);
+    const stored = await storageGet({ [key]: null });
+    return Array.isArray(stored[key]) ? stored[key] : null;
+  } catch {
+    return null;
+  }
+}
+
+async function cacheList(key, values) {
+  try { await storageSet({ [key]: values }); } catch { /* the live list is still shown */ }
+}
+
+// The user's own categories from the app, the last copy of them while the app
+// is closed, and the bundled starter list only before the app has ever answered.
+async function loadCategoryNames(config) {
+  if (config && config.apiToken) {
+    try {
+      const response = await fetch(`${baseUrl(config)}/categories`, { headers: authHeaders(config) });
+      if (response.ok) {
+        const body = await response.json();
+        const names = (body.categories || [])
+          .map(item => typeof item === "string" ? item : item && item.name)
+          .filter(Boolean);
+        await cacheList(CATEGORY_CACHE_KEY, names);
+        return names;
+      }
+    } catch { /* offline, so the cached copy below */ }
+  }
+  const cached = await readCachedList(CATEGORY_CACHE_KEY);
+  if (cached) return cached;
+  try {
     const resp = await fetch(api.runtime.getURL("categories.json"));
-    const categories = await resp.json();
-    for (const cat of categories) {
-      const opt = document.createElement("option");
-      opt.value = cat;
-      datalist.appendChild(opt);
-    }
-  } catch { /* bundled file missing */ }
+    return await resp.json();
+  } catch {
+    return [];
+  }
+}
+
+async function loadCategories(datalistId, config) {
+  const names = await loadCategoryNames(config);
+  const datalist = document.getElementById(datalistId);
+  if (!datalist) return names;
+  datalist.innerHTML = "";
+  for (const name of names) {
+    const opt = document.createElement("option");
+    opt.value = name;
+    datalist.appendChild(opt);
+  }
+  return names;
 }
 
 function normalizeTagText(value) {
@@ -652,17 +729,20 @@ function replaceCurrentTagInput(value, replacement) {
 }
 
 async function loadTagVocabulary(config) {
-  if (!config || !config.apiToken) return [];
-  try {
-    const response = await fetch(`${baseUrl(config)}/tags`, {
-      headers: authHeaders(config)
-    });
-    if (!response.ok) return [];
-    const body = await response.json();
-    return uniqueTagValues((body.tags || []).map(item => typeof item === "string" ? item : item.name));
-  } catch {
-    return [];
+  if (config && config.apiToken) {
+    try {
+      const response = await fetch(`${baseUrl(config)}/tags`, {
+        headers: authHeaders(config)
+      });
+      if (response.ok) {
+        const body = await response.json();
+        const tags = uniqueTagValues((body.tags || []).map(item => typeof item === "string" ? item : item.name));
+        await cacheList(TAG_CACHE_KEY, tags);
+        return tags;
+      }
+    } catch { /* offline, so the cached copy below */ }
   }
+  return (await readCachedList(TAG_CACHE_KEY)) || [];
 }
 
 function attachTagAutocomplete(inputId, availableTags, { listId, statusId } = {}) {
@@ -996,9 +1076,38 @@ async function refreshPendingBadge() {
   try {
     if (action.setBadgeText) await action.setBadgeText({ text });
     if (action.setBadgeBackgroundColor) {
-      await action.setBadgeBackgroundColor({ color: alert ? "#b42318" : "#b45309" });
+      // Green while idle is the color a tab's saved mark shows in.
+      await action.setBadgeBackgroundColor({ color: alert ? "#b42318" : count ? "#b45309" : "#15803d" });
     }
     if (action.setTitle) await action.setTitle({ title });
+    // A tab's saved mark would hide a waiting count or an alert, so it goes.
+    if (alert || count) await clearSavedTabMarks(action);
+  } catch { /* the action surface is unavailable in this context */ }
+}
+
+async function clearSavedTabMarks(action) {
+  const marked = (await readCachedList(SAVED_TABS_KEY)) || [];
+  if (!marked.length) return;
+  for (const tabId of marked) {
+    try { await action.setBadgeText({ tabId, text: null }); } catch { /* the tab is gone */ }
+  }
+  await cacheList(SAVED_TABS_KEY, []);
+}
+
+// Marks the toolbar button on a tab whose page is in the library. Only while
+// nothing waits and no alert stands, since those matter more.
+async function markSavedTab(tabId, saved) {
+  const action = actionApi();
+  if (!action || !action.setBadgeText || typeof tabId !== "number") return;
+  try {
+    const show = Boolean(saved) && !(await getPendingAlert()) && !(await getPendingSaves()).length;
+    const marked = new Set((await readCachedList(SAVED_TABS_KEY)) || []);
+    if (!show && !marked.has(tabId)) return;
+    // null hands the tab back to the shared badge.
+    await action.setBadgeText({ tabId, text: show ? "\u2713" : null });
+    if (show) marked.add(tabId);
+    else marked.delete(tabId);
+    await cacheList(SAVED_TABS_KEY, [...marked]);
   } catch { /* the action surface is unavailable in this context */ }
 }
 

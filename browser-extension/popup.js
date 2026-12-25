@@ -1,6 +1,6 @@
 /* global DEFAULTS, api, storageGet, queryTabs, captureSelection, getConfig,
           isSaveableUrl, loadCategories, saveBookmarkPayload, captureSanitizedPage, getPendingSaves,
-          typedDetailsFor, mergeBookmarkDetails,
+          typedDetailsFor, mergeBookmarkDetails, lookupSavedBookmark, updateSavedBookmark, markSavedTab,
           retryPendingSaves, clearPendingSaves, getClearedPendingSaves, restoreClearedPendingSaves,
           renderPendingSaves, exportPendingSaves, loadTagsForInput, normalizeTagInput,
           onPendingSavesChanged */
@@ -8,6 +8,8 @@
 let activeTab = null;
 let selectedPassage = null;
 let pendingMerge = null;
+// The library's row for this page, when it is already saved.
+let savedBookmark = null;
 
 function openOptionsPage() {
   if (api.runtime.openOptionsPage.length === 0) {
@@ -28,7 +30,33 @@ function setBusy(isBusy) {
   button.disabled = isBusy;
   button.textContent = isBusy
     ? extensionMessage("saving", [], "Saving...")
-    : extensionMessage("saveBookmark", [], "Save Bookmark");
+    : savedBookmark
+      ? extensionMessage("updateBookmark", [], "Update Bookmark")
+      : extensionMessage("saveBookmark", [], "Save Bookmark");
+}
+
+// Shows what the library already holds for this page and puts it in the form,
+// so saving again edits those details instead of being turned away.
+function showSavedBookmark(bookmark) {
+  savedBookmark = bookmark || null;
+  document.getElementById("savedPanel").hidden = !savedBookmark;
+  setBusy(false);
+  if (!savedBookmark) return;
+  const tags = (savedBookmark.tags || []).join(", ");
+  const note = String(savedBookmark.notes || "").replace(/\s+/g, " ").trim();
+  document.getElementById("savedSummary").textContent = extensionMessage(
+    "savedBookmarkSummary",
+    [
+      savedBookmark.category || "",
+      tags || extensionMessage("noneSaved", [], "none"),
+      note ? (note.length > 140 ? `${note.slice(0, 140)}...` : note) : extensionMessage("noneSaved", [], "none")
+    ],
+    `Category: ${savedBookmark.category || ""}. Tags: ${tags || "none"}. Note: ${note || "none"}.`,
+  );
+  document.getElementById("category").value = savedBookmark.category || "";
+  document.getElementById("tags").value = tags;
+  document.getElementById("notes").value = savedBookmark.notes || "";
+  document.getElementById("readLater").checked = Boolean(savedBookmark.read_later);
 }
 
 function setUnavailable(message) {
@@ -58,9 +86,64 @@ function savedMessage(body) {
       ? extensionMessage("savedWithOfflineCopy", [], "Saved with a sanitized offline copy. No cookies were sent.")
       : extensionMessage("savedToLibrary", [], "Saved to your library.");
   if (!body || !body.highlight) return saved;
-  return `${saved} ${body.highlight.added
+  return `${saved} ${highlightNote(body.highlight)}`;
+}
+
+function highlightNote(highlight) {
+  return highlight.added
     ? extensionMessage("highlightAdded", [], "Highlight added.")
-    : extensionMessage("highlightAlreadySaved", [], "That passage was already highlighted.")}`;
+    : extensionMessage("highlightAlreadySaved", [], "That passage was already highlighted.");
+}
+
+// Writes the form over the saved row's details. A selected passage or a page
+// copy then goes through the usual save, which attaches either one to the row.
+// Returns false when the row is gone and the page should be saved as new.
+async function updateSavedDetails(payload, values) {
+  const updated = await updateSavedBookmark(payload, values);
+  if (updated.status === 404) {
+    showSavedBookmark(null);
+    return false;
+  }
+  if (!isSavedStatus(updated.status)) {
+    setStatus(extensionMessage(
+      "detailsNotAdded", [String(updated.status)], `The saved bookmark could not be updated (${updated.status}).`
+    ), "error");
+    return true;
+  }
+  showSavedBookmark(updated.body);
+  await markSavedTab(activeTab.id, true);
+  const parts = [extensionMessage("bookmarkUpdated", [], "Bookmark updated.")];
+  const extra = { url: payload.url, title: payload.title, category: payload.category };
+  let copy = "";
+  if (payload.highlight) extra.highlight = payload.highlight;
+  if (document.getElementById("captureSnapshot").checked) {
+    try {
+      extra.browser_snapshot = await captureSanitizedPage(activeTab.id);
+    } catch {
+      copy = "failed";
+    }
+  }
+  if (extra.highlight || extra.browser_snapshot) {
+    const result = await saveBookmarkPayload(extra, values, { source: "popup" });
+    if (isSavedStatus(result.status)) {
+      if (result.body?.browser_snapshot) {
+        parts.push(extensionMessage("offlineCopyAdded", [], "Offline copy added."));
+      }
+      if (result.body?.highlight) parts.push(highlightNote(result.body.highlight));
+    } else if (result.status === 409) {
+      parts.push(extensionMessage(
+        "offlineCopyAlreadyKept", [], "It already has an offline copy, so this one was not kept."
+      ));
+    } else if (result.queued) {
+      if (extra.browser_snapshot) copy = "not_queued";
+      parts.push(extensionMessage("queuedSave", [], "API unavailable. Save added to the retry journal."));
+      await refreshPendingPanel();
+    } else {
+      parts.push(extensionMessage("saveFailed", [String(result.status)], `Save failed (${result.status}).`));
+    }
+  }
+  setStatus(withCopyNote(parts.join(" "), copy), copy ? "warning" : "success");
+  return true;
 }
 
 // Says what became of an offline copy that was asked for.
@@ -89,6 +172,7 @@ async function mergeIntoExisting() {
     const result = await mergeBookmarkDetails(details, await getConfig());
     if (isSavedStatus(result.status)) {
       offerMerge(null);
+      if (result.body && result.body.url) showSavedBookmark(result.body);
       const changed = result.body && (
         (result.body.added_tags || []).length || result.body.notes_added || result.body.read_later_added
       );
@@ -132,7 +216,13 @@ async function loadPopup() {
 
   showSelectedPassage(await captureSelection(activeTab.id));
 
-  await loadCategories("categoryList");
+  const lookup = await lookupSavedBookmark(activeTab.url, values);
+  if (lookup.reachable) {
+    showSavedBookmark(lookup.bookmark);
+    await markSavedTab(activeTab.id, Boolean(lookup.bookmark));
+  }
+
+  await loadCategories("categoryList", values);
   await loadTagsForInput("tags", values, {
     listId: "tagSuggestions",
     statusId: "tagSuggestionStatus",
@@ -219,6 +309,7 @@ async function saveBookmark() {
   }
 
   try {
+    if (savedBookmark && await updateSavedDetails(payload, values)) return;
     let copy = "";
     if (document.getElementById("captureSnapshot").checked) {
       setStatus(extensionMessage("sanitizingPage", [], "Sanitizing this page before upload..."));
@@ -253,6 +344,7 @@ async function saveBookmark() {
       const typed = result.body && result.body.attached_to_existing ? typedDetailsFor(payload) : null;
       setStatus(withCopyNote(savedMessage(result.body), copy), copy ? "warning" : "success");
       offerMerge(typed);
+      await markSavedTab(activeTab.id, true);
     } else if (result.status === 409) {
       // The row stays as it was, so what was typed here would be lost unless
       // the user chooses to add it.
@@ -261,6 +353,7 @@ async function saveBookmark() {
         ? extensionMessage("alreadyInLibraryDetailsNotAdded", [], "Already in your library. Your tags and notes were not added to it.")
         : extensionMessage("alreadyInLibrary", [], "Already in your library."), copy), "success");
       offerMerge(typed);
+      await markSavedTab(activeTab.id, true);
     } else {
       setStatus(extensionMessage("saveFailed", [String(result.status)], `Save failed (${result.status}).`), "error");
     }

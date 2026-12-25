@@ -478,6 +478,24 @@ button:disabled {
   font-weight: 700;
 }
 
+.saved-panel {
+  margin: 0 0 12px;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--success) 45%, var(--border));
+  border-inline-start: 3px solid var(--success);
+  background: color-mix(in srgb, var(--success) 8%, var(--panel));
+}
+
+.saved-panel .page-summary {
+  margin: 4px 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.saved-panel .field-hint {
+  margin: 0;
+}
+
 .pending-actions {
   display: flex;
   flex-wrap: wrap;

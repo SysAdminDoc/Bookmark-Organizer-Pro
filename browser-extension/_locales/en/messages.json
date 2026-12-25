@@ -239,6 +239,59 @@
   "offlineCopyNotQueued": {
     "message": "The offline copy cannot wait in the journal, so this save goes through without it."
   },
+  "alreadySavedHeading": {
+    "message": "Already in your library"
+  },
+  "savedBookmarkSummary": {
+    "message": "Category: $CATEGORY$. Tags: $TAGS$. Note: $NOTE$.",
+    "placeholders": {
+      "category": {
+        "content": "$1"
+      },
+      "tags": {
+        "content": "$2"
+      },
+      "note": {
+        "content": "$3"
+      }
+    }
+  },
+  "noneSaved": {
+    "message": "none"
+  },
+  "savedPanelHint": {
+    "message": "Change anything below, then choose Update Bookmark."
+  },
+  "updateBookmark": {
+    "message": "Update Bookmark"
+  },
+  "bookmarkUpdated": {
+    "message": "Bookmark updated."
+  },
+  "offlineCopyAdded": {
+    "message": "Offline copy added."
+  },
+  "offlineCopyAlreadyKept": {
+    "message": "It already has an offline copy, so this one was not kept."
+  },
+  "savedPagesHeading": {
+    "message": "Saved pages"
+  },
+  "markSavedPagesHint": {
+    "message": "With this on, the extension reads each tab's address and asks the app on this device whether the page is saved. The address goes nowhere else."
+  },
+  "markSavedPages": {
+    "message": "Mark pages already in my library"
+  },
+  "markSavedPagesOn": {
+    "message": "Pages already in your library get a check mark on the toolbar button."
+  },
+  "markSavedPagesOff": {
+    "message": "Pages are marked only after you open the extension on them."
+  },
+  "markSavedPagesFailed": {
+    "message": "The browser did not change that permission."
+  },
   "pairBeforeSaving": {
     "message": "This browser is not paired with the app yet. Pair it in Options, then save again."
   },
