@@ -6,6 +6,14 @@ const DEFAULTS = {
 const PENDING_SAVES_KEY = "pendingSaves";
 const PENDING_ALERT_KEY = "pendingSavesAlert";
 const CLEARED_SAVES_KEY = "lastClearedPendingSaves";
+const REPLAY_CLAIM_KEY = "pendingReplayClaim";
+const QUEUE_LOCK = "bop-pending-saves";
+const REPLAY_ALARM = "bop-replay-pending-saves";
+const REPLAY_ALARM_MINUTES = 1;
+// Chromium stops a worker whose fetch goes 30 seconds without an answer, and a
+// claim has to outlive the slowest single entry it covers.
+const REPLAY_ENTRY_TIMEOUT_MS = 25000;
+const REPLAY_CLAIM_MS = 60000;
 // Both limits match what the local API accepts for a highlight.
 const SELECTION_CONTEXT_CHARS = 64;
 const SELECTION_MAX_CHARS = 10000;
@@ -122,7 +130,9 @@ function isRetryableSaveStatus(status) {
   return status === 401 || status === 408 || status === 425 || status === 429 || status >= 500;
 }
 
-async function saveBookmarkPayload(payload, config, { source = "unknown", journal = true } = {}) {
+async function saveBookmarkPayload(
+  payload, config, { source = "unknown", journal = true, timeoutMs = 0 } = {}
+) {
   const normalizedPayload = {
     ...payload,
     category: normalizeDefaultCategory(payload.category || config?.defaultCategory)
@@ -133,7 +143,9 @@ async function saveBookmarkPayload(payload, config, { source = "unknown", journa
     const response = await fetch(`${baseUrl(config)}/bookmarks`, {
       method: "POST",
       headers,
-      body: JSON.stringify(normalizedPayload)
+      body: JSON.stringify(normalizedPayload),
+      ...(timeoutMs && typeof AbortSignal === "function"
+        ? { signal: AbortSignal.timeout(timeoutMs) } : {})
     });
     let body = {};
     try { body = await response.json(); } catch { /* response body is optional */ }
@@ -784,9 +796,13 @@ function renderDefaultCategoryAffordance(inputId, defaultId, hintId, category) {
   }
 }
 
+function uniqueId() {
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 function normalizePendingSave(payload, reason = "API unavailable", source = "context_menu") {
   const entry = {
-    id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    id: uniqueId(),
     source,
     reason,
     attempts: 0,
@@ -836,7 +852,11 @@ function mergeIntoQueue(pending, entry) {
   const target = waiting.find(item => highlightKey(item.payload) === key)
     || waiting.find(item => !key || !item.payload.highlight);
   for (const item of new Set([waiting[0], target])) {
-    if (item) item.payload = mergeQueuedDetails(item.payload, incoming, entry.source);
+    if (!item) continue;
+    item.payload = mergeQueuedDetails(item.payload, incoming, entry.source);
+    // A replay may be posting the older details right now. It removes what it
+    // posted by ID, so a new ID keeps these waiting for their own turn.
+    item.id = uniqueId();
   }
   if (!target) {
     pending.push(entry);
@@ -853,11 +873,45 @@ async function getPendingSaves() {
   return Array.isArray(stored[PENDING_SAVES_KEY]) ? stored[PENDING_SAVES_KEY] : [];
 }
 
-async function setPendingSaves(items) {
-  // No cap. A queue that silently drops its oldest entries loses captures the
-  // user was told were saved, so the only limit is what storage will hold, and
-  // hitting that limit is reported rather than absorbed.
-  await storageSet({ [PENDING_SAVES_KEY]: items });
+let localQueueTurn = Promise.resolve();
+
+function withQueueLock(task) {
+  // The popup, the side panel and the worker each run their own copy of this
+  // file, so only a browser-wide lock keeps one from writing over another.
+  const locks = globalThis.navigator?.locks;
+  if (locks) return locks.request(QUEUE_LOCK, task);
+  const turn = localQueueTurn.then(task);
+  localQueueTurn = turn.catch(() => {});
+  return turn;
+}
+
+// Every change to the queue goes through here: read what is stored now, change
+// it, write it back, all inside the lock. Writing from an earlier copy erases
+// whatever another surface queued in between.
+async function changePendingSaves(change, extra = {}) {
+  return withQueueLock(async () => {
+    const items = change(await getPendingSaves());
+    // No cap. A queue that silently drops its oldest entries loses captures the
+    // user was told were saved, so the only limit is what storage will hold, and
+    // hitting that limit is reported rather than absorbed.
+    await storageSet({ [PENDING_SAVES_KEY]: items, ...extra });
+    await matchReplayAlarm(items.length);
+    return items;
+  });
+}
+
+// The alarm exists exactly while something is waiting. It outlives the worker,
+// so the queue drains without a popup or side panel open.
+async function matchReplayAlarm(waiting) {
+  if (!api.alarms) return;
+  try {
+    if (!waiting) {
+      await api.alarms.clear(REPLAY_ALARM);
+    } else if (!(await api.alarms.get(REPLAY_ALARM))) {
+      // Creating it again would restart the countdown on every new save.
+      await api.alarms.create(REPLAY_ALARM, { periodInMinutes: REPLAY_ALARM_MINUTES });
+    }
+  } catch { /* the queue is stored, and Retry or the next change sets the alarm */ }
 }
 
 async function getPendingAlert() {
@@ -923,11 +977,13 @@ async function refreshPendingBadge() {
 }
 
 async function enqueuePendingSave(payload, reason = "API unavailable", source = "context_menu") {
-  const pending = await getPendingSaves();
   const normalized = normalizePendingSave(payload, reason, source);
-  mergeIntoQueue(pending, normalized);
+  let pending;
   try {
-    await setPendingSaves(pending);
+    pending = await changePendingSaves(items => {
+      mergeIntoQueue(items, normalized);
+      return items;
+    });
   } catch (error) {
     // The write failed, so the stored queue is still whatever it was before
     // this capture. Refuse the NEW entry rather than evicting older ones, and
@@ -957,57 +1013,80 @@ async function enqueuePendingSave(payload, reason = "API unavailable", source = 
   return { queued: true, dropped: false, pending: pending.length, message: "" };
 }
 
-let pendingReplayInFlight = null;
-
-async function retryPendingSaves() {
-  // A second replay while the first is mid-flight would re-post entries the
-  // first has already resolved but not yet removed.
-  if (pendingReplayInFlight) return pendingReplayInFlight;
-  pendingReplayInFlight = (async () => {
+// One replay at a time across the popup, the side panel and the worker. The
+// claim is stored because those are separate realms, and it expires because any
+// of them can be torn down before it hands the claim back.
+async function claimReplay(owner) {
+  return withQueueLock(async () => {
+    const stored = await storageGet({ [REPLAY_CLAIM_KEY]: null });
+    const claim = stored[REPLAY_CLAIM_KEY];
+    const left = (claim?.expires_at || 0) - Date.now();
+    // More time left than a claim ever gets means the clock moved back.
+    if (claim && claim.owner !== owner && left > 0 && left <= REPLAY_CLAIM_MS) return false;
     try {
-      return await runPendingReplay();
-    } finally {
-      pendingReplayInFlight = null;
-    }
-  })();
-  return pendingReplayInFlight;
+      await storageSet({ [REPLAY_CLAIM_KEY]: { owner, expires_at: Date.now() + REPLAY_CLAIM_MS } });
+    } catch { /* storage is full, and replaying the queue is what frees it */ }
+    return true;
+  });
 }
 
-async function runPendingReplay() {
-  const config = await getConfig();
-  const pending = await getPendingSaves();
-  const remaining = [];
+async function releaseReplay(owner) {
+  await withQueueLock(async () => {
+    const stored = await storageGet({ [REPLAY_CLAIM_KEY]: null });
+    if (stored[REPLAY_CLAIM_KEY]?.owner === owner) await storageSet({ [REPLAY_CLAIM_KEY]: null });
+  });
+}
+
+// The worker passes its own loadConfig, since a message it sends never reaches
+// its own listener.
+async function retryPendingSaves(loadConfig = getConfig) {
+  const owner = uniqueId();
+  if (!(await claimReplay(owner))) {
+    return { attempted: 0, resolved: 0, remaining: (await getPendingSaves()).length, busy: true };
+  }
+  try {
+    return await runPendingReplay(owner, await loadConfig());
+  } finally {
+    await releaseReplay(owner);
+  }
+}
+
+async function runPendingReplay(owner, config) {
+  const tried = new Set();
   let resolved = 0;
-  for (let index = 0; index < pending.length; index += 1) {
-    const item = pending[index];
-    try {
-      const result = await saveBookmarkPayload(
-        item.payload, config, { source: item.source || "retry", journal: false }
-      );
-      if (isSavedStatus(result.status) || result.status === 409) {
-        resolved += 1;
-      } else {
-        remaining.push({
-          ...item,
-          attempts: (item.attempts || 0) + 1,
-          reason: result.status ? `HTTP ${result.status}` : "API unavailable"
-        });
-      }
-    } catch {
-      remaining.push({ ...item, attempts: (item.attempts || 0) + 1, reason: "API unavailable" });
-    }
+  // Claiming again before each entry renews the expiry, and stops this pass if
+  // it stalled long enough for another one to take over.
+  while (await claimReplay(owner)) {
+    const item = (await getPendingSaves()).find(entry => !tried.has(entry.id));
+    if (!item) break;
+    tried.add(item.id);
+    const result = await saveBookmarkPayload(item.payload, config, {
+      source: item.source || "retry", journal: false, timeoutMs: REPLAY_ENTRY_TIMEOUT_MS
+    });
+    const saved = isSavedStatus(result.status) || result.status === 409;
+    if (saved) resolved += 1;
     // Persist after every entry rather than once at the end. A popup or side
     // panel is torn down the moment it closes, and a single write after the
     // loop meant a mid-replay close left every already-posted entry queued to
     // be posted again.
     try {
-      await setPendingSaves(remaining.concat(pending.slice(index + 1)));
+      await changePendingSaves(items => saved
+        ? items.filter(entry => entry.id !== item.id)
+        : items.map(entry => entry.id !== item.id ? entry : {
+          ...entry,
+          attempts: (entry.attempts || 0) + 1,
+          reason: result.status ? `HTTP ${result.status}` : "API unavailable"
+        }));
     } catch { /* a failed write leaves the entry queued, which is the safe way to fail */ }
+    // The rest would be refused for the same reason, and the API slows down a
+    // client that keeps sending a bad token.
+    if (result.status === 401) await flagRejectedToken(item.payload.url);
+    if (result.status === 401 || result.status === 429) break;
   }
-  await setPendingSaves(remaining);
-  if (!remaining.length) await clearPendingAlert();
+  const remaining = (await getPendingSaves()).length;
+  if (!remaining) await clearPendingAlert();
   await refreshPendingBadge();
-  return { attempted: pending.length, resolved, remaining: remaining.length };
+  return { attempted: tried.size, resolved, remaining };
 }
 
 async function getClearedPendingSaves() {
@@ -1019,30 +1098,38 @@ async function getClearedPendingSaves() {
 async function clearPendingSaves() {
   // No confirmation. The cleared journal is kept whole and Restore sits in the
   // same panel, so asking first buys nothing a single click cannot undo.
-  const pending = await getPendingSaves();
-  await storageSet({
-    [CLEARED_SAVES_KEY]: {
-      schema: "bookmark-organizer-pro/pending-saves",
-      cleared_at: new Date().toISOString(),
-      items: pending
-    }
-  });
-  await setPendingSaves([]);
+  const snapshot = {
+    schema: "bookmark-organizer-pro/pending-saves",
+    cleared_at: new Date().toISOString(),
+    items: []
+  };
+  await changePendingSaves(items => {
+    snapshot.items = items;
+    return [];
+  }, { [CLEARED_SAVES_KEY]: snapshot });
   await clearPendingAlert();
   await refreshPendingBadge();
-  return pending.length;
+  return snapshot.items.length;
 }
 
 async function restoreClearedPendingSaves() {
   const snapshot = await getClearedPendingSaves();
   if (!snapshot) return 0;
-  const pending = await getPendingSaves();
-  const merged = [...pending];
-  for (const item of snapshot.items) mergeIntoQueue(merged, item);
-  await setPendingSaves(merged);
-  await storageSet({ [CLEARED_SAVES_KEY]: null });
+  await changePendingSaves(items => {
+    const merged = [...items];
+    for (const item of snapshot.items) mergeIntoQueue(merged, item);
+    return merged;
+  }, { [CLEARED_SAVES_KEY]: null });
   await refreshPendingBadge();
   return snapshot.items.length;
+}
+
+// The worker drains the queue while a panel is open, so the panel follows the
+// stored queue instead of only its own buttons.
+function onPendingSavesChanged(listener) {
+  api.storage.onChanged?.addListener((changes, area) => {
+    if (area === "local" && changes[PENDING_SAVES_KEY]) listener();
+  });
 }
 
 function renderPendingSaves(container, pending) {

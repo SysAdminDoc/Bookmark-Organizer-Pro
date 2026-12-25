@@ -349,7 +349,7 @@ def run_smoke(
                 _worker_check(
                     worker,
                     """async () => {
-                      const required = ['activeTab','scripting','storage','contextMenus','sidePanel','readingList'];
+                      const required = ['activeTab','scripting','storage','contextMenus','alarms','sidePanel','readingList'];
                       const granted = await chrome.permissions.getAll();
                       const missing = required.filter(value => !(granted.permissions || []).includes(value));
                       return {ok: missing.length === 0, missing, granted: granted.permissions || []};
@@ -529,8 +529,8 @@ def run_smoke(
                 and {item.get("source") for item in pending} == set(offline_urls)
                 and queued_results["popup"].get("queued")
                 and queued_results["side_panel"].get("queued")
-                and queued_results["context_menu"] is False
-                and queued_results["selection"] is False
+                and queued_results["context_menu"].get("queued")
+                and queued_results["selection"].get("queued")
                 and retry.get("remaining") == 0
                 and retry.get("resolved") == len(offline_urls)
                 and second_retry.get("attempted") == 0

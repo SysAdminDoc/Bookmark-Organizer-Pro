@@ -331,6 +331,9 @@
   "retryPending": {
     "message": "retry pending"
   },
+  "pendingRetryBusy": {
+    "message": "These saves are already being retried."
+  },
   "pendingSavesRemain": {
     "message": "$COUNT$ pending saves remain",
     "placeholders": {

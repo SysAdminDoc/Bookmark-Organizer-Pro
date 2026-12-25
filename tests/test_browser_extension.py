@@ -2326,6 +2326,162 @@ vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
         self.assertEqual({first["url"], second["url"]}, {"https://example.com/page"})
         self.assertEqual((first["category"], first["tags"], first["notes"]), ("Research", ["typed"], "Mine"))
 
+    REALMS_PRELUDE = r"""
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const folder = process.argv[1];
+const state = {};
+const alarms = new Map();
+const copy = value => JSON.parse(JSON.stringify(value));
+// One lock manager and one store for every realm, the way the browser has it.
+let turn = Promise.resolve();
+const navigator = { locks: { request(_name, task) {
+  const run = turn.then(task);
+  turn = run.catch(() => {});
+  return run;
+} } };
+
+function realm(files, fetch) {
+  const heard = {};
+  const event = name => ({ addListener(listener) { heard[name] = listener; } });
+  const chrome = {
+    storage: { local: {
+      async get(keys) {
+        return copy(Object.fromEntries(
+          Object.entries(keys).map(([key, fallback]) => [key, key in state ? state[key] : fallback])
+        ));
+      },
+      async set(values) { Object.assign(state, copy(values)); },
+      async remove(_keys) {}
+    } },
+    alarms: {
+      async get(name) { return alarms.get(name); },
+      async create(name, info) { alarms.set(name, info); },
+      async clear(name) { return alarms.delete(name); },
+      onAlarm: event("alarm")
+    },
+    runtime: {
+      getURL: name => name,
+      sendMessage: async (_message) => ({ ok: true, config: { apiPort: 8765, apiToken: "t" } }),
+      onInstalled: event("installed"), onStartup: event("startup"), onMessage: event("message")
+    },
+    contextMenus: { create() {}, onClicked: event("clicked") }
+  };
+  const context = vm.createContext({
+    chrome, console, navigator, fetch, CredentialVault: { getToken: async () => "t" }
+  });
+  for (const file of files) vm.runInContext(fs.readFileSync(path.join(folder, file), "utf8"), context);
+  return { heard, run: code => vm.runInContext(`(async () => { ${code} })()`, context) };
+}
+const queue = url => `return enqueuePendingSave({ url: "${url}", title: "T" }, "offline", "popup")`;
+const waiting = () => (state.pendingSaves || []).map(item => item.payload.url);
+"""
+
+    def _run_realms(self, body):
+        harness = self.REALMS_PRELUDE + (
+            "(async () => {\n%s\n})().then("
+            "result => process.stdout.write(JSON.stringify(result)),"
+            " error => { console.error(error.stack); process.exit(1); });" % body
+        )
+        completed = subprocess.run(
+            ["node", "-e", harness, str(EXT_DIR)],
+            capture_output=True, text=True, check=False, timeout=20,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        return json.loads(completed.stdout)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the pending-queue harness")
+    def test_two_surfaces_post_each_save_once_and_keep_what_arrives_meanwhile(self):
+        result = self._run_realms(r"""
+  const posts = [];
+  let answer;
+  const answered = new Promise(resolve => { answer = resolve; });
+  let started;
+  const firstPost = new Promise(resolve => { started = resolve; });
+  const slow = async (_url, options) => {
+    posts.push(JSON.parse(options.body).url);
+    started();
+    await answered;
+    return { status: 201, json: async () => ({}) };
+  };
+  const popup = realm(["shared.js"], slow);
+  const panel = realm(["shared.js"], slow);
+  await popup.run(queue("https://a.example"));
+  await popup.run(queue("https://b.example"));
+
+  const first = popup.run("return retryPendingSaves()");
+  await firstPost;
+  const second = await panel.run("return retryPendingSaves()");
+  // Typed again while its first copy is being posted, and a page nobody had yet.
+  await panel.run(
+    `return enqueuePendingSave({ url: "https://a.example", title: "A", notes: "Later" }, "offline", "side_panel")`
+  );
+  await panel.run(queue("https://c.example"));
+  const during = waiting();
+  answer();
+  const finished = await first;
+  return { posts, during, second, finished, after: waiting(), claim: state.pendingReplayClaim };
+""")
+        self.assertTrue(result["second"]["busy"])
+        self.assertEqual(
+            result["during"], ["https://a.example", "https://b.example", "https://c.example"]
+        )
+        # The first page goes twice because its details changed after it was sent.
+        self.assertEqual(
+            sorted(result["posts"]),
+            ["https://a.example", "https://a.example", "https://b.example", "https://c.example"],
+        )
+        self.assertEqual(result["finished"], {"attempted": 4, "resolved": 4, "remaining": 0})
+        self.assertEqual((result["after"], result["claim"]), ([], None))
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the extension service-worker harness")
+    def test_the_worker_replays_the_queue_by_itself_when_the_api_comes_back(self):
+        result = self._run_realms(r"""
+  const posts = [];
+  let api = "closed";
+  const fetch = async (url, options) => {
+    if (api === "closed") throw new Error("offline");
+    if (url.endsWith("/health")) return { ok: true, status: 200 };
+    posts.push(JSON.parse(options.body).url);
+    return { status: api === "rejecting" ? 401 : 201, json: async () => ({}) };
+  };
+  const files = ["i18n.js", "shared.js", "background.js"];
+  await realm(files, fetch).run(queue("https://a.example"));
+  await realm(files, fetch).run(queue("https://b.example"));
+  const [name, schedule] = [...alarms][0];
+
+  // Every wake-up is a new worker that only knows what is stored.
+  const wake = () => realm(files, fetch).heard.alarm({ name });
+  await wake();
+  const closed = { posts: posts.length, waiting: waiting(), alarm: alarms.has(name) };
+
+  api = "rejecting";
+  await wake();
+  await wake();
+  const rejected = { posts: posts.length, waiting: waiting().length };
+
+  // A worker stopped mid-replay leaves its claim behind.
+  state.pendingSavesAlert = null;
+  api = "open";
+  state.pendingReplayClaim = { owner: "stopped worker", expires_at: Date.now() + 30000 };
+  await wake();
+  const claimed = waiting().length;
+  state.pendingReplayClaim.expires_at = Date.now() - 1;
+  await wake();
+  return { schedule, closed, rejected, claimed, posts, after: waiting(), alarms: alarms.size };
+""")
+        self.assertEqual(result["schedule"], {"periodInMinutes": 1})
+        self.assertEqual(
+            result["closed"],
+            {"posts": 0, "waiting": ["https://a.example", "https://b.example"], "alarm": True},
+        )
+        # A rejected token stops the pass, and the next one waits for a new token.
+        self.assertEqual(result["rejected"], {"posts": 1, "waiting": 2})
+        self.assertEqual(result["claimed"], 2)
+        self.assertEqual(result["posts"][1:], ["https://a.example", "https://b.example"])
+        self.assertEqual((result["after"], result["alarms"]), ([], 0))
+
     def test_no_capture_path_caps_the_queue(self):
         shared = (EXT_DIR / "shared.js").read_text(encoding="utf-8")
 

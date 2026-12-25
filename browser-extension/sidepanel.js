@@ -2,7 +2,7 @@
           baseUrl, authHeaders, isSaveableUrl, loadCategories, saveBookmarkPayload, captureSanitizedPage,
           getPendingSaves, retryPendingSaves, clearPendingSaves, getClearedPendingSaves,
           restoreClearedPendingSaves, renderPendingSaves, exportPendingSaves, loadTagsForInput,
-          normalizeTagInput */
+          normalizeTagInput, onPendingSavesChanged */
 
 const RECENT_PAGE_SIZE = 30;
 const SEARCH_PAGE_SIZE = 30;
@@ -140,9 +140,11 @@ async function refreshPendingPanel() {
 async function retryPendingQueue() {
   const result = await retryPendingSaves();
   const text = document.getElementById("statusText");
-  text.textContent = result.remaining
-    ? extensionMessage("pendingSavesRemain", [String(result.remaining)], `${result.remaining} pending saves remain`)
-    : extensionMessage("pendingSavesResolved", [], "Pending saves resolved");
+  text.textContent = result.busy
+    ? extensionMessage("pendingRetryBusy", [], "These saves are already being retried.")
+    : result.remaining
+      ? extensionMessage("pendingSavesRemain", [String(result.remaining)], `${result.remaining} pending saves remain`)
+      : extensionMessage("pendingSavesResolved", [], "Pending saves resolved");
   await refreshPendingPanel();
   if (result.resolved) loadRecent();
 }
@@ -635,6 +637,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   checkConnection();
   refreshPendingPanel().catch(() => {});
+  onPendingSavesChanged(() => refreshPendingPanel().catch(() => {}));
   loadRecent();
   loadRediscover();
   renderDefaultCategoryAffordance(

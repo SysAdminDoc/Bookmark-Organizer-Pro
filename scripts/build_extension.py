@@ -158,7 +158,7 @@ def validate_manifest(target: str, manifest: dict) -> None:
         if not manifest.get(key):
             raise ValueError(f"{target} manifest is missing {key}")
     permissions = set(manifest["permissions"])
-    common = {"activeTab", "scripting", "storage", "contextMenus"}
+    common = {"activeTab", "scripting", "storage", "contextMenus", "alarms"}
     if not common.issubset(permissions):
         raise ValueError(f"{target} manifest is missing common permissions")
     if manifest["action"].get("default_popup") != "popup.html":

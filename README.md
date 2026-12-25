@@ -455,9 +455,12 @@ Scripts can do the same through `POST /bookmarks` with a `highlight` object. It
 needs `exact`, and `prefix`, `suffix`, `position` and `page_url` are optional.
 
 Retryable API failures from every save surface enter the same deduplicated local
-journal. The popup and side panel show each pending title, source, time, and
-failure reason; retries retain failures, while JSON export and confirmed Clear
-with Undo protect queued work before it is discarded.
+journal. While anything is waiting, the extension checks for the API once a
+minute and sends the queue by itself, with no popup or side panel open. If the
+token was rejected it holds off until you save a new one or press **Retry**.
+The popup and side panel show each pending title, source, time, and failure
+reason. A save that fails again stays in the queue, you can export the queue as
+JSON, and **Clear** can be undone from the same panel.
 
 The popup and side panel can optionally save a sanitized offline copy of the
 active signed-in page. Capture removes scripts, forms, event handlers, remote

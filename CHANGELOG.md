@@ -118,6 +118,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- The browser extension sends its waiting saves by itself once the app is back.
+  You used to have to open the popup or side panel and press Retry. It checks
+  once a minute, only while something is waiting, so it now asks the browser for
+  the alarms permission.
+- A page saved while the extension was working through its offline queue could
+  vanish from the queue. Retrying from the popup and the side panel at the same
+  time also sent every waiting page twice.
 - HTML exports keep your folders inside each other. Every category used to come
   out at the top level, with notes and dates missing. Notes, the added date and
   the last change are written now, and the import reads them back, including

@@ -56,6 +56,8 @@ async function handleTrustedMessage(message) {
     await credentialReady;
     await CredentialVault.setToken(message.apiToken);
     await storageRemove("apiToken");
+    // Waiting saves stop replaying on a rejected token, and this is a new one.
+    await clearRejectedTokenAlert();
     return { ok: true };
   }
   if (message.type === "bop:clear-api-token") {
@@ -79,7 +81,42 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
+async function isApiReachable(config) {
+  try {
+    const response = await fetch(`${baseUrl(config)}/health`, {
+      ...(typeof AbortSignal === "function" ? { signal: AbortSignal.timeout(5000) } : {})
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+// Replays the queue with no page open. The alarm that calls this is only set
+// while something is waiting.
+async function replayWaitingSaves() {
+  // Also restores the alarm after an update or a browser that dropped it.
+  const waiting = await withQueueLock(async () => {
+    const count = (await getPendingSaves()).length;
+    await matchReplayAlarm(count);
+    return count;
+  });
+  if (!waiting || (await getPendingAlert())?.kind === "token") return null;
+  const config = await getTrustedConfig();
+  // One quick check, so a closed app costs one refused request a minute
+  // instead of one for every waiting save.
+  if (!config.apiToken || !(await isApiReachable(config))) return null;
+  return retryPendingSaves(getTrustedConfig);
+}
+
+// Registered while the script loads, or a woken worker misses the event.
+api.alarms?.onAlarm.addListener(alarm => (
+  alarm.name === REPLAY_ALARM ? replayWaitingSaves().catch(() => null) : null
+));
+api.runtime.onStartup?.addListener(() => replayWaitingSaves().catch(() => null));
+
 api.runtime.onInstalled.addListener(() => {
+  replayWaitingSaves().catch(() => null);
   api.contextMenus.create({
     id: "save-to-bop",
     title: extensionMessage("popupTitle", [], "Save to Bookmark Organizer Pro"),

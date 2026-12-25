@@ -1,7 +1,8 @@
 /* global DEFAULTS, api, storageGet, queryTabs, captureSelection, getConfig,
           isSaveableUrl, loadCategories, saveBookmarkPayload, captureSanitizedPage, getPendingSaves,
           retryPendingSaves, clearPendingSaves, getClearedPendingSaves, restoreClearedPendingSaves,
-          renderPendingSaves, exportPendingSaves, loadTagsForInput, normalizeTagInput */
+          renderPendingSaves, exportPendingSaves, loadTagsForInput, normalizeTagInput,
+          onPendingSavesChanged */
 
 let activeTab = null;
 let selectedPassage = null;
@@ -113,11 +114,13 @@ async function refreshPendingPanel() {
 
 async function retryPendingQueue() {
   const result = await retryPendingSaves();
-  setStatus(extensionMessage(
-    "retriedPendingSaves",
-    [String(result.attempted), String(result.resolved)],
-    `Retried ${result.attempted}; resolved ${result.resolved}.`,
-  ), result.remaining ? "warning" : "success");
+  setStatus(result.busy
+    ? extensionMessage("pendingRetryBusy", [], "These saves are already being retried.")
+    : extensionMessage(
+        "retriedPendingSaves",
+        [String(result.attempted), String(result.resolved)],
+        `Retried ${result.attempted}; resolved ${result.resolved}.`,
+      ), result.busy ? "info" : result.remaining ? "warning" : "success");
   await refreshPendingPanel();
 }
 
@@ -227,5 +230,6 @@ document.addEventListener("DOMContentLoaded", () => {
       .catch(() => setStatus(extensionMessage("pendingExportFailed", [], "Pending saves could not be exported."), "error"));
   });
   refreshPendingPanel().catch(() => {});
+  onPendingSavesChanged(() => refreshPendingPanel().catch(() => {}));
   loadPopup().catch(() => setStatus(extensionMessage("activeTabLoadFailed", [], "Could not load the active tab."), "error"));
 });
