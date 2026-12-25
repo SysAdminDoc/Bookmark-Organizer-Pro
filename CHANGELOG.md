@@ -7,6 +7,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 ### Changed
 
 - The built-in categories drop a batch of niche vendor, clinic and benefits-portal domains that came in with a personal bookmark export. The general health sites and keywords are still there.
+- The bookmarklet script is gone. The local API turns away requests that come
+  from web pages, so the bookmarklet couldn't save anything, and it carried your
+  API token inside a browser bookmark. The extension saves pages instead.
 
 ### Added
 

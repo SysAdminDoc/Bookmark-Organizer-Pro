@@ -671,7 +671,7 @@ v6.0.0 commands:
                                 Manage validated saved collection filters.
   rules {{list|preview|apply|undo|import|export|enable|disable}}
                                 Preview, apply, undo, and transfer organization rules.
-  api-server [--port N]          Run the local HTTP API for extensions/bookmarklet
+  api-server [--port N]          Run the local HTTP API for the browser extension
   mcp-server                    Run the MCP server (stdio) for compatible clients.
   mcp-http-server [--host H] [--port N] [--path /mcp]
                                 Run the MCP Streamable HTTP server on loopback.
