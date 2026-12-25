@@ -95,6 +95,47 @@ def test_formatted_messages_translate_before_interpolation(monkeypatch):
     assert i18n.format_message("Saved {count} bookmark", count=2) == "Stored 2 link"
 
 
+def test_about_tab_text_is_translated_and_carries_no_fixed_date(monkeypatch):
+    from types import SimpleNamespace
+
+    from bookmark_organizer_pro.ui import about
+
+    class Translation:
+        def gettext(self, message):
+            return "T:" + message
+
+    class Widget:
+        def __init__(self, *args, **kwargs):
+            self.text = ""
+
+        def pack(self, **kwargs):
+            pass
+
+        def insert(self, _index, value):
+            self.text += value
+
+        def configure(self, **kwargs):
+            pass
+
+    class Notebook:
+        def add(self, *args, **kwargs):
+            pass
+
+    text_widget = Widget()
+    monkeypatch.setattr(i18n, "_translation", Translation())
+    monkeypatch.setattr(about.tk, "Frame", Widget)
+    monkeypatch.setattr(about.tk, "Text", lambda *args, **kwargs: text_widget)
+    monkeypatch.setattr(about, "accessible", lambda widget, *args, **kwargs: widget)
+
+    theme = SimpleNamespace(bg_primary="#000000", text_primary="#ffffff")
+    about.AboutDialog._create_about_tab(object(), Notebook(), theme)
+
+    lines = [line for line in text_widget.text.splitlines() if line]
+    assert lines
+    assert all(line.lstrip("• ").startswith("T:") for line in lines), lines
+    assert "Date" not in text_widget.text
+
+
 def test_major_desktop_surface_strings_are_extractable():
     strings = i18n.collect_translatable_strings()
     expected = {

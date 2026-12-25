@@ -27,7 +27,7 @@ APP_NAME = "Bookmark Organizer Pro"
 EXE_NAME = "BookmarkOrganizerPro"
 SMOKE_EXE_NAME = "BookmarkOrganizerProSmoke"
 COMPANY_NAME = "Bookmark Organizer Team"
-FILE_DESCRIPTION = "Bookmark Organizer Pro - Ultimate Bookmark Management"
+FILE_DESCRIPTION = "Bookmark Organizer Pro"
 
 
 def _app_version() -> str:

@@ -25,7 +25,7 @@ from bookmark_organizer_pro.constants import (
     SETTINGS_FILE,
     SUPPORT_BUNDLES_DIR,
 )
-from bookmark_organizer_pro.i18n import _, layout_anchor, layout_side
+from bookmark_organizer_pro.i18n import _, format_message, layout_anchor, layout_side
 from bookmark_organizer_pro.services.local_state import (
     build_diagnostics_snapshot,
     build_support_bundle_preview,
@@ -40,7 +40,6 @@ from .widgets import ModernButton, get_theme
 from .window_geometry import apply_screen_aware_geometry
 
 # Build information
-BUILD_DATE = "April 2026"
 BUILD_TYPE = "Release"
 COPYRIGHT_YEAR = "2026"
 AUTHOR = "SysAdminDoc"
@@ -234,23 +233,25 @@ class AboutDialog(tk.Toplevel):
         ), _("About"))
         text.pack(fill=tk.BOTH, expand=True)
         
-        content = f"""
-{APP_NAME} is a powerful, professional-grade bookmark manager designed for users who need advanced organization capabilities.
-
-Built with Python and Tkinter, this application offers a modern, themeable interface with features typically found in commercial software.
-
-Key Highlights:
-• Import bookmarks from Chrome, Firefox, Edge, Safari
-• AI-powered categorization and tagging
-• Advanced search with boolean operators
-• Beautiful themes (10+ built-in)
-• Full undo/redo support
-
-Build: {BUILD_TYPE}
-Date: {BUILD_DATE}
-License: {LICENSE}
-"""
-        text.insert(tk.END, content.strip())
+        lines = [
+            format_message(
+                "{app_name} keeps your bookmarks, offline page copies, highlights and "
+                "search index on this computer. AI help and the MCP server are optional "
+                "and stay off until you turn them on.",
+                app_name=APP_NAME,
+            ),
+            "",
+            _("What it does:"),
+            "• " + _("Imports bookmarks from Chrome, Firefox, Edge and Safari"),
+            "• " + _("Searches with filters and boolean operators"),
+            "• " + _("Suggests categories and tags when AI is turned on"),
+            "• " + _("Comes with built-in themes and a theme editor"),
+            "• " + _("Undoes and redoes bookmark changes"),
+            "",
+            format_message("Build: {build}", build=BUILD_TYPE),
+            format_message("License: {license}", license=LICENSE),
+        ]
+        text.insert(tk.END, "\n".join(lines))
         text.configure(state=tk.DISABLED)
     
     def _create_features_tab(self, notebook, theme):
@@ -320,7 +321,6 @@ APPLICATION
 Name:           {APP_NAME}
 Version:        {APP_VERSION}
 Build:          {BUILD_TYPE}
-Build Date:     {BUILD_DATE}
 
 ENVIRONMENT
 ───────────────────────────────────
@@ -358,7 +358,7 @@ Logs:           {LOG_FILE.name}
         credits = f"""
 TECHNOLOGIES
 ───────────────────────────────────
-• Python 3.10+
+• Python
 • Tkinter/ttk (GUI framework)
 • BeautifulSoup (HTML parsing)
 • Pillow (Image processing)

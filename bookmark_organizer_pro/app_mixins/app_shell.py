@@ -526,17 +526,19 @@ class AppShellMixin:
             fg=theme.accent_success, font=FONTS.tiny(), anchor="w",
         )
         self.sidebar_status_label.pack(side=tk.LEFT, padx=(14, 6), pady=10)
-        tk.Label(
-            sidebar_footer, text=_("Library.db"), bg=theme.bg_dark,
-            fg=theme.text_muted, font=FONTS.tiny(), anchor="w",
-        ).pack(side=tk.LEFT, padx=(0, 4))
+        # The real file name is too long for the sidebar, so it lives in the
+        # tooltip. A fixed "Library.db" label named a file that never exists.
+        Tooltip(
+            self.sidebar_status_label,
+            format_message("Library file: {path}", path=self.bookmark_manager.filepath),
+        )
         sidebar_settings = tk.Label(
             sidebar_footer, text=_("⚙"), bg=theme.bg_dark,
             fg=theme.text_secondary, font=FONTS.body(), cursor="hand2", padx=12,
         )
-        # Packed ahead of the labels so a narrow sidebar squeezes the file name,
-        # not the settings button. Packed last, it lost all its space on a
-        # scaled display and disappeared.
+        # Packed ahead of the status label so a narrow sidebar squeezes the
+        # text, not the settings button. Packed last, it lost all its space on
+        # a scaled display and disappeared.
         sidebar_settings.pack(side=tk.RIGHT, pady=5, before=self.sidebar_status_label)
         make_keyboard_activatable(sidebar_settings, self._show_settings_menu, accessible_name=_("Open settings"))
         Tooltip(sidebar_settings, _("Open settings"))

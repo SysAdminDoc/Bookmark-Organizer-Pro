@@ -166,6 +166,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   retry journal says its offline copy won't come along. And when the page is
   already in your library, you get a button that adds the tags, notes and Read
   Later you typed to the saved bookmark instead of quietly dropping them.
+- The About window describes what the app actually does, in your language, and
+  no longer shows a build date stuck at April 2026. The sidebar footer stopped
+  naming a "Library.db" file that doesn't exist. Hover "Saved locally" to see
+  the real library file.
 - On a display scaled to 125% or more, the app name in the top left isn't cut
   off at both ends anymore, and the line under it shows in full. The settings
   button at the bottom of the sidebar used to vanish at that size too. It stays
