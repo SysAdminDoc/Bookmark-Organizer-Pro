@@ -70,8 +70,28 @@ def wrap_to_width(label, *, centered: bool = False):
         label.configure(anchor="center", justify=tk.CENTER)
     else:
         label.configure(anchor="w", justify=tk.LEFT)
-    label.bind("<Configure>", lambda event: label.configure(wraplength=max(120, event.width - 4)))
+    label.bind(
+        "<Configure>",
+        lambda event: label.configure(wraplength=max(120, event.width - _text_inset(label))),
+    )
     return label
+
+
+def _text_inset(widget) -> int:
+    """Width a widget keeps beside its text: a small margin, and for a check
+    or radio button its indicator, the gap after it and its borders."""
+    inset = 4
+    if widget.winfo_class() in ("Checkbutton", "Radiobutton"):
+        try:
+            linespace = tkfont.Font(font=widget.cget("font")).metrics("linespace")
+            borders = sum(
+                widget.winfo_pixels(widget.cget(option))
+                for option in ("padx", "borderwidth", "highlightthickness")
+            )
+        except (tk.TclError, ValueError):
+            linespace, borders = 20, 4
+        inset += linespace + 2 * borders + 4
+    return inset
 
 
 def labelled_entry(form, row: int, label: str, variable, *, column: int = 0) -> ttk.Entry:
