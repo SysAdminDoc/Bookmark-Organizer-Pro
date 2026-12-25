@@ -67,14 +67,6 @@ Actionable incomplete work only. Historical and completed material belongs in `C
   Complexity: M
   Note 2026-12-25: The targets are now PyInstaller 6.22.3 and Nuitka 4.4.4. The order is reversed too. This bump has to land before R-189's frozen build, because 6.21.0 can't freeze Tk 9.
 
-- [ ] P2: R-200: Decide the FastMCP 4 and MCP SDK v2 migration on measured compatibility
-  Why: FastMCP 4 is stable and the MCP Python SDK v1 line is on security fixes only, so the current caps pin the server to a maintenance branch. The blocked note recording FastMCP 4 as beta is stale, and the decision needs evidence rather than another deferral.
-  Evidence: FastMCP 4.0.0 stable 2026-08-31 with 4.0.2 on 2026-09-02 (https://github.com/jlowin/fastmcp/releases); MCP Python SDK v2.1.1 on 2026-08-25 (https://github.com/modelcontextprotocol/python-sdk/releases); breaking changes at https://gofastmcp.com/getting-started/upgrading/from-fastmcp-3 remove server-initiated sampling and roots, restrict `ctx.elicit()` to the old protocol, move model fields to snake_case, and split background tasks into `fastmcp-tasks`; `pyproject.toml` caps `mcp>=1.28,<2.0` and `fastmcp>=3.4.1,<4.0`; the stale note is the 2026-08-21 update under R-106 in `Roadmap_Blocked.md`
-  Touches: `pyproject.toml`, `bookmark_organizer_pro/mcp_server.py`, `bookmark_organizer_pro/services/mcp_auth.py`, `packaging/server.json`, `packaging/product_claims.json`, `tests/test_mcp_tools.py`, `Roadmap_Blocked.md`
-  Acceptance: An isolated environment runs the existing MCP contract suite against fastmcp 4.0.2 with SDK v2 and records, per tool, whether schema, annotations, and auth metadata are identical; stdio and Streamable HTTP are exercised against both a current and a pre-2026-07-28 client; the report names every behavioral difference and every tool needing work; the outcome is either a migration landing with all 37 tools passing and the caps raised, or a written keep decision with the measured reasons; either way the stale beta note in `Roadmap_Blocked.md` is corrected. Depends on R-183 so a construction failure during the trial is visible rather than silent.
-  Complexity: L
-  Note 2026-12-25: FastMCP is at 4.2.11 and the MCP SDK at 2.4.1, and both need Python 3.11 or newer. Test nothing older than 4.2.11, which fixes a session mix-up (GHSA-6hqr-xhrp-282v). The 3.x line still gets fixes, 3.4.17 among them, so staying is a real option. The server has 40 tools now, not 37.
-
 ### P3
 
 - [ ] P2: R-204: Stop copying the whole library in memory on every save

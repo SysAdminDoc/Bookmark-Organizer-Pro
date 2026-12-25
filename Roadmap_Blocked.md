@@ -1,6 +1,22 @@
 # Blocked Roadmap Items
 
-Work that can't move until something outside the code changes. Every entry was re-tested on 2026-12-25 and ends with a recommendation. Two entries from earlier passes are gone: MCP Apps and the R-106 specification prototype no longer wait on SDK support (FastMCP 4.2.11 and the MCP SDK 2.4.1 are stable), so that work now lives in R-200 and R-268 in `ROADMAP.md`.
+Work that can't move until something outside the code changes. Every entry was re-tested on 2026-12-25 and ends with a recommendation. Two entries from earlier passes are gone: MCP Apps and the R-106 specification prototype no longer wait on SDK support (FastMCP 4.2.11 and the MCP SDK 2.4.1 are stable). The R-268 search card builds on the FastMCP 3.4 line in use, and the FastMCP 4 decision from R-200 is the first entry below.
+
+## R-200: Move the MCP server to FastMCP 4 and the MCP SDK 2
+
+**Blocker:** The version caps live in `pyproject.toml`, `pylock.toml`, `packaging/release_manifest.json` and `bootstrap_dependencies.json`, and those are being relocked in a change that hasn't landed. FastMCP 4.2.11 and SDK 2.4.1 also need Python 3.11, while the project still allows 3.10, so the MCP extra needs a `python_version >= "3.11"` marker. That's a packaging call to make with the relock, not on its own.
+
+**Measured 2026-12-25:** A separate Python 3.13 venv with fastmcp 4.2.11, mcp 2.4.1 and pydantic 2.14.4, against the current fastmcp 3.4.7 and mcp 1.29.1.
+
+- Tool surface: all 40 tools match on both the FastMCP and raw lists, in title, description, input schema, output schema and annotations. The only difference is the protocol version in each tool's `_meta`, which follows the SDK (2025-11-25 on SDK 1, 2026-07-28 on SDK 2). The auth tests in the suite pass on both lines.
+- Contract suite (`tests/test_mcp_tools.py`, `tests/test_storage_coordination.py`, `tests/test_egress.py`): 112 passed and 2 failed on 4.x. Both failures read `app._mcp_server.request_handlers`, a private map SDK 2 removed.
+- Transports: 16 sessions, each running initialize, tools/list, add, search, an over-long refusal, a null clear, a resource read and prompts/list. Every FastMCP session passed: both server lines, over stdio and Streamable HTTP, with an SDK 1.29.1 client (2025-11-25), an SDK 2.4.1 handshake client (2025-11-25) and SDK 2.4.1's `Client` in auto mode, which negotiated 2026-07-28 with the 4.x server and fell back to 2025-11-25 with the 3.x one.
+- Tool list caching: 3.x sends `ttlMs` 300000 and `cacheScope` public on tools/list. On 4.x that drops to 0 and private, because the hook in `_patch_fastmcp_list_tools_cache` uses `list_tools()` on the low-level server and SDK 2 removed it. FastMCP 4's own `cache_ttl` applies to every cacheable method, `resources/read` included, which would serve a five-minute-old library summary.
+- Raw fallback (installs without FastMCP): `serve_stdio` won't start on SDK 2 (`AttributeError: 'Server' object has no attribute 'list_tools'`), since SDK 2 takes handlers in the `Server(...)` constructor (`on_list_tools`, `on_call_tool` and so on) instead of decorators.
+- New Windows dependencies on 4.x: pywin32, httpx2, opentelemetry-api and mcp-types.
+- Found on the way and fixed on 3.x: the stdio server froze on Windows at the first tool call that loaded numpy (SDK 2 avoids it on its own), the raw fallback couldn't read resources, and serverInfo reported FastMCP's version.
+
+**Recommendation:** Stay on FastMCP 3.4 and SDK 1.29 until the relock lands, then move in one change: caps of `fastmcp>=4.2.11,<5` and `mcp>=2.4.1,<3` under a `python_version >= "3.11"` marker (3.10 has been out of support since October 2026), the raw fallback ported to the constructor handlers, the tools/list cache hint set through SDK 2's per-method `cache_hints`, and the two tests moved to `fastmcp.Client`. Run the contract suite on both lines before switching. Waiting costs little: users see the same 40 tools, and SDK 1.29 still gets security fixes. The risk is a client that speaks only 2026-07-28 and can't reach a 3.x server. SDK 2.4.1's own client falls back to the handshake, as measured above. Fallback if the Python 3.10 drop is refused: keep the 3.x caps for 3.10 with a marker and use 4.x on 3.11 and up, which means testing both lines on every release.
 
 ## R-41: Apply downloaded updates with tufup
 
