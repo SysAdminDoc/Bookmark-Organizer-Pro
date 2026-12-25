@@ -257,7 +257,7 @@ class FilterActionsMixin:
         if hasattr(self, 'clear_search_btn') and self.clear_search_btn:
             if val:
                 if not self.clear_search_btn.winfo_ismapped():
-                    self.clear_search_btn.pack(side=tk.LEFT, padx=(5, 0))
+                    self.clear_search_btn.pack(side=tk.RIGHT, padx=(5, 0), before=self.search_entry)
             else:
                 self.clear_search_btn.pack_forget()
         
@@ -407,7 +407,7 @@ class FilterActionsMixin:
             self.search_var.set(f"domain:{domain}")
         self.search_query = f"domain:{domain}"
         if hasattr(self, 'clear_search_btn') and self.clear_search_btn and not self.clear_search_btn.winfo_ismapped():
-            self.clear_search_btn.pack(side=tk.LEFT, padx=(5, 0))
+            self.clear_search_btn.pack(side=tk.RIGHT, padx=(5, 0), before=self.search_entry)
         
         # Reset suppress flag after a brief delay
         def reset_flag():
@@ -535,7 +535,7 @@ class FilterActionsMixin:
                 self.search_entry.insert(0, text)
         if hasattr(self, 'clear_search_btn') and self.clear_search_btn:
             if text and not self.clear_search_btn.winfo_ismapped():
-                self.clear_search_btn.pack(side=tk.LEFT, padx=(5, 0))
+                self.clear_search_btn.pack(side=tk.RIGHT, padx=(5, 0), before=self.search_entry)
             elif not text:
                 self.clear_search_btn.pack_forget()
         

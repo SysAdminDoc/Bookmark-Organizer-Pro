@@ -7,13 +7,14 @@ from tkinter import messagebox
 
 from bookmark_organizer_pro.i18n import _, collation_key, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
-from bookmark_organizer_pro.ui.foundation import FONTS, format_compact_count, truncate_middle
+from bookmark_organizer_pro.ui.foundation import FONTS, format_compact_count, scaled_px, truncate_middle
 from bookmark_organizer_pro.ui.tk_interactions import (
     accessible,
     make_keyboard_activatable,
     route_pointer_to_control,
 )
 from bookmark_organizer_pro.ui.widgets import ModernButton, Tooltip, apply_window_chrome, get_theme
+from bookmark_organizer_pro.ui.window_geometry import center_over
 
 
 class CategoryActionsMixin:
@@ -164,25 +165,24 @@ class CategoryActionsMixin:
         dialog = tk.Toplevel(self.root)
         dialog.title(_("Add Category"))
         dialog.configure(bg=theme.bg_primary)
-        dialog.geometry("380x170")
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(False, False)
         apply_window_chrome(dialog)
-        dialog.update_idletasks()
-        x = self.root.winfo_x() + (self.root.winfo_width() - 380) // 2
-        y = self.root.winfo_y() + (self.root.winfo_height() - 170) // 2
-        dialog.geometry(f"+{x}+{y}")
-        
+
+        # The dialog takes the size its content asks for, so longer text or a
+        # scaled display grows it instead of cutting the buttons off.
+        line = scaled_px(dialog, 320)
         tk.Label(
             dialog, text=_("Add category"), bg=theme.bg_primary,
-            fg=theme.text_primary, font=FONTS.header(bold=True)
+            fg=theme.text_primary, font=FONTS.header(bold=True),
+            wraplength=line, justify=tk.LEFT,
         ).pack(anchor="w", padx=24, pady=(20, 2))
 
         tk.Label(
             dialog, text=_("Create a reusable destination for future bookmark organization."),
             bg=theme.bg_primary, fg=theme.text_secondary,
-            font=FONTS.small(), wraplength=320, justify=tk.LEFT
+            font=FONTS.small(), wraplength=line, justify=tk.LEFT
         ).pack(anchor="w", padx=24, pady=(0, 10))
         
         entry = accessible(tk.Entry(
@@ -214,10 +214,11 @@ class CategoryActionsMixin:
         entry.bind("<Return>", lambda e: add())
 
         actions = tk.Frame(dialog, bg=theme.bg_primary)
-        actions.pack(fill=tk.X, padx=24, pady=(14, 0))
+        actions.pack(fill=tk.X, padx=24, pady=(14, 20))
         ModernButton(actions, text=_("Add"), command=add, style="success", padx=20, pady=7).pack(side=tk.RIGHT)
         ModernButton(actions, text=_("Cancel"), command=dialog.destroy, padx=16, pady=7).pack(side=tk.RIGHT, padx=(0, 8))
         dialog.bind("<Escape>", lambda e: dialog.destroy())
+        center_over(dialog, self.root)
     
     def _rename_category_dialog(self, old_name: str):
         """Show dialog to rename category"""
@@ -226,20 +227,21 @@ class CategoryActionsMixin:
         dialog = tk.Toplevel(self.root)
         dialog.title(_("Rename Category"))
         dialog.configure(bg=theme.bg_primary)
-        dialog.geometry("350x120")
         dialog.transient(self.root)
         dialog.grab_set()
-        
+
+        # Sized by its content, like Add Category.
         tk.Label(
             dialog, text=_("New Name:"), bg=theme.bg_primary,
-            fg=theme.text_primary, font=FONTS.body()
-        ).pack(pady=(20, 5))
-        
+            fg=theme.text_primary, font=FONTS.body(),
+            wraplength=scaled_px(dialog, 300), justify=tk.LEFT,
+        ).pack(padx=24, pady=(20, 5))
+
         entry = accessible(tk.Entry(
             dialog, bg=theme.bg_secondary, fg=theme.text_primary,
             font=FONTS.body(), relief=tk.FLAT, width=30
         ), _("New Name:"))
-        entry.pack(pady=5, ipady=5)
+        entry.pack(padx=24, pady=5, ipady=5)
         entry.insert(0, old_name)
         entry.select_range(0, tk.END)
         entry.focus_set()
@@ -273,8 +275,9 @@ class CategoryActionsMixin:
         ModernButton(
             dialog, text=_("Rename"), style="primary",
             font=FONTS.body(), command=rename, padx=20
-        ).pack(pady=10)
-    
+        ).pack(pady=(10, 16))
+        center_over(dialog, self.root)
+
     def _category_delete_recovery(self):
         from bookmark_organizer_pro.services.category_delete_recovery import CategoryDeleteRecovery
 

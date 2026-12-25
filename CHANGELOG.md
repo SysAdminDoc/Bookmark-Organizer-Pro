@@ -438,6 +438,21 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   and reverted the assistant run before instead.
 - `bop zip-export` writes to the path you give it. It used to ignore the path
   and always save into the exports folder.
+- Windows and dialogs fit their text in longer languages and at 125% display
+  scaling. Labels wrap to the room they're given instead of a fixed width,
+  rows of buttons and check boxes move onto a second line when they run out
+  of room, and small dialogs size themselves around what they hold. The
+  sidebar's Highlights due row shows its whole Review link again.
+- The emoji picker shows its emojis in every language. It told its search
+  hint apart from a real search by the English word "Search", so in any other
+  language the hint itself was searched for and the grid came up empty.
+- Assistant Activity's labels and the Export dialog's Select All and Select
+  None tips are translated now. They were the only English left on those
+  screens.
+- The command palette scrolls to follow the arrow keys. It showed the first
+  ten matches only, so arrowing past the tenth selected commands you couldn't
+  see. On a short screen it also shows fewer rows rather than running off the
+  bottom.
 - Importing a Zotero RDF file keeps each item's abstract and date now, and
   Zotero's automatic tags come in with the manual ones. The abstract and date
   were dropped, so even a file the app exported lost them on the way back.

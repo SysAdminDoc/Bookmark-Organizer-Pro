@@ -13,6 +13,7 @@ from .foundation import FONTS
 from .tk_interactions import accessible, bind_scoped_mousewheel
 from .widgets import ModernButton, apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
+from .workspace_widgets import wrap_to_width
 
 
 @dataclass(frozen=True)
@@ -108,7 +109,17 @@ class ImportChoicesDialog(tk.Toplevel):
 
     def _build(self, source_label: str, total: int, folders: Sequence[Tuple[str, int]]) -> None:
         theme = self._theme
-        tk.Label(
+        # The buttons go in first, at the bottom, so a short window shrinks the
+        # folder list and never the Import and Cancel buttons.
+        footer = tk.Frame(self, bg=theme.bg_primary)
+        footer.pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=(6, 18))
+        ModernButton(footer, text=_("Cancel"), command=self._cancel, padx=16, pady=8).pack(side=tk.RIGHT)
+        self._import_button = ModernButton(
+            footer, text=_("Import"), command=self._choose, style="primary", padx=18, pady=8,
+        )
+        self._import_button.pack(side=tk.RIGHT, padx=(0, 8))
+
+        wrap_to_width(tk.Label(
             self,
             text=format_plural(
                 "{count} bookmark read from {source}. Nothing is saved until you choose.",
@@ -116,13 +127,12 @@ class ImportChoicesDialog(tk.Toplevel):
                 total, count=total, source=source_label,
             ),
             bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.body(bold=True),
-            wraplength=580, justify=tk.LEFT,
-        ).pack(anchor="w", padx=20, pady=(18, 10))
+        )).pack(fill=tk.X, padx=20, pady=(18, 10))
 
-        tk.Label(
+        wrap_to_width(tk.Label(
             self, text=_("Folders to bring in"), bg=theme.bg_primary, fg=theme.text_secondary,
             font=FONTS.small(bold=True),
-        ).pack(anchor="w", padx=20)
+        )).pack(fill=tk.X, padx=20)
         body = tk.Frame(self, bg=theme.bg_secondary, highlightthickness=1,
                         highlightbackground=theme.border_muted)
         body.pack(fill=tk.BOTH, expand=True, padx=20, pady=(4, 12))
@@ -139,34 +149,30 @@ class ImportChoicesDialog(tk.Toplevel):
             canvas, lambda units, _event: canvas.yview_scroll(units, "units")
         )
         for name, count in folders:
-            accessible(tk.Checkbutton(
+            wrap_to_width(accessible(tk.Checkbutton(
                 rows, text=folder_choice_label(name, count), variable=self._ticks[name],
                 bg=theme.bg_secondary, fg=theme.text_primary,
                 activebackground=theme.bg_secondary, activeforeground=theme.text_primary,
-                selectcolor=theme.bg_primary, font=FONTS.body(), anchor="w",
-            )).pack(fill=tk.X, padx=10, pady=1)
+                selectcolor=theme.bg_primary, font=FONTS.body(),
+            ))).pack(fill=tk.X, padx=10, pady=1)
 
-        tk.Label(
-            self, text=_("When a bookmark is already saved"), bg=theme.bg_primary,
-            fg=theme.text_secondary, font=FONTS.small(bold=True),
-        ).pack(anchor="w", padx=20)
-        for value, text in DUPLICATE_CHOICES:
-            accessible(tk.Radiobutton(
+        # Packed bottom-up above the footer, so they keep their room before the
+        # folder list does.
+        self._message = wrap_to_width(tk.Label(
+            self, text="", bg=theme.bg_primary, fg=theme.accent_error, font=FONTS.small(),
+        ))
+        self._message.pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=(8, 0), before=body)
+        for value, text in reversed(DUPLICATE_CHOICES):
+            wrap_to_width(accessible(tk.Radiobutton(
                 self, text=_(text), variable=self._policy, value=value,
                 bg=theme.bg_primary, fg=theme.text_primary,
                 activebackground=theme.bg_primary, activeforeground=theme.text_primary,
-                selectcolor=theme.bg_secondary, font=FONTS.body(), anchor="w",
-            )).pack(fill=tk.X, padx=24, pady=1)
-
-        self._message = tk.Label(self, text="", bg=theme.bg_primary, fg=theme.accent_error, font=FONTS.small())
-        self._message.pack(anchor="w", padx=20, pady=(8, 0))
-        footer = tk.Frame(self, bg=theme.bg_primary)
-        footer.pack(fill=tk.X, padx=20, pady=(6, 18))
-        ModernButton(footer, text=_("Cancel"), command=self._cancel, padx=16, pady=8).pack(side=tk.RIGHT)
-        self._import_button = ModernButton(
-            footer, text=_("Import"), command=self._choose, style="primary", padx=18, pady=8,
-        )
-        self._import_button.pack(side=tk.RIGHT, padx=(0, 8))
+                selectcolor=theme.bg_secondary, font=FONTS.body(),
+            ))).pack(side=tk.BOTTOM, fill=tk.X, padx=24, pady=1, before=body)
+        wrap_to_width(tk.Label(
+            self, text=_("When a bookmark is already saved"), bg=theme.bg_primary,
+            fg=theme.text_secondary, font=FONTS.small(bold=True),
+        )).pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=(6, 0), before=body)
 
     def _choose(self) -> None:
         choices = resolve_import_choices(
@@ -490,23 +496,34 @@ class ImportCenterDialog(tk.Toplevel):
         title_stack = tk.Frame(header, bg=theme.bg_dark)
         title_stack.pack(fill=tk.X, padx=24, pady=(18, 16))
 
-        tk.Label(
+        wrap_to_width(tk.Label(
             title_stack,
             text=_("Import Center"),
             bg=theme.bg_dark,
             fg=theme.text_primary,
             font=FONTS.title(bold=True),
-        ).pack(anchor="w")
+        )).pack(fill=tk.X)
 
-        tk.Label(
+        wrap_to_width(tk.Label(
             title_stack,
             text=intro or _("Choose a source to start a private, local migration. Existing links are protected from duplicates."),
             bg=theme.bg_dark,
             fg=theme.text_secondary,
             font=FONTS.body(),
-            wraplength=820,
-            justify=tk.LEFT,
-        ).pack(anchor="w", pady=(7, 0))
+        )).pack(fill=tk.X, pady=(7, 0))
+
+        # The footer goes in before the cards, so a short window shrinks the
+        # card list and never the Close button.
+        footer = tk.Frame(self, bg=theme.bg_primary)
+        footer.pack(side=tk.BOTTOM, fill=tk.X, padx=24, pady=(0, 18))
+        ModernButton(footer, text=_("Close Import Center"), command=self.destroy, padx=18, pady=8).pack(side=tk.RIGHT)
+        wrap_to_width(tk.Label(
+            footer,
+            text=_("{count} migration paths • Files stay on this device").format(count=len(self._sources)),
+            bg=theme.bg_primary,
+            fg=theme.text_muted,
+            font=FONTS.small(),
+        )).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 12))
 
         body = tk.Frame(self, bg=theme.bg_primary)
         body.pack(fill=tk.BOTH, expand=True, padx=24, pady=(0, 12))
@@ -527,17 +544,6 @@ class ImportCenterDialog(tk.Toplevel):
         for source in self._sources:
             self._add_card(source)
 
-        footer = tk.Frame(self, bg=theme.bg_primary)
-        footer.pack(fill=tk.X, padx=24, pady=(0, 18))
-        tk.Label(
-            footer,
-            text=_("{count} migration paths • Files stay on this device").format(count=len(self._sources)),
-            bg=theme.bg_primary,
-            fg=theme.text_muted,
-            font=FONTS.small(),
-        ).pack(side=tk.LEFT)
-        ModernButton(footer, text=_("Close Import Center"), command=self.destroy, padx=18, pady=8).pack(side=tk.RIGHT)
-
     def _add_card(self, source: ImportSource) -> None:
         theme = self._theme
         card = tk.Frame(
@@ -553,27 +559,7 @@ class ImportCenterDialog(tk.Toplevel):
         top = tk.Frame(card, bg=theme.bg_secondary)
         top.pack(fill=tk.X)
 
-        title_col = tk.Frame(top, bg=theme.bg_secondary)
-        title_col.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        tk.Label(
-            title_col,
-            text=source.title,
-            bg=theme.bg_secondary,
-            fg=theme.text_primary,
-            font=FONTS.subtitle(bold=True),
-            anchor="w",
-        ).pack(anchor="w")
-        tk.Label(
-            title_col,
-            text=source.description,
-            bg=theme.bg_secondary,
-            fg=theme.text_secondary,
-            font=FONTS.small(),
-            wraplength=560,
-            justify=tk.LEFT,
-            anchor="w",
-        ).pack(anchor="w", pady=(3, 0))
-
+        # The button goes in first, so the title and description wrap around it.
         ModernButton(
             top,
             text=source.action_label,
@@ -582,7 +568,23 @@ class ImportCenterDialog(tk.Toplevel):
             state="normal" if source.enabled else "disabled",
             padx=14,
             pady=7,
-        ).pack(side=tk.RIGHT, padx=(14, 0))
+        ).pack(side=tk.RIGHT, anchor="n", padx=(14, 0))
+        title_col = tk.Frame(top, bg=theme.bg_secondary)
+        title_col.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        wrap_to_width(tk.Label(
+            title_col,
+            text=source.title,
+            bg=theme.bg_secondary,
+            fg=theme.text_primary,
+            font=FONTS.subtitle(bold=True),
+        )).pack(fill=tk.X)
+        wrap_to_width(tk.Label(
+            title_col,
+            text=source.description,
+            bg=theme.bg_secondary,
+            fg=theme.text_secondary,
+            font=FONTS.small(),
+        )).pack(fill=tk.X, pady=(3, 0))
 
         details = [
             (_("Accepts"), source.accepted_formats),
@@ -594,25 +596,23 @@ class ImportCenterDialog(tk.Toplevel):
         grid = tk.Frame(card, bg=theme.bg_secondary)
         grid.pack(fill=tk.X, pady=(12, 0))
         for row, (label, value) in enumerate(details):
+            # The label column is as wide as its longest label, not a fixed
+            # number of characters, so a longer translation isn't cut off.
             tk.Label(
                 grid,
                 text=format_message('{value_0}:', value_0=label),
                 bg=theme.bg_secondary,
                 fg=theme.text_muted,
                 font=FONTS.tiny(bold=True),
-                width=11,
                 anchor="w",
-            ).grid(row=row, column=0, sticky="nw", pady=2)
-            tk.Label(
+            ).grid(row=row, column=0, sticky="nw", pady=2, padx=(0, 10))
+            wrap_to_width(tk.Label(
                 grid,
                 text=value,
                 bg=theme.bg_secondary,
                 fg=theme.text_secondary,
                 font=FONTS.tiny(),
-                wraplength=690,
-                justify=tk.LEFT,
-                anchor="w",
-            ).grid(row=row, column=1, sticky="ew", pady=2)
+            )).grid(row=row, column=1, sticky="ew", pady=2)
         grid.columnconfigure(1, weight=1)
 
     def _select(self, source: ImportSource) -> None:

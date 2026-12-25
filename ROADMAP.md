@@ -38,13 +38,6 @@ Line numbers refer to commit `7021596`. Check a line before relying on it.
 
 ### P2
 
-- [ ] P2: R-272: Fit every desktop window at translated text length
-  Why: Translated text is usually longer than English, and with the pseudo-locale's one-third padding (`i18n.py` `pseudo_localize`) most dialogs at 125% scaling cut off labels, buttons and check boxes, so a translated build would ship with clipped controls.
-  Evidence: The pseudo-locale phase of `scripts/visual_regression_smoke.py` on Python 3.12 at 125% (2026-12-25) fails 40 of its captures while every English capture passes. Most report "expanded text does not fit" (a label needing 560 px with 507, buttons with "no room in its container"). `assistant-settings`, `rtl-assistant-settings` and `emoji-picker` report horizontal overflow, `bulk-tags` clips an actionable check box, and `smart-collections` realizes a 1232x700 viewport where 1232x672 was expected. In English, the sidebar's HIGHLIGHTS DUE row cuts its Review link to "vi" at 125%. Fixed pixel widths and wrap lengths in the dialogs don't grow with point-sized text. Design sizes are 96 DPI pixels, so pass them through `scaled_px` (`ui/foundation.py`), as dialog geometry, sidebars and table rows now do.
-  Touches: the dialogs under `bookmark_organizer_pro/ui/` named by the failing captures, `ui/foundation.py`, `app_mixins/app_shell.py` (sidebar rows), `scripts/visual_regression_smoke.py` only if a check is wrong
-  Acceptance: The full visual smoke, pseudo-locale and RTL phases included, passes at 125% on Python 3.12 and 3.14 on a private desktop. Wrap lengths and widths come from the container or the measured text, not fixed pixels. The HIGHLIGHTS DUE row shows its whole Review link. Re-measure first: the 2026-12-25 failure count predates the corrected Tk scaling, which made text a quarter larger and grew every dialog with the display.
-  Complexity: L
-
 ### P3
 
 - [ ] P3: R-266: Add Python 3.15 to the supported list once the whole suite passes on it

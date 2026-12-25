@@ -25,6 +25,20 @@ def test_dialog_geometry_fits_supported_laptop_viewport():
     assert geometry.y + geometry.height <= 720 - 24
 
 
+def test_controls_wrap_at_their_own_widths_without_one_long_one_isolating_the_rest():
+    from bookmark_organizer_pro.ui.workspace_widgets import flow_columns, wrap_lines
+
+    # The reader's note buttons at 125% in the pseudo-locale: Save, Delete,
+    # a long Relink and a short Undo, in a 400-pixel panel.
+    widths = [150, 210, 330, 60]
+    assert wrap_lines(widths, 400, gap=6) == [2, 2]
+    # Shared columns, by contrast, give every control a line of its own.
+    assert flow_columns(widths, 400, gap=6) == 1
+    # A control wider than the room still gets its own line, never none.
+    assert wrap_lines([500, 40], 400, gap=6) == [1, 1]
+    assert wrap_lines([], 400) == []
+
+
 def test_trash_rows_keep_deletion_and_archive_as_independent_state():
     rows = build_trash_rows([
         Bookmark(

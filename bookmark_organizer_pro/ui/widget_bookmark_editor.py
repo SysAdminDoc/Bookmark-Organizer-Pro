@@ -16,6 +16,7 @@ from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_a
 from .widget_controls import ModernButton, TagEditor, ThemedWidget
 from .widget_runtime import _open_external_url, apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
+from .workspace_widgets import wrap_to_width
 
 
 # =============================================================================
@@ -56,15 +57,15 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
         ).pack(side=tk.LEFT)
 
         title = _("Edit bookmark") if bookmark else _("Add bookmark")
-        tk.Label(
+        wrap_to_width(tk.Label(
             header, text=title, bg=theme.bg_dark,
             fg=theme.text_primary, font=FONTS.title(bold=True)
-        ).pack(anchor="w", padx=DesignTokens.PANEL_PAD, pady=(11, 1))
-        tk.Label(
+        )).pack(fill=tk.X, padx=DesignTokens.PANEL_PAD, pady=(11, 1))
+        wrap_to_width(tk.Label(
             header,
             text=_("Keep the URL, category, tags, and notes clear enough to find later."),
             bg=theme.bg_dark, fg=theme.text_secondary, font=FONTS.small()
-        ).pack(anchor="w", padx=DesignTokens.PANEL_PAD, pady=(0, 9))
+        )).pack(fill=tk.X, padx=DesignTokens.PANEL_PAD, pady=(0, 9))
 
         # Pack the fixed footer before the expanding body so Tk reserves its
         # height instead of letting the scrollable canvas paint underneath it.
@@ -98,8 +99,9 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
             body, orient=tk.VERTICAL, command=self.content_canvas.yview,
         )
         self.content_canvas.configure(yscrollcommand=content_scrollbar.set)
-        self.content_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        # The scrollbar goes in first so the canvas cannot crowd it out.
         content_scrollbar.pack(side=tk.RIGHT, fill=tk.Y, padx=(8, 0))
+        self.content_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         content = tk.Frame(self.content_canvas, bg=theme.bg_primary)
         content_window = self.content_canvas.create_window(
             (0, 0), window=content, anchor="nw",
@@ -139,10 +141,10 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
             highlightcolor=theme.border_active, font=FONTS.body()
         ), _("URL"))
         self.url_entry.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(0, 4), ipady=8, ipadx=10)
-        self.url_feedback = tk.Label(
+        self.url_feedback = wrap_to_width(tk.Label(
             content, text=_("Paste a full URL, or type a domain and the app will add https://."),
-            bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.tiny(), anchor="w"
-        )
+            bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.tiny(),
+        ))
         self.url_feedback.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(0, 14))
         self.url_var.trace_add("write", lambda *_: self._clear_validation())
         
@@ -209,28 +211,33 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
             )
             ai_frame.grid(row=13, column=0, columnspan=2, sticky="ew", pady=(0, 15))
             
+            # One grid, so the names take the width they need in any language
+            # and the values wrap in what is left.
             ai_inner = tk.Frame(ai_frame, bg=theme.bg_primary)
             ai_inner.pack(fill=tk.X, padx=10, pady=10)
-            
+            ai_inner.grid_columnconfigure(1, weight=1)
+            ai_row = 0
+
+            def ai_label(text: str) -> None:
+                tk.Label(ai_inner, text=text, bg=theme.bg_primary,
+                        fg=theme.text_muted, font=FONTS.small(), anchor="w").grid(
+                    row=ai_row, column=0, sticky="nw", padx=(0, 10), pady=2)
+
             if bookmark.ai_confidence > 0:
-                conf_row = tk.Frame(ai_inner, bg=theme.bg_primary)
-                conf_row.pack(fill=tk.X, pady=2)
-                tk.Label(conf_row, text=_("Confidence:"), bg=theme.bg_primary,
-                        fg=theme.text_muted, font=FONTS.small(), width=12, anchor="w").pack(side=tk.LEFT)
+                ai_label(_("Confidence:"))
                 conf_color = theme.accent_success if bookmark.ai_confidence >= 0.7 else (
                     theme.accent_warning if bookmark.ai_confidence >= 0.4 else theme.accent_error)
-                tk.Label(conf_row, text=format_message('{value_0:.0%}', value_0=bookmark.ai_confidence), bg=theme.bg_primary,
-                        fg=conf_color, font=FONTS.tiny(bold=True)).pack(side=tk.LEFT)
-            
+                tk.Label(ai_inner, text=format_message('{value_0:.0%}', value_0=bookmark.ai_confidence), bg=theme.bg_primary,
+                        fg=conf_color, font=FONTS.tiny(bold=True)).grid(row=ai_row, column=1, sticky="w", pady=2)
+                ai_row += 1
+
             if bookmark.ai_tags:
-                tags_row = tk.Frame(ai_inner, bg=theme.bg_primary)
-                tags_row.pack(fill=tk.X, pady=2)
-                tk.Label(tags_row, text=_("AI Tags:"), bg=theme.bg_primary,
-                        fg=theme.text_muted, font=FONTS.small(), width=12, anchor="w").pack(side=tk.LEFT)
+                ai_label(_("AI Tags:"))
                 tags_text = ", ".join(bookmark.ai_tags)
-                tk.Label(tags_row, text=tags_text, bg=theme.bg_primary,
-                        fg=theme.accent_primary, font=FONTS.small(), wraplength=350, anchor="w").pack(side=tk.LEFT, fill=tk.X)
-                
+                wrap_to_width(tk.Label(ai_inner, text=tags_text, bg=theme.bg_primary,
+                        fg=theme.accent_primary, font=FONTS.small())).grid(
+                    row=ai_row, column=1, sticky="ew", pady=2)
+
                 # Button to add AI tags to user tags
                 def add_ai_tags():
                     current = set(t.lower() for t in self.tag_editor.get_tags())
@@ -239,21 +246,19 @@ class BookmarkEditorDialog(tk.Toplevel, ThemedWidget):
                             self.tag_editor.add_tag(tag)
                             current.add(tag.lower())
                 
-                add_btn = tk.Label(tags_row, text=_("+ Add"),
+                add_btn = tk.Label(ai_inner, text=_("+ Add"),
                                   bg=theme.accent_primary,
                                   fg=readable_text_on(theme.accent_primary),
                                   font=FONTS.tiny(), padx=5, pady=1, cursor="hand2")
-                add_btn.pack(side=tk.RIGHT, padx=5)
+                add_btn.grid(row=ai_row, column=2, sticky="ne", padx=5, pady=2)
                 make_keyboard_activatable(add_btn, add_ai_tags, accessible_name=_("Add suggested tags"))
-            
+                ai_row += 1
+
             if bookmark.description:
-                desc_row = tk.Frame(ai_inner, bg=theme.bg_primary)
-                desc_row.pack(fill=tk.X, pady=2)
-                tk.Label(desc_row, text=_("Description:"), bg=theme.bg_primary,
-                        fg=theme.text_muted, font=FONTS.small(), width=12, anchor="nw").pack(side=tk.LEFT, anchor="n")
-                tk.Label(desc_row, text=bookmark.description[:200], bg=theme.bg_primary,
-                        fg=theme.text_secondary, font=FONTS.small(), wraplength=350, 
-                        anchor="w", justify=tk.LEFT).pack(side=tk.LEFT, fill=tk.X)
+                ai_label(_("Description:"))
+                wrap_to_width(tk.Label(ai_inner, text=bookmark.description[:200], bg=theme.bg_primary,
+                        fg=theme.text_secondary, font=FONTS.small())).grid(
+                    row=ai_row, column=1, columnspan=2, sticky="ew", pady=2)
             
             # Adjust row numbers for remaining widgets
             checks_row = 14

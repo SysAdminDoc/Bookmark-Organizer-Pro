@@ -20,6 +20,7 @@ from bookmark_organizer_pro.services.organization_rules import (
 from .foundation import FONTS
 from .widget_controls import ModernButton, Tooltip
 from .window_geometry import apply_screen_aware_geometry
+from .workspace_widgets import flow_buttons, wrap_to_width
 from .feedback import ToastNotification
 from .widgets import apply_window_chrome, get_theme
 from .tk_interactions import accessible
@@ -264,7 +265,7 @@ class OrganizationRulesDialog(tk.Toplevel):
         # while the status line still claimed a restore was available.
         self._undo_stack: list[tuple[str, object]] = []
         self.title(_("Organization rules"))
-        apply_screen_aware_geometry(self, 1120, 760)
+        self._width = apply_screen_aware_geometry(self, 1120, 760).width
         self.minsize(860, 600)
         self.configure(bg=theme.bg_primary)
         self.transient(parent)
@@ -281,16 +282,17 @@ class OrganizationRulesDialog(tk.Toplevel):
         self.grid_rowconfigure(2, weight=1)
         header = tk.Frame(self, bg=theme.bg_secondary, padx=18, pady=12)
         header.grid(row=0, column=0, sticky="ew")
+        # The status goes in first so it keeps its room; the copy wraps.
+        self.status = tk.Label(header, text="", bg=theme.bg_secondary, fg=theme.text_muted, font=FONTS.small(), anchor="e")
+        self.status.pack(side=tk.RIGHT, anchor="n", padx=(12, 0))
         copy_frame = tk.Frame(header, bg=theme.bg_secondary)
         copy_frame.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        tk.Label(copy_frame, text=_("Organization rules"), bg=theme.bg_secondary, fg=theme.text_primary, font=FONTS.header(bold=True), anchor="w").pack(fill=tk.X)
-        tk.Label(
+        wrap_to_width(tk.Label(copy_frame, text=_("Organization rules"), bg=theme.bg_secondary, fg=theme.text_primary, font=FONTS.header(bold=True))).pack(fill=tk.X)
+        wrap_to_width(tk.Label(
             copy_frame,
             text=_("Preview deterministic, allowlisted changes before one atomic batch."),
-            bg=theme.bg_secondary, fg=theme.text_secondary, font=FONTS.small(), anchor="w",
-        ).pack(fill=tk.X, pady=(3, 0))
-        self.status = tk.Label(header, text="", bg=theme.bg_secondary, fg=theme.text_muted, font=FONTS.small(), anchor="e")
-        self.status.pack(side=tk.RIGHT, padx=(12, 0))
+            bg=theme.bg_secondary, fg=theme.text_secondary, font=FONTS.small(),
+        )).pack(fill=tk.X, pady=(3, 0))
 
         rule_frame = tk.Frame(self, bg=theme.bg_primary, padx=18, pady=10)
         rule_frame.grid(row=1, column=0, sticky="nsew")
@@ -298,15 +300,15 @@ class OrganizationRulesDialog(tk.Toplevel):
         rule_frame.grid_columnconfigure(0, weight=1)
         rule_toolbar = tk.Frame(rule_frame, bg=theme.bg_primary)
         rule_toolbar.grid(row=0, column=0, sticky="ew", pady=(0, 8))
-        self._button(rule_toolbar, _("New"), self._new_rule, "primary")
+        new_button = self._button(rule_toolbar, _("New"), self._new_rule, "primary")
         self.edit_button = self._button(rule_toolbar, _("Edit"), self._edit_rule)
         self.delete_button = self._button(rule_toolbar, _("Delete"), self._delete_rule, "danger")
         self.enable_button = self._button(rule_toolbar, _("Enable"), lambda: self._set_enabled(True))
         self.disable_button = self._button(rule_toolbar, _("Disable"), lambda: self._set_enabled(False))
         self.restore_button = self._button(rule_toolbar, _("Restore"), self._restore_rule)
         self.restore_button.set_state("disabled")
-        self._button(rule_toolbar, _("Import"), self._import_rules)
-        self._button(rule_toolbar, _("Export"), self._export_rules)
+        import_button = self._button(rule_toolbar, _("Import"), self._import_rules)
+        export_button = self._button(rule_toolbar, _("Export"), self._export_rules)
         # Replace or merge is a choice about the import, not a confirmation of
         # it, so it lives here as a control instead of a modal at click time.
         self.replace_on_import_var = tk.BooleanVar(value=False)
@@ -315,7 +317,13 @@ class OrganizationRulesDialog(tk.Toplevel):
             text=_("Replace all rules on import"),
             variable=self.replace_on_import_var,
         ))
-        replace_toggle.pack(side=tk.LEFT, padx=(10, 0))
+        # One row on a wide window, more rows when the text or the display is
+        # larger, so no control runs off the edge.
+        flow_buttons(rule_toolbar, (
+            new_button, self.edit_button, self.delete_button, self.enable_button,
+            self.disable_button, self.restore_button, import_button, export_button,
+            replace_toggle,
+        ), self._width - 36)
         Tooltip(
             replace_toggle,
             _("Off, an import merges. On, it discards every current rule first, "
@@ -354,14 +362,15 @@ class OrganizationRulesDialog(tk.Toplevel):
 
         footer = tk.Frame(self, bg=theme.bg_secondary, padx=18, pady=10)
         footer.grid(row=3, column=0, sticky="ew")
-        self.preview_status = tk.Label(footer, text=_("Run Preview to inspect the next batch."), bg=theme.bg_secondary, fg=theme.text_secondary, font=FONTS.small(), anchor="w")
-        self.preview_status.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        # Buttons first, so the status line wraps in the room they leave.
         self.undo_button = ModernButton(footer, text=_("Undo last"), command=self._undo_last, state="disabled", padx=10, pady=6)
         self.undo_button.pack(side=tk.RIGHT, padx=(8, 0))
         self.apply_button = ModernButton(footer, text=_("Apply preview"), command=self._apply_preview, style="success", state="disabled", padx=10, pady=6)
         self.apply_button.pack(side=tk.RIGHT, padx=(8, 0))
         ModernButton(footer, text=_("Preview"), command=self._preview_rules, style="primary", padx=10, pady=6).pack(side=tk.RIGHT)
         ModernButton(footer, text=_("Suggest from library"), command=self._suggest_rules, padx=10, pady=6).pack(side=tk.RIGHT, padx=(0, 8))
+        self.preview_status = wrap_to_width(tk.Label(footer, text=_("Run Preview to inspect the next batch."), bg=theme.bg_secondary, fg=theme.text_secondary, font=FONTS.small()))
+        self.preview_status.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
     def _suggest_rules(self) -> None:
         """Propose rules for hosts this library already files consistently."""
@@ -414,9 +423,8 @@ class OrganizationRulesDialog(tk.Toplevel):
 
     @staticmethod
     def _button(parent, text, command, style="default"):
-        button = ModernButton(parent, text=text, command=command, style=style, padx=9, pady=5)
-        button.pack(side=tk.LEFT, padx=(0, 6))
-        return button
+        """A toolbar button. The caller lays the row out with flow_buttons."""
+        return ModernButton(parent, text=text, command=command, style=style, padx=9, pady=5)
 
     def _refresh_rules(self) -> None:
         for item in self.rules_tree.get_children():

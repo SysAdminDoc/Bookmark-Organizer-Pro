@@ -29,6 +29,8 @@ from bookmark_organizer_pro.ui.foundation import FONTS
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
 from bookmark_organizer_pro.ui.widgets import ModernButton, apply_window_chrome, get_theme
 from bookmark_organizer_pro.ui.tk_interactions import accessible
+from bookmark_organizer_pro.ui.window_geometry import apply_screen_aware_geometry
+from bookmark_organizer_pro.ui.workspace_widgets import wrap_to_width
 
 
 class AiTitleImprovementMixin:
@@ -152,27 +154,22 @@ Respond with ONLY valid JSON in this exact format:
         dialog = tk.Toplevel(self.root)
         dialog.title(_("Preview Title Changes"))
         dialog.configure(bg=theme.bg_primary)
-        dialog.geometry("700x500")
+        # Sized for the display, so the buttons keep their room at 125% and up.
+        apply_screen_aware_geometry(dialog, 700, 500)
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.focus_set()
         apply_window_chrome(dialog)
-        
-        # Center
-        dialog.update_idletasks()
-        x = self.root.winfo_x() + (self.root.winfo_width() - 700) // 2
-        y = self.root.winfo_y() + (self.root.winfo_height() - 500) // 2
-        dialog.geometry(f"+{x}+{y}")
-        
+
         # Header
         header = tk.Frame(dialog, bg=theme.bg_secondary, padx=20, pady=15)
         header.pack(fill=tk.X)
-        
-        tk.Label(
+
+        wrap_to_width(tk.Label(
             header, text=_("Preview title changes"), bg=theme.bg_secondary,
             fg=theme.text_primary, font=FONTS.title(bold=True)
-        ).pack(anchor="w")
-        tk.Label(
+        )).pack(fill=tk.X)
+        wrap_to_width(tk.Label(
             header,
             text=format_plural(
                 'Review {count} suggested title update before applying it.',
@@ -181,20 +178,26 @@ Respond with ONLY valid JSON in this exact format:
                 count=len(changes),
             ),
             bg=theme.bg_secondary, fg=theme.text_secondary,
-            font=FONTS.small(), wraplength=640, justify=tk.LEFT
-        ).pack(anchor="w", pady=(4, 0))
-        
+            font=FONTS.small(),
+        )).pack(fill=tk.X, pady=(4, 0))
+
+        # Buttons go in before the list, so a long list cannot push them off.
+        btn_frame = tk.Frame(dialog, bg=theme.bg_secondary, pady=15)
+        btn_frame.pack(fill=tk.X, side=tk.BOTTOM)
+
         # Scrollable list of changes
-        canvas = tk.Canvas(dialog, bg=theme.bg_primary, highlightthickness=0)
+        canvas = tk.Canvas(dialog, bg=theme.bg_primary, highlightthickness=0, width=1)
         scrollbar = ttk.Scrollbar(dialog, orient="vertical", command=canvas.yview)
         scroll_frame = tk.Frame(canvas, bg=theme.bg_primary)
-        
+
         scroll_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=scroll_frame, anchor="nw")
+        list_window = canvas.create_window((0, 0), window=scroll_frame, anchor="nw")
+        # The list follows the canvas width, so the titles wrap inside it.
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(list_window, width=e.width))
         canvas.configure(yscrollcommand=scrollbar.set)
-        
-        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=20, pady=10)
+
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=20, pady=10)
         
         # Track which changes to apply
         check_vars = []
@@ -215,25 +218,19 @@ Respond with ONLY valid JSON in this exact format:
             # Domain
             tk.Label(text_frame, text=bm.domain, bg=theme.bg_tertiary,
                     fg=theme.text_muted, font=FONTS.tiny()).pack(anchor="w")
-            
+
             # Old title
-            tk.Label(
+            wrap_to_width(tk.Label(
                 text_frame, text=format_message('Current: {value_0}', value_0=bm.title[:90]), bg=theme.bg_tertiary,
                 fg=theme.text_secondary, font=FONTS.small(),
-                wraplength=560, justify=tk.LEFT
-            ).pack(anchor="w")
-            
+            )).pack(fill=tk.X)
+
             # New title
-            tk.Label(
+            wrap_to_width(tk.Label(
                 text_frame, text=format_message('Suggested: {value_0}', value_0=new_title[:90]), bg=theme.bg_tertiary,
                 fg=theme.accent_success, font=FONTS.small(bold=True),
-                wraplength=560, justify=tk.LEFT
-            ).pack(anchor="w", pady=(2, 0))
-        
-        # Buttons
-        btn_frame = tk.Frame(dialog, bg=theme.bg_secondary, pady=15)
-        btn_frame.pack(fill=tk.X, side=tk.BOTTOM)
-        
+            )).pack(fill=tk.X, pady=(2, 0))
+
         def apply_changes():
             applied = self._apply_title_changes(
                 [(bm, new_title) for bm, new_title, var in check_vars if var.get()]

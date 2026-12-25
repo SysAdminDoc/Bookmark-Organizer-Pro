@@ -25,6 +25,7 @@ from .foundation import FONTS
 from .reader_view import ReaderViewDialog
 from .widget_controls import ModernButton
 from .window_geometry import apply_screen_aware_geometry
+from .workspace_widgets import wrap_to_width
 from .widgets import apply_window_chrome, get_theme
 from .tk_interactions import accessible
 
@@ -81,24 +82,26 @@ class HighlightsWorkspaceDialog(tk.Toplevel):
         self.grid_rowconfigure(2, weight=1)
         header = tk.Frame(self, bg=theme.bg_secondary, padx=18, pady=12)
         header.grid(row=0, column=0, sticky="ew")
-        copy = tk.Frame(header, bg=theme.bg_secondary)
-        copy.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        tk.Label(
-            copy, text=_("Highlights workspace"),
-            bg=theme.bg_secondary, fg=theme.text_primary,
-            font=FONTS.header(bold=True), anchor="w",
-        ).pack(fill=tk.X)
-        tk.Label(
-            copy,
-            text=_("Search saved passages, notes, anchors, and review state without loading every source."),
-            bg=theme.bg_secondary, fg=theme.text_secondary,
-            font=FONTS.small(), anchor="w",
-        ).pack(fill=tk.X, pady=(3, 0))
+        # The count goes in first so it keeps its room, and the title and
+        # description wrap in what is left.
         self.status = tk.Label(
             header, text="", bg=theme.bg_secondary,
             fg=theme.text_muted, font=FONTS.small(), anchor="e",
         )
-        self.status.pack(side=tk.RIGHT, padx=(12, 0))
+        self.status.pack(side=tk.RIGHT, anchor="n", padx=(12, 0))
+        copy = tk.Frame(header, bg=theme.bg_secondary)
+        copy.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        wrap_to_width(tk.Label(
+            copy, text=_("Highlights workspace"),
+            bg=theme.bg_secondary, fg=theme.text_primary,
+            font=FONTS.header(bold=True),
+        )).pack(fill=tk.X)
+        wrap_to_width(tk.Label(
+            copy,
+            text=_("Search saved passages, notes, anchors, and review state without loading every source."),
+            bg=theme.bg_secondary, fg=theme.text_secondary,
+            font=FONTS.small(),
+        )).pack(fill=tk.X, pady=(3, 0))
 
         filters = tk.Frame(self, bg=theme.bg_primary, padx=18, pady=10)
         filters.grid(row=1, column=0, sticky="ew")

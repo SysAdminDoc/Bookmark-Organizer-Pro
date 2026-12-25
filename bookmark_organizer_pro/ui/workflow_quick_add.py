@@ -40,6 +40,7 @@ from .quick_add import (
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
+from .workspace_widgets import wrap_to_width
 from .tk_interactions import accessible
 
 # =============================================================================
@@ -88,115 +89,94 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
         header = tk.Frame(self, bg=theme.bg_dark)
         header.pack(fill=tk.X)
 
-        tk.Label(
+        wrap_to_width(tk.Label(
             header, text=_("Add bookmark"), bg=theme.bg_dark,
             fg=theme.text_primary, font=FONTS.title(bold=True)
-        ).pack(anchor="w", padx=24, pady=(18, 3))
+        )).pack(fill=tk.X, padx=24, pady=(18, 3))
 
-        tk.Label(
+        wrap_to_width(tk.Label(
             header, text=_("Save a link locally, then organize it so it is easy to find again."),
             bg=theme.bg_dark, fg=theme.text_secondary, font=FONTS.small()
-        ).pack(anchor="w", padx=24, pady=(0, 16))
-        
+        )).pack(fill=tk.X, padx=24, pady=(0, 16))
+
+        # One grid for the fields, so the label column is as wide as its
+        # longest label in any language and the fields line up beside it.
+        form = tk.Frame(self, bg=theme.bg_primary)
+        form.pack(fill=tk.X, padx=24, pady=(18, 0))
+        form.grid_columnconfigure(1, weight=1)
+
+        def field_label(row: int, text: str) -> None:
+            tk.Label(
+                form, text=text, bg=theme.bg_primary,
+                fg=theme.text_secondary, font=FONTS.small(bold=True), anchor="w",
+            ).grid(row=row, column=0, sticky="w", padx=(0, 10), pady=(0, 10))
+
         # URL field
-        url_frame = tk.Frame(self, bg=theme.bg_primary)
-        url_frame.pack(fill=tk.X, padx=24, pady=(18, 10))
-        
-        tk.Label(
-            url_frame, text=_("URL"), bg=theme.bg_primary,
-            fg=theme.text_secondary, font=FONTS.small(bold=True),
-            width=10, anchor="w"
-        ).pack(side=tk.LEFT)
-        
+        field_label(0, _("URL"))
         self.url_var = tk.StringVar(value=initial_url)
         self.url_entry = accessible(tk.Entry(
-            url_frame, textvariable=self.url_var,
+            form, textvariable=self.url_var,
             bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, bd=0,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.border_active, font=FONTS.body()
         ), _("URL"))
-        self.url_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=10, ipady=8)
-        self.url_feedback = tk.Label(
-            self,
+        self.url_entry.grid(row=0, column=1, sticky="ew", pady=(0, 4), ipady=8)
+        self.url_feedback = wrap_to_width(tk.Label(
+            form,
             text=_("Paste a full URL, or enter a domain and https:// will be added."),
             bg=theme.bg_primary,
             fg=theme.text_muted,
             font=FONTS.tiny(),
-            anchor="w",
-        )
-        self.url_feedback.pack(fill=tk.X, padx=(138, 34), pady=(0, 8))
+        ))
+        self.url_feedback.grid(row=1, column=1, sticky="ew", pady=(0, 8))
         self.url_var.trace_add("write", lambda *_: self._clear_url_feedback())
-        
-        # Title field (optional)
-        title_frame = tk.Frame(self, bg=theme.bg_primary)
-        title_frame.pack(fill=tk.X, padx=24, pady=(0, 10))
-        
-        tk.Label(
-            title_frame, text=_("Title"), bg=theme.bg_primary,
-            fg=theme.text_secondary, font=FONTS.small(bold=True),
-            width=10, anchor="w"
-        ).pack(side=tk.LEFT)
 
+        # Title field (optional)
+        field_label(2, _("Title"))
         self.title_var = tk.StringVar()
         self.title_entry = accessible(tk.Entry(
-            title_frame, textvariable=self.title_var,
+            form, textvariable=self.title_var,
             bg=theme.bg_secondary, fg=theme.text_muted,
             insertbackground=theme.text_primary, bd=0,
             highlightthickness=1, highlightbackground=theme.border_muted,
             highlightcolor=theme.border_active, font=FONTS.body()
         ), _("Title"))
-        self.title_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=10, ipady=6)
+        self.title_entry.grid(row=2, column=1, sticky="ew", pady=(0, 10), ipady=6)
         self.title_entry.insert(0, TITLE_PLACEHOLDER)
         self.title_entry.bind("<FocusIn>", self._clear_title_placeholder)
         self.title_entry.bind("<FocusOut>", self._restore_title_placeholder)
-        
-        # Category dropdown
-        cat_frame = tk.Frame(self, bg=theme.bg_primary)
-        cat_frame.pack(fill=tk.X, padx=24, pady=(0, 10))
-        
-        tk.Label(
-            cat_frame, text=_("Category"), bg=theme.bg_primary,
-            fg=theme.text_secondary, font=FONTS.small(bold=True),
-            width=10, anchor="w"
-        ).pack(side=tk.LEFT)
 
+        # Category dropdown
+        field_label(3, _("Category"))
         default_category = pick_default_category(categories)
         self.category_var = tk.StringVar(value=default_category)
         self.category_combo = accessible(ttk.Combobox(
-            cat_frame, textvariable=self.category_var,
-            values=categories or [default_category], state="readonly"
+            form, textvariable=self.category_var,
+            values=categories or [default_category], state="readonly", width=1,
         ), _("Category"))
-        self.category_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=10)
-        
-        # Custom favicon field
-        favicon_frame = tk.Frame(self, bg=theme.bg_primary)
-        favicon_frame.pack(fill=tk.X, padx=24, pady=(0, 8))
-        
-        tk.Label(
-            favicon_frame, text=_("Icon"), bg=theme.bg_primary,
-            fg=theme.text_secondary, font=FONTS.small(bold=True),
-            width=10, anchor="w"
-        ).pack(side=tk.LEFT)
+        self.category_combo.grid(row=3, column=1, sticky="ew", pady=(0, 10))
 
-        tk.Label(
-            favicon_frame, text=_("Custom favicon (optional)"), bg=theme.bg_primary,
+        # Custom favicon field
+        field_label(4, _("Icon"))
+        wrap_to_width(tk.Label(
+            form, text=_("Custom favicon (optional)"), bg=theme.bg_primary,
             fg=theme.text_secondary, font=FONTS.small()
-        ).pack(side=tk.LEFT, padx=(5, 10))
-        
+        )).grid(row=4, column=1, sticky="ew", pady=(0, 6))
+
         # Favicon URL/Path entry
-        favicon_input_frame = tk.Frame(self, bg=theme.bg_primary)
-        favicon_input_frame.pack(fill=tk.X, padx=24, pady=(0, 10))
-        
+        favicon_input_frame = tk.Frame(form, bg=theme.bg_primary)
+        favicon_input_frame.grid(row=5, column=1, sticky="ew", pady=(0, 10))
+
         self.favicon_var = tk.StringVar()
         self.favicon_entry = accessible(tk.Entry(
             favicon_input_frame, textvariable=self.favicon_var,
             bg=theme.bg_secondary, fg=theme.text_muted,
             insertbackground=theme.text_primary, bd=0,
             highlightthickness=1, highlightbackground=theme.border_muted,
-            highlightcolor=theme.border_active, font=FONTS.small(), width=40
+            highlightcolor=theme.border_active, font=FONTS.small(), width=1
         ), _("Custom favicon (optional)"))
-        self.favicon_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=5, padx=(35, 5))
+        self.favicon_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=5, padx=(0, 5))
         self.favicon_entry.insert(0, FAVICON_PLACEHOLDER)
         self.favicon_entry.bind("<FocusIn>", self._clear_favicon_placeholder)
         self.favicon_entry.bind("<FocusOut>", self._restore_favicon_placeholder)
@@ -216,8 +196,11 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
         
         # Buttons
         btn_frame = tk.Frame(self, bg=theme.bg_primary)
-        btn_frame.pack(fill=tk.X, padx=24, pady=(12, 20))
+        # Packed ahead of the form so the buttons keep their room when the
+        # fields wrap onto more lines than the window has height for.
+        btn_frame.pack(side=tk.BOTTOM, fill=tk.X, padx=24, pady=(12, 20), before=form)
         self._button_frame = btn_frame
+        self._form = form
         
         ModernButton(
             btn_frame, text=_("Cancel"), command=self.destroy
@@ -315,7 +298,7 @@ class QuickAddDialog(tk.Toplevel, ThemedWidget):
                 highlightthickness=1, highlightbackground=theme.border_muted,
             ), _("Results for each pasted link"))
             self._results_text.pack(
-                fill=tk.BOTH, expand=True, padx=24, pady=(0, 8), before=self._button_frame,
+                fill=tk.BOTH, expand=True, padx=24, pady=(0, 8), after=self._form,
             )
             apply_screen_aware_geometry(self, 600, 680)
         self._results_text.configure(state=tk.NORMAL)

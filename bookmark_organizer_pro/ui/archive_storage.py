@@ -62,7 +62,8 @@ class ArchiveStorageDialog(tk.Toplevel):
         self._removal = self._recapture = CleanupPreview()
         self._last_package = ""
         self._width = prepare_workspace(
-            self, parent, _("Archive storage"), 1000, 700, min_width=760, min_height=560,
+            # A 520 minimum still fits a 720-pixel laptop screen at 125%.
+            self, parent, _("Archive storage"), 1000, 700, min_width=760, min_height=520,
         ).width
         self._build()
         self.bind("<Destroy>", self._closed, add="+")

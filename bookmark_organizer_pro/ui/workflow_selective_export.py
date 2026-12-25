@@ -21,12 +21,13 @@ from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.utils.runtime import atomic_json_write, csv_safe_cell
 
 from .feedback import ToastNotification
-from .foundation import FONTS, format_compact_count
+from .foundation import FONTS, format_compact_count, scaled_px
 from .quick_add import DEFAULT_CATEGORY
 from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
 from .widget_controls import ModernButton, ThemedWidget, Tooltip
 from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
+from .workspace_widgets import wrap_to_width
 
 
 class ExportFormat(NamedTuple):
@@ -91,7 +92,7 @@ class RecoveryKeyWindow(tk.Toplevel):
         apply_screen_aware_geometry(self, 520, 250)
         self.transient(parent)
         apply_window_chrome(self)
-        tk.Label(
+        wrap_to_width(tk.Label(
             self,
             text=format_message(
                 "{name} is encrypted. Keep this recovery key somewhere safe. It opens "
@@ -99,8 +100,7 @@ class RecoveryKeyWindow(tk.Toplevel):
                 name=filename,
             ),
             bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.body(),
-            wraplength=470, justify=tk.LEFT, anchor="w",
-        ).pack(fill=tk.X, padx=20, pady=(18, 10))
+        )).pack(fill=tk.X, padx=20, pady=(18, 10))
         self.key_var = tk.StringVar(self, value=key)
         self.key_entry = accessible(
             ttk.Entry(self, textvariable=self.key_var, state="readonly", font=FONTS.mono()),
@@ -162,18 +162,17 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
 
         title_stack = tk.Frame(header, bg=theme.bg_dark)
         title_stack.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=20, pady=10)
-        tk.Label(
+        wrap_to_width(tk.Label(
             title_stack, text=_("Export Bookmarks"), bg=theme.bg_dark,
             fg=theme.text_primary, font=FONTS.header(bold=True),
-            anchor="w"
-        ).pack(fill=tk.X)
+        )).pack(fill=tk.X)
 
-        tk.Label(
+        wrap_to_width(tk.Label(
             title_stack,
             text=_("Choose what to include and preview the result before creating a portable file."),
             bg=theme.bg_dark, fg=theme.text_secondary,
-            font=FONTS.small(), anchor="w", wraplength=580, justify=tk.LEFT
-        ).pack(fill=tk.X, pady=(3, 0))
+            font=FONTS.small(),
+        )).pack(fill=tk.X, pady=(3, 0))
         
         # Action buttons — packed BEFORE the content so they are pinned to the
         # bottom of the window and stay visible even when the dialog is short.
@@ -191,15 +190,15 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
         content.pack(fill=tk.BOTH, expand=True, padx=20, pady=15)
         
         # Format selection
-        tk.Label(
+        wrap_to_width(tk.Label(
             content, text=_("1. Choose a format"), bg=theme.bg_primary,
             fg=theme.text_primary, font=FONTS.body(bold=True)
-        ).pack(anchor="w")
+        )).pack(fill=tk.X)
 
-        self.format_hint_label = tk.Label(
+        self.format_hint_label = wrap_to_width(tk.Label(
             content, text="", bg=theme.bg_primary, fg=theme.text_muted,
-            font=FONTS.small(), wraplength=520, justify=tk.LEFT, anchor="w",
-        )
+            font=FONTS.small(),
+        ))
         self.format_hint_label.pack(fill=tk.X, pady=(2, 0))
 
         self.format_var = tk.StringVar(self, value="html")
@@ -215,35 +214,43 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             self.format_buttons[spec.key] = button
         
         # Category selection
-        tk.Label(
+        wrap_to_width(tk.Label(
             content, text=_("2. Choose categories"), bg=theme.bg_primary,
             fg=theme.text_primary, font=FONTS.body(bold=True)
-        ).pack(anchor="w", pady=(10, 5))
+        )).pack(fill=tk.X, pady=(10, 5))
 
-        self.export_summary_label = tk.Label(
+        self.export_summary_label = wrap_to_width(tk.Label(
             content, text="", bg=theme.bg_primary,
             fg=theme.text_secondary, font=FONTS.small(),
-            anchor="w"
-        )
+        ))
         self.export_summary_label.pack(fill=tk.X, pady=(0, 6))
-        
+
+        # The options go in ahead of the category list, so on a short window
+        # the list scrolls in what is left instead of pushing them off.
+        opts_frame = tk.Frame(content, bg=theme.bg_primary)
+        opts_frame.pack(side=tk.BOTTOM, fill=tk.X, pady=(15, 0))
+
         # Category checkboxes with scroll
         cat_frame = tk.Frame(
             content, bg=theme.bg_secondary,
             highlightbackground=theme.border_muted, highlightthickness=1,
         )
         cat_frame.pack(fill=tk.BOTH, expand=True)
-        
-        canvas = tk.Canvas(cat_frame, bg=theme.bg_secondary, highlightthickness=0)
+
+        # A small requested height; the list grows into whatever room is free.
+        canvas = tk.Canvas(
+            cat_frame, bg=theme.bg_secondary, highlightthickness=0,
+            height=scaled_px(self, 60), width=1,
+        )
         scrollbar = ttk.Scrollbar(cat_frame, orient="vertical", command=canvas.yview)
         cat_inner = tk.Frame(canvas, bg=theme.bg_secondary)
-        
+
         cat_inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=cat_inner, anchor="nw")
         canvas.configure(yscrollcommand=scrollbar.set)
-        
-        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self._wheel_binding = bind_scoped_mousewheel(
             canvas, lambda units, _event: canvas.yview_scroll(units, "units")
         )
@@ -268,8 +275,8 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
 
         make_keyboard_activatable(select_all_btn, lambda: self._select_all(True))
         make_keyboard_activatable(select_none_btn, lambda: self._select_all(False))
-        Tooltip(select_all_btn, "Select every category")
-        Tooltip(select_none_btn, "Clear category selection")
+        Tooltip(select_all_btn, _("Select every category"))
+        Tooltip(select_none_btn, _("Clear category selection"))
         
         # Category checkboxes
         self.cat_vars: Dict[str, tk.BooleanVar] = {}
@@ -301,9 +308,6 @@ class SelectiveExportDialog(tk.Toplevel, ThemedWidget):
             cb.pack(anchor="w", padx=10, pady=2)
         
         # Options
-        opts_frame = tk.Frame(content, bg=theme.bg_primary)
-        opts_frame.pack(fill=tk.X, pady=(15, 0))
-
         tk.Label(
             opts_frame, text=_("Included Data"), bg=theme.bg_primary,
             fg=theme.text_primary, font=FONTS.small(bold=True)

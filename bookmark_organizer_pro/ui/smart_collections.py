@@ -117,7 +117,8 @@ class SmartCollectionsDialog(tk.Toplevel):
         self._deleted: tuple[int, SmartCollection] | None = None
         self._draft_count: object = None
         self._width = prepare_workspace(
-            self, parent, _("Smart collections"), 1000, 680, min_width=760, min_height=560,
+            # A 520 minimum still fits a 720-pixel laptop screen at 125%.
+            self, parent, _("Smart collections"), 1000, 680, min_width=760, min_height=520,
         ).width
         self._build()
         self._refresh(select=selected_id)

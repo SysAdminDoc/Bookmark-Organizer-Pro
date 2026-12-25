@@ -36,6 +36,8 @@ from bookmark_organizer_pro.ui.feedback import ToastNotification
 from bookmark_organizer_pro.ui.foundation import FONTS
 from bookmark_organizer_pro.ui.widgets import ModernButton, apply_window_chrome, get_theme
 from bookmark_organizer_pro.ui.tk_interactions import accessible
+from bookmark_organizer_pro.ui.window_geometry import apply_screen_aware_geometry
+from bookmark_organizer_pro.ui.workspace_widgets import wrap_to_width
 
 
 def _provider_name(provider: str) -> str:
@@ -170,17 +172,13 @@ class AiSettingsMixin:
         dialog = tk.Toplevel(self.root)
         dialog.title(_("Assistant Settings"))
         dialog.configure(bg=theme.bg_primary)
-        dialog.geometry("660x720")
+        # Sized for the display, so the fields keep their room at 125% and up.
+        apply_screen_aware_geometry(dialog, 660, 720)
         dialog.minsize(600, 620)
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.focus_set()
         apply_window_chrome(dialog)
-
-        dialog.update_idletasks()
-        x = self.root.winfo_x() + (self.root.winfo_width() - 660) // 2
-        y = self.root.winfo_y() + (self.root.winfo_height() - 720) // 2
-        dialog.geometry(f"+{max(0, x)}+{max(0, y)}")
 
         # ── Header ──
         header = tk.Frame(dialog, bg=theme.bg_secondary, padx=24, pady=16)
@@ -616,6 +614,7 @@ class AiSettingsMixin:
 
         failover_detail = tk.Frame(failover_frame, bg=theme.bg_primary, padx=20)
         failover_detail.pack(fill=tk.X, pady=(4, 0))
+        failover_detail.grid_columnconfigure(3, weight=1)
 
         tk.Label(
             failover_detail, text=_("Failover provider:"), bg=theme.bg_primary,
@@ -637,8 +636,10 @@ class AiSettingsMixin:
             fo_provider_var.get(), _provider_name(fo_provider_var.get()),
             self.ai_config.get_failover_model())
         fo_model_var = tk.StringVar(value=fo_choice.model)
-        fo_model_combo = accessible(ttk.Combobox(failover_detail, textvariable=fo_model_var, width=56), _("Failover model"))
-        fo_model_combo.grid(row=1, column=1, columnspan=3, sticky="w", padx=8, pady=2)
+        # Stretched to the width left beside the labels, rather than 56
+        # characters that run past the window on a scaled display.
+        fo_model_combo = accessible(ttk.Combobox(failover_detail, textvariable=fo_model_var, width=1), _("Failover model"))
+        fo_model_combo.grid(row=1, column=1, columnspan=3, sticky="ew", padx=8, pady=2)
         fo_note = tk.Label(
             failover_detail, text="", bg=theme.bg_primary, fg=theme.text_muted,
             font=FONTS.small(), wraplength=540, justify=tk.LEFT,
@@ -680,10 +681,10 @@ class AiSettingsMixin:
         accessible(ttk.Spinbox(failover_detail, from_=0.1, to=1.0, increment=0.1,
                      textvariable=fo_thresh_var, width=6, format="%.1f"), _("Threshold:")).grid(row=3, column=1, sticky="w", padx=8, pady=2)
 
-        tk.Label(
+        wrap_to_width(tk.Label(
             failover_detail, text=_("Results below this confidence retry with the failover provider"),
             bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(),
-        ).grid(row=3, column=2, columnspan=2, sticky="w", pady=2)
+        )).grid(row=4, column=0, columnspan=4, sticky="ew", pady=2)
 
         # ── Pacing settings ──
         tk.Frame(body, bg=theme.border_muted, height=1).pack(fill=tk.X, pady=10)
@@ -701,6 +702,7 @@ class AiSettingsMixin:
 
         settings_frame = tk.Frame(body, bg=theme.bg_primary)
         settings_frame.pack(fill=tk.X, pady=(0, 8))
+        settings_frame.grid_columnconfigure(1, weight=1)
 
         tk.Label(
             settings_frame, text=_("Batch size"), bg=theme.bg_primary,
@@ -730,9 +732,9 @@ class AiSettingsMixin:
         }
         vocabulary_var = tk.StringVar(value=vocabulary_labels[self.ai_config.get_tag_vocabulary_mode()])
         accessible(ttk.Combobox(
-            settings_frame, textvariable=vocabulary_var, width=30, state="readonly",
+            settings_frame, textvariable=vocabulary_var, width=1, state="readonly",
             values=[vocabulary_labels[m] for m in TAG_VOCABULARY_MODES],
-        ), _("Tag vocabulary")).grid(row=2, column=1, padx=10, pady=4, sticky="w")
+        ), _("Tag vocabulary")).grid(row=2, column=1, padx=10, pady=4, sticky="ew")
 
         tk.Label(
             settings_frame, text=_("Max tags per bookmark"), bg=theme.bg_primary,

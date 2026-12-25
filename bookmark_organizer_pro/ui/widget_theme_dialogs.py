@@ -9,12 +9,13 @@ from typing import Dict, List, Tuple
 
 from bookmark_organizer_pro.i18n import N_, _, format_message, layout_anchor, layout_side
 
-from .foundation import FONTS, readable_text_on
+from .foundation import FONTS, readable_text_on, scaled_px
 from .theme import ThemeColors, ThemeInfo, ThemeManager, theme_contrast_report
 from .tk_interactions import accessible, bind_scoped_mousewheel
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import apply_screen_aware_geometry
+from .workspace_widgets import wrap_to_width
 
 
 def _toast(parent, message: str) -> None:
@@ -83,16 +84,22 @@ class ThemeCreatorDialog(tk.Toplevel, ThemedWidget):
 
         apply_window_chrome(self)
 
-        # Header
-        header = tk.Frame(self, bg=theme.bg_dark, height=60)
+        # Header. 60 design pixels is a minimum the title can grow, since a
+        # fixed height cut it off on a scaled display.
+        header = tk.Frame(self, bg=theme.bg_dark)
         header.pack(fill=tk.X)
-        header.pack_propagate(False)
-        
+        tk.Frame(header, bg=theme.bg_dark, width=1, height=scaled_px(header, 60)).pack(side=tk.LEFT)
+
         tk.Label(
             header, text=_("Create custom theme"), bg=theme.bg_dark,
             fg=theme.text_primary, font=FONTS.title(bold=True)
         ).pack(side=layout_side(tk.LEFT), padx=20, pady=15)
-        
+
+        # Buttons go in before the scrolling area, so a short window shrinks
+        # the color list and never the Create and Cancel buttons.
+        btn_frame = tk.Frame(self, bg=theme.bg_primary)
+        btn_frame.pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=15)
+
         # Main content with scrolling
         main = tk.Frame(self, bg=theme.bg_primary)
         main.pack(fill=tk.BOTH, expand=True)
@@ -180,17 +187,14 @@ class ThemeCreatorDialog(tk.Toplevel, ThemedWidget):
             bg=theme.bg_secondary, highlightthickness=0
         ), _("Workspace preview"), role="Label")
         self.preview_canvas.pack(padx=10, pady=10)
-        self.contrast_status = tk.Label(
+        self.contrast_status = wrap_to_width(tk.Label(
             preview_frame, text="", bg=theme.bg_primary, fg=theme.text_secondary,
-            font=FONTS.small(), justify=tk.LEFT, anchor="w",
-        )
+            font=FONTS.small(),
+        ))
         self.contrast_status.pack(fill=tk.X, padx=10, pady=(0, 10))
         self._update_preview()
-        
+
         # Buttons
-        btn_frame = tk.Frame(self, bg=theme.bg_primary)
-        btn_frame.pack(fill=tk.X, padx=20, pady=15)
-        
         ModernButton(
             btn_frame, text=_("Reset to Base"), command=self._reset_to_base
         ).pack(side=tk.LEFT)
@@ -231,11 +235,11 @@ class ThemeCreatorDialog(tk.Toplevel, ThemedWidget):
             var = tk.StringVar()
             self.color_vars[field_name] = var
             
-            # Label
+            # Label. Its column is as wide as the longest name, not a fixed
+            # number of characters, so a longer translation isn't cut off.
             tk.Label(
                 inner, text=_(display_name), bg=theme.bg_primary,
-                fg=theme.text_secondary, font=FONTS.small(),
-                width=15, anchor="w"
+                fg=theme.text_secondary, font=FONTS.small(), anchor="w"
             ).grid(row=row, column=col*3, sticky="w", pady=3)
             
             # Color button

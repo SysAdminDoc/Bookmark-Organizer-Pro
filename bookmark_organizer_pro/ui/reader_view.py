@@ -40,9 +40,10 @@ from bookmark_organizer_pro.services.reader_suitability import (
 from bookmark_organizer_pro.services.snapshot import open_snapshot_file
 from bookmark_organizer_pro.utils.runtime import open_external_url
 
-from .foundation import FONTS, readable_text_on
+from .foundation import FONTS, readable_text_on, scaled_px
 from .widget_controls import ModernButton
 from .window_geometry import apply_screen_aware_geometry
+from .workspace_widgets import flow_wrap, wrap_to_width
 from .widgets import apply_window_chrome, get_theme
 from .tk_interactions import accessible
 
@@ -188,25 +189,8 @@ class ReaderViewDialog(tk.Toplevel):
 
         header = tk.Frame(self, bg=theme.bg_secondary, padx=16, pady=8)
         header.pack(fill=tk.X)
-        title_stack = tk.Frame(header, bg=theme.bg_secondary)
-        title_stack.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        tk.Label(
-            title_stack,
-            text=self.bookmark.title or self.bookmark.url,
-            bg=theme.bg_secondary,
-            fg=theme.text_primary,
-            font=FONTS.header(bold=True),
-            anchor="w",
-        ).pack(fill=tk.X)
-        self.subtitle_label = tk.Label(
-            title_stack,
-            text=reader_subtitle(self.bookmark),
-            bg=theme.bg_secondary,
-            fg=theme.text_secondary,
-            font=FONTS.small(),
-            anchor="w",
-        )
-        self.subtitle_label.pack(fill=tk.X, pady=(3, 0))
+        # The controls on the right go in before the title, so they keep their
+        # room and a long title wraps in what is left.
         self.export_button = ModernButton(
             header,
             text=_("Export highlights"),
@@ -214,6 +198,23 @@ class ReaderViewDialog(tk.Toplevel):
             style="primary",
         )
         self.export_button.pack(side=tk.RIGHT, padx=(12, 0))
+        title_stack = tk.Frame(header, bg=theme.bg_secondary)
+        title_stack.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        wrap_to_width(tk.Label(
+            title_stack,
+            text=self.bookmark.title or self.bookmark.url,
+            bg=theme.bg_secondary,
+            fg=theme.text_primary,
+            font=FONTS.header(bold=True),
+        )).pack(fill=tk.X)
+        self.subtitle_label = wrap_to_width(tk.Label(
+            title_stack,
+            text=reader_subtitle(self.bookmark),
+            bg=theme.bg_secondary,
+            fg=theme.text_secondary,
+            font=FONTS.small(),
+        ))
+        self.subtitle_label.pack(fill=tk.X, pady=(3, 0))
 
         self._build_notice()
 
@@ -234,6 +235,9 @@ class ReaderViewDialog(tk.Toplevel):
             padx=14,
             pady=14,
             font=FONTS.body(),
+            # The default 80 columns asks for more width than a laptop window
+            # has, and the paned window then cuts the highlights panel off.
+            width=1,
         ), _("Article text"))
         scrollbar = ttk.Scrollbar(text_frame, orient=tk.VERTICAL, command=self.text.yview)
         self.reader_scrollbar = scrollbar
@@ -245,16 +249,20 @@ class ReaderViewDialog(tk.Toplevel):
             self.text_content or reader_empty_message(self.bookmark),
         )
         self.text.configure(state=tk.DISABLED)
-        body.add(text_frame, minsize=500)
+        body.add(text_frame, minsize=scaled_px(self, 360), stretch="always")
 
         side = tk.Frame(body, bg=theme.bg_secondary, padx=12, pady=12)
-        body.add(side, minsize=330)
+        # Wide enough for the note buttons to sit two to a line in longer languages.
+        side_width = scaled_px(self, 380)
+        body.add(side, minsize=scaled_px(self, 300), width=side_width, stretch="never")
         side.grid_columnconfigure(0, weight=1)
-        side.grid_rowconfigure(3, weight=3, minsize=80)
-        side.grid_rowconfigure(6, weight=1, minsize=50)
+        # The list and the note grow into any spare height. Their minimums are
+        # small so a short window keeps every note button in view instead.
+        side.grid_rowconfigure(3, weight=3, minsize=scaled_px(self, 44))
+        side.grid_rowconfigure(6, weight=1, minsize=scaled_px(self, 28))
 
         progress_frame = tk.Frame(header, bg=theme.bg_secondary)
-        progress_frame.pack(side=tk.RIGHT, padx=(8, 0))
+        progress_frame.pack(side=tk.RIGHT, padx=(8, 0), before=title_stack)
         tk.Label(
             progress_frame,
             text=_("Reading progress"),
@@ -300,27 +308,21 @@ class ReaderViewDialog(tk.Toplevel):
             font=FONTS.body(bold=True),
             anchor="w",
         ).grid(row=0, column=0, sticky="ew")
-        tk.Label(
+        wrap_to_width(tk.Label(
             side,
             text=_("Select text in the reader, choose a color, then add a highlight."),
             bg=theme.bg_secondary,
             fg=theme.text_muted,
             font=FONTS.small(),
-            anchor="w",
-            wraplength=250,
-            justify=tk.LEFT,
-        ).grid(row=1, column=0, sticky="ew", pady=(2, 6))
+        )).grid(row=1, column=0, sticky="ew", pady=(2, 6))
 
-        self.status = tk.Label(
+        self.status = wrap_to_width(tk.Label(
             side,
             text="",
             bg=theme.bg_secondary,
             fg=theme.text_muted,
             font=FONTS.small(),
-            anchor="w",
-            justify=tk.LEFT,
-            wraplength=300,
-        )
+        ))
         self.status.grid(row=2, column=0, sticky="ew", pady=(0, 6))
 
         self.highlight_list = accessible(tk.Listbox(
@@ -343,10 +345,9 @@ class ReaderViewDialog(tk.Toplevel):
             controls,
             textvariable=self.color_var,
             values=list(HIGHLIGHT_COLORS.keys()),
-            width=10,
+            width=8,
             state="readonly",
         ), _("Highlight color"))
-        self.color_combo.pack(fill=tk.X)
         self.add_button = ModernButton(
             controls,
             text=_("Add highlight"),
@@ -356,7 +357,9 @@ class ReaderViewDialog(tk.Toplevel):
             pady=4,
             font=FONTS.small(),
         )
-        self.add_button.pack(fill=tk.X, pady=(7, 0))
+        # Side by side, which leaves the short panel room for the note buttons.
+        self.add_button.pack(side=tk.RIGHT, fill=tk.Y, padx=(7, 0))
+        self.color_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         tk.Label(
             side,
@@ -381,10 +384,8 @@ class ReaderViewDialog(tk.Toplevel):
 
         note_actions = tk.Frame(side, bg=theme.bg_secondary)
         note_actions.grid(row=7, column=0, sticky="ew", pady=(8, 0))
-        primary_note_actions = tk.Frame(note_actions, bg=theme.bg_secondary)
-        primary_note_actions.pack(fill=tk.X)
         self.save_note_button = ModernButton(
-            primary_note_actions,
+            note_actions,
             text=_("Save note"),
             command=self._save_selected_note,
             style="primary",
@@ -392,9 +393,8 @@ class ReaderViewDialog(tk.Toplevel):
             pady=4,
             font=FONTS.small(),
         )
-        self.save_note_button.pack(side=tk.LEFT, padx=(0, 8))
         self.delete_button = ModernButton(
-            primary_note_actions,
+            note_actions,
             text=_("Delete highlight"),
             command=self._delete_selected_highlight,
             style="danger",
@@ -402,11 +402,8 @@ class ReaderViewDialog(tk.Toplevel):
             pady=4,
             font=FONTS.small(),
         )
-        self.delete_button.pack(side=tk.LEFT)
-        secondary_note_actions = tk.Frame(note_actions, bg=theme.bg_secondary)
-        secondary_note_actions.pack(fill=tk.X, pady=(8, 0))
         self.relink_button = ModernButton(
-            secondary_note_actions,
+            note_actions,
             text=_("Relink orphan to selection"),
             command=self._relink_selected_highlight,
             state="disabled",
@@ -415,9 +412,8 @@ class ReaderViewDialog(tk.Toplevel):
             font=FONTS.small(),
             tooltip=_("Attach the selected orphan to a new passage"),
         )
-        self.relink_button.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
         self.undo_delete_button = ModernButton(
-            secondary_note_actions,
+            note_actions,
             text=_("Undo"),
             command=self._undo_deleted_highlight,
             state="disabled",
@@ -426,22 +422,28 @@ class ReaderViewDialog(tk.Toplevel):
             font=FONTS.small(),
             tooltip=_("Restore the last deleted highlight"),
         )
-        self.undo_delete_button.pack(side=tk.LEFT)
+        # As many to a line as the panel has room for, so no button is squeezed
+        # to nothing when the labels run long.
+        flow_wrap(
+            note_actions,
+            (self.save_note_button, self.delete_button, self.relink_button, self.undo_delete_button),
+            side_width - scaled_px(self, 24),
+        )
         self._show_notice()
 
     def _build_notice(self) -> None:
         """Build the strip that says why a page may not be readable, and what to try."""
         theme = get_theme()
         self.notice = tk.Frame(self, bg=theme.bg_card, padx=14, pady=10)
-        self.notice_title = tk.Label(
+        self.notice_title = wrap_to_width(tk.Label(
             self.notice, bg=theme.bg_card, fg=theme.text_primary,
-            font=FONTS.body(bold=True), anchor="w", justify=tk.LEFT, wraplength=640,
-        )
+            font=FONTS.body(bold=True),
+        ))
         self.notice_title.pack(fill=tk.X)
-        self.notice_detail = tk.Label(
+        self.notice_detail = wrap_to_width(tk.Label(
             self.notice, bg=theme.bg_card, fg=theme.text_secondary,
-            font=FONTS.small(), anchor="w", justify=tk.LEFT, wraplength=640,
-        )
+            font=FONTS.small(),
+        ))
         self.notice_detail.pack(fill=tk.X, pady=(2, 8))
         actions = tk.Frame(self.notice, bg=theme.bg_card)
         actions.pack(fill=tk.X)

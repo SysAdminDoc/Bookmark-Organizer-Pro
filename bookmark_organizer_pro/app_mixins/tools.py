@@ -68,6 +68,7 @@ from bookmark_organizer_pro.ui.treeview import (
 )
 from bookmark_organizer_pro.ui.widget_runtime import _open_external_url
 from bookmark_organizer_pro.ui.window_geometry import apply_screen_aware_geometry
+from bookmark_organizer_pro.ui.workspace_widgets import wrap_to_width
 from bookmark_organizer_pro.ui.widgets import (
                 AnalyticsDashboard,
                 ModernButton,
@@ -309,7 +310,7 @@ class ToolsActionsMixin:
         dialog = tk.Toplevel(self.root)
         dialog.title(_("Scheduled Snapshots"))
         dialog.configure(bg=theme.bg_primary)
-        dialog.geometry("620x430")
+        apply_screen_aware_geometry(dialog, 620, 430)
         dialog.minsize(520, 360)
         dialog.transient(self.root)
         dialog.grab_set()
@@ -318,17 +319,20 @@ class ToolsActionsMixin:
 
         header = tk.Frame(dialog, bg=theme.bg_dark, padx=20, pady=16)
         header.pack(fill=tk.X)
-        tk.Label(
+        wrap_to_width(tk.Label(
             header, text=_("Scheduled Snapshots"), bg=theme.bg_dark,
             fg=theme.text_primary, font=FONTS.title(bold=True),
-        ).pack(anchor="w")
-        tk.Label(
+        )).pack(fill=tk.X)
+        wrap_to_width(tk.Label(
             header,
             text=_("Re-capture selected bookmarks on a bounded local schedule."),
             bg=theme.bg_dark, fg=theme.text_secondary, font=FONTS.small(),
-            wraplength=560, justify=tk.LEFT,
-        ).pack(anchor="w", pady=(5, 0))
+        )).pack(fill=tk.X, pady=(5, 0))
 
+        # The footer goes in before the body, so a short window shrinks the
+        # body and never the Save and Cancel buttons.
+        footer = tk.Frame(dialog, bg=theme.bg_secondary, padx=16, pady=12)
+        footer.pack(fill=tk.X, side=tk.BOTTOM)
         body = tk.Frame(dialog, bg=theme.bg_primary, padx=20, pady=18)
         body.pack(fill=tk.BOTH, expand=True)
         accessible(ttk.Checkbutton(
@@ -347,7 +351,7 @@ class ToolsActionsMixin:
         ), _("Capture interval (hours)")).pack(side=tk.LEFT, padx=(12, 0))
 
         scheduled_count = len(scheduler.list_scheduled()) if scheduler else 0
-        tk.Label(
+        wrap_to_width(tk.Label(
             body,
             text=format_plural(
                 "{count} bookmark currently scheduled. Use Tools to add or remove the selected bookmarks.",
@@ -356,17 +360,12 @@ class ToolsActionsMixin:
                 count=scheduled_count,
             ),
             bg=theme.bg_primary, fg=theme.text_secondary, font=FONTS.small(),
-            wraplength=560, justify=tk.LEFT, anchor="w",
-        ).pack(fill=tk.X, pady=(18, 0))
-        tk.Label(
+        )).pack(fill=tk.X, pady=(18, 0))
+        wrap_to_width(tk.Label(
             body,
             text=_("Failures remain visible in Snapshot Failure Report and retry with bounded backoff."),
             bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.tiny(),
-            wraplength=560, justify=tk.LEFT, anchor="w",
-        ).pack(fill=tk.X, pady=(8, 0))
-
-        footer = tk.Frame(dialog, bg=theme.bg_secondary, padx=16, pady=12)
-        footer.pack(fill=tk.X, side=tk.BOTTOM)
+        )).pack(fill=tk.X, pady=(8, 0))
 
         def save():
             try:
@@ -412,7 +411,7 @@ class ToolsActionsMixin:
         dialog = tk.Toplevel(self.root)
         dialog.title(_("Link Checks"))
         dialog.configure(bg=theme.bg_primary)
-        dialog.geometry("620x560")
+        apply_screen_aware_geometry(dialog, 620, 560)
         dialog.minsize(520, 460)
         dialog.transient(self.root)
         dialog.grab_set()
@@ -420,18 +419,17 @@ class ToolsActionsMixin:
 
         header = tk.Frame(dialog, bg=theme.bg_dark, padx=20, pady=16)
         header.pack(fill=tk.X)
-        tk.Label(
+        wrap_to_width(tk.Label(
             header, text=_("Link Checks"), bg=theme.bg_dark,
             fg=theme.text_primary, font=FONTS.title(bold=True),
-        ).pack(anchor="w")
-        tk.Label(
+        )).pack(fill=tk.X)
+        wrap_to_width(tk.Label(
             header,
             text=_("Private, local and intranet addresses are never checked. "
                    "Add any other site a check should leave alone, such as one you "
                    "only reach at work."),
             bg=theme.bg_dark, fg=theme.text_secondary, font=FONTS.small(),
-            wraplength=560, justify=tk.LEFT,
-        ).pack(anchor="w", pady=(5, 0))
+        )).pack(fill=tk.X, pady=(5, 0))
 
         footer = tk.Frame(dialog, bg=theme.bg_secondary, padx=16, pady=12)
         footer.pack(fill=tk.X, side=tk.BOTTOM)
@@ -451,18 +449,16 @@ class ToolsActionsMixin:
             hours_row, from_=1, to=MAX_SCHEDULE_HOURS, textvariable=hours_var,
             width=8, wrap=False,
         ), _("Check every (hours)")).pack(side=tk.LEFT, padx=(12, 0))
-        tk.Label(
+        wrap_to_width(tk.Label(
             body,
             text=_("Off until you turn it on. Each pass checks the links that weren't "
                    "checked within that many hours, and its results are saved to your library."),
             bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.tiny(),
-            wraplength=560, justify=tk.LEFT, anchor="w",
-        ).pack(fill=tk.X, pady=(6, 16))
-        tk.Label(
+        )).pack(fill=tk.X, pady=(6, 16))
+        wrap_to_width(tk.Label(
             body, text=_("Sites to skip, one per line. Each one covers its subdomains too."),
             bg=theme.bg_primary, fg=theme.text_primary, font=FONTS.body(),
-            wraplength=560, justify=tk.LEFT, anchor="w",
-        ).pack(fill=tk.X, pady=(0, 8))
+        )).pack(fill=tk.X, pady=(0, 8))
         sites = accessible(tk.Text(
             body, height=8, wrap=tk.NONE, bg=theme.bg_secondary, fg=theme.text_primary,
             insertbackground=theme.text_primary, relief=tk.FLAT, font=FONTS.body(),

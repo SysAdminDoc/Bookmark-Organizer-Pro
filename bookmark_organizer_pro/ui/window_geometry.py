@@ -78,6 +78,17 @@ def apply_screen_aware_geometry(
     return geometry
 
 
+def center_over(window, owner) -> None:
+    """Center a dialog that takes its size from its content over its owner, kept on screen."""
+    window.update_idletasks()
+    width, height = window.winfo_reqwidth(), window.winfo_reqheight()
+    x = owner.winfo_rootx() + (owner.winfo_width() - width) // 2
+    y = owner.winfo_rooty() + (owner.winfo_height() - height) // 2
+    x = max(0, min(x, window.winfo_screenwidth() - width))
+    y = max(0, min(y, window.winfo_screenheight() - height))
+    window.geometry(f"+{x}+{y}")
+
+
 def parse_geometry(text: object) -> Optional[Tuple[int, int, int, int]]:
     """Width, height, x and y from a Tk geometry string like 1540x980+-1600+40."""
     match = _GEOMETRY.match(str(text or "").strip())

@@ -28,7 +28,8 @@ from bookmark_organizer_pro.services.mcp_auth import (
 from .foundation import FONTS, DesignTokens, scaled_px
 from .tk_interactions import accessible, bind_scoped_mousewheel, make_keyboard_activatable
 from .widgets import ModernButton, Tooltip, apply_window_chrome, get_theme
-from .window_geometry import apply_screen_aware_geometry
+from .window_geometry import apply_screen_aware_geometry, center_over
+from .workspace_widgets import wrap_to_width
 
 
 # =============================================================================
@@ -221,23 +222,24 @@ class CategoryManagementDialog(tk.Toplevel):
                 highlightthickness=1
             )
             row.pack(fill=tk.X, pady=2, padx=5)
-            
-            # Icon and name
-            tk.Label(
-                row, text=format_message('{value_0} {value_1}', value_0=cat.icon, value_1=cat_name), bg=theme.bg_secondary,
-                fg=theme.text_primary, font=FONTS.body(bold=True), anchor="w"
-            ).pack(side=tk.LEFT, padx=(12, 8), pady=9)
-            
+
+            # Buttons and count go in first, so a long name wraps in the room
+            # they leave instead of pushing Delete off the row.
+            btn_frame = tk.Frame(row, bg=theme.bg_secondary)
+            btn_frame.pack(side=tk.RIGHT, padx=5)
+
             # Count badge
             tk.Label(
                 row, text=format_plural("{count} bookmark", "{count} bookmarks", count, count=count),
                 bg=theme.bg_secondary,
                 fg=theme.text_secondary, font=FONTS.small()
-            ).pack(side=tk.LEFT)
-            
-            # Buttons
-            btn_frame = tk.Frame(row, bg=theme.bg_secondary)
-            btn_frame.pack(side=tk.RIGHT, padx=5)
+            ).pack(side=tk.RIGHT, padx=(8, 0))
+
+            # Icon and name
+            wrap_to_width(tk.Label(
+                row, text=format_message('{value_0} {value_1}', value_0=cat.icon, value_1=cat_name), bg=theme.bg_secondary,
+                fg=theme.text_primary, font=FONTS.body(bold=True),
+            )).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(12, 8), pady=9)
             
             # Edit button
             edit_btn = tk.Label(
@@ -287,22 +289,24 @@ class CategoryManagementDialog(tk.Toplevel):
         dialog = tk.Toplevel(self)
         dialog.title(_("Edit Category"))
         dialog.configure(bg=theme.bg_primary)
-        dialog.geometry("350x150")
         dialog.transient(self)
         dialog.grab_set()
         dialog.focus_set()
         apply_window_chrome(dialog)
-        
+
+        # Sized by its content, so a longer label or a scaled display can't
+        # push the Save button out of the window.
         tk.Label(
             dialog, text=_("New name:"), bg=theme.bg_primary,
-            fg=theme.text_primary, font=FONTS.body()
-        ).pack(pady=(20, 5))
-        
+            fg=theme.text_primary, font=FONTS.body(),
+            wraplength=scaled_px(dialog, 300), justify=tk.LEFT,
+        ).pack(padx=24, pady=(20, 5))
+
         entry = accessible(tk.Entry(
             dialog, bg=theme.bg_secondary, fg=theme.text_primary,
             font=FONTS.body(), relief=tk.FLAT, width=30
         ), _("New name:"))
-        entry.pack(pady=5, ipady=5)
+        entry.pack(padx=24, pady=5, ipady=5)
         entry.insert(0, old_name)
         entry.select_range(0, tk.END)
         entry.focus_set()
@@ -333,6 +337,7 @@ class CategoryManagementDialog(tk.Toplevel):
         ).pack(pady=15)
         entry.bind("<Return>", lambda e: save())
         dialog.bind("<Escape>", lambda e: dialog.destroy())
+        center_over(dialog, self)
     
     def _delete_category(self, name: str):
         """Delete category and move bookmarks to Uncategorized"""
@@ -417,22 +422,26 @@ class CustomFaviconDialog(tk.Toplevel):
         
         self.title(_("Custom Favicon"))
         self.configure(bg=theme.bg_primary)
-        self.geometry("450x350")
         self.transient(parent)
         self.grab_set()
         self.focus_set()
         apply_window_chrome(self)
-        
+
+        # The dialog takes the size its content asks for. Text wraps at the
+        # design line length, scaled for the display.
+        line = scaled_px(self, 410)
+
         # Header
         tk.Label(
             self, text=_("Set Custom Favicon"), bg=theme.bg_primary,
-            fg=theme.text_primary, font=FONTS.title(bold=False)
-        ).pack(pady=(20, 5))
-        
+            fg=theme.text_primary, font=FONTS.title(bold=False),
+            wraplength=line, justify=tk.CENTER,
+        ).pack(padx=20, pady=(20, 5))
+
         tk.Label(
             self, text=format_message('For: {value_0}', value_0=bookmark.title[:50]), bg=theme.bg_primary,
-            fg=theme.text_muted, font=FONTS.body()
-        ).pack(pady=(0, 15))
+            fg=theme.text_muted, font=FONTS.body(), wraplength=line, justify=tk.CENTER,
+        ).pack(padx=20, pady=(0, 15))
         
         # Current favicon preview
         preview_frame = tk.Frame(self, bg=theme.bg_secondary)
@@ -476,15 +485,15 @@ class CustomFaviconDialog(tk.Toplevel):
             self, text=_("Note: This creates a wrapper page with your custom icon.\n"
                       "The wrapper redirects instantly to the original site."),
             bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(),
-            justify=tk.CENTER
-        ).pack(pady=10)
+            justify=tk.CENTER, wraplength=line,
+        ).pack(padx=20, pady=10)
 
         self.status_var = tk.StringVar(value="")
         tk.Label(
             self, textvariable=self.status_var, bg=theme.bg_primary,
             fg=theme.text_secondary, font=FONTS.small(), justify=tk.CENTER,
-            wraplength=360
-        ).pack(pady=(0, 6))
+            wraplength=line,
+        ).pack(padx=20, pady=(0, 6))
         
         # Buttons
         btn_frame = tk.Frame(self, bg=theme.bg_primary)
@@ -559,12 +568,12 @@ class CustomFaviconDialog(tk.Toplevel):
             )
 
     def center_window(self):
-        """Center the dialog on screen."""
+        """Center the dialog on screen at the size its content asks for."""
         self.update_idletasks()
-        width = self.winfo_width()
-        height = self.winfo_height()
-        x = (self.winfo_screenwidth() // 2) - (width // 2)
-        y = (self.winfo_screenheight() // 2) - (height // 2)
+        width = self.winfo_reqwidth()
+        height = self.winfo_reqheight()
+        x = max(0, (self.winfo_screenwidth() // 2) - (width // 2))
+        y = max(0, (self.winfo_screenheight() // 2) - (height // 2))
         self.geometry(f'+{x}+{y}')
 
 
@@ -959,13 +968,15 @@ class CredentialSecurityDialog(tk.Toplevel):
         form = tk.Toplevel(self)
         form.title(_("New Access Credential"))
         form.configure(bg=self._theme.bg_primary)
-        form.geometry("500x330")
         form.resizable(False, False)
         form.transient(self)
         form.grab_set()
         form.focus_set()
         apply_window_chrome(form)
 
+        # Sized by its content: text wraps at the design line length, scaled
+        # for the display, and the window grows to hold it.
+        line = scaled_px(form, 452)
         content = tk.Frame(
             form,
             bg=self._theme.bg_primary,
@@ -979,6 +990,8 @@ class CredentialSecurityDialog(tk.Toplevel):
             bg=self._theme.bg_primary,
             fg=self._theme.text_primary,
             font=FONTS.subtitle(bold=True),
+            wraplength=line,
+            justify=tk.LEFT,
         ).pack(anchor="w")
         tk.Label(
             content,
@@ -988,6 +1001,8 @@ class CredentialSecurityDialog(tk.Toplevel):
             bg=self._theme.bg_primary,
             fg=self._theme.text_secondary,
             font=FONTS.small(),
+            wraplength=line,
+            justify=tk.LEFT,
         ).pack(anchor="w", pady=(3, 12))
 
         name_var = tk.StringVar()
@@ -1025,10 +1040,12 @@ class CredentialSecurityDialog(tk.Toplevel):
             bg=self._theme.bg_primary,
             fg=self._theme.accent_error,
             font=FONTS.small(),
+            wraplength=line,
+            justify=tk.LEFT,
         ).pack(anchor="w", pady=(8, 0))
 
         actions = tk.Frame(content, bg=self._theme.bg_primary)
-        actions.pack(fill=tk.X, side=tk.BOTTOM)
+        actions.pack(fill=tk.X, side=tk.BOTTOM, pady=(12, 0))
 
         def create():
             try:
@@ -1070,18 +1087,20 @@ class CredentialSecurityDialog(tk.Toplevel):
         name_entry.bind("<Return>", lambda _event: create())
         form.bind("<Escape>", lambda _event: form.destroy())
         name_entry.focus_set()
+        center_over(form, self)
 
     def _show_one_time_secret(self, created, *, guidance: str = ""):
         dialog = tk.Toplevel(self)
         dialog.title(_("Copy Credential"))
         dialog.configure(bg=self._theme.bg_primary)
-        dialog.geometry("620x360" if guidance else "620x280")
         dialog.resizable(False, False)
         dialog.transient(self)
         dialog.grab_set()
         dialog.focus_set()
         apply_window_chrome(dialog)
 
+        # Sized by its content, like the new-credential form.
+        line = scaled_px(dialog, 560)
         content = tk.Frame(
             dialog,
             bg=self._theme.bg_primary,
@@ -1095,6 +1114,8 @@ class CredentialSecurityDialog(tk.Toplevel):
             bg=self._theme.bg_primary,
             fg=self._theme.text_primary,
             font=FONTS.subtitle(bold=True),
+            wraplength=line,
+            justify=tk.LEFT,
         ).pack(anchor="w")
         tk.Label(
             content,
@@ -1105,7 +1126,7 @@ class CredentialSecurityDialog(tk.Toplevel):
             bg=self._theme.bg_primary,
             fg=self._theme.text_secondary,
             font=FONTS.small(),
-            wraplength=560,
+            wraplength=line,
             justify=tk.LEFT,
         ).pack(anchor="w", pady=(4, 12))
 
@@ -1116,7 +1137,7 @@ class CredentialSecurityDialog(tk.Toplevel):
                 bg=self._theme.bg_primary,
                 fg=self._theme.text_primary,
                 font=FONTS.small(),
-                wraplength=560,
+                wraplength=line,
                 justify=tk.LEFT,
             ).pack(anchor="w", pady=(0, 12))
 
@@ -1145,10 +1166,12 @@ class CredentialSecurityDialog(tk.Toplevel):
             bg=self._theme.bg_primary,
             fg=self._theme.text_secondary,
             font=FONTS.small(),
+            wraplength=line,
+            justify=tk.LEFT,
         ).pack(anchor="w", pady=(7, 0))
 
         actions = tk.Frame(content, bg=self._theme.bg_primary)
-        actions.pack(fill=tk.X, side=tk.BOTTOM)
+        actions.pack(fill=tk.X, side=tk.BOTTOM, pady=(12, 0))
 
         def copy_secret():
             dialog.clipboard_clear()
@@ -1172,6 +1195,7 @@ class CredentialSecurityDialog(tk.Toplevel):
         ).pack(side=tk.RIGHT)
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         token_entry.focus_set()
+        center_over(dialog, self)
 
     def _rotate_selected(self):
         identifier, row = self._selected()

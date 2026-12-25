@@ -38,6 +38,8 @@ from bookmark_organizer_pro.ui.treeview import BookmarkListWidget
 from bookmark_organizer_pro.ui.widget_chat_panel import ChatPanel
 from bookmark_organizer_pro.ui.workflow_detail_panel import BookmarkDetailPanel
 from bookmark_organizer_pro.ui.widgets import ModernButton, Tooltip, get_theme
+from bookmark_organizer_pro.ui.window_geometry import center_over
+from bookmark_organizer_pro.ui.workspace_widgets import wrap_to_width
 
 
 class AppShellMixin:
@@ -119,20 +121,23 @@ class AppShellMixin:
         ]
         win = tk.Toplevel(self.root)
         win.title(_("Keyboard Navigation"))
-        win.geometry("560x260")
         win.transient(self.root)
         win.grab_set()
         win.focus_set()
         win.bind("<Escape>", lambda e: win.destroy())
         theme = get_theme()
-        win.configure(bg=theme.bg_primary)
-        for key, desc in keys:
-            row = tk.Frame(win, bg=theme.bg_primary)
-            row.pack(fill=tk.X, padx=16, pady=3)
-            tk.Label(row, text=key, font=FONTS.body(bold=True), width=12, anchor="w",
-                     bg=theme.bg_primary, fg=theme.accent_primary).pack(side=tk.LEFT)
-            tk.Label(row, text=_(desc), font=FONTS.body(), anchor="w",
-                     bg=theme.bg_primary, fg=theme.text_primary).pack(side=tk.LEFT)
+        win.configure(bg=theme.bg_primary, padx=16, pady=10)
+        # One grid, sized by its content: the descriptions wrap at a width that
+        # grows with the display instead of running past a fixed window.
+        for row, (key, desc) in enumerate(keys):
+            tk.Label(win, text=key, font=FONTS.body(bold=True), anchor="w",
+                     bg=theme.bg_primary, fg=theme.accent_primary).grid(
+                row=row, column=0, sticky="nw", padx=(0, 16), pady=3)
+            tk.Label(win, text=_(desc), font=FONTS.body(), anchor="w", justify=tk.LEFT,
+                     wraplength=scaled_px(win, 380),
+                     bg=theme.bg_primary, fg=theme.text_primary).grid(
+                row=row, column=1, sticky="w", pady=3)
+        center_over(win, self.root)
 
     def _show_about_dialog(self):
         from bookmark_organizer_pro.ui.about import AboutDialog
@@ -168,7 +173,9 @@ class AppShellMixin:
         tk.Label(
             brand_row, text=_("B"), bg=theme.accent_primary,
             fg=readable_text_on(theme.accent_primary),
-            font=FONTS.header(bold=True), width=2, padx=3, pady=4
+            # Padding rather than a two-character width, which cut off a
+            # translated mark.
+            font=FONTS.header(bold=True), padx=8, pady=4
         ).pack(side=tk.LEFT, padx=(0, 9))
         tk.Label(
             brand_row, text=APP_NAME, bg=theme.bg_dark,
@@ -226,8 +233,6 @@ class AppShellMixin:
             fg=theme.text_muted, font=FONTS.body(), cursor="hand2",
             relief=tk.FLAT
         )
-        self.clear_search_btn.pack(side=tk.LEFT, padx=(4, 0))
-        self.clear_search_btn.pack_forget()
 
         make_keyboard_activatable(self.clear_search_btn, self._clear_search, accessible_name=_("Clear search and filters"))
         self.clear_search_btn.bind("<Enter>", lambda e: self.clear_search_btn.configure(
@@ -242,7 +247,9 @@ class AppShellMixin:
             fg=theme.accent_secondary, font=FONTS.tiny(bold=True),
             padx=7, pady=3, cursor="hand2",
         )
-        self._nl_toggle_btn.pack(side=tk.RIGHT, padx=(4, 4))
+        # The buttons go ahead of the entry in the packing order, so a narrow
+        # header shortens the entry rather than squeezing them away.
+        self._nl_toggle_btn.pack(side=tk.RIGHT, padx=(4, 4), before=self.search_entry)
         make_keyboard_activatable(self._nl_toggle_btn, self._toggle_nl_search, accessible_name=_("Interpret the query as natural language"))
         Tooltip(self._nl_toggle_btn, _("Interpret the query as natural language"))
 
@@ -251,7 +258,7 @@ class AppShellMixin:
             fg=theme.text_primary, font=FONTS.tiny(bold=True),
             padx=7, pady=3, cursor="hand2",
         )
-        self.saved_search_btn.pack(side=tk.RIGHT, padx=(4, 0))
+        self.saved_search_btn.pack(side=tk.RIGHT, padx=(4, 0), before=self.search_entry)
         make_keyboard_activatable(
             self.saved_search_btn, self._show_saved_search_menu,
             accessible_name=_("Saved and recent searches"),
@@ -260,7 +267,9 @@ class AppShellMixin:
 
         # ===== TOOLBAR BUTTONS =====
         toolbar = tk.Frame(header, bg=theme.bg_dark)
-        toolbar.pack(side=tk.RIGHT, padx=(0, 14))
+        # Ahead of the search box in the packing order, so the buttons keep
+        # their full width and the search box takes what is left.
+        toolbar.pack(side=tk.RIGHT, padx=(0, 14), before=search_frame)
         
         # Add button
         add_btn = ModernButton(
@@ -460,10 +469,12 @@ class AppShellMixin:
         # --- Highlights due for review ---
         due_header = tk.Frame(self.left_scroll.inner, bg=theme.bg_dark)
         due_header.pack(fill=tk.X, padx=DesignTokens.PANEL_PAD, pady=(4, 12))
-        tk.Label(
+        # The count and the Review link go in first so they keep their room;
+        # the heading wraps in what is left of the sidebar.
+        due_title = wrap_to_width(tk.Label(
             due_header, text=_("HIGHLIGHTS DUE"), bg=theme.bg_dark,
             fg=theme.text_muted, font=FONTS.tiny(bold=True),
-        ).pack(side=tk.LEFT)
+        ))
         self._highlights_due_label = tk.Label(
             due_header, text=_("0"), bg=theme.bg_dark,
             fg=theme.text_muted, font=FONTS.tiny(),
@@ -474,6 +485,7 @@ class AppShellMixin:
             fg=theme.accent_primary, font=FONTS.tiny(bold=True), cursor="hand2",
         )
         due_review.pack(side=tk.RIGHT, padx=(0, 8))
+        due_title.pack(side=tk.LEFT, fill=tk.X, expand=True)
         review_hint = _("Review the highlights that are due")
         make_keyboard_activatable(due_review, self._review_highlights, accessible_name=review_hint)
         Tooltip(due_review, review_hint)
@@ -609,11 +621,11 @@ class AppShellMixin:
             highlightbackground=theme.border_muted, highlightthickness=1,
         )
         table_footer.pack(side=tk.BOTTOM, fill=tk.X)
-        self.library_footer_label = tk.Label(
+        self.library_footer_label = wrap_to_width(tk.Label(
             table_footer, text=_("Showing bookmarks in this view"),
             bg=theme.bg_primary, fg=theme.text_muted,
-            font=FONTS.tiny(), anchor="w",
-        )
+            font=FONTS.tiny(),
+        ))
         # The row menu (open, move, sort, delete and the rest) used to be
         # reachable from the keyboard only through Shift+F10. This button puts
         # it in the Tab order.

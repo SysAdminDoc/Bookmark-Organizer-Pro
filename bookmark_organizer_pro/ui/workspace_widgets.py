@@ -8,7 +8,7 @@ from tkinter import ttk
 from typing import Sequence
 
 from .foundation import FONTS
-from .widgets import apply_window_chrome, get_theme
+from .widget_runtime import apply_window_chrome, get_theme
 from .window_geometry import WindowGeometry, apply_screen_aware_geometry
 from .tk_interactions import accessible
 
@@ -60,9 +60,18 @@ def workspace_header(window, title: str, intro: str) -> tk.Frame:
     return header
 
 
-def wrap_to_width(label) -> None:
-    """Wrap a label at whatever width it is given, rather than a fixed one."""
+def wrap_to_width(label, *, centered: bool = False):
+    """Wrap a label at whatever width it is given, rather than a fixed one.
+
+    The label must be stretched by its manager (``fill=tk.X`` or ``sticky="ew"``):
+    one packed at its own width would keep shrinking its wrap. Returns the label.
+    """
+    if centered:
+        label.configure(anchor="center", justify=tk.CENTER)
+    else:
+        label.configure(anchor="w", justify=tk.LEFT)
     label.bind("<Configure>", lambda event: label.configure(wraplength=max(120, event.width - 4)))
+    return label
 
 
 def labelled_entry(form, row: int, label: str, variable, *, column: int = 0) -> ttk.Entry:
@@ -171,7 +180,57 @@ def flow_buttons(frame, buttons: Sequence, available_width: int, *, gap: int = 6
     frame.bind("<Configure>", lambda event: arrange(event.width))
 
 
+def wrap_lines(widths: Sequence[int], available_width: int, *, gap: int = 6) -> list[int]:
+    """How many controls go on each line when they keep their own widths.
+
+    A control that is wider than the room by itself still gets a line of its own.
+    """
+    lines: list[int] = []
+    used = 0
+    for width in widths:
+        if lines and used + gap + width <= available_width:
+            lines[-1] += 1
+            used += gap + width
+        else:
+            lines.append(1)
+            used = width
+    return lines
+
+
+def flow_wrap(frame, widgets: Sequence, available_width: int, *, gap: int = 6) -> None:
+    """Lay controls out left to right at their own widths, like words in a line.
+
+    Unlike ``flow_buttons`` the columns are not shared, so one long control
+    doesn't push every other one onto a line of its own.
+    """
+    layout = {"lines": None, "frames": []}
+
+    def arrange(width: int) -> None:
+        lines = wrap_lines([widget.winfo_reqwidth() for widget in widgets], width, gap=gap)
+        if lines == layout["lines"]:
+            return
+        layout["lines"] = lines
+        for line_frame in layout["frames"]:
+            for widget in line_frame.pack_slaves():
+                widget.pack_forget()
+            line_frame.destroy()
+        layout["frames"] = []
+        remaining = list(widgets)
+        for count in lines:
+            line_frame = tk.Frame(frame, bg=frame.cget("bg"))
+            line_frame.pack(fill=tk.X, pady=(0, gap))
+            layout["frames"].append(line_frame)
+            for index, widget in enumerate(remaining[:count]):
+                widget.pack(in_=line_frame, side=tk.LEFT, padx=(0 if index == 0 else gap, 0))
+                widget.lift(line_frame)
+            remaining = remaining[count:]
+
+    arrange(available_width)
+    frame.bind("<Configure>", lambda event: arrange(event.width))
+
+
 __all__ = [
-    "display_scale", "flow_buttons", "flow_columns", "labelled_entry", "prepare_workspace",
-    "workspace_checkbutton", "workspace_header", "workspace_table", "wrap_to_width",
+    "display_scale", "flow_buttons", "flow_columns", "flow_wrap", "labelled_entry",
+    "prepare_workspace", "workspace_checkbutton", "workspace_header", "workspace_table",
+    "wrap_lines", "wrap_to_width",
 ]

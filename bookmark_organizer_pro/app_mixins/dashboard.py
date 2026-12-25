@@ -35,7 +35,6 @@ class DashboardActionsMixin:
             query_row, bg=theme.bg_secondary,
             highlightbackground=theme.border_muted, highlightthickness=1,
         )
-        local_search.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10))
         tk.Label(
             local_search, text=_("⌕"), bg=theme.bg_secondary,
             fg=theme.text_muted, font=FONTS.body(),
@@ -43,7 +42,7 @@ class DashboardActionsMixin:
         self.library_search_entry = accessible(tk.Entry(
             local_search, textvariable=self.search_var, bg=theme.bg_secondary,
             fg=theme.text_primary, insertbackground=theme.text_primary,
-            bd=0, font=FONTS.small(),
+            bd=0, font=FONTS.small(), width=1,
         ), _("Search library"))
         self.library_search_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=8, padx=(0, 8))
         self.library_search_entry.bind(
@@ -63,31 +62,54 @@ class DashboardActionsMixin:
 
         self.library_search_entry.bind("<Return>", self._on_search_submit)
 
+        filters = tk.Frame(query_row, bg=theme.bg_primary)
         self.collection_filter_btn = ModernButton(
-            query_row, text=_("All collections"), icon="⌄",
+            filters, text=_("All collections"), icon="⌄",
             command=self._show_library_collection_menu, padx=9, pady=7,
             font=FONTS.small(), tooltip=_("Filter by collection"),
         )
         self.collection_filter_btn.pack(side=tk.LEFT, padx=(0, 8))
         self.tag_filter_btn = ModernButton(
-            query_row, text=_("All tags"), icon="⌄",
+            filters, text=_("All tags"), icon="⌄",
             command=self._show_library_tag_menu, padx=9, pady=7,
             font=FONTS.small(), tooltip=_("Filter by tag"),
         )
         self.tag_filter_btn.pack(side=tk.LEFT, padx=(0, 8))
         self.type_filter_btn = ModernButton(
-            query_row, text=_("All types"), icon="⌄",
+            filters, text=_("All types"), icon="⌄",
             command=self._show_library_type_menu, padx=9, pady=7,
             font=FONTS.small(), tooltip=_("Open saved library views"),
         )
         self.type_filter_btn.pack(side=tk.LEFT, padx=(0, 8))
         self.view_options_btn = ModernButton(
-            query_row, text=_("View"), icon="☷",
+            filters, text=_("View"), icon="☷",
             command=self._show_library_view_menu, padx=9, pady=7,
             font=FONTS.small(),
             tooltip=_("Refresh the view, toggle insights, or open display settings"),
         )
         self.view_options_btn.pack(side=tk.LEFT)
+
+        # The filters sit beside the search box when the row has room for both,
+        # and drop under it when it does not, so no button is squeezed away.
+        query_layout = {"stacked": None}
+
+        def arrange_query_row(stacked: bool) -> None:
+            if stacked == query_layout["stacked"]:
+                return
+            query_layout["stacked"] = stacked
+            filters.pack_forget()
+            local_search.pack_forget()
+            if stacked:
+                local_search.pack(side=tk.TOP, fill=tk.X)
+                filters.pack(side=tk.TOP, anchor="w", pady=(8, 0))
+            else:
+                filters.pack(side=tk.RIGHT)
+                local_search.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10))
+
+        arrange_query_row(False)
+        query_row.bind("<Configure>", lambda event: arrange_query_row(
+            event.width < filters.winfo_reqwidth() + scaled_px(query_row, 220)
+        ))
 
         separator = tk.Frame(self.collection_summary_frame, bg=theme.border_muted, height=1)
         separator.pack(fill=tk.X)

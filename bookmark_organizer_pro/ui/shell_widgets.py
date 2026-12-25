@@ -8,7 +8,7 @@ from typing import Callable, List, Tuple
 
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 
-from .foundation import FONTS, DesignTokens
+from .foundation import FONTS, DesignTokens, scaled_px
 from .tk_interactions import accessible, make_keyboard_activatable, route_pointer_to_control
 from .widget_controls import ThemedWidget
 from .widget_runtime import get_theme
@@ -42,6 +42,10 @@ class CommandPalette(tk.Toplevel, ThemedWidget):
         self.commands = commands  # [(name, shortcut, callback), ...]
         self.filtered_commands = commands.copy()
         self.selected_index = 0
+        # The rows on show are a window over the matches that follows the
+        # selection, as many as fit on the screen.
+        self._max_rows = 10
+        self._first_row = 0
         
         theme = get_theme()
         
@@ -53,21 +57,18 @@ class CommandPalette(tk.Toplevel, ThemedWidget):
             highlightthickness=DesignTokens.ELEVATION_BORDER_WIDTH,
         )
         
-        # Position in center top
-        self.geometry("560x430")
-        self.update_idletasks()
-        x = parent.winfo_rootx() + (parent.winfo_width() - 560) // 2
-        y = parent.winfo_rooty() + 100
-        self.geometry(f"+{x}+{y}")
-        
         # Border
         self.configure(
             highlightbackground=theme.border_active,
             highlightthickness=DesignTokens.ELEVATION_BORDER_WIDTH,
         )
 
+        # The palette takes the size its content asks for: the strut keeps the
+        # design width (scaled for the display) and the height follows the
+        # rows, so larger text never pushes commands out of view.
         shell = tk.Frame(self, bg=theme.bg_secondary, padx=14, pady=14)
         shell.pack(fill=tk.BOTH, expand=True, padx=1, pady=1)
+        tk.Frame(shell, bg=theme.bg_secondary, width=scaled_px(self, 530), height=0).pack()
 
         tk.Label(
             shell, text=_("Command Palette"), bg=theme.bg_secondary,
@@ -115,6 +116,20 @@ class CommandPalette(tk.Toplevel, ThemedWidget):
         # works wherever focus has moved inside it.
         self.bind("<Escape>", lambda e: self.destroy())
 
+        # Centered near the top of the main window, once the rows are in, with
+        # fewer rows on show when all ten would run past the bottom of the screen.
+        self.update_idletasks()
+        margin = scaled_px(self, 24)
+        screen_height = self.winfo_screenheight()
+        while self.winfo_reqheight() > screen_height - 2 * margin and self._max_rows > 3:
+            self._max_rows -= 1
+            self._render_commands()
+            self.update_idletasks()
+        x = parent.winfo_rootx() + (parent.winfo_width() - self.winfo_reqwidth()) // 2
+        y = parent.winfo_rooty() + scaled_px(self, 100)
+        y = min(y, screen_height - margin - self.winfo_reqheight())
+        self.geometry(f"+{max(0, x)}+{max(0, y)}")
+
         self.transient(parent)
         self.grab_set()
 
@@ -140,8 +155,9 @@ class CommandPalette(tk.Toplevel, ThemedWidget):
             self.filtered_commands = self.commands.copy()
         
         self.selected_index = 0
+        self._first_row = 0
         self._render_commands()
-    
+
     def _render_commands(self):
         """Render the commands list"""
         theme = get_theme()
@@ -164,7 +180,15 @@ class CommandPalette(tk.Toplevel, ThemedWidget):
             ).pack(fill=tk.X)
             return
         
-        for i, (name, shortcut, callback) in enumerate(self.filtered_commands[:10]):
+        rows = self._max_rows
+        if self.selected_index < self._first_row:
+            self._first_row = self.selected_index
+        elif self.selected_index >= self._first_row + rows:
+            self._first_row = self.selected_index - rows + 1
+        self._first_row = max(0, min(self._first_row, len(self.filtered_commands) - rows))
+        first = self._first_row
+        for offset, (name, shortcut, callback) in enumerate(self.filtered_commands[first:first + rows]):
+            i = first + offset
             is_selected = i == self.selected_index
             
             item = tk.Frame(
@@ -187,7 +211,8 @@ class CommandPalette(tk.Toplevel, ThemedWidget):
                 fg=theme.text_primary, font=FONTS.body(bold=is_selected),
                 anchor="w"
             )
-            name_label.pack(side=tk.LEFT, padx=10, pady=9)
+            # Ten rows at this padding fit a 720-pixel laptop screen at 125%.
+            name_label.pack(side=tk.LEFT, padx=10, pady=6)
             
             shortcut_label = None
             if shortcut:

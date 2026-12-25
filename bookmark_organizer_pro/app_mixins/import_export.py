@@ -27,6 +27,8 @@ from bookmark_organizer_pro.ui.import_center import (
 from bookmark_organizer_pro.ui.live_workflow import LiveWorkflowDialog
 from bookmark_organizer_pro.ui.widgets import ModernButton, get_theme
 from bookmark_organizer_pro.ui.tk_interactions import accessible
+from bookmark_organizer_pro.ui.window_geometry import apply_screen_aware_geometry
+from bookmark_organizer_pro.ui.workspace_widgets import wrap_to_width
 
 
 class ImportProgressModal(tk.Toplevel):
@@ -38,25 +40,25 @@ class ImportProgressModal(tk.Toplevel):
         self._next_action = next_action
         self.title(_("Importing Bookmarks"))
         self.configure(bg=theme.bg_primary)
-        self.geometry("500x300")
+        apply_screen_aware_geometry(self, 500, 300)
         self.resizable(False, False)
         self.transient(parent)
-        self._title_label = tk.Label(
+        self._title_label = wrap_to_width(tk.Label(
             self,
             text=_("Importing from {source}…").format(source=source_label),
             bg=theme.bg_primary,
             fg=theme.text_primary,
             font=FONTS.subtitle(bold=True),
-        )
-        self._title_label.pack(pady=(42, 8))
-        self._status_label = tk.Label(
+        ), centered=True)
+        self._title_label.pack(fill=tk.X, padx=24, pady=(42, 8))
+        self._status_label = wrap_to_width(tk.Label(
             self,
             text=_("Preparing…"),
             bg=theme.bg_primary,
             fg=theme.text_secondary,
             font=FONTS.body(),
-        )
-        self._status_label.pack(pady=(0, 12))
+        ), centered=True)
+        self._status_label.pack(fill=tk.X, padx=24, pady=(0, 12))
         bar = tk.Frame(self, bg=theme.bg_tertiary, height=6)
         bar.pack(fill=tk.X, padx=48)
         self._bar_fill = tk.Frame(bar, bg=theme.accent_primary, height=6)
@@ -125,21 +127,21 @@ class ImportExportMixin:
         dlg = tk.Toplevel(self.root)
         dlg.title(_("Restore from Backup"))
         dlg.configure(bg=theme.bg_primary)
-        dlg.geometry("640x470")
+        apply_screen_aware_geometry(dlg, 640, 470)
         dlg.minsize(540, 380)
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.focus_set()
         apply_window_chrome(dlg)
 
-        tk.Label(dlg, text=_("Restore bookmarks from a backup or safepoint"),
-                 bg=theme.bg_primary, fg=theme.text_primary,
-                 font=FONTS.subtitle(bold=True)).pack(anchor="w", padx=18, pady=(16, 4))
-        tk.Label(dlg, text=_("A safepoint is captured automatically at startup and before each "
-                            "import. Restoring replaces your current bookmarks, but a "
-                            "pre-restore backup is saved first, so this is also reversible."),
-                 bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(),
-                 wraplength=590, justify=tk.LEFT).pack(anchor="w", padx=18, pady=(0, 10))
+        wrap_to_width(tk.Label(dlg, text=_("Restore bookmarks from a backup or safepoint"),
+                               bg=theme.bg_primary, fg=theme.text_primary,
+                               font=FONTS.subtitle(bold=True))).pack(fill=tk.X, padx=18, pady=(16, 4))
+        wrap_to_width(tk.Label(dlg, text=_("A safepoint is captured automatically at startup and before each "
+                                           "import. Restoring replaces your current bookmarks, but a "
+                                           "pre-restore backup is saved first, so this is also reversible."),
+                               bg=theme.bg_primary, fg=theme.text_muted,
+                               font=FONTS.small())).pack(fill=tk.X, padx=18, pady=(0, 10))
 
         # Buttons pinned to the bottom so they're always visible.
         btns = tk.Frame(dlg, bg=theme.bg_primary)
@@ -532,26 +534,24 @@ class ImportExportMixin:
         dlg = tk.Toplevel(self.root)
         dlg.title(_("Select {browser} Profile").format(browser=browser.title()))
         dlg.configure(bg=theme.bg_primary)
-        dlg.geometry("520x360")
+        apply_screen_aware_geometry(dlg, 520, 360)
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.focus_set()
-        tk.Label(
+        wrap_to_width(tk.Label(
             dlg,
             text=_("Choose the exact profile to import"),
             bg=theme.bg_primary,
             fg=theme.text_primary,
             font=FONTS.subtitle(bold=True),
-        ).pack(anchor="w", padx=22, pady=(22, 6))
-        tk.Label(
+        )).pack(fill=tk.X, padx=22, pady=(22, 6))
+        wrap_to_width(tk.Label(
             dlg,
             text=_("No profile is selected automatically. The source is preflighted before changes."),
             bg=theme.bg_primary,
             fg=theme.text_secondary,
             font=FONTS.body(),
-            wraplength=470,
-            justify=tk.LEFT,
-        ).pack(anchor="w", padx=22, pady=(0, 12))
+        )).pack(fill=tk.X, padx=22, pady=(0, 12))
         listing = accessible(tk.Listbox(
             dlg,
             bg=theme.bg_secondary,
@@ -647,15 +647,15 @@ class ImportExportMixin:
         dlg = tk.Toplevel(self.root)
         dlg.title(_("Migration Preflight"))
         dlg.configure(bg=theme.bg_primary)
-        dlg.geometry("560x390")
+        apply_screen_aware_geometry(dlg, 560, 390)
         dlg.transient(self.root)
-        tk.Label(
+        wrap_to_width(tk.Label(
             dlg,
             text=_("{source} migration preflight").format(source=label),
             bg=theme.bg_primary,
             fg=theme.text_primary,
             font=FONTS.subtitle(bold=True),
-        ).pack(anchor="w", padx=22, pady=(22, 8))
+        )).pack(fill=tk.X, padx=22, pady=(22, 8))
         summary = _(
             "{total} source records\n{ready} ready to import\n{duplicates} duplicates\n"
             "{invalid} invalid records\n\nTransformed: {transformed}\n\nUnsupported: {unsupported}"
@@ -667,16 +667,14 @@ class ImportExportMixin:
             transformed=transformed,
             unsupported=unsupported,
         )
-        tk.Label(
+        summary_label = wrap_to_width(tk.Label(
             dlg,
             text=summary,
             bg=theme.bg_primary,
             fg=theme.text_secondary,
             font=FONTS.body(),
-            justify=tk.LEFT,
-            anchor="nw",
-            wraplength=510,
-        ).pack(fill=tk.BOTH, expand=True, padx=22, pady=(0, 12))
+        ))
+        summary_label.configure(anchor="nw")
 
         def apply_plan():
             try:
@@ -703,8 +701,10 @@ class ImportExportMixin:
         # apply, which destroys the dialog itself.
         dlg.bind("<Destroy>", discard_plan)
 
+        # Buttons first, so a long summary shrinks before they do.
         buttons = tk.Frame(dlg, bg=theme.bg_primary)
-        buttons.pack(fill=tk.X, padx=22, pady=(0, 18))
+        buttons.pack(side=tk.BOTTOM, fill=tk.X, padx=22, pady=(0, 18))
+        summary_label.pack(fill=tk.BOTH, expand=True, padx=22, pady=(0, 12))
         ModernButton(buttons, text=_("Apply Migration"), command=apply_plan,
                      style="primary", padx=14, pady=7).pack(side=tk.RIGHT)
         ModernButton(buttons, text=_("Close"), command=dlg.destroy,
@@ -729,22 +729,22 @@ class ImportExportMixin:
         dlg = tk.Toplevel(self.root)
         dlg.title(_("Incomplete Imports"))
         dlg.configure(bg=theme.bg_primary)
-        dlg.geometry("700x410")
+        apply_screen_aware_geometry(dlg, 700, 410)
         dlg.transient(self.root)
-        tk.Label(
+        wrap_to_width(tk.Label(
             dlg,
             text=_("Resume or recover incomplete imports"),
             bg=theme.bg_primary,
             fg=theme.text_primary,
             font=FONTS.subtitle(bold=True),
-        ).pack(anchor="w", padx=22, pady=(22, 6))
-        tk.Label(
+        )).pack(fill=tk.X, padx=22, pady=(22, 6))
+        wrap_to_width(tk.Label(
             dlg,
             text=_("Each session keeps its row checkpoints and original rollback safepoint."),
             bg=theme.bg_primary,
             fg=theme.text_secondary,
             font=FONTS.body(),
-        ).pack(anchor="w", padx=22, pady=(0, 12))
+        )).pack(fill=tk.X, padx=22, pady=(0, 12))
         listing = accessible(tk.Listbox(
             dlg,
             bg=theme.bg_secondary,
@@ -828,22 +828,22 @@ class ImportExportMixin:
         dlg = tk.Toplevel(self.root)
         dlg.title(_("Import Summary"))
         dlg.configure(bg=theme.bg_primary)
-        dlg.geometry("540x230")
+        apply_screen_aware_geometry(dlg, 540, 230)
         dlg.resizable(False, False)
         dlg.transient(self.root)
 
         summary_title = _("{source} Import Complete").format(source=label)
         if report and report.status not in {"completed", "rolled_back"}:
             summary_title = _("{source} Import Needs Attention").format(source=label)
-        tk.Label(
+        wrap_to_width(tk.Label(
             dlg,
             text=summary_title,
             bg=theme.bg_primary,
             fg=theme.text_primary,
             font=FONTS.subtitle(bold=True),
-        ).pack(anchor="w", padx=22, pady=(22, 8))
+        )).pack(fill=tk.X, padx=22, pady=(22, 8))
 
-        tk.Label(
+        wrap_to_width(tk.Label(
             dlg,
             text=" ".join(sentence for sentence in (
                 format_plural(
@@ -862,19 +862,15 @@ class ImportExportMixin:
             bg=theme.bg_primary,
             fg=theme.text_secondary,
             font=FONTS.body(),
-            wraplength=490,
-            justify=tk.LEFT,
-        ).pack(anchor="w", padx=22, pady=(0, 12))
+        )).pack(fill=tk.X, padx=22, pady=(0, 12))
 
-        tk.Label(
+        wrap_to_width(tk.Label(
             dlg,
             text=_("Next: {action}").format(action=next_action),
             bg=theme.bg_primary,
             fg=theme.text_muted,
             font=FONTS.small(),
-            wraplength=490,
-            justify=tk.LEFT,
-        ).pack(anchor="w", padx=22)
+        )).pack(fill=tk.X, padx=22)
 
         buttons = tk.Frame(dlg, bg=theme.bg_primary)
         buttons.pack(side=tk.BOTTOM, fill=tk.X, padx=22, pady=18)

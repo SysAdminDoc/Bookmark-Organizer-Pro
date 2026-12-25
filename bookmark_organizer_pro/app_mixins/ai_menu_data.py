@@ -18,8 +18,9 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 from bookmark_organizer_pro.core.category_manager import get_category_icon
 from bookmark_organizer_pro.models import Category
-from bookmark_organizer_pro.ui.foundation import FONTS
+from bookmark_organizer_pro.ui.foundation import FONTS, scaled_px
 from bookmark_organizer_pro.ui.widgets import ModernButton, get_theme
+from bookmark_organizer_pro.ui.window_geometry import center_over
 
 
 class AiMenuDataMixin:
@@ -216,46 +217,38 @@ class AiMenuDataMixin:
         dialog = tk.Toplevel(self.root)
         dialog.title(_("Assistant Activity"))
         dialog.configure(bg=theme.bg_primary)
-        dialog.geometry("400x350")
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         dialog.focus_set()
-        
-        # Center
-        dialog.update_idletasks()
-        x = self.root.winfo_x() + (self.root.winfo_width() - 400) // 2
-        y = self.root.winfo_y() + (self.root.winfo_height() - 350) // 2
-        dialog.geometry(f"+{x}+{y}")
-        
+
         # Header
         tk.Label(dialog, text=_("Assistant Activity"), bg=theme.bg_primary,
                 fg=theme.text_primary, font=FONTS.title(bold=False)).pack(pady=20)
-        
-        # Stats
+
+        # Stats, in one grid so the names take the width they need in any
+        # language and the dialog sizes itself around them.
         stats_frame = tk.Frame(dialog, bg=theme.bg_primary)
         stats_frame.pack(fill=tk.X, padx=30)
-        
+        stats_frame.grid_columnconfigure(1, weight=1)
+
         stats = [
-            ("Total Bookmarks", str(total)),
-            ("Suggested Categories", f"{with_ai_cat} ({100*with_ai_cat//max(1,total)}%)"),
-            ("Suggested Tags", f"{with_ai_tags} ({100*with_ai_tags//max(1,total)}%)"),
-            ("With Descriptions", f"{with_desc} ({100*with_desc//max(1,total)}%)"),
-            ("Avg. Confidence", f"{avg_confidence:.1%}"),
-            ("Unique Suggestions", str(len(all_ai_tags)))
+            (_("Total Bookmarks"), str(total)),
+            (_("Suggested Categories"), f"{with_ai_cat} ({100*with_ai_cat//max(1,total)}%)"),
+            (_("Suggested Tags"), f"{with_ai_tags} ({100*with_ai_tags//max(1,total)}%)"),
+            (_("With Descriptions"), f"{with_desc} ({100*with_desc//max(1,total)}%)"),
+            (_("Avg. Confidence"), f"{avg_confidence:.1%}"),
+            (_("Unique Suggestions"), str(len(all_ai_tags)))
         ]
-        
-        for label, value in stats:
-            row = tk.Frame(stats_frame, bg=theme.bg_primary)
-            row.pack(fill=tk.X, pady=5)
-            
-            tk.Label(row, text=label + _(":"), bg=theme.bg_primary,
+
+        for row, (label, value) in enumerate(stats):
+            tk.Label(stats_frame, text=label + _(":"), bg=theme.bg_primary,
                     fg=theme.text_secondary, font=FONTS.body(),
-                    width=20, anchor="w").pack(side=tk.LEFT)
-            tk.Label(row, text=value, bg=theme.bg_primary,
+                    anchor="w").grid(row=row, column=0, sticky="w", padx=(0, 24), pady=5)
+            tk.Label(stats_frame, text=value, bg=theme.bg_primary,
                     fg=theme.text_primary, font=FONTS.small(bold=True),
-                    anchor="e").pack(side=tk.RIGHT)
+                    anchor="e").grid(row=row, column=1, sticky="e", pady=5)
         
         # Top AI tags
         if all_ai_tags:
@@ -273,13 +266,14 @@ class AiMenuDataMixin:
             
             tk.Label(dialog, text=tags_text, bg=theme.bg_primary,
                     fg=theme.accent_primary, font=FONTS.small(),
-                    wraplength=350).pack(padx=20)
-        
+                    wraplength=scaled_px(dialog, 350)).pack(padx=20)
+
         # Close button
         ModernButton(
             dialog, text=_("Close"), command=dialog.destroy,
             padx=20, pady=5,
         ).pack(pady=20)
+        center_over(dialog, self.root)
     
     def _generate_category_patterns(self):
         """Generate category patterns from AI-categorized bookmarks to enhance built-in rules"""
