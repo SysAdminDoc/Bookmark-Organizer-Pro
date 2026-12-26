@@ -52,8 +52,21 @@ def _install_isolated_data_dir() -> str:
         return existing
     session_dir = tempfile.mkdtemp(prefix="bop_test_data_")
     os.environ["BOOKMARK_DATA_DIR"] = session_dir
-    atexit.register(shutil.rmtree, session_dir, ignore_errors=True)
+    atexit.register(_remove_session_dir, session_dir)
     return session_dir
+
+
+def _remove_session_dir(path: str) -> None:
+    """Delete the session folder once the app's log file is closed.
+
+    atexit runs this before logging's own shutdown, which pytest's import of
+    logging registered earlier, and Windows won't delete a file a handler still
+    has open. Every run used to leave its folder behind with the log in it.
+    """
+    import logging
+
+    logging.shutdown()
+    shutil.rmtree(path, ignore_errors=True)
 
 
 SESSION_DATA_DIR = _install_isolated_data_dir()

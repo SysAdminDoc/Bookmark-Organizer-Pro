@@ -939,6 +939,26 @@ class TestCrashCapture(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
 
+    def _restore_faulthandler_at_cleanup(self):
+        """Undo the faulthandler part of install_crash_handlers when the test ends.
+
+        It keeps faulthandler.log in this test's folder open, which kept the
+        folder from being removed and left pytest's own handler replaced for
+        the rest of the run.
+        """
+        was_enabled = faulthandler.is_enabled()
+
+        def restore():
+            faulthandler.disable()
+            stream = self.logging_config._FAULT_HANDLER_STREAM
+            self.logging_config._FAULT_HANDLER_STREAM = None
+            if stream is not None:
+                stream.close()
+            if was_enabled:
+                faulthandler.enable(file=sys.__stderr__)
+
+        self.addCleanup(restore)
+
     def _boom(self):
         try:
             raise ValueError("planted crash")
@@ -978,6 +998,7 @@ class TestCrashCapture(unittest.TestCase):
         previous_sys, previous_thread = sys.excepthook, threading.excepthook
         self.addCleanup(setattr, sys, "excepthook", previous_sys)
         self.addCleanup(setattr, threading, "excepthook", previous_thread)
+        self._restore_faulthandler_at_cleanup()
         self.logging_config.install_crash_handlers()
 
         def explode():
@@ -1175,6 +1196,7 @@ class TestCrashCapture(unittest.TestCase):
         previous_sys, previous_thread = sys.excepthook, threading.excepthook
         self.addCleanup(setattr, sys, "excepthook", previous_sys)
         self.addCleanup(setattr, threading, "excepthook", previous_thread)
+        self._restore_faulthandler_at_cleanup()
 
         self.logging_config.install_crash_handlers()
 
