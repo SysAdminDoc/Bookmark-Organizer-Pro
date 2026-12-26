@@ -78,6 +78,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   the selected row while you're typing in a filter box. The browser extension
   stops suggesting Ctrl+Shift+B.
 - Python 3.14 is supported, and Python 3.10 isn't anymore. 3.10 stopped getting security fixes on 2026-10-01, so the app now needs 3.11 or newer. The test suite and a packaged build both run on 3.14 with Tk 9.
+- Python 3.15 is supported for installs from source, and the whole test suite
+  passes on it. Two optional pieces are missing there until they publish 3.15
+  builds: `lingua-language-detector` (language detection uses a simpler guess)
+  and `fastembed` (semantic search needs another embedding backend). The
+  Windows app is still built on 3.14.
 - The built-in categories drop a batch of niche vendor, clinic and benefits-portal domains that came in with a personal bookmark export. The general health sites and keywords are still there.
 - The bookmarklet script is gone. The local API turns away requests that come
   from web pages, so the bookmarklet couldn't save anything, and it carried your

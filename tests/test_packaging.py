@@ -174,6 +174,7 @@ class TestNuitkaBuildHelper(unittest.TestCase):
         supported = [target["python"] for target in manifest["locks"]]
         supported += manifest["unlocked_supported_environments"]["python"]
         self.assertIn("3.14", supported)
+        self.assertIn("3.15", supported)
         for version in supported:
             with self.subTest(python=version):
                 self.assertIn(version, end_of_life, f"no end-of-life date recorded for Python {version}")
