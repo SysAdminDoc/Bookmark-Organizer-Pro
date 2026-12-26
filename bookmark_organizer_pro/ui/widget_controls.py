@@ -230,7 +230,7 @@ class ModernButton(tk.Frame, ThemedWidget):
             parent, bg=bg, takefocus=1 if state == 'normal' else 0,
             bd=0, relief=tk.FLAT,
             highlightthickness=DesignTokens.BORDER_WIDTH,
-            highlightbackground=theme.border_muted if style == "default" else bg,
+            highlightbackground=theme.border if style == "default" else bg,
             highlightcolor=theme.border_active
         )
         self.command = command
@@ -248,7 +248,9 @@ class ModernButton(tk.Frame, ThemedWidget):
         self._is_focused = False
         self._is_pressed = False
         self._key_fire_id = None
-        self._normal_border = theme.border_muted if style == "default" else bg
+        # Secondary buttons get a visible hairline so they read as buttons
+        # without a fill competing with the one primary action.
+        self._normal_border = theme.border if style == "default" else bg
         self._disabled_bg = theme.bg_tertiary
         self._disabled_fg = theme.text_muted
         

@@ -6,6 +6,15 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Changed
 
+- Studio Dark has a new look. The base is a neutral graphite instead of deep
+  blue, and teal is kept for the main button, links and the current
+  selection. The selected sidebar row gets a thin teal bar on a soft fill
+  instead of a solid teal block. The bookmark list drops its column lines
+  and header band, uses quiet capital labels for its columns, and shows each
+  status in its own color (amber for read later, green for read). Secondary
+  buttons have a fine outline, the Focus panel's headings match the
+  sidebar's, and "Add a note" no longer competes with Open. The browser
+  extension uses the same colors.
 - The Export dialog puts the category list and the included-data options side
   by side, and shows each format's own option only when that format is
   picked: the passphrase box for Encrypted JSON, and leaving out javascript:
@@ -398,6 +407,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- The bookmark list's columns now fit the window. On a laptop-sized window
+  with the Focus panel open, Status was cut off and the Pinned column
+  couldn't be seen at all. Columns now give up room down to a minimum width,
+  and wider windows give the extra room to the title and the other flexible
+  columns.
 - Pressing Enter or Space on a button just before its window closed could
   later throw a stray error into the log and skip an unrelated click. The
   pending press is now dropped with the button. Button tooltips also show

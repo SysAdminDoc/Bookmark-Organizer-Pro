@@ -61,7 +61,7 @@ class CategoryActionsMixin:
         for cat in categories:
             count = counts.get(cat, 0)
             is_selected = (cat == self.current_category)
-            bg = theme.selection if is_selected else theme.bg_dark
+            bg = theme.bg_tertiary if is_selected else theme.bg_dark
 
             depth = cat.count(" / ")
             indent = depth * 16
@@ -69,10 +69,15 @@ class CategoryActionsMixin:
 
             row = tk.Frame(
                 self.categories_frame, bg=bg, cursor="hand2",
-                highlightthickness=1,
-                highlightbackground=theme.border_muted if is_selected else bg
+                highlightthickness=1, highlightbackground=bg,
             )
-            row.pack(fill=tk.X, pady=2)
+            row.pack(fill=tk.X, pady=1)
+            # Same selection language as the library filters above: a thin
+            # accent bar on a neutral fill.
+            marker = tk.Frame(
+                row, width=3, bg=theme.accent_primary if is_selected else bg,
+            )
+            marker.pack(side=tk.LEFT, fill=tk.Y)
 
             name_lbl = tk.Label(
                 row, text=truncate_middle(display_name, 20 - depth * 2),
@@ -85,7 +90,7 @@ class CategoryActionsMixin:
             if count > 0:
                 count_lbl = tk.Label(
                     row, text=format_compact_count(count),
-                    bg=bg, fg=theme.accent_primary if is_selected else theme.text_muted,
+                    bg=bg, fg=theme.text_primary if is_selected else theme.text_muted,
                     font=FONTS.tiny(bold=True), padx=4, pady=1,
                     cursor="hand2"
                 )
@@ -96,18 +101,20 @@ class CategoryActionsMixin:
             for w in [row, name_lbl] + ([count_lbl] if count_lbl else []):
                 w.bind("<Button-3>", lambda e, c=cat: self._show_category_context_menu(e, c))
 
-            def on_enter(e, r=row, n=name_lbl, cl=count_lbl, c=cat):
+            def on_enter(e, r=row, n=name_lbl, cl=count_lbl, c=cat, m=marker):
                 if c != self.current_category:
-                    for w in [r, n] + ([cl] if cl else []):
+                    for w in [r, n, m] + ([cl] if cl else []):
                         w.configure(bg=theme.bg_hover)
+                    r.configure(highlightbackground=theme.bg_hover)
                     n.configure(fg=theme.text_primary)
                     if cl:
                         cl.configure(fg=theme.text_primary)
-            def on_leave(e, r=row, n=name_lbl, cl=count_lbl, c=cat):
+            def on_leave(e, r=row, n=name_lbl, cl=count_lbl, c=cat, m=marker):
                 if c != self.current_category:
                     bg_ = theme.bg_dark
-                    for w in [r, n]:
+                    for w in [r, n, m]:
                         w.configure(bg=bg_)
+                    r.configure(highlightbackground=bg_)
                     n.configure(fg=theme.text_secondary)
                     if cl:
                         cl.configure(bg=bg_, fg=theme.text_muted)

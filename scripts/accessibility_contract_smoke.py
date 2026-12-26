@@ -181,7 +181,12 @@ def check_extension_css(path: Path) -> dict[str, object]:
     failures = []
     if "@media (prefers-reduced-motion: reduce)" not in css:
         failures.append("extension CSS must respect reduced motion")
-    if "--bg: #0c1a29" not in css or "--accent: #19c7b5" not in css:
+    # Read the desktop palette rather than repeating its hex values here, so a
+    # palette change can't leave this check guarding the old colors.
+    from bookmark_organizer_pro.theme_runtime import BUILT_IN_THEMES
+
+    studio = BUILT_IN_THEMES["github_dark"].colors
+    if f"--bg: {studio.bg_primary}" not in css or f"--accent: {studio.accent_primary}" not in css:
         failures.append("extension dark tokens must match Studio Dark")
     if failures:
         raise AccessibilityContractError(f"{path.name} accessibility failures: " + "; ".join(failures))

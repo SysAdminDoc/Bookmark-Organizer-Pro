@@ -588,8 +588,9 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             fg=theme.text_secondary, font=FONTS.small(),
         )).pack(fill=tk.X, padx=13, pady=(0, 10))
         command = self._edit_bookmark if action_kind == "edit" else self._open_bookmark
+        # A secondary button, so Open stays the one filled action in the panel.
         ModernButton(
-            card, text=action_label, icon="→", style="primary",
+            card, text=action_label, icon="→",
             command=command, tooltip=detail, padx=11, pady=8,
         ).pack(fill=tk.X, padx=13, pady=(0, 12))
 
@@ -605,11 +606,13 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         )).pack(fill=tk.X, pady=(0, 10))
 
     def _section_label(self, text: str):
+        # Small capitals in the muted color, the same as the sidebar's section
+        # labels, so the content under each one carries the weight.
         theme = get_theme()
         tk.Label(
-            self.content, text=text, bg=theme.bg_dark,
-            fg=theme.text_primary, font=FONTS.body(bold=True), anchor="w",
-        ).pack(fill=tk.X, pady=(0, 7))
+            self.content, text=text.upper(), bg=theme.bg_dark,
+            fg=theme.text_muted, font=FONTS.tiny(bold=True), anchor="w",
+        ).pack(fill=tk.X, pady=(2, 8))
 
     def _separator(self):
         theme = get_theme()

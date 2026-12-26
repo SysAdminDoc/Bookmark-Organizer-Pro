@@ -5,6 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
+from bookmark_organizer_pro.app_mixins.bookmarks import _status_color
 from bookmark_organizer_pro.constants import APP_NAME
 from bookmark_organizer_pro.i18n import N_, _, collation_key, format_message, pgettext
 from bookmark_organizer_pro.services.ai_operation import (
@@ -186,7 +187,12 @@ class AppShellMixin:
             bg=theme.bg_dark, fg=theme.text_secondary,
             font=FONTS.tiny(), anchor="w",
         ).pack(anchor="w", padx=(43, 0), pady=(1, 0))
-        
+        # A hairline between the brand and the search keeps the two from
+        # running together on a wide window.
+        tk.Frame(header, bg=theme.border_muted, width=1).pack(
+            side=tk.LEFT, fill=tk.Y, pady=16, padx=(0, 16),
+        )
+
         # Search bar
         search_frame = tk.Frame(
             header, bg=theme.bg_secondary,
@@ -342,6 +348,7 @@ class AppShellMixin:
         
         self.filter_buttons = {}
         self.filter_button_parts = {}
+        self.filter_markers = {}
         self.active_filter = "All"  # Track active filter
         
         # Filter tooltips
@@ -365,13 +372,20 @@ class AppShellMixin:
             ("Reminders", _("◷  Reminders Due")),
         ]:
             is_active = (filter_name == "All")  # All is active by default
+            row_bg = theme.bg_tertiary if is_active else theme.bg_dark
             row = tk.Frame(
-                filters_frame,
-                bg=theme.selection if is_active else theme.bg_dark,
+                filters_frame, bg=row_bg,
                 cursor="hand2", highlightthickness=1,
-                highlightbackground=theme.border_muted if is_active else theme.bg_dark
+                highlightbackground=row_bg,
             )
-            row.pack(fill=tk.X, pady=2)
+            row.pack(fill=tk.X, pady=1)
+            # The selected row is marked by a thin accent bar, not a filled
+            # accent block, so the sidebar stays quiet next to the content.
+            marker = tk.Frame(
+                row, width=3, bg=theme.accent_primary if is_active else row_bg,
+            )
+            marker.pack(side=tk.LEFT, fill=tk.Y)
+            self.filter_markers[filter_name] = marker
             name_lbl = tk.Label(
                 row, text=label,
                 bg=row["bg"], fg=theme.text_primary,
@@ -381,7 +395,7 @@ class AppShellMixin:
             name_lbl.pack(side=tk.LEFT, fill=tk.X, expand=True)
             count_lbl = tk.Label(
                 row, text=_("0"), bg=row["bg"],
-                fg=theme.accent_primary if is_active else theme.text_muted,
+                fg=theme.text_primary if is_active else theme.text_muted,
                 font=FONTS.tiny(bold=True),
                 cursor="hand2", padx=4, pady=1
             )
@@ -584,7 +598,9 @@ class AppShellMixin:
         # This prevents the former one-letter and star cells from appearing as
         # unexplained glyphs when site-icon fetching is disabled.
         self.tree.heading("#0", text=_("Site"))
-        self.tree.column("#0", width=180, stretch=False, minwidth=130)
+        # The domain is cut to 14 characters, which needs about 150 px; any
+        # narrower and its last letter wraps onto a second line.
+        self.tree.column("#0", width=180, stretch=False, minwidth=150)
         
         self.tree.heading("title", text=_("Title"))
         self.tree.column("title", width=280, minwidth=210)
@@ -615,6 +631,7 @@ class AppShellMixin:
         self.tree.tag_configure("evenrow", background=theme.bg_secondary)
         self.tree.tag_configure("broken", foreground=theme.accent_error)
         self.tree.tag_configure("pinned", foreground=theme.accent_warning)
+        self.tree.set_column_foreground("status", lambda value: _status_color(value, get_theme()))
 
         table_footer = tk.Frame(
             self.list_frame, bg=theme.bg_primary,

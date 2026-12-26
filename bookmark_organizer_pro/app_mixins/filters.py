@@ -302,18 +302,24 @@ class FilterActionsMixin:
             return
         theme = get_theme()
         row, name_lbl, count_lbl = parts
-        bg = theme.selection if active else (theme.bg_hover if hover else theme.bg_dark)
-        count_fg = theme.accent_primary if active else (theme.text_primary if hover else theme.text_muted)
+        bg = theme.bg_tertiary if active else (theme.bg_hover if hover else theme.bg_dark)
+        count_fg = theme.text_primary if active or hover else theme.text_muted
         for widget in (row, name_lbl):
             try:
                 widget.configure(bg=bg)
             except Exception:
                 pass
         try:
-            row.configure(highlightbackground=theme.border_muted if active else bg)
+            row.configure(highlightbackground=bg)
             count_lbl.configure(bg=bg, fg=count_fg)
         except Exception:
             pass
+        marker = getattr(self, 'filter_markers', {}).get(filter_name)
+        if marker is not None:
+            try:
+                marker.configure(bg=theme.accent_primary if active else bg)
+            except tk.TclError:
+                pass
 
     def _refresh_filter_counts(self, library=None):
         """Refresh quick-filter badges so the sidebar feels alive and trustworthy.

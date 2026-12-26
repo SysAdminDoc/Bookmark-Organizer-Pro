@@ -238,6 +238,9 @@ class PagedTableMixin:
     def _logical_columns(self) -> tuple[str, ...]:
         raise NotImplementedError
 
+    def set_column_foreground(self, column: str, color_for_value: Callable[[str], str | None]) -> None:
+        """Color one column's text from its value (the native list keeps its own)."""
+
     def set_bookmark_rows(self, rows: Sequence[dict]):
         """Replace the table with finished row specs, all of them loaded."""
         columns = self._logical_columns()
@@ -709,6 +712,7 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
     """Treeview-compatible bookmark table backed by tksheet virtual drawing."""
 
     uses_internal_scrollbars = True
+    _column_fg: Mapping[str, Callable[[str], str | None]] = {}
 
     def __init__(self, parent, columns: Sequence[str], **kwargs):
         if Sheet is None:
@@ -726,6 +730,8 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
         self._columns = ("#0", *tuple(columns))
         self._headers: Dict[str, str] = {column: "" for column in self._columns}
         self._column_widths: Dict[str, int] = {}
+        self._column_minwidths: Dict[str, int] = {}
+        self._column_stretch: Dict[str, bool] = {}
         self._tag_styles: Dict[str, Dict[str, str]] = {}
         self._row_to_id: List[str] = []
         self._id_to_row: Dict[str, int] = {}
@@ -754,41 +760,18 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
             align="w",
             header_align="w",
             font=FONTS.body(),
-            header_font=FONTS.small(bold=True),
+            header_font=FONTS.tiny(bold=True),
             table_wrap="w",
             header_wrap="",
             rounded_boxes=False,
-            show_vertical_grid=True,
+            # Rows are separated by hairlines only; column rules made the
+            # list read as a spreadsheet.
+            show_vertical_grid=False,
             show_horizontal_grid=True,
             column_drag_and_drop_perform=False,
             row_drag_and_drop_perform=False,
             show_selected_cells_border=False,
-            frame_bg=theme.bg_primary,
-            table_bg=theme.bg_primary,
-            table_fg=theme.text_primary,
-            table_grid_fg=theme.border_muted,
-            table_selected_rows_bg=theme.selection,
-            table_selected_rows_fg=theme.text_primary,
-            table_selected_rows_border_fg=theme.accent_primary,
-            table_selected_cells_bg=theme.selection,
-            table_selected_cells_fg=theme.text_primary,
-            table_selected_cells_border_fg=theme.accent_primary,
-            table_selected_columns_bg=theme.selection,
-            table_selected_columns_fg=theme.text_primary,
-            header_bg=theme.bg_secondary,
-            header_fg=theme.text_secondary,
-            header_grid_fg=theme.border_muted,
-            header_border_fg=theme.border_muted,
-            header_selected_cells_bg=theme.bg_tertiary,
-            header_selected_cells_fg=theme.text_primary,
-            header_selected_columns_bg=theme.bg_tertiary,
-            header_selected_columns_fg=theme.text_primary,
-            top_left_bg=theme.bg_secondary,
-            top_left_fg=theme.text_secondary,
-            popup_menu_bg=theme.bg_secondary,
-            popup_menu_fg=theme.text_primary,
-            popup_menu_highlight_bg=theme.selection,
-            popup_menu_highlight_fg=theme.text_primary,
+            **self._sheet_colors(theme),
         ), _("Bookmarks"), role="Table")
         self._sheet.pack(fill=tk.BOTH, expand=True)
         self._sheet.enable_bindings(
@@ -808,6 +791,7 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
             self._sheet.MT.bind("<ButtonRelease-1>", self._on_table_release, add="+")
             self._sheet.MT.bind("<Motion>", self._on_table_motion, add="+")
             self._sheet.MT.bind("<Leave>", self._on_table_leave, add="+")
+            self._sheet.MT.bind("<Configure>", self._on_table_configure, add="+")
             self._sheet.CH.bind("<ButtonRelease-1>", self._on_header_release, add="+")
         except AttributeError:
             self._sheet.bind("<ButtonRelease-1>", self._on_header_release, add="+")
@@ -821,14 +805,71 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
             self._headers[f"{column}:command"] = command
         return self._headers.get(column, "")
 
-    def column(self, column: str, width: int | None = None, **_kwargs):
-        """Set or get a column width."""
+    def column(
+        self,
+        column: str,
+        width: int | None = None,
+        minwidth: int | None = None,
+        stretch: bool | None = None,
+        **_kwargs,
+    ):
+        """Set or get a column width, with ttk's ``minwidth`` and ``stretch``."""
         if width is not None:
             self._column_widths[column] = int(width)
-            col_index = self._column_index(column)
-            if col_index is not None:
-                self._sheet.column_width(col_index, width=int(width), redraw=True)
+        if minwidth is not None:
+            self._column_minwidths[column] = int(minwidth)
+        if stretch is not None:
+            self._column_stretch[column] = bool(stretch)
+        if width is not None or minwidth is not None or stretch is not None:
+            self._apply_column_widths()
         return {"width": self._column_widths.get(column)}
+
+    def _fit_widths(self, available: int) -> Dict[str, int]:
+        """Spread the columns across ``available`` pixels the way ttk does.
+
+        The sheet has no horizontal scrollbar, so columns wider than the view
+        used to run off the edge and the last ones (Status, Pinned) couldn't be
+        seen at all. Stretch columns give up room first, down to their
+        minimum, then the fixed ones; spare room goes to the stretch columns.
+        """
+        widths = {column: width for column, width in self._column_widths.items() if width}
+        if available <= 1 or not widths:
+            return widths
+        minimums = {
+            column: min(width, getattr(self, "_column_minwidths", {}).get(column, width))
+            for column, width in widths.items()
+        }
+        stretchy = [c for c in widths if getattr(self, "_column_stretch", {}).get(c, True)]
+        extra = available - sum(widths.values())
+        if extra > 0 and stretchy:
+            share = sum(widths[c] for c in stretchy)
+            grown = {c: extra * widths[c] // share for c in stretchy}
+            # Whole pixels left over by the division go to the first column.
+            grown[stretchy[0]] += extra - sum(grown.values())
+            for column, gain in grown.items():
+                widths[column] += gain
+        elif extra < 0:
+            fixed = [c for c in widths if c not in stretchy]
+            for group in (stretchy, fixed):
+                room = {c: widths[c] - minimums[c] for c in group if widths[c] > minimums[c]}
+                total_room = sum(room.values())
+                if extra >= 0 or not total_room:
+                    continue
+                take = min(-extra, total_room)
+                cuts = {c: take * spare // total_room for c, spare in room.items()}
+                leftover = take - sum(cuts.values())
+                while leftover:
+                    for column in room:
+                        if leftover and cuts[column] < room[column]:
+                            cuts[column] += 1
+                            leftover -= 1
+                for column, cut in cuts.items():
+                    widths[column] -= cut
+                extra += take
+        return widths
+
+    def _on_table_configure(self, event) -> None:
+        self._apply_column_widths(available=event.width)
 
     def tag_configure(self, tag: str, **kwargs):
         """Store row style tokens and apply them to existing rows."""
@@ -1111,43 +1152,53 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
         from .widget_runtime import get_theme
         theme = get_theme()
         self.configure(bg=theme.bg_primary)
-        self._sheet.set_options(
-            frame_bg=theme.bg_primary,
-            table_bg=theme.bg_primary,
-            table_fg=theme.text_primary,
-            table_grid_fg=theme.border_muted,
-            table_selected_rows_bg=theme.selection,
-            table_selected_rows_fg=theme.text_primary,
-            table_selected_rows_border_fg=theme.accent_primary,
-            table_selected_cells_bg=theme.selection,
-            table_selected_cells_fg=theme.text_primary,
-            table_selected_cells_border_fg=theme.accent_primary,
-            table_selected_columns_bg=theme.selection,
-            table_selected_columns_fg=theme.text_primary,
-            header_bg=theme.bg_secondary,
-            header_fg=theme.text_secondary,
-            header_grid_fg=theme.border_muted,
-            header_border_fg=theme.border_muted,
-            header_selected_cells_bg=theme.bg_tertiary,
-            header_selected_cells_fg=theme.text_primary,
-            header_selected_columns_bg=theme.bg_tertiary,
-            header_selected_columns_fg=theme.text_primary,
-            top_left_bg=theme.bg_secondary,
-            top_left_fg=theme.text_secondary,
-            popup_menu_bg=theme.bg_secondary,
-            popup_menu_fg=theme.text_primary,
-            popup_menu_highlight_bg=theme.selection,
-            popup_menu_highlight_fg=theme.text_primary,
-            redraw=True,
-        )
+        self._sheet.set_options(**self._sheet_colors(theme), redraw=True)
         self._apply_row_highlights()
+
+    @staticmethod
+    def _sheet_colors(theme) -> Dict[str, str]:
+        """The sheet's colors, shared by the first build and live theme switches.
+
+        The header sits on the table background with muted labels and one
+        hairline under it, so the column names read as labels, not a band.
+        """
+        return {
+            "frame_bg": theme.bg_primary,
+            "table_bg": theme.bg_primary,
+            "table_fg": theme.text_primary,
+            "table_grid_fg": theme.border_muted,
+            "table_selected_rows_bg": theme.selection,
+            "table_selected_rows_fg": theme.text_primary,
+            "table_selected_rows_border_fg": theme.accent_primary,
+            "table_selected_cells_bg": theme.selection,
+            "table_selected_cells_fg": theme.text_primary,
+            "table_selected_cells_border_fg": theme.accent_primary,
+            "table_selected_columns_bg": theme.selection,
+            "table_selected_columns_fg": theme.text_primary,
+            "header_bg": theme.bg_primary,
+            "header_fg": theme.text_muted,
+            "header_grid_fg": theme.bg_primary,
+            "header_border_fg": theme.border_muted,
+            # A selected row selects every cell in it, so a highlighted header
+            # cell would turn the whole header into a band on every click.
+            "header_selected_cells_bg": theme.bg_primary,
+            "header_selected_cells_fg": theme.text_muted,
+            "header_selected_columns_bg": theme.bg_tertiary,
+            "header_selected_columns_fg": theme.text_primary,
+            "top_left_bg": theme.bg_primary,
+            "top_left_fg": theme.text_muted,
+            "popup_menu_bg": theme.bg_secondary,
+            "popup_menu_fg": theme.text_primary,
+            "popup_menu_highlight_bg": theme.selection,
+            "popup_menu_highlight_fg": theme.text_primary,
+        }
 
     def apply_zoom(self, row_height: int):
         self._row_height = row_height
         self._sheet.set_options(
             default_row_height=row_height,
             font=FONTS.body(),
-            header_font=FONTS.small(bold=True),
+            header_font=FONTS.tiny(bold=True),
         )
         self._sheet.set_all_row_heights(
             row_height,
@@ -1279,18 +1330,25 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
     def _apply_headers(self):
         labels = []
         for column in self._columns:
-            label = self._headers.get(column, "")
+            # Shown in capitals as quiet column labels. The accessible names in
+            # semantic_snapshot() keep the translated casing.
+            label = self._headers.get(column, "").upper()
             if column == self._sort_column:
                 indicator = "▼" if self._sort_reverse else "▲"
                 label = f"{label} {indicator}"
             labels.append(label)
         self._sheet.headers(labels, reset_col_positions=False, redraw=True)
 
-    def _apply_column_widths(self):
-        for column, width in self._column_widths.items():
+    def _apply_column_widths(self, available: int | None = None):
+        if not self._column_widths:
+            return
+        if available is None:
+            available = getattr(self._sheet, "MT", self._sheet).winfo_width()
+        for column, width in self._fit_widths(available).items():
             col_index = self._column_index(column)
             if col_index is not None:
                 self._sheet.column_width(col_index, width=width, redraw=False)
+        self._sheet.redraw()
 
     def _apply_row_highlights(self, redraw: bool = True, start: int = 0):
         """Style rows from ``start`` on; a new page leaves earlier rows alone."""
@@ -1311,8 +1369,27 @@ class VirtualBookmarkSheet(PagedTableMixin, tk.Frame):
                     highlight_index=False,
                     redraw=False,
                 )
+        for column, color_for_value in self._column_fg.items():
+            col_index = self._column_index(column)
+            if not col_index:
+                continue
+            cells: Dict[str, List[tuple]] = {}
+            for row_index, item_id in enumerate(self._row_to_id[start:], start=start):
+                values = self._item_values.get(item_id, ())
+                value = values[col_index - 1] if col_index - 1 < len(values) else ""
+                color = color_for_value(str(value or ""))
+                if color:
+                    cells.setdefault(color, []).append((row_index, col_index))
+            for color, group in cells.items():
+                self._sheet.highlight_cells(cells=group, fg=color, redraw=False)
         if redraw:
             self._sheet.redraw()
+
+    def set_column_foreground(self, column: str, color_for_value: Callable[[str], str | None]) -> None:
+        """Color one column's text from its value, such as a status per state."""
+        # Replaced, never changed in place: the class-level default is shared.
+        self._column_fg = {**self._column_fg, column: color_for_value}
+        self._apply_row_highlights()
 
     _DECORATIVE_TAGS = frozenset(("oddrow", "evenrow"))
 

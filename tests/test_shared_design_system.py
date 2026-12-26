@@ -171,6 +171,25 @@ class _SelectionSheet:
         self.events.append(sequence)
 
 
+def test_virtual_table_columns_fit_the_visible_width():
+    table = object.__new__(treeview.VirtualBookmarkSheet)
+    table._column_widths = {"#0": 180, "title": 280, "status": 108, "favorite": 70}
+    table._column_minwidths = {"#0": 130, "title": 210, "status": 98, "favorite": 64}
+    table._column_stretch = {"#0": False, "favorite": False}
+
+    # 638 px of columns in 538: the stretch columns can give 80, the fixed 56.
+    narrow = table._fit_widths(538)
+    assert sum(narrow.values()) == 538
+    # Stretch columns give way first, and nothing drops under its minimum.
+    assert narrow["title"] == 210 and narrow["status"] == 98
+    assert narrow["#0"] >= 130 and narrow["favorite"] >= 64
+
+    wide = table._fit_widths(838)
+    assert sum(wide.values()) == 838
+    assert wide["#0"] == 180 and wide["favorite"] == 70
+    assert wide["title"] > 280 and wide["status"] > 108
+
+
 def test_virtual_table_hover_is_quiet_and_row_scoped(monkeypatch):
     colors = ThemeColors()
     monkeypatch.setattr(
@@ -690,7 +709,8 @@ def test_detail_panel_lists_similar_bookmarks_and_files_into_a_suggestion(tmp_pa
     )
 
     panel.show_bookmark(manager.get_bookmark(ids[2]))
-    assert "Similar bookmarks" in shown_text(panel)
+    # Section headings are shown in small capitals.
+    assert "SIMILAR BOOKMARKS" in shown_text(panel)
     rows = [row for row in panel.similar_frame.children.values() if row.children]
     lines = [shown_text(row) for row in rows]
     assert lines, shown_text(panel.similar_frame)

@@ -58,6 +58,19 @@ def _bookmark_status(bookmark: Bookmark) -> str:
     return "● Unread"
 
 
+def _status_color(status: str, theme) -> str | None:
+    """Theme color for a status cell; the words still carry the meaning."""
+    return {
+        "● Needs review": theme.accent_error,
+        "● Finished": theme.accent_success,
+        "● Read": theme.accent_success,
+        "● In progress": theme.accent_cyan,
+        "● Read later": theme.accent_warning,
+        # Not status_info: in some themes that is a teal next to the green.
+        "● Unread": theme.accent_secondary,
+    }.get(status)
+
+
 def _saved_cell(value: str, now: datetime | None = None) -> str:
     """Return a two-line saved date that stays readable in a dense row."""
     try:
