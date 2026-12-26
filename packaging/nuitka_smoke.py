@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Bookmark Organizer Pro"
-APP_VERSION = "6.16.0"
+APP_VERSION = "6.17.0"
 
 
 def _release_contract(args: list[str]) -> int:

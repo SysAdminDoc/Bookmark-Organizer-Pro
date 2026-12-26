@@ -2,7 +2,7 @@
 
 All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
-## Next release
+## [v6.17.0] - 2026-12-26
 
 ### Changed
 
@@ -50,7 +50,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   embeddings. A sponsored post's own article is never removed.
 - AI keys go to Windows Credential Manager (or the macOS Keychain, or the
   system keyring) on every install now. A plain install used to leave the
-  keyring package out, so keys quietly landed in a settings file. Assistant
+  keyring package out, so keys ended up in a settings file unannounced. Assistant
   Settings shows where the selected provider's key is kept, and saving warns
   you when the keyring wasn't available and a file was used.
 - Finished exports, accepted tags, new titles, imported themes and patterns,
@@ -118,6 +118,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - A search over MCP or the local API can be up to 1,000 characters and 32
   terms. Longer ones get an error naming the limit instead of tying up the
   server.
+- The repository no longer carries the old design mockup images, so a fresh
+  clone is about 6.8 MB smaller.
 
 ### Added
 
@@ -427,17 +429,16 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   code is compiled to C. Libraries ship as bytecode, so the compile covers
   about 200 modules instead of thousands. `--target smoke` builds a small
   console program that answers `--release-contract` too.
-- The Windows app couldn't use OpenAI, Anthropic, Google Gemini, Groq or
-  DeepSeek since 6.14. Every request stopped with "Required package 'openai'
-  is not installed" (or the same for the provider's own package), and only
-  Ollama worked. The cloud provider packages are bundled again, a new
+- The Windows app couldn't use any of the cloud AI providers since 6.14.
+  Every request stopped with "Required package 'openai' is not installed" (or
+  the same for the provider's own package), and only Ollama worked. The cloud provider packages are bundled again, a new
   `providers` extra installs them, and `all` includes it. Google Gemini now
   runs on Google's current `google-genai` package in place of the retired
   `google-generativeai` one. A release build also checks that all four
   packages load before it ships.
 - Semantic search kept its fastembed models in the system temp folder, so
   Disk Cleanup could delete them. They downloaded again on the next index,
-  and offline search found nothing in the meantime. Models now live in the
+  and offline search found nothing until they came back. Models now live in the
   `embeddings/models` folder beside the index, and ones already in the temp
   folder are copied over once. Set `FASTEMBED_CACHE_PATH` to keep them
   somewhere else.
@@ -608,13 +609,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - A new install that added an API key and changed nothing else failed on its
   first request, because four providers' default models were retired and
   OpenAI's retires in January. Each provider now starts on a current model
-  (`gemini-3.6-flash`, `gpt-6-luna`, `claude-sonnet-4-6`, `openai/gpt-oss-120b`
-  and `deepseek-flash`). Settings still on an old default move to the new one
+  (`gemini-3.6-flash`, `gpt-6-luna`, Sonnet 4.6, `openai/gpt-oss-120b` and
+  `deepseek-flash`). Settings still on an old default move to the new one
   at the next start, with a one-time notice that prices can differ. A model you
-  typed yourself is no longer reset to the default when you save. Claude Sonnet
-  5.6, Opus 5.6 and Haiku 5.5 join the model list, and the app asks them for a
+  typed yourself is no longer reset to the default when you save. Sonnet 5.6,
+  Opus 5.6 and Haiku 5.5 join the model list, and the app asks them for a
   low effort, sends no temperature and reads their answer past the thinking.
-  Anthropic SDK 2.0 and later get no temperature on any model.
+  With version 2.0 or later of their SDK, no model gets a temperature.
 - A bookmark whose address redirects used to get "301 Moved Permanently" as its
   title. Page titles now come from the page the redirects lead to, and an error
   page gives no title at all. Refreshing metadata from the processing timeline
@@ -622,7 +623,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   It only fills empty fields now, the way the batch refresh already did.
 - A full-library recovery bundle now brings back your organization rules,
   extraction repairs, custom themes and deleted-category recovery data. Before,
-  restoring one quietly lost them. A SQLite library is copied through SQLite's
+  restoring one lost them without a word. A SQLite library is copied through SQLite's
   own backup, so recent changes still in its write-ahead log make it in, and
   restoring a bundle from before this change leaves files it never covered
   where they are.
@@ -647,7 +648,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   used to claim the app couldn't be reached. A save that has to wait in the
   retry journal says its offline copy won't come along. And when the page is
   already in your library, you get a button that adds the tags, notes and Read
-  Later you typed to the saved bookmark instead of quietly dropping them.
+  Later you typed to the saved bookmark instead of silently dropping them.
 - The About window describes what the app actually does, in your language, and
   no longer shows a build date stuck at April 2026. The sidebar footer stopped
   naming a "Library.db" file that doesn't exist. Hover "Saved locally" to see
@@ -811,7 +812,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   `bop imports rejected <session> --out rejected.csv`, so you can fix them and
   re-import only those.
 - A truncated or damaged bookmarks file is now called out instead of importing
-  quietly as a smaller library. A half-written export used to look like a
+  as a smaller library with no warning. A half-written export used to look like a
   successful import of everything it contained.
 - Migrating from Linkwarden, Karakeep, Raindrop, or Readwise now reads the
   export as a stream. A 250 MB file used to be loaded whole, parsed whole, and
@@ -900,7 +901,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   cancel, the same as its close button, rather than closing over the top of it.
 - `bop mcp-status` reports which MCP transport the server would use. If FastMCP
   is installed but cannot be used, the server now says so with a warning naming
-  the reason and what the fallback loses, instead of quietly starting on the
+  the reason and what the fallback loses, instead of silently starting on the
   raw SDK without automatic tool schemas, tool annotations, or cache hints. A
   FastMCP that is simply not installed is still an ordinary, quiet fallback.
 - Refreshing the bookmark table is cheaper on a large library. It used to copy
@@ -953,7 +954,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   each bookmark came from and the tags stored alongside it. The command line and
   the desktop read the file with two different parsers, and only the desktop one
   understood folders and tags, so exporting a library and importing it back
-  through `bop import` quietly flattened it. Both now use the same parser, and
+  through `bop import` flattened it without telling you. Both now use the same parser, and
   the URL is only used to guess a collection when the file itself places the
   bookmark outside every folder.
 - Bookmarks carrying a pre-1970 date, which real browser exports do, now keep

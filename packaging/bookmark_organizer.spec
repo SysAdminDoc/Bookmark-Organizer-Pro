@@ -28,7 +28,7 @@ from PyInstaller.utils.hooks import collect_all, copy_metadata
 # =============================================================================
 
 APP_NAME = "Bookmark Organizer Pro"
-APP_VERSION = "6.16.0"
+APP_VERSION = "6.17.0"
 BUILD_MODE = os.environ.get("BOP_BUILD_MODE", "onedir")
 if BUILD_MODE not in {"onedir", "onefile"}:
     raise SystemExit(f"BOP_BUILD_MODE must be onedir or onefile, not {BUILD_MODE!r}")
