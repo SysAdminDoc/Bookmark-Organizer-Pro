@@ -398,6 +398,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- A migration preflight that was never closed left its working copy of the
+  export behind in your temp folder. The copy is now deleted when the plan is
+  dropped, closed or not.
 - The Nuitka build works again, on Python 3.14 with Nuitka 4.4.4. It used to
   leave out the release metadata and the cloud AI provider packages, so a
   Nuitka build couldn't pass the `--release-contract` check the PyInstaller

@@ -10,6 +10,7 @@ import json
 import shutil
 import sqlite3
 import tempfile
+import weakref
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,6 +45,18 @@ class MigrationLimits:
     max_json_depth: int = 64
 
 
+def _discard_spool(connection: sqlite3.Connection, directory: Path) -> None:
+    """Close the plan database and delete its folder. Runs once per spool."""
+    with contextlib.suppress(sqlite3.Error):
+        connection.close()
+    shutil.rmtree(directory, ignore_errors=True)
+    if directory.exists():
+        # A stale handle on Windows can outlive the close by a moment. The
+        # spool holds a full copy of the user's export, so a silent failure
+        # here is the leak, not a tidiness problem.
+        shutil.rmtree(directory, ignore_errors=True)
+
+
 class _PlanSpool:
     """Converted records on disk, not in memory.
 
@@ -60,6 +73,12 @@ class _PlanSpool:
         self._directory.mkdir(parents=True, exist_ok=True)
         self.path = self._directory / "plan.sqlite3"
         self._connection = sqlite3.connect(self.path)
+        # A plan nobody closes (a caller that raised between preflight and its
+        # dialog, a script that forgot) is still deleted when it is collected
+        # or at exit, instead of leaving the export copy in %TEMP%.
+        self._discard = weakref.finalize(
+            self, _discard_spool, self._connection, self._directory
+        )
         self._connection.execute("PRAGMA journal_mode=WAL")
         # This database is scratch: it is deleted on close and never survives a
         # run, so paying for durability on every write buys nothing and made a
@@ -189,16 +208,7 @@ class _PlanSpool:
         self._closed = True
         for cursor in list(self._cursors):
             self._release(cursor)
-        try:
-            self._connection.close()
-        except sqlite3.Error:
-            pass
-        shutil.rmtree(self._directory, ignore_errors=True)
-        if self._directory.exists():
-            # A stale handle on Windows can outlive the close by a moment. The
-            # spool holds a full copy of the user's export, so a silent failure
-            # here is the leak, not a tidiness problem.
-            shutil.rmtree(self._directory, ignore_errors=True)
+        self._discard()
 
 
 @dataclass(frozen=True)
