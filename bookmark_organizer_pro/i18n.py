@@ -468,26 +468,50 @@ def _untranslated_expressions(expression):
         yield from _untranslated_expressions(expression.right)
 
 
+_SOURCE_CALLS: dict[tuple[str, bytes], object] = {}
+
+
+def _source_calls(src_root: Path):
+    """Yield ``(path, rel, calls)`` for every module under ``src_root``.
+
+    ``calls`` is every ``ast.Call`` in the file in ``ast.walk`` order, or the
+    SyntaxError that stopped the parse. The check runs six collectors over the
+    same files, and parsing and walking each file six times made it take over
+    a minute on a busy PC. Results are kept per path and content digest, so an
+    edited file is read again and an unchanged one is not parsed twice.
+    """
+    import ast
+    import hashlib
+
+    for py_file in sorted(src_root.rglob("*.py")):
+        rel = py_file.relative_to(src_root.parent).as_posix()
+        raw = py_file.read_bytes()
+        key = (rel, hashlib.blake2b(raw, digest_size=16).digest())
+        calls = _SOURCE_CALLS.get(key)
+        if calls is None:
+            try:
+                tree = ast.parse(raw.decode("utf-8"), filename=str(rel))
+            except SyntaxError as exc:
+                calls = exc
+            else:
+                calls = tuple(node for node in ast.walk(tree) if isinstance(node, ast.Call))
+            _SOURCE_CALLS[key] = calls
+        yield py_file, rel, calls
+
+
 def desktop_literal_violations(src_root: Path | None = None) -> list[str]:
     """Return unwrapped high-confidence desktop UI literals."""
-    import ast
-
     src_root = src_root or Path(__file__).resolve().parent
     violations: list[str] = []
-    for py_file in sorted(src_root.rglob("*.py")):
+    for py_file, rel, calls in _source_calls(src_root):
         if py_file.resolve() == Path(__file__).resolve():
             continue
-        rel = py_file.relative_to(src_root.parent).as_posix()
         if "/ui/" not in f"/{rel}" and "/app_mixins/" not in f"/{rel}":
             continue
-        try:
-            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(rel))
-        except SyntaxError as exc:
-            violations.append(f"{rel}:{exc.lineno or 1}: cannot audit invalid Python")
+        if isinstance(calls, SyntaxError):
+            violations.append(f"{rel}:{calls.lineno or 1}: cannot audit invalid Python")
             continue
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
+        for node in calls:
             for context, expression in _ui_literal_expressions(node):
                 for literal in _untranslated_expressions(expression):
                     violations.append(
@@ -516,17 +540,10 @@ def desktop_placeholder_violations(src_root: Path | None = None) -> list[str]:
 
     src_root = src_root or Path(__file__).resolve().parent
     violations: list[str] = []
-    for py_file in sorted(src_root.rglob("*.py")):
-        if py_file.resolve() == Path(__file__).resolve():
+    for py_file, rel, calls in _source_calls(src_root):
+        if py_file.resolve() == Path(__file__).resolve() or isinstance(calls, SyntaxError):
             continue
-        rel = py_file.relative_to(src_root.parent).as_posix()
-        try:
-            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(rel))
-        except SyntaxError:
-            continue
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
+        for node in calls:
             name = _call_name(node.func)
             if name == "format_message" and node.args:
                 template = node.args[0]
@@ -576,19 +593,14 @@ def collect_translatable_strings(src_root: Path | None = None) -> dict[str, list
     src_root = src_root or Path(__file__).resolve().parent
     strings: dict[str, list[tuple[str, int]]] = {}
 
-    for py_file in sorted(src_root.rglob("*.py")):
-        rel = py_file.relative_to(src_root.parent).as_posix()
-        try:
-            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(rel))
-        except SyntaxError:
+    for _py_file, rel, calls in _source_calls(src_root):
+        if isinstance(calls, SyntaxError):
             continue
         def add(value, line_number: int) -> None:
             if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value.strip():
                 strings.setdefault(value.value, []).append((rel, line_number))
 
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
+        for node in calls:
             if (
                 isinstance(node.func, ast.Name)
                 and node.func.id in {"_", "N_", "format_message"}
@@ -614,16 +626,12 @@ def collect_contextual_strings(
 
     src_root = src_root or Path(__file__).resolve().parent
     strings: dict[tuple[str, str], list[tuple[str, int]]] = {}
-    for py_file in sorted(src_root.rglob("*.py")):
-        rel = py_file.relative_to(src_root.parent).as_posix()
-        try:
-            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(rel))
-        except SyntaxError:
+    for _py_file, rel, calls in _source_calls(src_root):
+        if isinstance(calls, SyntaxError):
             continue
-        for node in ast.walk(tree):
+        for node in calls:
             if not (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
+                isinstance(node.func, ast.Name)
                 and node.func.id == "pgettext"
                 and len(node.args) >= 2
                 and all(
@@ -648,16 +656,12 @@ def collect_plural_strings(
 
     src_root = src_root or Path(__file__).resolve().parent
     plurals: dict[tuple[str, str], list[tuple[str, int]]] = {}
-    for py_file in sorted(src_root.rglob("*.py")):
-        rel = py_file.relative_to(src_root.parent).as_posix()
-        try:
-            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(rel))
-        except SyntaxError:
+    for _py_file, rel, calls in _source_calls(src_root):
+        if isinstance(calls, SyntaxError):
             continue
-        for node in ast.walk(tree):
+        for node in calls:
             if not (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
+                isinstance(node.func, ast.Name)
                 and node.func.id in {"format_plural", "ngettext"}
                 and len(node.args) >= 2
                 and all(
@@ -681,16 +685,12 @@ def collect_contextual_plural_strings(
 
     src_root = src_root or Path(__file__).resolve().parent
     plurals: dict[tuple[str, str, str], list[tuple[str, int]]] = {}
-    for py_file in sorted(src_root.rglob("*.py")):
-        rel = py_file.relative_to(src_root.parent).as_posix()
-        try:
-            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(rel))
-        except SyntaxError:
+    for _py_file, rel, calls in _source_calls(src_root):
+        if isinstance(calls, SyntaxError):
             continue
-        for node in ast.walk(tree):
+        for node in calls:
             if not (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
+                isinstance(node.func, ast.Name)
                 and node.func.id == "npgettext"
                 and len(node.args) >= 3
                 and all(
