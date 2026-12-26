@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.contract_runtime import ScriptWatchdog
+from scripts.contract_runtime import ScriptWatchdog, release_log_files_under
 
 DEFAULT_OUTPUT_DIR = Path(tempfile.gettempdir()) / "bookmark-organizer-pro-visual-smoke"
 DESKTOP_VIEWPORTS = (
@@ -2957,6 +2957,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     finally:
         threading.excepthook = previous_thread_hook
         if temp_data is not None:
+            release_log_files_under(temp_data.name)
             temp_data.cleanup()
         # A run that stole focus and then failed is exactly the run the user
         # notices, so this is checked on every exit rather than only on the

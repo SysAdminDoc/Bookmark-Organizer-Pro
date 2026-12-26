@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -161,6 +162,31 @@ def preserve_path(source: Path, destination: Path) -> Path | None:
     else:
         shutil.copy2(source, destination)
     return destination
+
+
+def release_log_files_under(folder: str | os.PathLike[str]) -> None:
+    """Close and detach every logging file handler writing inside ``folder``.
+
+    The app opens its rotating log in the data folder it was pointed at. On
+    Windows that open handle stops the throwaway folder from being deleted,
+    so it was left in %TEMP% after every run. Only handlers under ``folder``
+    are touched, so a host process (pytest) keeps its own.
+    """
+    root = os.path.normcase(os.path.abspath(folder))
+    loggers = [logging.getLogger()]
+    loggers += [
+        logger for logger in logging.Logger.manager.loggerDict.values()
+        if isinstance(logger, logging.Logger)
+    ]
+    for logger in loggers:
+        for handler in list(logger.handlers):
+            filename = getattr(handler, "baseFilename", None)
+            if not filename:
+                continue
+            path = os.path.normcase(os.path.abspath(filename))
+            if path == root or path.startswith(root + os.sep):
+                logger.removeHandler(handler)
+                handler.close()
 
 
 def terminate_process_tree(process: subprocess.Popen, *, grace_seconds: float = 5.0) -> None:

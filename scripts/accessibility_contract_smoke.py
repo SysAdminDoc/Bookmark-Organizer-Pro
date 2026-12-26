@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.contract_runtime import release_log_files_under  # noqa: E402
+
 EXTENSION_FILES = ("popup.html", "options.html", "sidepanel.html")
 INTERACTIVE_TAGS = {"button", "input", "select", "textarea"}
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
@@ -205,6 +207,7 @@ def _isolated_data_dir():
                 os.environ.pop("BOOKMARK_DATA_DIR", None)
             else:
                 os.environ["BOOKMARK_DATA_DIR"] = previous
+            release_log_files_under(data_dir)
 
 
 def check_tk_interactions() -> dict[str, object]:
