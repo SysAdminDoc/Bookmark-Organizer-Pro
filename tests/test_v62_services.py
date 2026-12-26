@@ -50,6 +50,9 @@ class _IsolatedTestBase(unittest.TestCase):
             os.environ.pop("BOOKMARK_DATA_DIR", None)
         else:
             os.environ["BOOKMARK_DATA_DIR"] = cls._previous_data_dir
+        # Aim constants back at that folder too, not at the deleted temp one.
+        import bookmark_organizer_pro.constants as _c
+        importlib.reload(_c)
         shutil.rmtree(cls._tmp, ignore_errors=True)
 
 

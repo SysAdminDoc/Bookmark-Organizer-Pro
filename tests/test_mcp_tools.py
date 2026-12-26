@@ -62,6 +62,13 @@ class MCPToolTestBase(unittest.TestCase):
             os.environ.pop("BOOKMARK_DATA_DIR", None)
         else:
             os.environ["BOOKMARK_DATA_DIR"] = cls._previous_data_dir
+        # Aim constants and the server module back at that folder too, not at
+        # the deleted temp one.
+        import importlib
+        import bookmark_organizer_pro.constants as _c
+        importlib.reload(_c)
+        importlib.reload(cls.ms)
+        cls.ms.SERVICES = None
         shutil.rmtree(cls._tmp, ignore_errors=True)
 
     def setUp(self):

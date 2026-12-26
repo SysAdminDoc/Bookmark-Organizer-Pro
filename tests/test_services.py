@@ -56,6 +56,11 @@ class _IsolatedTestBase(unittest.TestCase):
             os.environ.pop("BOOKMARK_DATA_DIR", None)
         else:
             os.environ["BOOKMARK_DATA_DIR"] = cls._previous_data_dir
+        # Aim constants back at that folder too. Left on the deleted temp
+        # folder, later tests that check paths against APP_DIR at call time
+        # disagree with modules that bound theirs at import.
+        import bookmark_organizer_pro.constants as _c
+        importlib.reload(_c)
         shutil.rmtree(cls._tmp, ignore_errors=True)
 
 
@@ -1920,14 +1925,17 @@ class TestDeadLinkScanner(_IsolatedTestBase):
 
     def test_scanner_stores_results(self):
         from bookmark_organizer_pro.services.dead_link_scanner import DeadLinkScanner
-        scanner = DeadLinkScanner(get_bookmarks=lambda: [])
+        # The default results file is bound when the module is first imported,
+        # so reloading constants doesn't move it. Name the class's own file.
+        results = Path(self._tmp) / "dead_links.json"
+        scanner = DeadLinkScanner(get_bookmarks=lambda: [], results_file=results)
         scanner._results = {"https://dead.example.com": {
             "url": "https://dead.example.com",
             "status": 404,
             "checked_at": datetime.now().isoformat(),
         }}
         scanner._save_results()
-        scanner2 = DeadLinkScanner(get_bookmarks=lambda: [])
+        scanner2 = DeadLinkScanner(get_bookmarks=lambda: [], results_file=results)
         self.assertEqual(len(scanner2._results), 0)
 
 
