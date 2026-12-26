@@ -91,7 +91,14 @@ class Tooltip:
         widget.bind("<FocusIn>", self._schedule_show, add='+')
         widget.bind("<FocusOut>", self._hide, add='+')
         widget.bind("<Button-1>", self._hide, add='+')
-    
+        # A show still pending when the widget is destroyed would leave a Tcl
+        # timer pointing at a deleted callback name.
+        widget.bind("<Destroy>", self._on_widget_destroy, add='+')
+
+    def _on_widget_destroy(self, event=None):
+        if event is None or event.widget is self.widget:
+            self._hide()
+
     def _schedule_show(self, event=None):
         """Schedule tooltip to show after delay"""
         self._hide()
@@ -240,6 +247,7 @@ class ModernButton(tk.Frame, ThemedWidget):
         self._is_hovered = False
         self._is_focused = False
         self._is_pressed = False
+        self._key_fire_id = None
         self._normal_border = theme.border_muted if style == "default" else bg
         self._disabled_bg = theme.bg_tertiary
         self._disabled_fg = theme.text_muted
@@ -268,11 +276,14 @@ class ModernButton(tk.Frame, ThemedWidget):
             widget.bind("<Leave>", self._on_leave)
             widget.bind("<ButtonPress-1>", self._on_press)
             widget.bind("<ButtonRelease-1>", self._on_release)
-        self.bind("<FocusIn>", self._on_focus_in)
-        self.bind("<FocusOut>", self._on_focus_out)
+        # Added, not replaced, so the tooltip's own focus handlers still run
+        # for keyboard users.
+        self.bind("<FocusIn>", self._on_focus_in, add="+")
+        self.bind("<FocusOut>", self._on_focus_out, add="+")
         self.bind("<Return>", self._on_key_activate)
         self.bind("<KP_Enter>", self._on_key_activate)
         self.bind("<space>", self._on_key_activate)
+        self.bind("<Destroy>", self._cancel_key_fire, add="+")
         accessible(self, self.text, role="Button")
 
     def _display_text(self):
@@ -331,10 +342,28 @@ class ModernButton(tk.Frame, ThemedWidget):
     def _on_key_activate(self, e):
         if self.state == 'normal':
             self._on_press(e)
-            self.after(100, lambda: self._on_release_and_fire(e))
+            self._cancel_key_fire()
+            self._key_fire_id = self.after(100, self._on_release_and_fire, e)
         return "break"
 
+    def _cancel_key_fire(self, event=None):
+        """Drop a pending keyboard activation when the button goes away.
+
+        Tkinter deletes a destroyed widget's callbacks but Tcl keeps the
+        timer, and once Python reuses the callback's id for a new handler the
+        timer calls that handler with no event (a TypeError in the log).
+        """
+        if event is not None and event.widget is not self:
+            return
+        pending, self._key_fire_id = self._key_fire_id, None
+        if pending:
+            try:
+                self.after_cancel(pending)
+            except tk.TclError:
+                pass
+
     def _on_release_and_fire(self, e):
+        self._key_fire_id = None
         self._is_pressed = False
         bg = self.hover_bg if self._is_hovered else self.default_bg
         fg = self.hover_fg if self._is_hovered else self.fg

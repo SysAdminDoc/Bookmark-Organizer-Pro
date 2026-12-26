@@ -398,6 +398,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Pressing Enter or Space on a button just before its window closed could
+  later throw a stray error into the log and skip an unrelated click. The
+  pending press is now dropped with the button. Button tooltips also show
+  again when you reach a button with Tab.
 - A migration preflight that was never closed left its working copy of the
   export behind in your temp folder. The copy is now deleted when the plan is
   dropped, closed or not.
