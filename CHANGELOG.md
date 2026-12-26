@@ -62,7 +62,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   start, so on a busy PC even `--version` could take a minute or more. From
   the unpacked folder it answers in under 3 seconds and the window shows in
   about 12, measured on a busy PC. Unzip it anywhere and run
-  BookmarkOrganizerPro.exe. The zip is 374 MB against 310 MB for the old file.
+  BookmarkOrganizerPro.exe. The zip is about 395 MB against 274 MB for the old
+  file, mostly because the cloud AI provider packages are bundled again.
 - The Windows build is made with Python 3.14 now. The 3.11 line it used has had
   no Windows installer since 2024, so the build was missing the standard
   library's fixes from the last two years.
