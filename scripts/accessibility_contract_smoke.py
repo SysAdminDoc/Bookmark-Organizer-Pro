@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -185,12 +186,29 @@ def check_extension_css(path: Path) -> dict[str, object]:
     return {"file": path.name, "reduced_motion": True, "studio_tokens": True}
 
 
+@contextlib.contextmanager
+def _isolated_data_dir():
+    """Point BOOKMARK_DATA_DIR at a throwaway folder, then put the old value back.
+
+    Left on the deleted folder, every later caller in the same process saw a
+    data folder that no longer existed. In the test suite that was every class
+    that saves and restores the variable, and the files ingest had already
+    written were refused as outside app data.
+    """
+    previous = os.environ.get("BOOKMARK_DATA_DIR")
+    with tempfile.TemporaryDirectory(prefix="bop-a11y-data-", ignore_cleanup_errors=True) as data_dir:
+        os.environ["BOOKMARK_DATA_DIR"] = data_dir
+        try:
+            yield data_dir
+        finally:
+            if previous is None:
+                os.environ.pop("BOOKMARK_DATA_DIR", None)
+            else:
+                os.environ["BOOKMARK_DATA_DIR"] = previous
+
+
 def check_tk_interactions() -> dict[str, object]:
     import tkinter as tk
-
-    from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable
-    from bookmark_organizer_pro.ui.treeview import BookmarkListWidget, SortableTreeview
-    from bookmark_organizer_pro.ui.widget_controls import ModernButton
 
     if os.name == "nt":
         try:
@@ -200,8 +218,13 @@ def check_tk_interactions() -> dict[str, object]:
         except Exception:
             pass
 
-    with tempfile.TemporaryDirectory(prefix="bop-a11y-data-", ignore_cleanup_errors=True) as data_dir:
-        os.environ["BOOKMARK_DATA_DIR"] = data_dir
+    # The app is imported inside the throwaway folder, so a standalone run
+    # never binds the real data folder.
+    with _isolated_data_dir():
+        from bookmark_organizer_pro.ui.tk_interactions import make_keyboard_activatable
+        from bookmark_organizer_pro.ui.treeview import BookmarkListWidget, SortableTreeview
+        from bookmark_organizer_pro.ui.widget_controls import ModernButton
+
         root = tk.Tk()
         root.geometry("520x220+32000+32000")
         root.title("Bookmark Organizer Pro Accessibility Smoke")
