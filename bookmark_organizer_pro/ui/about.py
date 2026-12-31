@@ -32,6 +32,7 @@ from bookmark_organizer_pro.services.local_state import (
     export_redacted_support_bundle,
     format_diagnostics,
 )
+from bookmark_organizer_pro.services.release_notice import release_notice_enabled
 from bookmark_organizer_pro.services.settings_store import active_library_file
 
 from .foundation import FONTS, readable_text_on
@@ -250,6 +251,10 @@ class AboutDialog(tk.Toplevel):
             "",
             format_message("Build: {build}", build=BUILD_TYPE),
             format_message("License: {license}", license=LICENSE),
+            "",
+            _("New version notices are on. The app checks GitHub once a day when it starts.")
+            if release_notice_enabled() else
+            _("New version notices are off. Turn on Settings, Tell me when a new version is out."),
         ]
         text.insert(tk.END, "\n".join(lines))
         text.configure(state=tk.DISABLED)

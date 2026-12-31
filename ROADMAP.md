@@ -16,13 +16,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P3
 
-- [ ] P3: R-370: Add a switchable "a new version is out" notice, off by default
-  Why: Users on old builds miss fixes because the only update path is the blocked tufup apply stage. A plain notice is allowed by the no-tracking rule when it's disclosed and can be turned off.
-  Evidence: `services/updates.py` holds only the tufup path. The R-41 entry in `Roadmap_Blocked.md` recommends this notice.
-  Touches: `services/updates.py`, Settings, the About window, `services/egress.py`, `README.md`, tests.
-  Acceptance: With the setting on, the app reads the GitHub releases feed at most once a day, compares versions and shows one dismissible toast with the release link. The request sends no identifiers. It's listed in the network inventory, and it stays off until the user turns it on.
-  Complexity: M
-
 - [ ] P3: R-371: Read articles aloud in Reader View with Windows voices
   Why: Text-to-speech is one of the most-asked read-later features (Karakeep's request has 9 reactions), and Windows ships voices, so it can run with nothing sent anywhere.
   Evidence: No speech code exists in the app. pywin32 is already in the lock (`pylock.toml:1056`), which gives access to SAPI voices.

@@ -252,6 +252,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Settings has a "Tell me when a new version is out" switch, off by default.
+  When it's on, the app asks GitHub for the latest release once a day at most
+  when it starts and shows a toast with a link when there's a newer one. The
+  request sends no version, account or other identifier, and the About window
+  shows whether it's on.
 - Importing a Zen profile also reads its sidebar. Spaces become categories with
   their folders nested under them, pinned tabs are tagged `zen-pinned` and
   Essentials `zen-essential`, and tabs you renamed keep the name you gave

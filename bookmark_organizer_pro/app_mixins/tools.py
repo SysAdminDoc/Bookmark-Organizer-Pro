@@ -21,6 +21,10 @@ from bookmark_organizer_pro.services.favicons import (
     save_favicon_policy,
 )
 from bookmark_organizer_pro.services.mcp_auth import MCPTokenManager
+from bookmark_organizer_pro.services.release_notice import (
+    release_notice_enabled,
+    set_release_notice_enabled,
+)
 from bookmark_organizer_pro.services.settings_store import load_settings, update_settings
 from bookmark_organizer_pro.services.snapshot import (
     HIDE_CONSENT_OVERLAYS_SETTING,
@@ -134,6 +138,12 @@ class ToolsActionsMixin(ToolsDataMixin, ToolsMaintenanceMixin, ToolsResearchMixi
             command=self._save_favicon_proxy_preference,
         )
         menu.add_cascade(label=_("Fallback icon proxy"), menu=proxy_menu)
+        self._release_notice_var = tk.BooleanVar(value=release_notice_enabled())
+        menu.add_checkbutton(
+            label=_("Tell me when a new version is out"),
+            variable=self._release_notice_var,
+            command=self._save_release_notice_preference,
+        )
         menu.add_command(label=_("Manage Categories"), command=self._show_category_manager)
         menu.add_separator()
         menu.add_command(label=_("Flatten All Folders"), command=self._flatten_all_folders)
@@ -166,6 +176,23 @@ class ToolsActionsMixin(ToolsDataMixin, ToolsMaintenanceMixin, ToolsResearchMixi
             _("Accessible bookmark table {mode}; applies on next launch").format(mode=mode),
             "success",
         )
+
+    def _save_release_notice_preference(self):
+        """Store the new version notice switch; turning it on checks right away."""
+        enabled = bool(self._release_notice_var.get())
+        try:
+            set_release_notice_enabled(enabled)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            log.warning("Could not save the new version notice setting: %s", exc)
+            self._show_toast(_("The new version notice setting could not be saved"), "error")
+            return
+        if enabled:
+            self._show_toast(_(
+                "The app will check GitHub for a new version once a day when it starts"
+            ), "success")
+            self._start_release_notice_check()
+        else:
+            self._show_toast(_("New version notices are off"), "success")
 
     def _save_consent_overlay_preference(self):
         """Store whether new page copies leave out cookie banners."""

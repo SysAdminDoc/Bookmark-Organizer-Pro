@@ -167,6 +167,17 @@ EGRESS_INVENTORY = (
         module="bookmark_organizer_pro.link_checker",
     ),
     EgressFeature(
+        key="release_notice",
+        name="New version notice",
+        trigger="opt-in",
+        destination=(
+            "GitHub's latest-release record for this app (api.github.com), at most once a "
+            "day when the app starts, with no version, account or other identifier sent"
+        ),
+        control="Settings, Tell me when a new version is out",
+        module="bookmark_organizer_pro.services.release_notice",
+    ),
+    EgressFeature(
         key="quick_add_preview",
         name="Quick Add preview",
         trigger="user",

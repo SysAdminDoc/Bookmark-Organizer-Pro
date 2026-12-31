@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import tkinter as tk
 from datetime import datetime
 
 from bookmark_organizer_pro.commands import UndoIncomplete
+from bookmark_organizer_pro.constants import APP_NAME, APP_VERSION
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.auto_snapshot import SnapshotScheduler
 from bookmark_organizer_pro.services.mcp_auth import MCP_TOKENS_FILE, MCPTokenManager
 from bookmark_organizer_pro.services.settings_store import load_settings, update_settings
 from bookmark_organizer_pro.services.snapshot import SnapshotArchiver
+from bookmark_organizer_pro.ui.feedback import ToastNotification
 
 
 class LifecycleActionsMixin:
@@ -28,7 +31,6 @@ class LifecycleActionsMixin:
         if not recovery_required:
             # Capture a startup safepoint in the background so the pre-session state
             # is always recoverable (deletes are immediate / unconfirmed by design).
-            import threading
             threading.Thread(
                 target=lambda: self.bookmark_manager.create_safepoint("startup"),
                 daemon=True,
@@ -56,6 +58,39 @@ class LifecycleActionsMixin:
 
         self._start_dead_link_scheduler()
         self._start_snapshot_scheduler()
+        self._start_release_notice_check()
+
+    def _start_release_notice_check(self):
+        """Look for a newer release off the UI thread, if the user turned that on.
+
+        The service does nothing while the setting is off, and fetches at most
+        once a day, so this is safe to call at every start.
+        """
+        from bookmark_organizer_pro.services.release_notice import check_for_new_release
+
+        def work():
+            try:
+                notice = check_for_new_release()
+            except Exception:  # a broken settings file must not break startup
+                log.warning("The new version check failed", exc_info=True)
+                return
+            if notice is not None:
+                self._post_to_ui(lambda: self._show_release_notice(notice))
+
+        threading.Thread(target=work, name="release-notice", daemon=True).start()
+
+    def _show_release_notice(self, notice):
+        from bookmark_organizer_pro.app_mixins.selection import _open_external_url
+
+        message = format_message(
+            "{app} {version} is out. You're on {current}.",
+            app=APP_NAME, version=notice.version, current=APP_VERSION,
+        )
+        self._set_status(message)
+        ToastNotification.show(
+            self.root, message, "info", duration=15000,
+            action=lambda: _open_external_url(notice.url), action_label=_("See what's new"),
+        )
 
     def _post_to_ui(self, callback):
         """Enqueue a callback for the main-thread dispatcher without touching Tk."""

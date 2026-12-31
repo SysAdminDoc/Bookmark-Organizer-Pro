@@ -8,7 +8,7 @@ Work that can't move until something outside the code changes. Every entry was r
 
 **Re-tested 2026-12-31:** PyPI still lists tufup 0.10.0 as latest with the same `tuf==4.0.*` pin.
 
-**Recommendation:** Keep applying updates blocked, and don't wait on tufup for the rest. A plain "a new version is out" notice is not blocked, and it's on `ROADMAP.md` as R-370. It can read the GitHub releases feed, be disclosed in the README network inventory and be switched off in Settings, which fits the no-tracking rule. If tufup ships a release on tuf 7, revisit the apply stage then. Risk of waiting: users on old builds miss fixes, which the notice covers. Fallback if the notice is refused too: the README tells people to check the releases page.
+**Recommendation:** Keep applying updates blocked, and don't wait on tufup for the rest. The plain "a new version is out" notice wasn't blocked and now exists (Settings, Tell me when a new version is out, off by default). It reads the GitHub releases feed at most once a day and is listed in the README network inventory, which fits the no-tracking rule. If tufup ships a release on tuf 7, revisit the apply stage then. Risk of waiting: users on old builds miss fixes, which the notice covers. Fallback if the notice is refused too: the README tells people to check the releases page.
 
 ## R-02: Web client (FastAPI, HTMX, installable web app)
 

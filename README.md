@@ -812,6 +812,15 @@ default extraction untouched.
 - Python 3.11 or higher
 - Tkinter (usually included with Python)
 
+### Staying up to date
+
+The app doesn't update itself. If you'd like to hear about new versions, turn
+on **Settings > Tell me when a new version is out**. Once a day at most, when
+the app starts, it asks GitHub for the latest release and shows a toast with a
+link when there's a newer one. It sends nothing about you or your copy. It's
+off until you turn it on, and the About window says which way it's set.
+Otherwise check the [releases page](https://github.com/SysAdminDoc/Bookmark-Organizer-Pro/releases).
+
 ### Quick Start
 
 ```bash
@@ -1102,6 +1111,7 @@ That download is the only call an AI feature makes by itself. Usage reporting in
 - **Feed ingestion** reaches the feeds you subscribe to. Control: bop feed, and the feeds you register.
 - **YouTube transcripts** reaches YouTube. Control: Library tools, Fetch YouTube Transcript.
 - **Scheduled link check** reaches the same sites as the broken link check, every few hours while the app is open, and saves what it finds to your library. Control: Settings, Link Checks, Check links on a schedule while the app is open.
+- **New version notice** reaches GitHub's latest-release record for this app (api.github.com), at most once a day when the app starts, with no version, account or other identifier sent. Control: Settings, Tell me when a new version is out.
 
 **Goes to a service you configure:**
 
