@@ -864,6 +864,13 @@ Examples:
             print(f"Recovery bundle: {result.recovery_bundle}")
         for path in result.skipped_paths:
             self._error(f"Warning: left a file outside the library folder in place: {path}")
+        if result.skipped_ids:
+            print(format_plural(
+                "Skipped {count} bookmark that left Trash during the purge: {ids}",
+                "Skipped {count} bookmarks that left Trash during the purge: {ids}",
+                len(result.skipped_ids), count=len(result.skipped_ids),
+                ids=", ".join(str(bookmark_id) for bookmark_id in result.skipped_ids),
+            ))
         if not result.success:
             for error in result.errors or ("No bookmarks were purged",):
                 self._error(f"Trash purge failed: {error}")

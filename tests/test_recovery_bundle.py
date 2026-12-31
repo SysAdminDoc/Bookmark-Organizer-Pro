@@ -561,6 +561,69 @@ def test_trash_purge_bundle_failure_leaves_records_and_artifacts_untouched(tmp_p
     assert manager.get_bookmark(bookmark.id, include_deleted=True).is_deleted
 
 
+@pytest.mark.parametrize("restored_during", ["bundle", "save"])
+def test_a_trash_restore_during_a_purge_keeps_that_bookmark_and_its_files(
+    tmp_path, restored_during
+):
+    root = tmp_path / "library"
+    (root / "extracted").mkdir(parents=True)
+    pages = {
+        bookmark_id: root / "extracted" / f"{bookmark_id}.txt"
+        for bookmark_id in (21, 22)
+    }
+    for bookmark_id, page in pages.items():
+        page.write_text(f"Saved page {bookmark_id}", encoding="utf-8")
+    desktop = _make_bookmark_manager(root)
+    for bookmark_id, page in pages.items():
+        desktop.add_bookmark(Bookmark(
+            id=bookmark_id,
+            url=f"https://example.com/purge-race-{bookmark_id}",
+            title=f"Race {bookmark_id}",
+            extracted_text_path=str(page),
+        ))
+    annotations = ReaderAnnotationStore(root / "reader_annotations.json")
+    highlight = annotations.add_from_text(21, "Saved page 21", 0, 5, note="keep")
+    for bookmark_id in pages:
+        desktop.delete_bookmark(bookmark_id)
+
+    def restore_elsewhere():
+        # What `bop trash restore 21` does from another process.
+        assert _make_bookmark_manager(root).restore_from_trash(21)
+
+    def bundle_then_restore(*args, **kwargs):
+        bundle = recovery_bundle_module.create_trash_purge_bundle(*args, **kwargs)
+        if restored_during == "bundle":
+            restore_elsewhere()
+        return bundle
+
+    if restored_during == "save":
+        real_write = desktop._write_storage
+        calls = []
+
+        def restore_then_write(*args, **kwargs):
+            if not calls:
+                restore_elsewhere()
+            calls.append(1)
+            return real_write(*args, **kwargs)
+
+        desktop._write_storage = restore_then_write
+
+    result = desktop.purge_trash(recovery_bundle_factory=bundle_then_restore)
+
+    assert result.success, result.errors
+    assert result.purged_ids == (22,)
+    assert result.skipped_ids == (21,)
+    fresh = _make_bookmark_manager(root)
+    kept = fresh.get_bookmark(21)
+    assert kept is not None and not kept.is_deleted
+    assert fresh.get_bookmark(22, include_deleted=True) is None
+    assert pages[21].read_text(encoding="utf-8") == "Saved page 21"
+    assert not pages[22].exists()
+    assert [item.id for item in ReaderAnnotationStore(
+        root / "reader_annotations.json"
+    ).list_for_bookmark(21)] == [highlight.id]
+
+
 def test_trash_purge_coverage_failure_keeps_records_and_artifacts(tmp_path):
     root = tmp_path / "library"
     root.mkdir()

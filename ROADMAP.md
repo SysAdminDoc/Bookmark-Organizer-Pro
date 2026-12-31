@@ -10,13 +10,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P0
 
-- [ ] P0: R-349: Never let a Trash purge delete a bookmark restored while it runs
-  Why: A purge drops the lock while it writes its recovery bundle, then removes every key it planned to remove. A bookmark restored in that window is deleted for good, files included, and the purge reports no errors.
-  Evidence: Reproduced 2026-12-31. `managers/bookmarks.py:1774` syncs once, `:1842-1858` writes the bundle without the lock, `:1899-1911` compares against stale memory, `:850-851` drops every removed key on a lost save without checking Trash, and `:1925-1928` deletes the files. The run returned `errors=()`.
-  Touches: `managers/bookmarks.py` (purge, `_retry_on_newer_library`), tests.
-  Acceptance: Under the lock, right before removal, the purge rechecks that each bookmark is still in Trash and skips any that aren't. A `bop trash restore` landing during the bundle write keeps that bookmark live with its saved page, text and highlights, and the purge result lists it as skipped.
-  Complexity: M
-
 ### P1
 
 - [ ] P1: R-350: Make the restore checkpoint restorable, pruned and previewed

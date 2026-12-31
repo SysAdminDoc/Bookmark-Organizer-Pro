@@ -373,6 +373,13 @@ class TrashDialog(tk.Toplevel):
                 count=len(result.skipped_paths),
                 paths=", ".join(result.skipped_paths[:3]),
             )
+        if result.skipped_ids:
+            skipped += " " + format_plural(
+                "Skipped {count} bookmark that left Trash during the purge.",
+                "Skipped {count} bookmarks that left Trash during the purge.",
+                len(result.skipped_ids),
+                count=len(result.skipped_ids),
+            )
         if result.success:
             self._status_var.set(
                 format_message(

@@ -154,7 +154,7 @@ msgstr ""
 msgid "A catalog that ebook reader apps can browse."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1318
+#: bookmark_organizer_pro/managers/bookmarks.py:1412
 msgid "A category named '{name}' already exists, so nothing was renamed."
 msgstr ""
 
@@ -3877,7 +3877,7 @@ msgstr ""
 msgid "No maintenance safepoint is available yet"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/trash.py:386
+#: bookmark_organizer_pro/ui/trash.py:393
 msgid "No matching Trash records were found."
 msgstr ""
 
@@ -4651,7 +4651,7 @@ msgstr ""
 msgid "Purge Selected"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/trash.py:394
+#: bookmark_organizer_pro/ui/trash.py:401
 msgid "Purge could not finish. {details}"
 msgstr ""
 
@@ -4663,7 +4663,7 @@ msgstr ""
 msgid "Purge failed: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/trash.py:378
+#: bookmark_organizer_pro/ui/trash.py:385
 msgid "Purged {count}. Verified recovery bundle: {path}"
 msgstr ""
 
@@ -6781,7 +6781,7 @@ msgstr ""
 msgid "The requests package is required to download favicon URLs."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1314
+#: bookmark_organizer_pro/managers/bookmarks.py:1408
 msgid "The review category can't be renamed."
 msgstr ""
 
@@ -6961,7 +6961,7 @@ msgstr ""
 msgid "There's no assistant action to undo"
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1312
+#: bookmark_organizer_pro/managers/bookmarks.py:1406
 msgid "There's no category named '{name}'."
 msgstr ""
 
@@ -7180,7 +7180,7 @@ msgstr ""
 msgid "Type a different address first."
 msgstr ""
 
-#: bookmark_organizer_pro/managers/bookmarks.py:1316
+#: bookmark_organizer_pro/managers/bookmarks.py:1410
 msgid "Type a new name with at least one visible character."
 msgstr ""
 
@@ -7806,7 +7806,7 @@ msgstr ""
 msgid "{deleted}. Right-click the category list to restore it."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/trash.py:388
+#: bookmark_organizer_pro/ui/trash.py:395
 msgid "{details} Recovery bundle: {path}"
 msgstr ""
 
@@ -8729,7 +8729,7 @@ msgid_plural "Organization undo {status}: {count} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:871
+#: bookmark_organizer_pro/cli.py:878
 #, python-brace-format
 msgid "Permanently purged {count} bookmark from Trash"
 msgid_plural "Permanently purged {count} bookmarks from Trash"
@@ -9013,6 +9013,20 @@ msgid_plural "Showing {visible} of {total} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/ui/trash.py:377
+#, python-brace-format
+msgid "Skipped {count} bookmark that left Trash during the purge."
+msgid_plural "Skipped {count} bookmarks that left Trash during the purge."
+msgstr[0] ""
+msgstr[1] ""
+
+#: bookmark_organizer_pro/cli.py:868
+#, python-brace-format
+msgid "Skipped {count} bookmark that left Trash during the purge: {ids}"
+msgid_plural "Skipped {count} bookmarks that left Trash during the purge: {ids}"
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/app_mixins/tools_research.py:144
 #, python-brace-format
 msgid "Snapshot failures: {count} saved record"
@@ -9132,7 +9146,7 @@ msgid_plural "indexed {count} chunks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1625
+#: bookmark_organizer_pro/cli.py:1632
 #, python-brace-format
 msgid "refused {count} time"
 msgid_plural "refused {count} times"
@@ -9261,7 +9275,7 @@ msgid_plural "{count} bookmarks were left alone because their new address is tak
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:952
+#: bookmark_organizer_pro/cli.py:959
 #, python-brace-format
 msgid "{count} candidate flagged suspect as search-engine/portal or sensitive reclassification"
 msgid_plural "{count} candidates flagged suspect as search-engine/portal or sensitive reclassification"
@@ -9413,7 +9427,7 @@ msgid_plural "{count} failed snapshots on file; {retryable} retryable."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1369
+#: bookmark_organizer_pro/cli.py:1376
 #, python-brace-format
 msgid "{count} feed failed to fetch"
 msgid_plural "{count} feeds failed to fetch"
@@ -9611,8 +9625,8 @@ msgid_plural "{count} requests to the local API or MCP server were refused. Last
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/cli.py:1074
-#: bookmark_organizer_pro/cli.py:1155
+#: bookmark_organizer_pro/cli.py:1081
+#: bookmark_organizer_pro/cli.py:1162
 #, python-brace-format
 msgid "{count} requested bookmark was not found"
 msgid_plural "{count} requested bookmarks were not found"

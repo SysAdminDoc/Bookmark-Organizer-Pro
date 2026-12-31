@@ -21,6 +21,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   or an MCP client vanished. Only the fields the desktop changed are written
   now. When both changed the same field, the later edit wins and the log
   says so.
+- Purging Trash no longer deletes a bookmark someone restored while the
+  purge was writing its recovery copy. The purge checks Trash again right
+  before it removes anything, so a `bop trash restore` from another window
+  keeps that bookmark live with its saved page, text and highlights. The
+  result, the CLI and the Trash window list it as skipped.
 
 ## [v6.17.0] - 2026-12-26
 

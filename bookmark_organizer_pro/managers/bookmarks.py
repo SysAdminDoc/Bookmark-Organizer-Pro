@@ -152,6 +152,8 @@ class TrashPurgeResult:
     errors: tuple[str, ...] = ()
     # Files a purged record pointed at outside the data folder. They stay put.
     skipped_paths: tuple[str, ...] = ()
+    # Bookmarks that left Trash (restored or removed elsewhere) during the purge.
+    skipped_ids: tuple[int, ...] = ()
 
     @property
     def success(self) -> bool:
@@ -171,6 +173,7 @@ class TrashPurgeResult:
             "recovery_bundle": self.recovery_bundle,
             "errors": list(self.errors),
             "skipped_paths": list(self.skipped_paths),
+            "skipped_ids": list(self.skipped_ids),
         }
 
 
@@ -846,10 +849,16 @@ class BookmarkManager:
             snapshot = list(self.bookmarks.values())
             self._save_snapshot(snapshot)
 
-    def _save_snapshot(self, snapshot: List[Bookmark]):
+    def _save_snapshot(
+        self,
+        snapshot: List[Bookmark],
+        removable: Callable[[int, Bookmark], bool] | None = None,
+    ):
         """Persist a snapshot unless the current batch should coalesce saves.
 
-        Caller must hold self._lock when batch state is relevant.
+        Caller must hold self._lock when batch state is relevant. ``removable``
+        is asked about each bookmark this save drops when another program saved
+        first; one it turns down stays in the library.
         """
         if getattr(self, "_batch_depth", 0) > 0:
             self._batch_dirty = True
@@ -864,7 +873,9 @@ class BookmarkManager:
             if isinstance(exc, LibraryMovedError):
                 self._restore_committed_state()
                 raise
-            self._retry_on_newer_library(self._committed_bookmarks, mapping, exc)
+            self._retry_on_newer_library(
+                self._committed_bookmarks, mapping, exc, removable=removable
+            )
             return
         except Exception:
             self._restore_committed_state()
@@ -876,6 +887,8 @@ class BookmarkManager:
         baseline: Dict[int, Bookmark],
         local: Dict[int, Bookmark],
         conflict: StorageConflictError,
+        *,
+        removable: Callable[[int, Bookmark], bool] | None = None,
     ) -> None:
         """Apply this edit once more on top of what another program just saved.
 
@@ -912,6 +925,9 @@ class BookmarkManager:
             return
         newer = OrderedDict(self.bookmarks)
         for key in removed:
+            if key in newer and removable is not None and not removable(key, newer[key]):
+                log.info(f"Bookmark {key} changed in another program, so it stays")
+                continue
             newer.pop(key, None)
         for key in changed:
             if key not in newer:
@@ -1845,7 +1861,9 @@ class BookmarkManager:
         while the bundle is written, so reads stay quick during a long purge.
         Records are saved before any file is removed, so a failed save leaves
         every file in place. A file outside the data folder is left alone and
-        reported in ``skipped_paths``.
+        reported in ``skipped_paths``. The library is checked again under the
+        lock right before removal, and a bookmark another program took out of
+        Trash meanwhile keeps its record and files and lands in ``skipped_ids``.
         """
         if self._batch_depth:
             raise RuntimeError("Trash cannot be purged inside a bookmark batch")
@@ -1973,19 +1991,42 @@ class BookmarkManager:
         failed: list[int] = list(missing)
         errors: list[str] = []
         purged: list[int] = []
+        # Bookmarks another program took out of Trash while the copy was written.
+        skipped: list[int] = []
+
+        def unchanged(bookmark_id: int, current: Bookmark) -> bool:
+            snapshot = targets[bookmark_id]
+            return (
+                current.is_deleted
+                and current.deleted_at == snapshot.deleted_at
+                and current.modified_at == snapshot.modified_at
+            )
+
+        def sort_out(bookmark_id: int, current: Bookmark | None) -> None:
+            if current is None or not current.is_deleted:
+                skipped.append(bookmark_id)
+                return
+            failed.append(bookmark_id)
+            errors.append(
+                f"Bookmark {bookmark_id} changed while its recovery copy was written, so it stays"
+            )
+
         with self._lock:
-            for bookmark_id, snapshot in targets.items():
+            try:
+                # Another program may have restored or edited one of these
+                # while the bundle was written, so look again right before removal.
+                self._sync_before_write()
+            except Exception as exc:
+                return TrashPurgeResult(
+                    requested_ids=requested,
+                    failed_ids=tuple(sorted(set(targets) | set(missing))),
+                    recovery_bundle=str(bundle),
+                    errors=(f"The library could not be checked before purging: {exc}",),
+                )
+            for bookmark_id in targets:
                 current = self.bookmarks.get(bookmark_id)
-                if (
-                    current is None
-                    or not current.is_deleted
-                    or current.deleted_at != snapshot.deleted_at
-                    or current.modified_at != snapshot.modified_at
-                ):
-                    failed.append(bookmark_id)
-                    errors.append(
-                        f"Bookmark {bookmark_id} changed while its recovery copy was written, so it stays"
-                    )
+                if current is None or not unchanged(bookmark_id, current):
+                    sort_out(bookmark_id, current)
                     continue
                 purged.append(bookmark_id)
             if purged:
@@ -1993,12 +2034,16 @@ class BookmarkManager:
                     self.bookmarks.pop(bookmark_id, None)
                     self._unindex_bookmark(bookmark_id)
                 try:
-                    self._save_snapshot(list(self.bookmarks.values()))
+                    self._save_snapshot(list(self.bookmarks.values()), removable=unchanged)
                 except Exception as exc:
                     # The save put the records back. Nothing on disk was touched.
                     failed.extend(purged)
                     errors.append(f"Purged bookmark records could not be committed: {exc}")
                     purged = []
+                # A save that lost a race keeps any bookmark the winner restored.
+                for bookmark_id in [key for key in purged if key in self.bookmarks]:
+                    purged.remove(bookmark_id)
+                    sort_out(bookmark_id, self.bookmarks[bookmark_id])
 
         for bookmark_id in purged:
             try:
@@ -2024,6 +2069,7 @@ class BookmarkManager:
             requested_ids=requested,
             purged_ids=tuple(sorted(purged)),
             failed_ids=tuple(sorted(set(failed))),
+            skipped_ids=tuple(sorted(set(skipped))),
             recovery_bundle=str(bundle),
             errors=tuple(errors),
             skipped_paths=tuple(
