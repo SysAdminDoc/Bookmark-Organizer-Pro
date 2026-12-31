@@ -7,6 +7,7 @@ real managers and services.
 
 import os
 import asyncio
+import io
 import json
 import re
 import tempfile
@@ -1362,6 +1363,50 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
         self.assertEqual(untrusted[0]["status"], 421)
         self.assertEqual(cross_origin[0]["status"], 403)
         self.assertEqual(same_origin[0]["status"], 200)
+
+    def test_http_boundary_caps_the_body_and_matches_origin_port_and_scheme(self):
+        async def app(scope, receive, send):
+            await receive()
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+
+        middleware = self.ms.MCPHTTPHeaderValidationMiddleware(
+            app, allowed_hosts={"127.0.0.1", "localhost"},
+        )
+        initialize = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+        local = {"host": "127.0.0.1:8766"}
+        for origin in ("http://127.0.0.1:9999", "https://127.0.0.1:8766", "http://127.0.0.1"):
+            sent = self._run_http_middleware(middleware, initialize, dict(local, origin=origin))
+            self.assertEqual(sent[0]["status"], 403, origin)
+        self.assertEqual(self._run_http_middleware(
+            middleware, initialize, {"host": "localhost", "origin": "http://localhost:80"},
+        )[0]["status"], 200)
+
+        limit = self.ms.MCP_HTTP_MAX_BODY
+        declared = self._run_http_middleware(
+            middleware, initialize, dict(local, **{"content-length": str(limit + 1)}),
+        )
+        self.assertEqual(declared[0]["status"], 413)
+
+        reads = []
+        chunk = b" " * (1024 * 1024)
+
+        async def endless():
+            reads.append(1)
+            return {"type": "http.request", "body": chunk, "more_body": True}
+
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {"type": "http", "method": "POST", "headers": [(b"host", b"127.0.0.1:8766")]}
+        asyncio.run(middleware(scope, endless, send))
+        self.assertEqual(sent[0]["status"], 413)
+        self.assertEqual(len(reads), limit // len(chunk) + 1)
+
+        with patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(self.ms.serve_http(host="0.0.0.0"), 1)
+        self.assertIn("--host 127.0.0.1", err.getvalue())
 
 
 class TestMCPResources(MCPToolTestBase):

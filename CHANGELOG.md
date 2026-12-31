@@ -42,6 +42,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   duplicate of the first. A `#` part with a slash anywhere in it now counts
   as a page of its own, while a plain `#section-2` anchor still matches its
   page. Nothing in an existing library is merged.
+- The MCP HTTP server read a whole request body into memory before checking
+  anything, so a huge upload could eat the PC's RAM. A body over 4 MiB is now
+  turned away with 413, by its declared size when it has one and by counting
+  as it arrives otherwise. A browser Origin has to match the server's scheme,
+  host and port, where before any port on the same host passed. And
+  `--host 0.0.0.0` (or `::`) now stops at start with a pointer to
+  `--host 127.0.0.1`, instead of answering every request with 421.
 - A Wayback Machine save used to say it worked when nothing new was
   captured, and its read limit of 15 seconds cut off every fresh capture,
   which takes a minute or more. The app now waits for the answer and checks

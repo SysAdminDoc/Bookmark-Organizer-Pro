@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-358: Cap the MCP HTTP body and tighten its Origin and host checks
-  Why: The HTTP transport reads a whole POST body into memory before checking the token, compares Origin hosts without ports, and a wildcard bind answers every request with 421.
-  Evidence: `mcp_server.py:599-606` grows `body +=` with no limit, before `_validate` at `:662-669`. `:640-652` compares host names only. `:716-724` sets the allowed hosts to the bind address, so `--host 0.0.0.0` allows only the literal `0.0.0.0`.
-  Touches: `mcp_server.py`, `README.md:78-80`, tests.
-  Acceptance: A body over a fixed cap (4 MiB is plenty for MCP) gets 413 before it's buffered, judged from Content-Length when sent and counted while reading otherwise, into a `bytearray`. Origin must match scheme, host and port. A wildcard bind is refused at start with a message pointing to `--host 127.0.0.1`, since the README documents loopback use only.
-  Complexity: S
-
 - [ ] P2: R-359: Keep credential security events apart from routine use
   Why: Every accepted request adds one event to the same 500-event list that holds credential create, rotate and revoke records. With the already-saved badge on, a few hundred page loads push those records out.
   Evidence: `services/mcp_auth.py:34`, `:685-689`, `:776-800`. Refused requests already have their own burst ring (`:909-928`).

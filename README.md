@@ -76,8 +76,10 @@ call an AI model. `similar_bookmarks` lists the saved bookmarks closest to one
 and the categories they point to, the same list `bop similar` prints.
 Read-only MCP tokens can list and export reader data; review recording, note
 edits, and relinking require read-write scope. Streamable HTTP MCP also validates
-the request Host and requires same-host
-browser Origins; when MCP tokens exist, catalog, prompt, resource, and tool
+the request Host, accepts a browser Origin only when its scheme, host and port
+all match the server's, and turns away a request body over 4 MiB before reading
+it. It won't start on `--host 0.0.0.0` or `::`, which would listen on every
+network; use `--host 127.0.0.1`. When MCP tokens exist, catalog, prompt, resource, and tool
 operations require a bearer token. Create purpose-named, optionally expiring
 MCP credentials under **Settings > Access Credentials**; each secret is shown
 once, while the inventory retains only a truncated fingerprint and salted

@@ -570,6 +570,10 @@ def _set_fastmcp_tool_list_cache_hint(mcp_app: Any) -> None:
     )
 
 
+MCP_HTTP_MAX_BODY = 4 * 1024 * 1024
+_WILDCARD_BINDS = {"0.0.0.0", "::", "[::]", "*", ""}
+
+
 class MCPHTTPHeaderValidationMiddleware:
     """Protect Streamable HTTP origin, host, mirrored headers, and auth."""
 
@@ -587,7 +591,7 @@ class MCPHTTPHeaderValidationMiddleware:
             return
 
         headers = self._headers(scope)
-        boundary_error = self._validate_request_boundary(headers)
+        boundary_error = self._validate_request_boundary(headers, scope.get("scheme") or "http")
         if boundary_error:
             await self._send_error(send, boundary_error[0], boundary_error[1])
             return
@@ -596,12 +600,25 @@ class MCPHTTPHeaderValidationMiddleware:
             await self.app(scope, receive, send)
             return
 
-        body = b""
+        declared = headers.get("content-length")
+        if declared is not None:
+            if not declared.isdigit():
+                await self._send_error(send, 400, "Content-Length must be a whole number")
+                return
+            if int(declared) > MCP_HTTP_MAX_BODY:
+                await self._send_error(send, 413, self._too_large)
+                return
+
+        buffer = bytearray()
         more_body = True
         while more_body:
             message = await receive()
-            body += message.get("body", b"")
+            buffer += message.get("body", b"")
+            if len(buffer) > MCP_HTTP_MAX_BODY:
+                await self._send_error(send, 413, self._too_large)
+                return
             more_body = bool(message.get("more_body", False))
+        body = bytes(buffer)
 
         error = self._validate(scope, body, headers)
         if error:
@@ -629,6 +646,9 @@ class MCPHTTPHeaderValidationMiddleware:
             for key, value in scope.get("headers", [])
         }
 
+    _too_large = f"Request body is over the {MCP_HTTP_MAX_BODY // (1024 * 1024)} MiB limit"
+    _DEFAULT_PORTS = {"http": 80, "https": 443}
+
     @staticmethod
     def _host_name(value: str) -> str:
         try:
@@ -637,17 +657,35 @@ class MCPHTTPHeaderValidationMiddleware:
         except ValueError:
             return ""
 
-    def _validate_request_boundary(self, headers: Dict[str, str]) -> Optional[tuple[int, str]]:
+    @classmethod
+    def _endpoint(cls, scheme: str, authority: str) -> Optional[tuple[str, str, int]]:
+        """Scheme, host and port of an authority, with the scheme's default port filled in."""
+        scheme = (scheme or "").lower()
+        try:
+            parsed = urlsplit(f"//{authority}")
+            port = parsed.port
+        except ValueError:
+            return None
+        host = (parsed.hostname or "").lower()
+        if not host:
+            return None
+        port = port if port is not None else cls._DEFAULT_PORTS.get(scheme)
+        return (scheme, host, port) if port is not None else None
+
+    def _validate_request_boundary(self, headers: Dict[str, str],
+                                   scheme: str = "http") -> Optional[tuple[int, str]]:
         host = self._host_name(headers.get("host", ""))
         if self.allowed_hosts and host not in self.allowed_hosts:
             return 421, "Host header is not allowed for this MCP endpoint"
         origin = headers.get("origin")
         if origin:
             try:
-                origin_host = (urlsplit(origin).hostname or "").lower()
+                parsed = urlsplit(origin)
+                origin_endpoint = self._endpoint(parsed.scheme, parsed.netloc)
             except ValueError:
-                origin_host = ""
-            if not origin_host or origin_host != host:
+                origin_endpoint = None
+            request_endpoint = self._endpoint(scheme, headers.get("host", ""))
+            if origin_endpoint is None or origin_endpoint != request_endpoint:
                 return 403, "Cross-origin MCP requests are not allowed"
         return None
 
@@ -1233,6 +1271,13 @@ def _is_loopback_bind(host: str) -> bool:
 
 def serve_http(host: str = "127.0.0.1", port: int = 8766, path: str = "/mcp") -> int:
     """Run the FastMCP Streamable HTTP server on an explicit local endpoint."""
+    if host.strip() in _WILDCARD_BINDS:
+        print(
+            f"error: --host {host or '(empty)'} listens on every network address, and the MCP "
+            "server is meant for this PC only.\nUse --host 127.0.0.1 instead.",
+            file=sys.stderr,
+        )
+        return 1
     if not _is_loopback_bind(host) and not _auth().has_credentials("mcp"):
         print(
             "error: binding to a non-loopback address without auth tokens is unsafe.\n"
