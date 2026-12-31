@@ -16,11 +16,3 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P3
 
-- [ ] P3: R-372: Size text right on a second monitor with a different scale
-  Why: Tk scaling is set once from the system DPI, so a window opened or moved onto a monitor at another scale may show text too small or too big.
-  Evidence: Needs live validation. `launcher.py:93-116` sets Tk scaling once from `GetDpiForSystem()`. `desktop_bootstrap.py:28` declares per-monitor DPI awareness, so Windows won't rescale the window either, and `ui/window_geometry.py:100-160` restores windows onto any connected monitor.
-  Tk 9.0 sets `tk scaling` for the whole app and its manual says it's undefined whether existing widgets resize after a change. `README.md:692` promises that 11-point text looks the same size at 100% and 150%.
-  Touches: `launcher.py`, `desktop_bootstrap.py`, `ui/window_geometry.py`, `app_mixins/zoom.py` (named fonts), `ui/treeview.py` (row heights), `README.md:692`, tests.
-  Acceptance: First confirm on two monitors at 100% and 150%, with the main window and a dialog open on different monitors. If text is wrong, the app follows the monitor the main window sits on: on a DPI change it updates the named fonts and the table's row height rather than relying on `tk scaling` alone, and the README says what happens to a dialog on the other monitor.
-  Complexity: L
-

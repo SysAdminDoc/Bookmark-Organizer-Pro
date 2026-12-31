@@ -354,6 +354,37 @@ def test_main_window_comes_back_on_a_screen_that_is_still_there():
     assert window.applied[-1] == f"{placed.width}x{placed.height}+{placed.x}+{placed.y}"
 
 
+class _DpiCall:
+    def __init__(self, result):
+        self.result = result
+        self.calls = []
+
+    def __call__(self, *args):
+        self.calls.append(args)
+        return self.result
+
+
+def test_the_app_asks_windows_to_size_each_window_for_its_own_monitor():
+    """R-372: Tk never rescales for a monitor at another DPI, so Windows has to."""
+    from types import SimpleNamespace
+
+    from bookmark_organizer_pro.desktop_bootstrap import setup_dpi_awareness
+
+    shcore = _DpiCall(0)
+    legacy = _DpiCall(1)
+    windll = SimpleNamespace(shcore=SimpleNamespace(SetProcessDpiAwareness=shcore),
+                             user32=SimpleNamespace(SetProcessDPIAware=legacy))
+    assert setup_dpi_awareness(windll) == "system"
+    assert shcore.calls == [(1,)]  # PROCESS_SYSTEM_DPI_AWARE, not per-monitor (2)
+    assert legacy.calls == []
+
+    # A manifest already chose the mode (E_ACCESSDENIED): leave it alone.
+    denied = SimpleNamespace(shcore=SimpleNamespace(SetProcessDpiAwareness=_DpiCall(-2147024891)),
+                             user32=SimpleNamespace(SetProcessDPIAware=legacy))
+    assert setup_dpi_awareness(denied) == "unchanged"
+    assert legacy.calls == []
+
+
 def test_zoom_sort_and_column_widths_survive_a_restart_at_a_new_display_scale(tmp_path, monkeypatch):
     from bookmark_organizer_pro.app_mixins.zoom import ZoomActionsMixin
     from bookmark_organizer_pro.ui import window_geometry

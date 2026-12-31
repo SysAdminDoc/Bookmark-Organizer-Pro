@@ -20,27 +20,43 @@ ASSETS_DIR = BUNDLE_ROOT / "assets"
 # =============================================================================
 # DPI AWARENESS - Windows High DPI support
 # =============================================================================
-def setup_dpi_awareness():
-    """Configure DPI awareness for crisp rendering on high-DPI displays"""
-    if IS_WINDOWS:
-        try:
-            # Try Windows 10 1703+ API first
-            ctypes.windll.shcore.SetProcessDpiAwareness(2)  # PROCESS_PER_MONITOR_DPI_AWARE
-            log.debug("DPI awareness set: Per-monitor DPI aware v2")
-        except AttributeError:
-            try:
-                # Fall back to Windows 8.1+ API
-                ctypes.windll.shcore.SetProcessDpiAwareness(1)  # PROCESS_SYSTEM_DPI_AWARE
-                log.debug("DPI awareness set: System DPI aware")
-            except AttributeError:
-                try:
-                    # Fall back to Windows Vista+ API
-                    ctypes.windll.user32.SetProcessDPIAware()
-                    log.debug("DPI awareness set: DPI aware (legacy)")
-                except Exception as e:
-                    log.warning(f"Could not set DPI awareness: {e}")
-        except Exception as e:
-            log.warning(f"Could not set DPI awareness: {e}")
+PROCESS_SYSTEM_DPI_AWARE = 1
+
+
+def setup_dpi_awareness(windll=None) -> str:
+    """Make the process system DPI aware, so Windows sizes each window for its monitor.
+
+    Tk sets its scaling once, from the system DPI, and never follows a window
+    onto a monitor at another scale. Measured with Tk 9.0.5: per-monitor aware,
+    11-point text on a 100% monitor beside a 125% primary drew 25% too big.
+    System aware, Windows scales the window for that monitor, so text keeps its
+    real size on every screen (a little softer off the primary one) and a
+    dialog on another monitor is sized for that monitor too.
+
+    Returns the mode that took effect: "system", "legacy" or "unchanged".
+    """
+    if windll is None:
+        if not IS_WINDOWS:
+            return "unchanged"
+        windll = ctypes.windll
+    try:
+        result = windll.shcore.SetProcessDpiAwareness(PROCESS_SYSTEM_DPI_AWARE)
+    except (AttributeError, OSError):
+        result = None  # shcore arrived in Windows 8.1
+    if result == 0:
+        log.debug("DPI awareness set: system DPI aware")
+        return "system"
+    if result is not None:
+        # E_ACCESSDENIED: a manifest or an earlier call already chose the mode.
+        log.debug(f"DPI awareness left as it was: SetProcessDpiAwareness returned {result & 0xFFFFFFFF:#010x}")
+        return "unchanged"
+    try:
+        if windll.user32.SetProcessDPIAware():
+            log.debug("DPI awareness set: DPI aware (legacy)")
+            return "legacy"
+    except (AttributeError, OSError) as e:
+        log.warning(f"Could not set DPI awareness: {e}")
+    return "unchanged"
 
 # =============================================================================
 # DEPENDENCY MANAGEMENT - Professional first-run experience

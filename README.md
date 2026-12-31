@@ -729,7 +729,7 @@ default extraction untouched.
 - **Advanced Tagging**: User tags + AI-suggested tags with color coding
 - **Premium Library Workspace**: Guided first-run capture, organization, and rediscovery actions; a dense searchable bookmark table; a contextual Focus inspector with one state-aware next action; and cohesive empty, multi-selection, and on-demand assistant states
 - **Full-text Search**: Advanced syntax with filters, boolean operators, and highlighting
-- **Remembers your layout**: The window opens where you left it, at the size, zoom, sort and column widths you had, and always on a screen that's actually there. Text is sized for your display's real scaling, so 11-point text looks the same size at 100% and 150%
+- **Remembers your layout**: The window opens where you left it, at the size, zoom, sort and column widths you had, and always on a screen that's actually there. Text is sized for your display's real scaling, so 11-point text looks the same size at 100% and 150%. With monitors at different scales, Windows sizes each window, dialogs included, for the monitor it's on. Text is sharpest on the main monitor and a little softer on the others
 - **Smart Collections**: Pick the keywords, tags, categories, sites, dates or reading state you care about, see how many bookmarks fit, and show the result in the main table. A collection keeps itself up to date as your library changes
 - **Saved Searches**: Name a search, put your list in order and run it from the search box or the command palette. Recent searches are listed there too, unless you switch that off
 - **Undo/Redo**: Deleting, moving, pinning, editing, re-categorizing and clearing tags each show an **Undo** in their toast, and Undo and Redo in the More menu walk the history. Undoing an assistant run puts back only the fields you haven't changed since.
@@ -1265,11 +1265,11 @@ for a signed release.
   a large import runs. Icons download up to 15 at a time
 
 #### Blurry text on Windows
-The app should auto-detect DPI. If text is blurry:
-1. Right-click the Python executable
-2. Properties > Compatibility > Change high DPI settings
-3. Check "Override high DPI scaling behavior"
-4. Select "Application"
+Text is sharpest on your main display. On a monitor set to a different scale,
+Windows resizes the window so text stays the right size, and that can look a
+little soft. Make the monitor you read on most your main display, or give your
+monitors the same scale. After changing the main display's scale, sign out and
+back in so Windows hands the app the new one.
 
 #### Import fails with encoding error
 Try saving your bookmark file as UTF-8:

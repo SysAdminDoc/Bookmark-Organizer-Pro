@@ -28,6 +28,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- With monitors set to different scales, text on any monitor that didn't match
+  the main display came out the wrong size: 25% too big on a 100% monitor next
+  to a 125% main one, and too small on a monitor scaled higher. Windows now
+  sizes each window for the monitor it's on, dialogs included.
 - The search results card for MCP Apps clients now says on the card resource
   that it shows inline, where hosts look since MCP Apps 2.2.0, instead of in
   the startup message that version deprecated.
