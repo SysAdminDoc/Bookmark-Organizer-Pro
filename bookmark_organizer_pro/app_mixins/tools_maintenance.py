@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tkinter as tk
 
-from bookmark_organizer_pro.commands import FieldChangesCommand
+from bookmark_organizer_pro.commands import AddressChangesCommand, FieldChangesCommand
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.ui.cleanup_review import (
@@ -455,21 +455,40 @@ class ToolsMaintenanceMixin:
                     _("No changes made because a recovery safepoint could not be created."),
                     retryable=True,
                 )
-            message = format_plural(
-                "Changed {count} address", "Changed {count} addresses", len(chosen), count=len(chosen),
-            )
-            command = FieldChangesCommand(
+            command = AddressChangesCommand(
                 self.bookmark_manager,
-                {bookmark_id: {"url": new_url} for bookmark_id, _old, new_url in chosen},
-                label=message,
+                chosen,
+                label=format_plural(
+                    "Changed {count} address", "Changed {count} addresses", len(chosen), count=len(chosen),
+                ),
             )
-            if not self._run_undoable(command, message):
+
+            def outcome() -> str:
+                # Known only once the command has checked each change again.
+                changed = len(command.after)
+                text = format_plural(
+                    "Changed {count} address", "Changed {count} addresses", changed, count=changed,
+                )
+                command.label = text
+                for bookmark_id, url, reason in command.skipped:
+                    log.info("Address change skipped at apply for bookmark %s (%s): %s", bookmark_id, url, reason)
+                if command.skipped:
+                    text += ". " + format_plural(
+                        "Skipped {count} because its new address was taken or the bookmark "
+                        "changed after the preview",
+                        "Skipped {count} because their new address was taken or the bookmark "
+                        "changed after the preview",
+                        len(command.skipped), count=len(command.skipped),
+                    )
+                return text
+
+            if not self._run_undoable(command, outcome):
                 return CleanupApplyResult(
                     _("The addresses weren't changed. The status bar says why."), retryable=True,
                 )
             return format_message(
                 "{message}. Undo it from the toast, or restore the safepoint from this dialog or Tools.",
-                message=message,
+                message=outcome(),
             )
 
         self._show_cleanup_review_dialog(title, intro, groups, _apply)

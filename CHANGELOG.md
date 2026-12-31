@@ -47,6 +47,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   opted out. Assistant Settings and the README also say what the free tier
   means: Google may use those prompts to improve its products, and people
   at Google may read them.
+- Replace Site Address no longer makes a duplicate when another window saves
+  a bookmark at one of the new addresses while the preview is open. Each
+  change is checked again right before it applies, and the result says how
+  many were skipped and why.
 - The missing-component message in a packaged build no longer calls the
   release signed. It points to the complete release zip, and the README's
   troubleshooting section explains the Smart App Control block on Windows 11

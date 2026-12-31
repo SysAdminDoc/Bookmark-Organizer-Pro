@@ -1176,6 +1176,32 @@ class TestBulkAddressRepair(unittest.TestCase):
             app.undoable.undo()
             self.assertEqual(manager.get_bookmark(1).url, "http://old.example.com/a?x=1")
 
+    def test_an_address_saved_elsewhere_while_the_preview_is_open_is_skipped_at_apply(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = _address_library(
+                tmp, "https://old.example.com/a", "https://old.example.com/b",
+            )
+            app = MaintenanceHarness([])
+            app.bookmark_manager = manager
+            changes, skipped = manager.plan_address_rewrite("old.example.com", "https://new.example.com/")
+            self.assertEqual(len(changes), 2)
+            self.assertEqual(skipped, [])
+            app._review_address_changes("Replace Site Address", "intro", changes, skipped, "replace-address")
+
+            # Another window saves a bookmark at one of the new addresses.
+            other = _address_library(tmp)
+            other.add_bookmark(Bookmark(id=50, url="https://new.example.com/a", title="Saved elsewhere"))
+
+            dialog = app.review_dialogs[0]
+            result = dialog["on_apply"]([group.key for group in dialog["groups"]])
+
+            self.assertIn("Changed 1 address", result)
+            self.assertIn("Skipped 1", result)
+            self.assertEqual(manager.get_bookmark(1).url, "https://old.example.com/a")
+            self.assertEqual(manager.get_bookmark(2).url, "https://new.example.com/b")
+            urls = [bm.url for bm in _address_library(tmp).get_all_bookmarks()]
+            self.assertEqual(urls.count("https://new.example.com/a"), 1)
+
     def test_https_moves_only_links_that_answer_and_duplicates_group_by_final_address(self):
         from bookmark_organizer_pro.services.dup_hybrid import HybridDuplicateDetector
 

@@ -166,7 +166,7 @@ msgstr ""
 msgid "A feed any reader app can follow."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:319
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:325
 msgid "A later change came after this one. Use Undo in the More menu."
 msgstr ""
 
@@ -928,7 +928,7 @@ msgstr ""
 msgid "Bookmarks in Development category"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:529
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:548
 msgid "Bookmarks on {find} move to {replace}."
 msgstr ""
 
@@ -1210,7 +1210,7 @@ msgstr ""
 msgid "Checking saved copies..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:587
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:606
 msgid "Checking saved files, dead-link records and backups..."
 msgstr ""
 
@@ -1422,7 +1422,7 @@ msgstr ""
 #: bookmark_organizer_pro/app_mixins/import_export.py:814
 #: bookmark_organizer_pro/app_mixins/import_export.py:946
 #: bookmark_organizer_pro/app_mixins/tools.py:595
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:537
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:556
 #: bookmark_organizer_pro/ui/about.py:159
 #: bookmark_organizer_pro/ui/archive_storage.py:118
 #: bookmark_organizer_pro/ui/cleanup_review.py:333
@@ -2128,7 +2128,7 @@ msgstr ""
 msgid "Every bookmark already has a cached favicon"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:550
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:569
 msgid "Every bookmark already uses https."
 msgstr ""
 
@@ -2421,7 +2421,7 @@ msgstr ""
 msgid "Fill in at least one filter, or the collection would hold your whole library."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:522
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:541
 msgid "Fill in both addresses first."
 msgstr ""
 
@@ -2483,7 +2483,7 @@ msgstr ""
 msgid "Firefox bookmark backup"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:608
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:627
 msgid "Fix these"
 msgstr ""
 
@@ -2695,7 +2695,7 @@ msgstr ""
 msgid "Host is rate limiting us ({status}); the link was left unchanged"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:495
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:514
 msgid "Host name"
 msgstr ""
 
@@ -3203,11 +3203,11 @@ msgid "Library"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:505
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:609
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:628
 msgid "Library Doctor"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:661
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:680
 msgid "Library Doctor fix finished."
 msgstr ""
 
@@ -3512,7 +3512,7 @@ msgstr ""
 msgid "Move Down"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:568
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:587
 msgid "Move Links to HTTPS"
 msgstr ""
 
@@ -3712,7 +3712,7 @@ msgstr ""
 msgid "Next: {action}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:412
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:418
 #: bookmark_organizer_pro/ui/organization_rules.py:436
 msgid "No"
 msgstr ""
@@ -4541,7 +4541,7 @@ msgstr ""
 msgid "Press Enter to ask the assistant"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:535
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:554
 #: bookmark_organizer_pro/ui/organization_rules.py:370
 msgid "Preview"
 msgstr ""
@@ -5104,12 +5104,12 @@ msgstr ""
 msgid "Renamed category to: {name}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:502
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:521
 msgid "Replace"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:482
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:528
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:501
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:547
 msgid "Replace Site Address"
 msgstr ""
 
@@ -5117,7 +5117,7 @@ msgstr ""
 msgid "Replace Site Address..."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:489
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:508
 msgid "Replace a site's address in every bookmark"
 msgstr ""
 
@@ -6260,7 +6260,7 @@ msgstr ""
 msgid "Sort by"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:486
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:492
 msgid "Sorted: {column} {direction}"
 msgstr ""
 
@@ -6286,7 +6286,7 @@ msgstr ""
 msgid "Start a new list"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:495
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:514
 msgid "Start of the address"
 msgstr ""
 
@@ -6512,7 +6512,7 @@ msgstr ""
 msgid "That category already exists or the name is not valid."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:303
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:307
 #: bookmark_organizer_pro/ui/filing_plan.py:306
 msgid "That change wasn't saved. {error}"
 msgstr ""
@@ -6594,7 +6594,7 @@ msgstr ""
 msgid "The address was not changed. {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:468
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:487
 msgid "The addresses weren't changed. The status bar says why."
 msgstr ""
 
@@ -6697,7 +6697,7 @@ msgstr ""
 msgid "The highlight already exists and was not replaced."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:564
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:583
 msgid "The https check failed: {error}"
 msgstr ""
 
@@ -6705,11 +6705,11 @@ msgstr ""
 msgid "The keyword index couldn't be checked, so the profile in use isn't shown. {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:594
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:613
 msgid "The library check failed: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:638
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:657
 msgid "The library fix failed: {error}"
 msgstr ""
 
@@ -7249,7 +7249,7 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:78
 #: bookmark_organizer_pro/app_mixins/app_shell.py:766
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:312
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:318
 #: bookmark_organizer_pro/app_mixins/command_palette.py:20
 #: bookmark_organizer_pro/app_mixins/tools.py:246
 #: bookmark_organizer_pro/ui/dead_links.py:317
@@ -7325,7 +7325,7 @@ msgstr ""
 msgid "Unknown export format: {fmt}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:406
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:412
 msgid "Unknown site"
 msgstr ""
 
@@ -7498,7 +7498,7 @@ msgstr ""
 msgid "Why"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:502
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:521
 msgid "With"
 msgstr ""
 
@@ -7544,7 +7544,7 @@ msgstr ""
 msgid "YYYY-MM-DD"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:412
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:418
 #: bookmark_organizer_pro/ui/organization_rules.py:436
 msgid "Yes"
 msgstr ""
@@ -7659,11 +7659,11 @@ msgstr ""
 msgid "and {count} more"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:483
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:489
 msgid "ascending"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:481
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:487
 msgid "descending"
 msgstr ""
 
@@ -7718,7 +7718,7 @@ msgstr ""
 msgid "retires {date}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:459
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:465
 msgid "row {position} of {total} selected"
 msgstr ""
 
@@ -7803,7 +7803,7 @@ msgstr ""
 msgid "{count} failed."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:454
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:460
 msgid "{count} loaded"
 msgstr ""
 
@@ -7871,7 +7871,7 @@ msgstr ""
 msgid "{line} ({detail})"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:470
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:489
 msgid "{message}. Undo it from the toast, or restore the safepoint from this dialog or Tools."
 msgstr ""
 
@@ -8332,7 +8332,8 @@ msgid_plural "Changed the address of {count} bookmarks. The next check will try 
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:458
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:461
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:469
 #: bookmark_organizer_pro/cli_commands/maintenance.py:337
 #, python-brace-format
 msgid "Changed {count} address"
@@ -8403,7 +8404,7 @@ msgid_plural "Cleared {count} local job records."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:626
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:645
 #, python-brace-format
 msgid "Cleared {count} missing file path"
 msgid_plural "Cleared {count} missing file paths"
@@ -8431,7 +8432,7 @@ msgid_plural "Copied {count} URLs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:656
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:675
 #, python-brace-format
 msgid "Couldn't fix {count} item. The log has the details."
 msgid_plural "Couldn't fix {count} items. The log has the details."
@@ -8480,7 +8481,7 @@ msgid_plural "Done: {processed} processed, {categorized} categorized, {titles} t
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:650
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:669
 #, python-brace-format
 msgid "Dropped {count} old dead-link record after copying the file into {folder}."
 msgid_plural "Dropped {count} old dead-link records after copying the file into {folder}."
@@ -8613,7 +8614,7 @@ msgid_plural "Left {count} files outside the library folder in place: {paths}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:602
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:621
 #, python-brace-format
 msgid "Library check found {count} problem"
 msgid_plural "Library check found {count} problems"
@@ -8725,7 +8726,7 @@ msgid_plural "Moved {count} bookmarks to Trash."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:645
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:664
 #, python-brace-format
 msgid "Moved {count} file into {folder}."
 msgid_plural "Moved {count} files into {folder}."
@@ -9030,6 +9031,13 @@ msgid_plural "Showing {visible} of {total} bookmarks"
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:476
+#, python-brace-format
+msgid "Skipped {count} because its new address was taken or the bookmark changed after the preview"
+msgid_plural "Skipped {count} because their new address was taken or the bookmark changed after the preview"
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/ui/trash.py:377
 #, python-brace-format
 msgid "Skipped {count} bookmark that left Trash during the purge."
@@ -9079,7 +9087,7 @@ msgid_plural "This highlight now comes back about every {count} days."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:554
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:573
 #, python-brace-format
 msgid "Trying https for {count} link..."
 msgid_plural "Trying https for {count} links..."
@@ -9609,7 +9617,7 @@ msgid_plural "{count} patterns"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:569
+#: bookmark_organizer_pro/app_mixins/tools_maintenance.py:588
 #, python-brace-format
 msgid "{count} plain http link answers over https. Pick the ones to switch."
 msgid_plural "{count} plain http links answer over https. Pick the ones to switch."
@@ -9652,7 +9660,7 @@ msgid_plural "{count} requested bookmarks were not found"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:466
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:472
 #, python-brace-format
 msgid "{count} row selected"
 msgid_plural "{count} rows selected"
@@ -9799,7 +9807,7 @@ msgid_plural "{verb} {count} YouTube transcripts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/bookmarks.py:446
+#: bookmark_organizer_pro/app_mixins/bookmarks.py:452
 #, python-brace-format
 msgid "{visible} of {total} bookmark"
 msgid_plural "{visible} of {total} bookmarks"

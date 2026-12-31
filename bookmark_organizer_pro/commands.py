@@ -460,3 +460,25 @@ class FieldChangesCommand(Command):
             "Change {count} bookmark", "Change {count} bookmarks",
             len(self.after), count=len(self.after),
         )
+
+
+class AddressChangesCommand(FieldChangesCommand):
+    """Change bookmark addresses, checking each one again as it applies.
+
+    ``changes`` holds (id, old URL, new URL) from a preview. One whose new
+    address another bookmark took meanwhile, or whose bookmark changed or
+    went, is left out and listed in ``skipped`` with the reason.
+    """
+
+    def __init__(self, manager, changes, label: str = ""):
+        self.changes = [(int(bid), old, new) for bid, old, new in changes]
+        super().__init__(manager, {bid: {"url": new} for bid, _old, new in self.changes}, label)
+        self.skipped: list = []
+
+    def execute(self):
+        with _batch(self.manager):
+            recheck = getattr(self.manager, "recheck_address_changes", None)
+            if callable(recheck):
+                still, self.skipped = recheck(self.changes)
+                self.after = {bid: {"url": new} for bid, _old, new in still}
+            super().execute()

@@ -293,8 +293,12 @@ class BookmarkViewMixin:
         """Show a non-blocking toast notification."""
         ToastNotification.show(self.root, _(message), style)
 
-    def _run_undoable(self, command, message: str, refresh=None) -> bool:
-        """Run an edit through the undo stack and offer Undo in its toast."""
+    def _run_undoable(self, command, message, refresh=None) -> bool:
+        """Run an edit through the undo stack and offer Undo in its toast.
+
+        ``message`` may be a callable, read after the edit ran, for a command
+        that only knows what it did once it's done.
+        """
         refresh = refresh or self._refresh_all
         try:
             self.command_stack.execute(command)
@@ -306,6 +310,8 @@ class BookmarkViewMixin:
             refresh()
             return False
         refresh()
+        if callable(message):
+            message = message()
         self._set_status(message)
         ToastNotification.show(
             self.root, message, "success", duration=8000,

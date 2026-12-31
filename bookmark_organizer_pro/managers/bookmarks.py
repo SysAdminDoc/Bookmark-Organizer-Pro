@@ -1597,6 +1597,32 @@ class BookmarkManager:
             changes.append((int(bm.id), bm.url, new_url))
         return changes, skipped
 
+    def recheck_address_changes(
+        self, changes: Iterable[Tuple[int, str, str]]
+    ) -> Tuple[List[Tuple[int, str, str]], List[Tuple[int, str, str]]]:
+        """Check planned (id, old URL, new URL) changes again against the library as it is now.
+
+        A preview can stay open while another window saves a bookmark at one
+        of the new addresses, so the plan is redone under the lock right
+        before it applies. Returns the changes that still hold and the skips
+        with their reasons.
+        """
+        with self._lock:
+            if not self._batch_depth:
+                self._sync_before_write()
+            proposals: List[Tuple[Bookmark, Optional[str]]] = []
+            skipped: List[Tuple[int, str, str]] = []
+            for bookmark_id, old_url, new_url in changes:
+                current = self.bookmarks.get(int(bookmark_id))
+                if current is None or current.is_deleted:
+                    skipped.append((int(bookmark_id), old_url, "it was deleted after the preview"))
+                elif current.url != old_url:
+                    skipped.append((int(bookmark_id), old_url, "its address changed after the preview"))
+                else:
+                    proposals.append((current, new_url))
+            still, taken = self._plan_address_changes(proposals)
+            return still, skipped + taken
+
     def plan_address_rewrite(
         self, find: str, replace: str, *, prefix: bool = False
     ) -> Tuple[List[Tuple[int, str, str]], List[Tuple[int, str, str]]]:
