@@ -49,6 +49,24 @@ def check_artifact_file(path: Path) -> None:
         raise ReleaseArtifactSmokeError(f"artifact is unexpectedly small: {path.stat().st_size} bytes")
 
 
+def check_release_notices(folder: Path, lock_path: Path | None = None) -> int:
+    """The license files next to the program must cover every locked package."""
+    from scripts.third_party_notices import LOCK, NOTICES_NAME, locked_packages, missing_entries
+
+    notices = Path(folder) / NOTICES_NAME
+    if not notices.is_file():
+        raise ReleaseArtifactSmokeError(f"release has no {NOTICES_NAME} next to the program")
+    if not (Path(folder) / "LICENSE.txt").is_file():
+        raise ReleaseArtifactSmokeError("release has no LICENSE.txt next to the program")
+    packages = locked_packages(lock_path or LOCK)
+    missing = missing_entries(notices.read_text(encoding="utf-8"), packages)
+    if missing:
+        raise ReleaseArtifactSmokeError(
+            f"{NOTICES_NAME} has no entry for {len(missing)} locked package(s): {', '.join(missing[:10])}"
+        )
+    return len(packages)
+
+
 def has_lingering_windows_process(process_name: str) -> bool:
     if not sys.platform.startswith("win"):
         return False
@@ -183,13 +201,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             total_timeout=args.total_timeout,
             artifact_dir=args.artifact_dir,
         )
+        notices = check_release_notices(result.artifact.parent)
     except ReleaseArtifactSmokeError as exc:
         print(f"release artifact smoke failed: {exc}", file=sys.stderr)
         return 1
 
     print(
         f"{result.artifact.name}: {result.stdout}; "
-        f"commit={result.contract.get('commit')} sbom={result.contract.get('sbom_components')}"
+        f"commit={result.contract.get('commit')} sbom={result.contract.get('sbom_components')} "
+        f"notices={notices}"
     )
     return 0
 

@@ -42,6 +42,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   duplicate of the first. A `#` part with a slash anywhere in it now counts
   as a page of its own, while a plain `#section-2` anchor still matches its
   page. Nothing in an existing library is merged.
+- The Windows zip now carries the licenses of everything it bundles.
+  `THIRD-PARTY-NOTICES.txt` sits next to the program with an entry for
+  each bundled package (its declared license and every license file its
+  wheel ships), plus the CPython and Tcl/Tk licenses, and `LICENSE.txt`
+  holds the app's own. Before, 18 packages, ONNX Runtime and pyarrow among
+  them, shipped with no license text at all.
 - The release now ships LanceDB 0.42.1, past a code-execution advisory in
   0.40 and older that only LanceDB's own repository lists. It also moves to
   fastmcp 4.2.12, python-dotenv 1.2.5 and anyio 4.17.0, each past a

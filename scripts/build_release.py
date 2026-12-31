@@ -68,6 +68,19 @@ def _run(command: Sequence[str | Path], *, env: dict[str, str] | None = None) ->
     subprocess.run([str(part) for part in command], cwd=ROOT, env=env, check=True)
 
 
+def write_license_files(python: Path, folder: Path) -> None:
+    """Put the app's LICENSE and the third-party notices next to the program.
+
+    The notices come from the release venv's interpreter, since only it has
+    the locked distributions PyInstaller bundled.
+    """
+    from scripts.third_party_notices import NOTICES_NAME
+
+    folder = Path(folder)
+    shutil.copyfile(ROOT / "LICENSE", folder / "LICENSE.txt")
+    _run([python, "scripts/third_party_notices.py", "--output", folder / NOTICES_NAME])
+
+
 def _is_clean_worktree() -> bool:
     result = subprocess.run(
         ["git", "status", "--porcelain"], cwd=ROOT, text=True, capture_output=True, check=True
@@ -140,6 +153,7 @@ def build_release(
     ], env=env)
 
     artifact = release_executable(Path(dist_dir), onefile=onefile)
+    write_license_files(python, artifact.parent)
     if smoke:
         smoke_command: list[str | Path] = [python, "scripts/release_artifact_smoke.py", "--artifact", artifact]
         if allow_dirty:

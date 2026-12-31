@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-362: Ship third-party license notices in the Windows zip
-  Why: 18 bundled packages ship with no license file, among them ONNX Runtime, pyarrow, tokenizers, protobuf, pydantic-core and certifi. The zip also lacks the CPython and Tcl/Tk licenses and the app's own LICENSE.
-  Evidence: Zip listing of 6.17.0 checked against `pylock.toml` on 2026-12-31. The spec collects package data at `packaging/bookmark_organizer.spec:218-234`.
-  Touches: `packaging/bookmark_organizer.spec`, `scripts/build_release.py`, `scripts/release_artifact_smoke.py`.
-  Acceptance: The build writes a `THIRD-PARTY-NOTICES.txt` at the zip root from each locked package's license metadata and files, adds the CPython and Tcl/Tk licenses and copies `LICENSE`. The artifact smoke fails when a locked runtime package has no entry.
-  Complexity: M
-
 - [ ] P2: R-363: Make the README network list match the inventory it claims to come from
   Why: The README says its network list is generated from the same inventory as the first-run notice, so nothing can reach the network unlisted. Nothing generates it, two README entries aren't in the inventory, and one control names a setting that doesn't exist.
   Evidence: `README.md:1048-1049`. `services/egress.py:81-189` has no entry for the HTTPS check or the scheduled link check that the README lists. `README.md:1070` and `services/egress.py:98` say "Settings, Appearance, Show site icons", while the control is "Show and fetch site icons" (`app_mixins/tools.py:101`).

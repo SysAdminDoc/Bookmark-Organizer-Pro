@@ -110,6 +110,44 @@ def test_release_artifact_smoke_rejects_missing_or_tiny_artifact(tmp_path: Path)
         raise AssertionError("tiny artifact should fail smoke")
 
 
+def test_release_notices_carry_every_locked_package_and_the_runtime_licenses(tmp_path: Path):
+    import importlib.metadata as metadata
+
+    from scripts import third_party_notices as notices
+
+    locked = [("packaging", metadata.version("packaging")), ("pytest", metadata.version("pytest"))]
+    lock = tmp_path / "pylock.toml"
+    lock.write_text("".join(
+        f'[[packages]]\nname = "{name}"\nversion = "{version}"\n\n' for name, version in locked
+    ) + '[[packages]]\nname = "bookmark-organizer-pro"\n', encoding="utf-8")
+    folder = tmp_path / "BookmarkOrganizerPro"
+    folder.mkdir()
+    text = notices.build_notices(notices.locked_packages(lock))
+    (folder / notices.NOTICES_NAME).write_text(text, encoding="utf-8")
+
+    assert "CPython" in text and "Python Software Foundation" in text
+    assert "Tcl/Tk" in text
+    assert "MIT" in text.split(notices.entry_header("pytest", locked[1][1]))[1]
+    try:
+        smoke.check_release_notices(folder, lock)
+    except smoke.ReleaseArtifactSmokeError as exc:
+        assert "LICENSE.txt" in str(exc)
+    else:
+        raise AssertionError("a release without LICENSE.txt should fail")
+
+    (folder / "LICENSE.txt").write_text("MIT", encoding="utf-8")
+    assert smoke.check_release_notices(folder, lock) == 2
+
+    (folder / notices.NOTICES_NAME).write_text(
+        text.replace(notices.entry_header("pytest", locked[1][1]), "pytest"), encoding="utf-8")
+    try:
+        smoke.check_release_notices(folder, lock)
+    except smoke.ReleaseArtifactSmokeError as exc:
+        assert f"pytest {locked[1][1]}" in str(exc)
+    else:
+        raise AssertionError("a locked package without an entry should fail")
+
+
 def test_runtime_contract_validates_embedded_categories_lock_and_sbom(tmp_path: Path):
     lock = b'lock-version = "1.0"\n'
     (tmp_path / "pylock.toml").write_bytes(lock)

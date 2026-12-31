@@ -215,7 +215,9 @@ The release artifact smoke runs the built executable with `--version` and its
 headless `--release-contract` probe. It fails when the artifact is missing or
 unexpectedly small, reports the wrong version, lacks bundled categories or a
 declared capability, differs from its embedded dependency identity, omits its
-CycloneDX SBOM, was built from dirty source, or leaves a process running.
+CycloneDX SBOM, was built from dirty source, or leaves a process running. It
+also fails when `THIRD-PARTY-NOTICES.txt` or `LICENSE.txt` is missing from the
+program's folder, or when a locked package has no entry in the notices.
 `python scripts/package_contract_audit.py` verifies the generated install input,
 standard lock, aggregate `all` extra, module ownership, and live product counts.
 `packaging/release_manifest.json` records that `pylock.toml` is verified for
@@ -1528,7 +1530,9 @@ chmod +x scripts/build_unix.sh
 
 The build is a folder, `dist/BookmarkOrganizerPro/`, with the program inside it
 (`BookmarkOrganizerPro.exe` on Windows). On Windows the build also zips that
-folder as `dist/BookmarkOrganizerPro-<version>-windows-x64.zip`.
+folder as `dist/BookmarkOrganizerPro-<version>-windows-x64.zip`. Next to the
+program sit `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`, which holds the
+licenses of the Python runtime, Tcl/Tk and every bundled package.
 
 To install it, unzip the folder anywhere you like and run
 `BookmarkOrganizerPro.exe` from inside it. Keep the files together, since the
