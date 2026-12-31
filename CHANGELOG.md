@@ -47,6 +47,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   opted out. Assistant Settings and the README also say what the free tier
   means: Google may use those prompts to improve its products, and people
   at Google may read them.
+- The missing-component message in a packaged build no longer calls the
+  release signed. It points to the complete release zip, and the README's
+  troubleshooting section explains the Smart App Control block on Windows 11
+  and what you can do about it.
 - A CLI command with its output sent to `NUL` on Windows, such as
   `bop add <url> > NUL` in a script, no longer fails with a "charmap" error
   after doing its work.

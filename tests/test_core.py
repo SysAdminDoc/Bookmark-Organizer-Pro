@@ -1674,7 +1674,7 @@ class TestDependencyManager(unittest.TestCase):
         popen_mock.assert_not_called()
         self.assertEqual(progress, [manager.install_errors["pillow"]])
         self.assertIn("PIL", manager.install_errors["pillow"])
-        self.assertIn("complete signed release", manager.install_errors["pillow"])
+        self.assertIn("complete release zip", manager.install_errors["pillow"])
         self.assertIn("/releases/latest", manager.install_errors["pillow"])
         self.assertNotIn(" -m pip ", manager.install_errors["pillow"])
 

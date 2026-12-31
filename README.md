@@ -1197,8 +1197,19 @@ python -m pip install --upgrade --force-reinstall .
 ```
 
 The startup preflight prints the exact interpreter and install target to use.
-For a packaged build, reinstall the complete signed release from the Releases
+For a packaged build, reinstall the complete release zip from the Releases
 page.
+
+#### "An application control policy has blocked this file"
+That's Smart App Control in Windows 11. The release isn't code-signed yet, and
+Smart App Control blocks an unsigned file whenever Microsoft's reputation
+service can't vouch for it. That can include the app's exe and the Tcl/Tk DLLs
+it ships with. A source install can hit the same wall, since the Tcl/Tk files
+in Python's Windows installer aren't signed before Python 3.14.12. Windows has no way to
+allow a single app. You can turn Smart App Control off under **Windows Security
+> App & browser control > Smart App Control settings**, and on an up-to-date
+Windows 11 you can turn it back on later without reinstalling Windows. Or wait
+for a signed release.
 
 #### Favicons not loading
 1. Check internet connection

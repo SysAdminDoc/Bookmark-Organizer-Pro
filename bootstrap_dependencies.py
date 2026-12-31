@@ -118,8 +118,8 @@ def repair_message(
     if is_frozen_runtime() if frozen is None else frozen:
         return (
             f"Bookmark Organizer Pro is missing required component imports: {missing}.\n\n"
-            "This packaged build cannot add components at runtime. Reinstall the complete signed "
-            f"release from:\n{COMPLETE_RELEASE_URL}"
+            "This packaged build cannot add components at runtime. Reinstall the complete release "
+            f"zip from:\n{COMPLETE_RELEASE_URL}"
         )
     try:
         project_version = str(load_manifest().get("project_version") or "")

@@ -509,13 +509,13 @@ runpy.run_path(sys.argv[2], run_name="__main__")
                 self.assertIn(str(ROOT), result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
-    def test_frozen_bootstrap_guidance_uses_complete_signed_release(self):
+    def test_frozen_bootstrap_guidance_points_to_the_complete_release_zip(self):
         from bootstrap_dependencies import COMPLETE_RELEASE_URL, repair_message
 
         message = repair_message(("regex",), frozen=True)
 
         self.assertIn("regex", message)
-        self.assertIn("complete signed release", message)
+        self.assertIn("complete release zip", message)
         self.assertIn(COMPLETE_RELEASE_URL, message)
         self.assertNotIn(" -m pip ", message)
 
@@ -541,7 +541,7 @@ runpy.run_path(sys.argv[2], run_name="__main__")
                 )
                 message = bootstrap.repair_message(("regex",))
 
-        self.assertIn("complete signed release", message)
+        self.assertIn("complete release zip", message)
         self.assertNotIn(" -m pip ", message)
 
     def test_importing_the_package_never_exits_the_process(self):

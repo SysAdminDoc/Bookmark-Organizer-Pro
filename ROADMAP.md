@@ -19,13 +19,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
   Acceptance: The Firefox manifest declares `browsingActivity` as optional too. Saving a page copy or a selection from the popup, the sidebar or the context menu calls `permissions.request({ data_collection: [...] })` from the user action the first time, and turning the badge on in Options asks for `browsingActivity`. Declining saves the address and title only and leaves the badge off. Since Firefox lets users withdraw consent later, the retry queue checks it again before sending a queued page copy or selection and drops that part if consent is gone. The Chromium build behaves as it does today.
   Complexity: M
 
-- [ ] P1: R-354: Stop calling the release signed, and explain Smart App Control
-  Why: The dependency check tells users to reinstall "the complete signed release", and no release is signed. Windows 11 with Smart App Control on blocks an unsigned file whenever Microsoft's reputation service can't vouch for it, and that can include this app's exe and its Tcl/Tk DLLs. The README doesn't mention it.
-  Evidence: `bootstrap_dependencies.py:121` and `README.md:1193`, asserted by `tests/test_core.py:1655` and `tests/test_packaging.py:518`, `:544`. CPython issue 163511 shows the "An application control policy has blocked this file" failure on the same unsigned Tcl/Tk, on a plain Python 3.14.11 install, so a source install hits it too. Microsoft's Smart App Control FAQ says there's no way to allow one app, and that recent Windows updates let users turn the feature back on without reinstalling.
-  Touches: `bootstrap_dependencies.py`, `README.md`, the three tests.
-  Acceptance: The message and the README say "the complete release zip". A README troubleshooting entry names the Smart App Control error, says the release isn't signed yet and that Windows has no per-app exception, and gives the two real choices: turn Smart App Control off in Windows Security (it can be turned back on later on an updated Windows 11) or wait for a signed release. The word "signed" comes back once SignPath signing ships (see `Roadmap_Blocked.md`).
-  Complexity: S
-
 - [ ] P1: R-355: Report a Wayback save only once a capture exists, and say the copy is public
   Why: The save counts any 200 as success and hides every failure, while archive.org's save API wants a key and runs captures as jobs. Users also aren't told the copy and its full address, query string included, become public.
   Evidence: `utils/metadata.py:222-243`, with `except Exception: pass` at `:243`. The SPN2 document says `/save` "requires authentication". `README.md:771` promises "you'll see whether it worked", and `CHANGELOG.md:223-224` describes the same toast.

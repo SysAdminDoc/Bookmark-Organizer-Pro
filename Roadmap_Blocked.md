@@ -82,7 +82,7 @@ Work that can't move until something outside the code changes. Every entry was r
 
 **New on 2026-12-31:** Unsigned files now cost more than a SmartScreen warning. With Smart App Control on, Windows 11 blocks unsigned code whenever Microsoft's reputation service can't vouch for it, with no per-app exception, and CPython issue 163511 shows `import tkinter` failing that way on the unsigned Tcl/Tk DLLs this app bundles too. The 6.17.0 folder's `python314.dll` is signed, but `tcl90.dll`, `tcl9tk90.dll`, `zlib1.dll`, `libtommath.dll` and the app's own exe aren't. The Python side gets fixed by R-374 below. The exe needs this entry.
 
-**Recommendation:** Apply to SignPath now. Unsigned builds raise SmartScreen warnings and can be blocked under Smart App Control, and signing helps every download, MSIX or not. Package MSIX only after signing works. Fallback: ship the signed onefile build alone.
+**Recommendation:** Apply to SignPath now. Unsigned builds raise SmartScreen warnings and can be blocked under Smart App Control, and signing helps every download, MSIX or not. Package MSIX only after signing works. Fallback: ship the signed onefile build alone. Once a signed release ships, say "signed" again in `bootstrap_dependencies.repair_message`, the README's "Module not found" entry and their three tests, and trim the README's Smart App Control entry to the Python side.
 
 ## sqlite-vec as a vector backend beside LanceDB
 
