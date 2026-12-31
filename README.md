@@ -535,7 +535,8 @@ Duplicate URLs are matched on the canonical form of the URL, so `http` versus
 `https`, a `www.` prefix, a trailing slash, and tracking parameters all resolve
 to the same bookmark. The canonical form is only used for matching. Each
 bookmark keeps the address you saved. A link into a web app whose route sits
-after `#/` or `#!` stays its own bookmark, while a plain `#section` anchor
+after `#/` or `#!`, or after a `#` with a slash somewhere in it (Gmail's
+`#inbox/<id>`), stays its own bookmark, while a plain `#section` anchor
 matches its page. If you have several exports piled up, import the whole
 folder at once instead of one file at a time.
 

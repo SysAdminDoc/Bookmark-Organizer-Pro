@@ -36,6 +36,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   the backup holds and how many your library holds now.
 - `bop recovery-bundle restore --into <folder>` restores a bundle into a
   folder you pick, which is how a Trash purge bundle comes back.
+- Two Gmail message links no longer count as one bookmark. The duplicate
+  check kept a link's `#` part only when it started with `/` or `!`, so
+  `#inbox/<id>` was cut off and the second message was dropped as a
+  duplicate of the first. A `#` part with a slash anywhere in it now counts
+  as a page of its own, while a plain `#section-2` anchor still matches its
+  page. Nothing in an existing library is merged.
 - A CLI command with its output sent to `NUL` on Windows, such as
   `bop add <url> > NUL` in a script, no longer fails with a "charmap" error
   after doing its work.

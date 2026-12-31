@@ -556,6 +556,28 @@ class TestURLNormalization(unittest.TestCase):
         self.assertEqual(normalize_url("https://docs.example/page#install"), "https://docs.example/page")
         self.assertEqual(normalize_url("https://app.example/#/"), "https://app.example")
 
+    def test_a_route_with_a_slash_anywhere_stays_and_two_gmail_messages_are_two_bookmarks(self):
+        from bookmark_organizer_pro.managers import BookmarkManager, TagManager
+
+        mail = "https://mail.google.com/mail/u/0/"
+        self.assertEqual(normalize_url(mail + "#inbox/FMfcgzQ1"), "https://mail.google.com/mail/u/0#inbox/FMfcgzQ1")
+        self.assertEqual(normalize_url(mail + "#label/x/FMfc2"), "https://mail.google.com/mail/u/0#label/x/FMfc2")
+        self.assertEqual(normalize_url("https://docs.example/page#section-2"), "https://docs.example/page")
+        self.assertEqual(normalize_url("https://docs.example/page#:~:text=a/b"), "https://docs.example/page")
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = BookmarkManager(
+                CategoryManager(filepath=Path(tmp) / "categories.json"),
+                TagManager(filepath=Path(tmp) / "tags.json"),
+                filepath=Path(tmp) / "bookmarks.json",
+            )
+            first = manager.add_bookmark_result(mail + "#inbox/FMfcgzQ1", title="One")
+            second = manager.add_bookmark_result(mail + "#inbox/FMfcgzQ2", title="Two")
+            anchor = manager.add_bookmark_result("https://docs.example/page#section-2", title="Doc")
+            again = manager.add_bookmark_result("https://docs.example/page#section-3", title="Doc")
+            self.assertTrue(first.created and second.created and anchor.created)
+            self.assertTrue(again.already_exists)
+            self.assertEqual(len(manager.get_all_bookmarks()), 3)
+
 
 class TestStoredAddressAndMatchKey(unittest.TestCase):
     """R-207: the address is stored as given; the normalized form only matches."""

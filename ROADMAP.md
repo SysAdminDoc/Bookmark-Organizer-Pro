@@ -12,13 +12,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P1
 
-- [ ] P1: R-351: Keep Gmail-style hash routes in the duplicate check
-  Why: Two Gmail message links collapse into one bookmark, so the second save is silently dropped. The 6.17.0 changelog names this case as fixed.
-  Evidence: Reproduced 2026-12-31. `utils/url.py:227-235` keeps a fragment only when it starts with `/` or `!`, so `#inbox/<id>` is cut. `managers/bookmarks.py:2160` then treats the second link as a duplicate. Claim at `CHANGELOG.md:682`.
-  Touches: `utils/url.py`, `managers/bookmarks.py`, `README.md:532`, tests.
-  Acceptance: A fragment that holds a slash anywhere (`#inbox/<id>`, `#label/x/<id>`) stays in the match key, plain anchors such as `#section-2` still collapse, and two Gmail message links save as two bookmarks. Existing libraries rebuild their keys on load without merging anything.
-  Complexity: S
-
 - [ ] P1: R-352: Ask Firefox for data consent before page content or tab addresses leave the browser
   Why: Mozilla's policy treats anything the add-on hands to the desktop app as transmitted data, and optional types must be requested from a user action. The extension declares `websiteContent` as optional but never asks for it, and the already-saved badge sends tab addresses under a type it never declares.
   Evidence: `browser-extension/manifest.firefox.json:63-67` declares `bookmarksInfo` required and `websiteContent` optional. Page copies and selections go out from `shared.js:663-670`, `popup.js:119-121`, `:314-317`, `sidepanel.js:424` and `background.js:342-347`. Saves that couldn't reach the app wait in a queue and are sent later by `retryPendingSaves` (`shared.js:1244-1265`). The badge lookup at `background.js:355-377` sends each tab's address. `options.js:184-192` requests the tabs permission only. `README.md:577-582` describes the consent categories as if they were enforced.

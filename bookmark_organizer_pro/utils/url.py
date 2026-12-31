@@ -224,12 +224,14 @@ def normalize_url(url: str) -> str:
     else:
         query = ''
 
-    # A fragment starting "/" or "!" is a single-page app's route, a different
-    # page at the same address, so it stays in the key. Any other fragment is
-    # an anchor within the page and is dropped, as is an empty route.
+    # A fragment starting "/" or "!", or holding a "/" anywhere (Gmail's
+    # "#inbox/<id>"), is a web app's route, a different page at the same
+    # address, so it stays in the key. Any other fragment is an anchor within
+    # the page and is dropped, as is an empty route and a ":~:text=" highlight.
     fragment = ''
-    if parsed.fragment.startswith(('/', '!')):
-        fragment = parsed.fragment.rstrip('/')
+    route = parsed.fragment.split(':~:', 1)[0]
+    if route.startswith(('/', '!')) or '/' in route:
+        fragment = route.rstrip('/')
         if fragment in {'', '!'}:
             fragment = ''
     return urlunparse((scheme, netloc, path, parsed.params, query, fragment))
