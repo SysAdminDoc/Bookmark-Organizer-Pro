@@ -55,6 +55,14 @@ def restore_report_lines(report: Any) -> list[tuple[str, str]]:
             lines.append(("info", format_message(
                 "Its library is stored as {backend}.", backend=report.storage_backend.upper(),
             )))
+        backup_count = getattr(report, "bookmark_count", None)
+        current_count = getattr(report, "current_bookmark_count", None)
+        if backup_count is not None and current_count is not None:
+            lines.append(("info", format_message(
+                "The backup holds {backup}. Your library holds {current} now.",
+                backup=format_plural("{count} bookmark", "{count} bookmarks", backup_count, count=backup_count),
+                current=format_plural("{count} bookmark", "{count} bookmarks", current_count, count=current_count),
+            )))
     for warning in getattr(report, "warnings", ()) or ():
         lines.append(("warning", str(warning)))
     actions = tuple(getattr(report, "actions", ()) or ())

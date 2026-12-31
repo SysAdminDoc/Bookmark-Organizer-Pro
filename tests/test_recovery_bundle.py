@@ -25,7 +25,6 @@ from bookmark_organizer_pro.services.reader_progress import ReaderProgressStore
 from bookmark_organizer_pro.services.recovery_bundle import (
     INDEX_NAME,
     MANIFEST_NAME,
-    ROLLBACK_MANIFEST_NAME,
     create_recovery_bundle,
     restore_recovery_bundle,
     validate_recovery_bundle,
@@ -185,12 +184,46 @@ def test_apply_installs_exact_members_retires_alternate_and_verifies_checkpoint(
     assert not (target / "master_bookmarks.sqlite").exists()
     assert not (target / "snapshots" / "stale.html").exists()
     assert json.loads((target / "master_bookmarks.json").read_text(encoding="utf-8"))["data"][0]["title"] == "Bundle"
-    with zipfile.ZipFile(result.rollback_bundle) as archive:
-        manifest = json.loads(archive.read(ROLLBACK_MANIFEST_NAME))
-        checkpoint_paths = {entry["relative_path"] for entry in manifest["entries"]}
-    assert "master_bookmarks.json" in checkpoint_paths
-    assert "master_bookmarks.sqlite" in checkpoint_paths
-    assert "snapshots/stale.html" in checkpoint_paths
+    checkpoint = validate_recovery_bundle(result.rollback_bundle)
+    assert checkpoint.valid, checkpoint.errors
+    # The checkpoint keeps only the library that was open, as a restore can't hold two.
+    assert len({"master_bookmarks.json", "master_bookmarks.sqlite"} & set(checkpoint.contents)) == 1
+    assert "snapshots/stale.html" in checkpoint.contents
+
+
+@pytest.mark.parametrize("backend", ["json", "sqlite"])
+def test_a_restore_checkpoint_puts_the_replaced_library_back_and_only_five_are_kept(
+    tmp_path, backend, monkeypatch
+):
+    monkeypatch.setenv("BOOKMARK_STORAGE_BACKEND", backend)
+    source = tmp_path / "source"
+    target = tmp_path / "target"
+    _library_in(source, "json", ["Backup one"], first_id=1)
+    _library_in(target, backend, ["Mine one", "Mine two", "Mine three"], first_id=10)
+    (target / "extracted").mkdir()
+    (target / "extracted" / "10.txt").write_text("my saved text", encoding="utf-8")
+    before_titles = sorted(bm.title for bm in _named_manager(target, backend).get_all_bookmarks())
+    monkeypatch.delenv("BOOKMARK_STORAGE_BACKEND")
+    bundle = create_recovery_bundle(tmp_path / "backup.zip", data_dir=source)
+
+    preview = restore_recovery_bundle(bundle, data_dir=target)
+    assert preview.report.bookmark_count == 1
+    assert preview.report.current_bookmark_count == len(before_titles)
+
+    result = restore_recovery_bundle(bundle, data_dir=target, dry_run=False)
+    assert result.applied
+    undo = restore_recovery_bundle(result.rollback_bundle, data_dir=target, dry_run=False)
+    assert undo.applied, undo.report.errors
+    assert undo.storage_backend == backend
+    after_titles = sorted(bm.title for bm in _named_manager(target, backend).get_all_bookmarks())
+    assert after_titles == before_titles
+    assert (target / "extracted" / "10.txt").read_text(encoding="utf-8") == "my saved text"
+
+    for _ in range(5):
+        restore_recovery_bundle(bundle, data_dir=target, dry_run=False)
+    kept = recovery_bundle_module.restore_checkpoints(target)
+    assert len(kept) == 5
+    assert all(validate_recovery_bundle(path).valid for path in kept)
 
 
 def test_apply_failure_restores_every_original_managed_root(tmp_path, monkeypatch):

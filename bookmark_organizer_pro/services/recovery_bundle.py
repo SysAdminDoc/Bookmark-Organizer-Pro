@@ -27,9 +27,10 @@ SUPPORTED_BUNDLE_VERSIONS = {1, BUNDLE_VERSION}
 MANIFEST_NAME = "recovery-manifest.json"
 INDEX_NAME = "library-index.json"
 PAYLOAD_PREFIX = "library"
-ROLLBACK_FORMAT = "bookmark-organizer-restore-checkpoint"
-ROLLBACK_VERSION = 1
-ROLLBACK_MANIFEST_NAME = "rollback-manifest.json"
+# What each restore saves first, as an ordinary bundle, so it can be put back.
+CHECKPOINT_DIR = "backups/recovery_bundles"
+CHECKPOINT_PATTERN = "pre_restore_*.zip"
+CHECKPOINT_KEEP = 5
 MAX_MEMBERS = 100_000
 MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024 * 1024
 # A bundle written by a Trash purge holds only the purged bookmarks, so it can
@@ -130,6 +131,10 @@ class BundleReport:
     actions: tuple["RestoreAction", ...] = ()
     managed_roots: tuple[str, ...] = ()
     scope: str = ""
+    # Filled in by a restore preview: bookmarks in the bundle and in the
+    # library it would replace, Trash included on both sides.
+    bookmark_count: int | None = None
+    current_bookmark_count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -386,13 +391,34 @@ def create_trash_purge_bundle(
 def prune_trash_purge_bundles(directory: str | Path, *, keep: int = TRASH_PURGE_KEEP) -> list[Path]:
     """Delete all but the newest ``keep`` purge bundles and return what went."""
 
-    folder = Path(directory)
+    return _prune_bundles(Path(directory), TRASH_PURGE_PATTERN, keep)
+
+
+def restore_checkpoints(data_dir: str | Path | None = None) -> list[Path]:
+    """The restore checkpoints kept for a data folder, newest first."""
+
+    root = Path(data_dir or app_constants.DATA_DIR).expanduser()
+    folder = root / CHECKPOINT_DIR
     if not folder.is_dir():
         return []
-    # The name carries a sortable UTC stamp, so name order is age order.
-    bundles = sorted(path for path in folder.glob(TRASH_PURGE_PATTERN) if path.is_file())
+    return sorted(
+        (path for path in folder.glob(CHECKPOINT_PATTERN) if path.is_file()),
+        reverse=True,
+    )
+
+
+def _prune_bundles(
+    folder: Path, pattern: str, keep: int, *, protect: Path | None = None
+) -> list[Path]:
+    if not folder.is_dir():
+        return []
+    # The name carries a sortable stamp, so name order is age order.
+    bundles = sorted(
+        path for path in folder.glob(pattern) if path.is_file() and path != protect
+    )
+    room = max(1, int(keep)) - (1 if protect is not None else 0)
     removed: list[Path] = []
-    for path in bundles[: max(0, len(bundles) - max(1, int(keep)))]:
+    for path in bundles[: max(0, len(bundles) - room)]:
         try:
             path.unlink()
         except OSError:
@@ -408,7 +434,9 @@ def _write_bundle(
     storage_backend: str,
     portable_paths: list[dict[str, str]],
     extra_manifest: dict[str, Any] | None = None,
+    managed_roots: Iterable[str] = (*LIBRARY_FILES, *LIBRARY_DIRS),
 ) -> Path:
+    managed_roots = list(dict.fromkeys(managed_roots))
     generated_index = {
         "format_version": 1,
         "portable_paths": portable_paths,
@@ -455,7 +483,7 @@ def _write_bundle(
                 "storage_backend": storage_backend,
                 # The files and folders this bundle speaks for. A restore
                 # replaces these and leaves everything else in place.
-                "managed_roots": [*LIBRARY_FILES, *LIBRARY_DIRS],
+                "managed_roots": managed_roots,
                 "entries": entries,
                 **(extra_manifest or {}),
             }
@@ -781,52 +809,71 @@ def _plan_restore_actions(
 
 
 def _create_restore_checkpoint(target: Path, destination: Path, managed_roots: Iterable[str]) -> Path:
-    """Write and re-read an exact snapshot of the managed state a restore replaces."""
+    """Save what a restore is about to replace as a bundle that restores like any other.
+
+    It covers the same files the restore replaces and nothing more, keeps only
+    the library the app has open (the restore retires the other one anyway)
+    and copies SQLite through its own backup. A folder with no library yet
+    gets an empty one, so the checkpoint still restores.
+    """
+
+    from bookmark_organizer_pro.core import StorageManager
 
     managed_roots = tuple(managed_roots)
-    payloads = _managed_files(target, managed_roots)
-    roots = [
-        name for name in managed_roots
-        if (target / name).exists() or (target / name).is_symlink()
-    ]
-    entries: list[dict[str, Any]] = []
-    fd, temp_name = tempfile.mkstemp(prefix=destination.name + ".", suffix=".tmp", dir=destination.parent)
-    os.close(fd)
+    libraries = {_backend_filename("json"), _backend_filename("sqlite")}
+    payloads = [item for item in _managed_files(target, managed_roots) if item[1] not in libraries]
+    scratch = Path(tempfile.mkdtemp(prefix=destination.name + ".", dir=destination.parent))
     try:
-        with zipfile.ZipFile(temp_name, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
-            for source, relative in payloads:
-                name = f"{PAYLOAD_PREFIX}/{relative}"
-                archive.write(source, name)
-                entries.append({
-                    "path": name,
-                    "relative_path": relative,
-                    "size": source.stat().st_size,
-                    "sha256": _hash_file(source),
-                })
-            manifest = {
-                "format": ROLLBACK_FORMAT,
-                "version": ROLLBACK_VERSION,
-                "created_at": datetime.now(timezone.utc).isoformat(),
-                "roots": roots,
-                "entries": entries,
-            }
-            archive.writestr(ROLLBACK_MANIFEST_NAME, json.dumps(manifest, indent=2, ensure_ascii=False))
-        with zipfile.ZipFile(temp_name, "r") as archive:
-            manifest = json.loads(archive.read(ROLLBACK_MANIFEST_NAME))
-            expected_names = {ROLLBACK_MANIFEST_NAME}
-            if manifest.get("format") != ROLLBACK_FORMAT or manifest.get("version") != ROLLBACK_VERSION:
-                raise ValueError("Rollback checkpoint manifest is invalid")
-            for entry in manifest.get("entries", []):
-                expected_names.add(entry["path"])
-                info = archive.getinfo(entry["path"])
-                if info.file_size != entry["size"] or _hash_member(archive, entry["path"]) != entry["sha256"]:
-                    raise ValueError(f"Rollback checkpoint verification failed: {entry['relative_path']}")
-            if set(archive.namelist()) != expected_names:
-                raise ValueError("Rollback checkpoint contains unmanifested members")
-        replace_with_retry(temp_name, destination)
+        if any((target / name).is_file() for name in libraries):
+            backend = _source_storage_backend(target)
+            library = target / _backend_filename(backend)
+            portable_paths = _portable_path_index(target)
+        else:
+            backend = "json"
+            library = scratch / _backend_filename(backend)
+            StorageManager(library).save([])
+            portable_paths = []
+        payloads.append((library, _backend_filename(backend)))
+        return _write_bundle(
+            destination,
+            sorted(payloads, key=lambda item: item[1]),
+            storage_backend=backend,
+            portable_paths=portable_paths,
+            managed_roots=managed_roots,
+        )
     finally:
-        Path(temp_name).unlink(missing_ok=True)
-    return destination
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _library_bookmark_count(root: Path) -> int | None:
+    """How many bookmarks the library in ``root`` holds, Trash included.
+
+    A preview must not write anything, and opening settings through its store
+    upgrades an old file in place, so the saved backend is read from the raw file.
+    """
+
+    present = [name for name in ("json", "sqlite") if (root / _backend_filename(name)).is_file()]
+    if not present:
+        return 0
+    backend = present[0]
+    if len(present) == 2:
+        try:
+            raw = json.loads((root / "settings.json").read_text(encoding="utf-8"))
+            values = raw.get("document", raw) if isinstance(raw, dict) else {}
+            backend = "sqlite" if values.get("storage_backend") == "sqlite" else "json"
+        except (OSError, ValueError, AttributeError):
+            backend = "json"
+    library = root / _backend_filename(backend)
+    try:
+        if backend == "sqlite":
+            uri = f"{library.resolve().as_uri()}?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True)) as connection:
+                return int(connection.execute("SELECT COUNT(*) FROM bookmarks").fetchone()[0])
+        raw = json.loads(library.read_text(encoding="utf-8"))
+        rows = raw if isinstance(raw, list) else raw.get("data", []) if isinstance(raw, dict) else []
+        return len(rows) if isinstance(rows, list) else None
+    except (OSError, ValueError, sqlite3.Error):
+        return None
 
 
 def _validate_restored_state(
@@ -907,14 +954,20 @@ def restore_recovery_bundle(
         # purged bookmarks.
         report = replace(report, valid=False, errors=(
             "This bundle holds only bookmarks purged from Trash. Restore it into an "
-            "empty folder, then import its bookmarks from there.",
+            "empty folder with bop recovery-bundle restore <bundle> --into <folder> "
+            "--apply, then import master_bookmarks.json from that folder.",
         ))
     if report.valid:
-        report = replace(report, actions=_plan_restore_actions(bundle_path, target, report))
+        report = replace(
+            report,
+            actions=_plan_restore_actions(bundle_path, target, report),
+            bookmark_count=len(_bundled_bookmark_ids(bundle_path, report.storage_backend)),
+            current_bookmark_count=_library_bookmark_count(target),
+        )
     if dry_run or not report.valid:
         return RestoreResult(report=report, storage_backend=report.storage_backend)
     target.mkdir(parents=True, exist_ok=True)
-    rollback_dir = target / "backups" / "recovery_bundles"
+    rollback_dir = target / CHECKPOINT_DIR
     rollback_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     rollback = rollback_dir / f"pre_restore_{stamp}.zip"
@@ -953,6 +1006,7 @@ def restore_recovery_bundle(
             managed_roots,
         )
         _create_restore_checkpoint(target, rollback, managed_roots)
+        _prune_bundles(rollback_dir, CHECKPOINT_PATTERN, CHECKPOINT_KEEP, protect=rollback)
 
         candidate_roots = tuple(sorted({PurePosixPath(path).parts[0] for path in expected_paths}))
         moved_prior: list[str] = []

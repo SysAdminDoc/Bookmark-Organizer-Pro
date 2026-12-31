@@ -142,6 +142,7 @@ class ToolsActionsMixin(ToolsDataMixin, ToolsMaintenanceMixin, ToolsResearchMixi
         menu.add_command(label=_("Backup Now"), command=self._backup_now)
         menu.add_command(label=_("Back Up Everything…"), command=self._back_up_everything)
         menu.add_command(label=_("Restore Everything…"), command=self._restore_everything)
+        menu.add_command(label=_("Undo Last Restore…"), command=self._undo_last_restore)
         menu.add_command(label=_("Restore Last Maintenance Safepoint"), command=self._restore_last_maintenance_safepoint)
 
         x = self.settings_btn.winfo_rootx()
@@ -516,6 +517,7 @@ class ToolsActionsMixin(ToolsDataMixin, ToolsMaintenanceMixin, ToolsResearchMixi
         menu.add_command(label=_("Backup Now"), command=self._backup_now)
         menu.add_command(label=_("Back Up Everything…"), command=self._back_up_everything)
         menu.add_command(label=_("Restore Everything…"), command=self._restore_everything)
+        menu.add_command(label=_("Undo Last Restore…"), command=self._undo_last_restore)
         menu.add_command(label=_("Restore Last Maintenance Safepoint"), command=self._restore_last_maintenance_safepoint)
         menu.add_separator()
         menu.add_command(label=_("Redownload All Favicons"), command=self._redownload_all_favicons)

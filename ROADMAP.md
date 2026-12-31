@@ -12,13 +12,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P1
 
-- [ ] P1: R-350: Make the restore checkpoint restorable, pruned and previewed
-  Why: Every restore writes a checkpoint of what the user had and the dialog says it's saved, but nothing can read it back. Checkpoints also pile up forever, and the preview never says how many bookmarks each side holds.
-  Evidence: Reproduced 2026-12-31. The checkpoint uses `rollback-manifest.json` (`services/recovery_bundle.py:31`, `:782-828`) while validation requires `recovery-manifest.json` (`:505-507`). The dialog promise is at `ui/full_backup.py:209-216` and the CLI's at `cli_commands/maintenance.py:631`. `README.md:753` says a purge bundle restores into an empty folder, but no screen or command lets the user choose one. Two more problems sit in the checkpoint itself. It copies files raw (`:795-798`), so a live SQLite library can miss pages still in its write-ahead log, while bundles go through SQLite's backup (`_sqlite_snapshot`, `:245-255`). It can also hold both backends, which restore validation refuses (`:576-579`, `:841-844`).
-  Touches: `services/recovery_bundle.py`, `ui/full_backup.py`, `cli_commands/maintenance.py`, `README.md`, tests.
-  Acceptance: A checkpoint copies SQLite through `_sqlite_snapshot`, keeps only the active backend, shows up in Restore Everything and in the CLI restore, and restoring it brings back the pre-restore library exactly, on both backends. Only the newest five checkpoints are kept. The restore preview shows the bookmark count of the bundle and of the current library. A purge bundle can be restored into a folder the user picks, or the README stops saying it can.
-  Complexity: L
-
 - [ ] P1: R-351: Keep Gmail-style hash routes in the duplicate check
   Why: Two Gmail message links collapse into one bookmark, so the second save is silently dropped. The 6.17.0 changelog names this case as fixed.
   Evidence: Reproduced 2026-12-31. `utils/url.py:227-235` keeps a fragment only when it starts with `/` or `!`, so `#inbox/<id>` is cut. `managers/bookmarks.py:2160` then treats the second link as a duplicate. Claim at `CHANGELOG.md:682`.

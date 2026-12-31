@@ -510,11 +510,18 @@ class BookmarkCLI(
         p.set_defaults(func=self._cmd_sqlite_migrate)
 
         p = sub.add_parser("recovery-bundle", help="Create or restore a full-library backup")
-        p.add_argument("action", choices=["create", "validate", "restore"])
-        p.add_argument("path", help="Recovery bundle ZIP path")
+        p.add_argument("action", choices=["create", "validate", "restore", "checkpoints"])
+        p.add_argument(
+            "path", nargs="?",
+            help="Recovery bundle ZIP path (checkpoints lists the ones each restore saved)",
+        )
         p.add_argument(
             "--apply", action="store_true",
             help="Apply a verified restore (restore is validation-only by default)",
+        )
+        p.add_argument(
+            "--into", metavar="FOLDER",
+            help="Restore into this folder instead of the library, as a Trash purge bundle needs",
         )
         p.set_defaults(func=self._cmd_recovery_bundle)
 

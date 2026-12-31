@@ -15,7 +15,11 @@ from bookmark_organizer_pro.core.category_manager import get_category_icon
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Category
-from bookmark_organizer_pro.services.recovery_bundle import create_verified_bundle, restore_recovery_bundle
+from bookmark_organizer_pro.services.recovery_bundle import (
+    create_verified_bundle,
+    restore_checkpoints,
+    restore_recovery_bundle,
+)
 from bookmark_organizer_pro.services.settings_store import load_settings, update_settings
 from bookmark_organizer_pro.ui.archive_storage import ArchiveStorageDialog
 from bookmark_organizer_pro.ui.foundation import FONTS, format_size, readable_text_on
@@ -409,6 +413,16 @@ class ToolsDataMixin:
             post_to_ui=self._post_to_ui,
             on_restored=self._after_full_restore,
         )
+
+    def _undo_last_restore(self):
+        """Open the newest restore checkpoint in Restore Everything."""
+        checkpoints = restore_checkpoints()
+        if not checkpoints:
+            message = _("There's no restore to undo yet. Each restore saves a checkpoint first.")
+            self._set_status(message)
+            self._toast(message, "info")
+            return None
+        return self._restore_everything(str(checkpoints[0]))
 
     def _after_full_restore(self, result) -> None:
         self._refresh_all()

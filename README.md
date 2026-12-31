@@ -315,6 +315,12 @@ python -m bookmark_organizer_pro.cli recovery-bundle validate library-recovery.z
 python -m bookmark_organizer_pro.cli recovery-bundle restore library-recovery.zip
 python -m bookmark_organizer_pro.cli recovery-bundle restore library-recovery.zip --apply
 
+# List the checkpoints each restore saved, newest first, and restore one to undo
+python -m bookmark_organizer_pro.cli recovery-bundle checkpoints
+
+# Restore a Trash purge bundle into a folder of its own
+python -m bookmark_organizer_pro.cli recovery-bundle restore trash_purge_X.zip --into C:\purged --apply
+
 # Export changed annotations and preflight a competitor migration
 python -m bookmark_organizer_pro.cli reader export all --format json --changed-since 2026-07-01T00:00:00Z
 python -m bookmark_organizer_pro.cli migration preflight linkwarden linkwarden-export.json --report fidelity.json
@@ -750,7 +756,7 @@ default extraction untouched.
 - **Exports That Come Back**: A JSON export holds every bookmark field plus categories, tags, highlights, and reading positions, and importing it into an empty library puts all of it back. An HTML export nests folders the way your categories nest and carries notes and dates, so other browsers show the same tree
 - **Structured Metadata Templates**: Safe JSON/YAML extraction templates capture fields for GitHub, docs, papers, videos, and store pages into bookmark metadata. A field whose selector is unsafe, over 240 characters or unreadable is refused when the file loads, and the log (or `ingest --templates`) names the template and field
 - **Organization Rules**: An imported rules file gets the same checks as a rule typed into the editor. A regex over 250 characters, or one that repeats a group that already repeats such as `(a+)+`, is refused, and the error names the rule by its row number and name
-- **Persistent Trash**: Desktop, CLI, REST, and MCP deletions record a separate deletion time while saved pages, extracted text, highlights, progress, and archive state stay intact. Restore is immediate. Purge removes records and owned artifacts only after a recovery bundle of exactly those bookmarks, their files, highlights and reading progress has been written and checked. The last five purge bundles stay in `backups/trash`. A purge bundle restores into an empty folder, never over a live library. Files a bookmark points to outside the data folder are left alone and listed.
+- **Persistent Trash**: Desktop, CLI, REST, and MCP deletions record a separate deletion time while saved pages, extracted text, highlights, progress, and archive state stay intact. Restore is immediate. Purge removes records and owned artifacts only after a recovery bundle of exactly those bookmarks, their files, highlights and reading progress has been written and checked. The last five purge bundles stay in `backups/trash`. A purge bundle never restores over a live library. Restore it into an empty folder with `bop recovery-bundle restore <bundle> --into <folder> --apply`, then import `master_bookmarks.json` from that folder. Files a bookmark points to outside the data folder are left alone and listed.
 - **URL Validation**: Check for broken links with concurrent checking. A link counts as broken only after two failed checks at least 12 hours apart, and a site that doesn't answer never marks one broken. When the first 10 sites all stay silent the check stops and says the PC looks offline. Private, local and intranet addresses are skipped, along with any site you list in Settings > Link Checks. The same dialog can run the check on a schedule while the app is open. It's off until you turn it on
 - **Dead Link Workspace**: Links that fail a check stay on a list with their recent check history until you retry them, mark them good, dismiss them, change the address or move them to Trash. A site that just didn't answer is left alone for a while before it's listed, and a page behind a sign-in or bot check sits under Needs sign-in instead. A page that answers but isn't the one you saved (it lands on the site's front page, says it wasn't found, or no longer reads like your saved title and text) is listed as Changed with the reason, never as broken. That comparison uses the local embedding model when it's on this PC and the words the pages share when it isn't
 - **Snapshot Failure Recovery**: Backend attempt reports with retry and clear actions for failed preservation runs
@@ -1317,10 +1323,15 @@ stay in the library.
   bundle leaves anything it didn't know about, such as rules saved later, in
   place.
 - Validation and restore dry runs do not mutate the library; they list every
-  create, update, delete, and JSON/SQLite backend-switch action. Applied restores
-  validate in staging, create a verified exact-state rollback checkpoint, replace
-  managed files transactionally, retire the alternate backend, and reopen the
-  restored fixture before reporting indexes that must be rebuilt.
+  create, update, delete, and JSON/SQLite backend-switch action, and how many
+  bookmarks the bundle and your current library each hold. Applied restores
+  validate in staging, save what they replace as a checkpoint, replace managed
+  files transactionally, retire the alternate backend, and reopen the restored
+  fixture before reporting indexes that must be rebuilt.
+- The checkpoint is an ordinary recovery bundle in `backups/recovery_bundles`,
+  so restoring it undoes the restore. **Settings > Undo Last Restore…** opens
+  the newest one in Restore Everything, and `bop recovery-bundle checkpoints`
+  lists them all. The newest five are kept.
 - You don't need the command line for this. **Settings > Back Up Everything…**
   (also under Tools) writes the same bundle `bop recovery-bundle create` makes
   and checks it before saying it's done. **Settings > Restore Everything…**, or

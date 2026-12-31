@@ -26,6 +26,16 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   before it removes anything, so a `bop trash restore` from another window
   keeps that bookmark live with its saved page, text and highlights. The
   result, the CLI and the Trash window list it as skipped.
+- The checkpoint every restore saves can now be restored. It used to be
+  written in a format nothing could read back, could miss SQLite changes
+  still in the write-ahead log, and could hold both library formats at once.
+  It's an ordinary recovery bundle now. **Settings > Undo Last Restore…**
+  opens the newest one, `bop recovery-bundle checkpoints` lists them, and
+  only the newest five are kept.
+- The restore preview, in the desktop and the CLI, says how many bookmarks
+  the backup holds and how many your library holds now.
+- `bop recovery-bundle restore --into <folder>` restores a bundle into a
+  folder you pick, which is how a Trash purge bundle comes back.
 
 ## [v6.17.0] - 2026-12-26
 

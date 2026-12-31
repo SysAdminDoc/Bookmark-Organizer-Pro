@@ -605,10 +605,23 @@ class MaintenanceCommandsMixin(CommandBase):
     def _cmd_recovery_bundle(self, ns: argparse.Namespace):
         from bookmark_organizer_pro.services.recovery_bundle import (
             create_verified_bundle,
+            restore_checkpoints,
             restore_recovery_bundle,
             validate_recovery_bundle,
         )
 
+        if ns.action == "checkpoints":
+            checkpoints = restore_checkpoints()
+            if not checkpoints:
+                print("No restore checkpoints yet. Each restore saves one first.")
+                return 0
+            print("Restore checkpoints, newest first:")
+            for checkpoint in checkpoints:
+                print(f"  {checkpoint}")
+            print("Put one back with: bop recovery-bundle restore <checkpoint> --apply")
+            return 0
+        if not ns.path:
+            return self._usage_error(f"recovery-bundle {ns.action} needs a bundle path")
         path = Path(ns.path).expanduser()
         if ns.action == "create":
             created, report = create_verified_bundle(path)
@@ -619,7 +632,8 @@ class MaintenanceCommandsMixin(CommandBase):
             report = validate_recovery_bundle(path)
             self._print_recovery_bundle_report(report)
             return 0 if report.valid else 1
-        result = restore_recovery_bundle(path, dry_run=not ns.apply)
+        into = Path(ns.into).expanduser() if getattr(ns, "into", None) else None
+        result = restore_recovery_bundle(path, data_dir=into, dry_run=not ns.apply)
         self._print_recovery_bundle_report(result.report)
         if not result.report.valid:
             return 1
@@ -640,6 +654,11 @@ class MaintenanceCommandsMixin(CommandBase):
         print(f"Files: {report.file_count}; uncompressed bytes: {report.total_bytes}")
         if report.storage_backend:
             print(f"Storage backend: {report.storage_backend}")
+        if report.bookmark_count is not None and report.current_bookmark_count is not None:
+            print(
+                f"Bookmarks: {report.bookmark_count} in the bundle, "
+                f"{report.current_bookmark_count} in the library now"
+            )
         for action in report.actions:
             suffix = f": {action.detail}" if action.detail else ""
             print(f"Plan: {action.kind} {action.path}{suffix}")
