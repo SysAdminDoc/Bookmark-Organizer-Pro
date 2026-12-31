@@ -176,13 +176,21 @@ def _load_unpacked_over_cdp(context, extension_path: str, *, timeout: int = 15_0
     raise ExtensionSmokeError("the loaded extension's service worker never started")
 
 
-def _local_network_access_check(worker, manager, watchdog: ScriptWatchdog | None = None) -> CheckResult:
-    """Save to 127.0.0.1 from the service worker and prove Chrome never asked for local network access."""
-    url = "https://example.com/extension-e2e-local-network-access"
+def _local_network_access_check(
+    target, manager, watchdog: ScriptWatchdog | None = None, source: str = "service_worker",
+) -> CheckResult:
+    """Save to 127.0.0.1 from one extension context and prove Chrome never asked for local network access.
+
+    ``target`` is the service worker or an extension page (popup, side panel).
+    Pages save from their own document with getConfig(), as popup.js and
+    sidepanel.js do, so each context's request is checked on its own.
+    """
+    name = "local_network_access" if source == "service_worker" else f"local_network_access_{source}"
+    url = f"https://example.com/extension-e2e-local-network-access-{source.replace('_', '-')}"
     try:
         result = _evaluate_with_budget(
-            worker,
-            """async ({url, names}) => {
+            target,
+            """async ({url, names, source}) => {
               const states = async () => {
                 const found = {};
                 for (const name of names) {
@@ -192,23 +200,24 @@ def _local_network_access_check(worker, manager, watchdog: ScriptWatchdog | None
                 return found;
               };
               const before = await states();
-              const config = await getTrustedConfig();
+              const config = source === 'service_worker' ? await getTrustedConfig() : await getConfig();
+              const options = source === 'service_worker' ? {} : {source};
               const saved = await saveBookmarkPayload(
-                {url, title: 'Local Network Access E2E', category: 'Research'}, config
+                {url, title: 'Local Network Access E2E', category: 'Research'}, config, options
               );
               return {before, after: await states(), status: saved.status, queued: Boolean(saved.queued)};
             }""",
             watchdog,
-            {"url": url, "names": list(LOCAL_NETWORK_PERMISSIONS)},
+            {"url": url, "names": list(LOCAL_NETWORK_PERMISSIONS), "source": source},
         )
     except Exception as exc:
-        return CheckResult("local_network_access", "failed", str(exc))
+        return CheckResult(name, "failed", str(exc))
     states = list(result["before"].values()) + list(result["after"].values())
     # "granted" in a fresh profile means a prompt was answered, "denied" means it was refused.
     asked = [state for state in states if state in {"granted", "denied"}]
     saved = result.get("status") == 201 and not result.get("queued") and manager.url_exists(url)
     status = "passed" if saved and not asked else "failed"
-    return CheckResult("local_network_access", status, json.dumps(result, sort_keys=True))
+    return CheckResult(name, status, json.dumps(result, sort_keys=True))
 
 
 def _tab_strip_save_check(
@@ -672,6 +681,13 @@ def run_smoke(
             advance_phase("local-network-access")
             _apply_watchdog_timeouts(context, watchdog)
             checks.append(_local_network_access_check(worker, manager, watchdog))
+            for source, page_name in (("popup", "popup.html"), ("side_panel", "sidepanel.html")):
+                page = context.new_page()
+                try:
+                    page.goto(f"{extension_root}/{page_name}", wait_until="domcontentloaded")
+                    checks.append(_local_network_access_check(page, manager, watchdog, source))
+                finally:
+                    page.close()
 
             advance_phase("offline-queue")
             _apply_watchdog_timeouts(context, watchdog)

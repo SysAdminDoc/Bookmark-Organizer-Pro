@@ -24,9 +24,3 @@ These hold for every item below, so they aren't repeated in each one. New or cha
   Acceptance: First confirm on two monitors at 100% and 150%, with the main window and a dialog open on different monitors. If text is wrong, the app follows the monitor the main window sits on: on a DPI change it updates the named fonts and the table's row height rather than relying on `tk scaling` alone, and the README says what happens to a dialog on the other monitor.
   Complexity: L
 
-- [ ] P3: R-375: Prove popup and side-panel saves skip Chrome's local network prompt
-  Why: The README says no extension save to `127.0.0.1` raises Chrome's local network prompt. Only the service worker's save is tested, and the popup and side panel send their own requests.
-  Evidence: Needs live validation. `README.md:446-450` makes the claim. `_local_network_access_check` in `scripts/extension_e2e_smoke.py:179-211` saves from the service worker only (ea04383), and even the smoke's "popup" and "side panel" saves run inside the worker (`:684-707`). The real popup and side panel pages call `saveBookmarkPayload` (`shared.js:183`) from their own documents.
-  Touches: `scripts/extension_e2e_smoke.py`, `README.md:446-450` if a prompt appears.
-  Acceptance: The smoke also saves once from the popup page and once from the side panel page and fails if either is blocked or changes the local network permission from its unasked state. If Chrome does prompt for either, the README says so and the save moves to the service worker.
-  Complexity: S

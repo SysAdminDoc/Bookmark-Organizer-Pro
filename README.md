@@ -205,9 +205,10 @@ if an extension smoke reports a missing browser runtime.
 `--channel chrome` (or `msedge`) runs the extension smoke in your installed
 browser instead of Playwright's Chromium, still headless. Chrome and Edge ignore
 `--load-extension`, so the smoke loads the extension over the DevTools protocol.
-Every run saves a bookmark to `127.0.0.1` from the extension's service worker and
-fails if the save is blocked or Chrome's local network access permission changes
-from its unasked state.
+Every run saves a bookmark to `127.0.0.1` from the extension's service worker,
+then again from the popup page and the side panel page, which send their own
+requests. It fails if any of those saves is blocked or Chrome's local network
+access permission changes from its unasked state.
 The accessibility smoke verifies extension labels, status regions, tab roles,
 valid list/loading recovery structure, reduced-motion styling, Studio token
 parity, and Tk keyboard-focus activation contracts.
