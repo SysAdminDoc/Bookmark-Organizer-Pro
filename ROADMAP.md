@@ -10,13 +10,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P0
 
-- [ ] P0: R-348: Stop a held bookmark object from overwriting another program's edit
-  Why: Saving a `Bookmark` the caller has held for a while replaces the whole fresh record, so a tag the CLI or the extension just added disappears when the desktop saves a different field.
-  Evidence: Reproduced 2026-12-31. `managers/bookmarks.py:980` reloads first, the held object then no longer matches by identity, and `:1000-1003` deep-copies it over the fresh record. Callers that pass a held object: `app_mixins/selection.py:68-73`, `app_mixins/app_shell.py:989`, `:1069`, `ui/dead_links.py:564`, `:621`, `ui/reader_view.py:529`, `services/category_delete_recovery.py:82`, `:123`.
-  Touches: `managers/bookmarks.py` (`update_bookmark`), the callers above, tests.
-  Acceptance: An update writes only the fields the caller changed, worked out against the state the object was loaded with or passed as named changes. A tag added by `bop` while the desktop holds the same bookmark survives the desktop's next edit to its title. When both sides changed the same field, the later write wins and the log says so.
-  Complexity: M
-
 - [ ] P0: R-349: Never let a Trash purge delete a bookmark restored while it runs
   Why: A purge drops the lock while it writes its recovery bundle, then removes every key it planned to remove. A bookmark restored in that window is deleted for good, files included, and the purge reports no errors.
   Evidence: Reproduced 2026-12-31. `managers/bookmarks.py:1774` syncs once, `:1842-1858` writes the bundle without the lock, `:1899-1911` compares against stale memory, `:850-851` drops every removed key on a lost save without checking Trash, and `:1925-1928` deletes the files. The run returned `errors=()`.

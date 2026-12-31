@@ -958,3 +958,26 @@ def test_a_bundle_holds_the_moved_library_and_reopens_without_a_saved_choice(tmp
 
     assert result.storage_backend == "sqlite"
     assert _ids(_open_default_library(restored)) == {1, 2}
+
+
+@pytest.mark.parametrize("reloaded_first", [False, True])
+def test_saving_a_held_bookmark_keeps_another_programs_edit_to_it(tmp_path, reloaded_first):
+    # R-348: a held object used to be copied over the fresh record whole, so
+    # the tag another program had just added vanished on the desktop's save.
+    path = tmp_path / "bookmarks.json"
+    desktop = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend="json")
+    desktop.add_bookmark(_bookmark(1, "First"))
+    held = desktop.get_bookmark(1)
+
+    cli = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend="json")
+    cli.update_bookmark(1, tags=["preserved", "from-cli"], title="Renamed by the CLI")
+    if reloaded_first:
+        assert desktop.refresh_if_changed()
+
+    held.title = "Renamed on the desktop"
+    desktop.update_bookmark(held)
+
+    saved = BookmarkManager(NO_CATEGORIES, object(), filepath=path, storage_backend="json").get_bookmark(1)
+    assert saved.tags == ["preserved", "from-cli"]
+    # Both renamed it, and the later save wins.
+    assert saved.title == "Renamed on the desktop"

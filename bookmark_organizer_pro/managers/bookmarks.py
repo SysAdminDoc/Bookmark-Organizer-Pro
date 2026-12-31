@@ -10,6 +10,7 @@ import json
 import os
 import tempfile
 import threading
+import weakref
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -230,6 +231,9 @@ class BookmarkManager:
         self.bookmarks: Dict[int, Bookmark] = OrderedDict()
         self._lock = threading.RLock()
         self._committed_bookmarks: Dict[int, Bookmark] = OrderedDict()
+        # Bookmarks a reload replaced while someone may still hold them, with
+        # what each was last saved as, keyed by id() and dropped when it dies.
+        self._released: Dict[int, Tuple[weakref.ref, Bookmark]] = {}
         self._batch_depth = 0
         self._batch_dirty = False
         self._batch_failed = False
@@ -403,6 +407,7 @@ class BookmarkManager:
                 return
             self._seen_signature = signature
             self._storage_revision = getattr(self.storage, "revision", 0)
+            self._release_live_bookmarks()
             self.bookmarks.clear()
             categories = self.category_manager.categories
             nested = {item.full_path: name for name, item in categories.items() if item.parent}
@@ -419,8 +424,58 @@ class BookmarkManager:
 
     def _restore_committed_state(self) -> None:
         """Restore the last successfully persisted in-memory representation."""
+        self._release_live_bookmarks()
         self.bookmarks = _live_copies(self._committed_bookmarks)
         self._invalidate_url_index()
+
+    def _release_live_bookmarks(self) -> None:
+        """Remember what each live bookmark was last saved as before it's replaced.
+
+        Windows and workers keep the objects get_bookmark handed them. When one
+        is saved after a reload, this is how the save knows which of its fields
+        the caller changed and which only look different because another
+        program edited the record meanwhile.
+        """
+        released = self._released
+
+        for key, live in self.bookmarks.items():
+            saved = self._committed_bookmarks.get(key)
+            if saved is None:
+                continue
+            token = id(live)
+            released[token] = (
+                weakref.ref(live, lambda _ref, token=token: released.pop(token, None)),
+                saved,
+            )
+
+    def _saved_state_of(self, bookmark: Bookmark) -> Optional[Bookmark]:
+        """The last saved state of a bookmark object this manager handed out."""
+        for key, value in self.bookmarks.items():
+            if value is bookmark:
+                return self._committed_bookmarks.get(key)
+        entry = self._released.get(id(bookmark))
+        if entry is not None and entry[0]() is bookmark:
+            return entry[1]
+        return None
+
+    @staticmethod
+    def _merge_held_edit(current: Bookmark, held: Bookmark, saved: Bookmark) -> Bookmark:
+        """The fresh record with only the fields ``held`` changed since ``saved``."""
+        before = vars(saved)
+        changed = {
+            name: value for name, value in vars(held).items()
+            if name not in {"id", "modified_at"} and before.get(name) != value
+        }
+        merged = copy.deepcopy(current)
+        clashes = sorted(name for name in changed if vars(current).get(name) != before.get(name))
+        if clashes:
+            log.info(
+                f"Bookmark {current.id}: {', '.join(clashes)} also changed in another "
+                "program; keeping this edit"
+            )
+        for name, value in changed.items():
+            setattr(merged, name, copy.deepcopy(value))
+        return merged
 
     # ---- normalized URL index ---------------------------------------------
     # Every method below assumes the caller already holds ``self._lock``.
@@ -985,7 +1040,17 @@ class BookmarkManager:
         return bookmark
     
     def update_bookmark(self, bookmark_or_id, **kwargs) -> Optional[Bookmark]:
-        """Update a bookmark's attributes. Can accept Bookmark object or bookmark_id."""
+        """Update a bookmark's attributes. Can accept Bookmark object or bookmark_id.
+
+        A Bookmark this manager handed out writes only the fields the caller
+        changed since it was last saved, so an edit another program made to the
+        same record in the meantime survives. When both changed one field, this
+        save wins and the log says so.
+        """
+        saved_state = None
+        if isinstance(bookmark_or_id, Bookmark):
+            with self._lock:
+                saved_state = self._saved_state_of(bookmark_or_id)
         if self._batch_depth == 0:
             self._sync_before_write()
         # Handle both Bookmark object and ID
@@ -1004,9 +1069,13 @@ class BookmarkManager:
                 bookmark_id = identity_key if identity_key is not None else requested_id
                 if bookmark_id is None or bookmark_id not in self.bookmarks:
                     return None
-                if self.bookmarks[bookmark_id].is_deleted:
+                current = self.bookmarks[bookmark_id]
+                if current.is_deleted:
                     return None
-                updated = copy.deepcopy(bookmark)
+                if current is bookmark or saved_state is None or saved_state.id != bookmark_id:
+                    updated = copy.deepcopy(bookmark)
+                else:
+                    updated = self._merge_held_edit(current, bookmark, saved_state)
                 updated.id = bookmark_id
                 updated.modified_at = datetime.now().isoformat()
                 self.bookmarks[bookmark_id] = updated

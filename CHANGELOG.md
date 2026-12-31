@@ -14,6 +14,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   document restored with it, is now numbered above the one it replaced, so
   every open program reloads first. A program that had the library open in
   SQLite also follows a restore that brings it back as JSON.
+- Editing a bookmark on the desktop no longer erases a change another
+  program made to the same bookmark a moment before. Opening a link, saving
+  extracted text or reverifying a saved copy used to write the desktop's
+  whole copy of the record back, so a tag added from the CLI, the extension
+  or an MCP client vanished. Only the fields the desktop changed are written
+  now. When both changed the same field, the later edit wins and the log
+  says so.
 
 ## [v6.17.0] - 2026-12-26
 
