@@ -508,7 +508,7 @@ class ToolsDataMixin:
         """Show category management dialog"""
         CategoryManagementDialog(
             self.root, self.category_manager, self.bookmark_manager,
-            on_change=self._refresh_all
+            on_change=self._refresh_all, rename_category=self._rename_category_everywhere,
         )
 
     def _show_custom_favicon_dialog(self):

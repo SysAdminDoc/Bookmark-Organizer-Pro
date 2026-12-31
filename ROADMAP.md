@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-365: Carry a category rename into rules, saved searches and smart collections
-  Why: Rules file bookmarks into categories by name, so after a rename they keep filing into the old name, and searches that filter on it stop matching.
-  Evidence: Likely, from the source. `services/organization_rules.py:242` stores `set_category` by name. Renames happen in `managers/bookmarks.py:1301` and `core/category_manager.py:355`, neither of which touches rules, `services/saved_searches.py` or `services/smart_collections.py`.
-  Touches: the two rename paths, `services/organization_rules.py`, `services/saved_searches.py`, `services/smart_collections.py`, tests.
-  Acceptance: Renaming a category, nested ones included, rewrites every rule action, saved search and smart collection that names it, as one undoable step. The rename result says how many of each changed.
-  Complexity: M
-
 - [ ] P2: R-366: Apply changed import choices to rows already marked excluded or duplicate
   Why: On an unfinished import, changing a choice such as the duplicate handling skips rows the first pass already settled, so the new choice applies to only part of the file.
   Evidence: Likely, from the source. `services/import_sessions.py:38`, `:278-283`, `:515-520`, `:804-810`.

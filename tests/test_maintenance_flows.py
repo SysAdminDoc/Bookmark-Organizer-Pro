@@ -512,6 +512,65 @@ class TestMaintenanceFlows(unittest.TestCase):
                                                  manager.get_bookmark(child).parent_category))
             self.assertIn("Job", categories.categories)
 
+    def test_a_rename_carries_into_rules_searches_and_collections_and_undoes_as_one(self):
+        from bookmark_organizer_pro.commands import CommandStack
+        from bookmark_organizer_pro.services.category_rename import RenameCategoryCommand
+        from bookmark_organizer_pro.services.organization_rules import OrganizationRulesService
+        from bookmark_organizer_pro.services.saved_searches import SavedSearchStore
+        from bookmark_organizer_pro.services.smart_collections import (
+            SmartCollectionFilter, SmartCollectionManager,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(OrganizationRulesService, "RULES_FILE", Path(tmp) / "rules.json"), \
+                patch.object(OrganizationRulesService, "LEGACY_RULES_FILE", Path(tmp) / "legacy.json"):
+            categories, manager, parent, child = _nested_library(tmp)
+            OrganizationRulesService(manager).add_rule({
+                "name": "File docs",
+                "conditions": [{"field": "category", "operator": "equals", "value": "work"}],
+                "actions": [{"action": "set_category", "value": "Work"}, {"action": "add_tag", "value": "Work"}],
+            })
+            searches = SavedSearchStore(Path(tmp) / "searches.json")
+            searches.add("Job docs", '-cat:Work OR (category:"Work") Workshop category:Workshop')
+            searches.add("Other", "category:Play")
+            collections = SmartCollectionManager(Path(tmp) / "collections.json")
+            shelf = collections.create("Shelf", SmartCollectionFilter(categories=["work", "Play"]))
+
+            stack = CommandStack()
+            command = RenameCategoryCommand(
+                manager, "Work", "Day Job",
+                rules=lambda: OrganizationRulesService(manager),
+                searches=lambda: searches, collections=lambda: collections,
+            )
+            stack.execute(command)
+
+            self.assertEqual({"rules": 1, "searches": 1, "collections": 1}, command.counts)
+            self.assertIn("1 rule, 1 saved search and 1 smart collection", command.summary())
+            self.assertEqual(("Python", "Day Job"), (manager.get_bookmark(child).category,
+                                                     manager.get_bookmark(child).parent_category))
+            rule = OrganizationRulesService(manager).list_rules()[0]
+            self.assertEqual("Day Job", rule.conditions[0]["value"])
+            self.assertEqual(["Day Job", "Work"], [action["value"] for action in rule.actions])
+            self.assertEqual(
+                '-cat:"Day Job" OR (category:"Day Job") Workshop category:Workshop',
+                searches.load().named("Job docs").query,
+            )
+            self.assertEqual("category:Play", searches.load().named("Other").query)
+            self.assertEqual(["Day Job", "Play"], collections.get(shelf.id).filters.categories)
+
+            stack.undo()
+
+            self.assertEqual("Work", manager.get_bookmark(parent).category)
+            self.assertEqual("Work", categories.categories["Python"].parent)
+            rule = OrganizationRulesService(manager).list_rules()[0]
+            self.assertEqual("work", rule.conditions[0]["value"])
+            self.assertEqual(["Work", "Work"], [action["value"] for action in rule.actions])
+            self.assertEqual(
+                '-cat:Work OR (category:"Work") Workshop category:Workshop',
+                searches.load().named("Job docs").query,
+            )
+            self.assertEqual(["work", "Play"], collections.get(shelf.id).filters.categories)
+
     def test_the_sidebar_delete_goes_through_recovery_and_can_be_undone(self):
         from bookmark_organizer_pro.app_mixins.categories import CategoryActionsMixin
 

@@ -38,13 +38,19 @@ from .workspace_widgets import wrap_to_width
 class CategoryManagementDialog(tk.Toplevel):
     """Dialog for creating, renaming, and deleting bookmark categories."""
     
-    def __init__(self, parent, category_manager, bookmark_manager, on_change: Callable = None):
+    def __init__(
+        self, parent, category_manager, bookmark_manager, on_change: Callable = None,
+        rename_category: Callable = None,
+    ):
         super().__init__(parent)
-        
+
         theme = get_theme()
         self.category_manager = category_manager
         self.bookmark_manager = bookmark_manager
         self.on_change = on_change
+        # (old, new) -> (renamed, reason). The app's version carries the
+        # rename into rules, saved searches and smart collections, undoably.
+        self._rename = rename_category or bookmark_manager.rename_category
         self._category_placeholder = "New category name…"
         self._category_placeholder_active = True
         self._category_delete_recovery = CategoryDeleteRecovery(
@@ -317,14 +323,15 @@ class CategoryManagementDialog(tk.Toplevel):
                 dialog.destroy()
                 return
             try:
-                renamed, reason = self.bookmark_manager.rename_category(old_name, new_name)
+                renamed, reason = self._rename(old_name, new_name)
             except Exception as exc:
                 renamed, reason = False, format_message(
                     "The category was not renamed: {error}", error=exc,
                 )
             if not renamed:
                 # The dialog stays open so another name can be tried.
-                self._set_status(reason)
+                if reason:
+                    self._set_status(reason)
                 return
             dialog.destroy()
             self._populate_categories()

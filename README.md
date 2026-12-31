@@ -707,7 +707,7 @@ default extraction untouched.
 
 ### Core Features
 - **Multi-format Import**: HTML (Chrome, Firefox, Edge, Safari), Firefox bookmark backup JSON/JSONLZ4, JSON, CSV, OPML, XBEL, TXT
-- **Nested Categories**: Hierarchical category organization
+- **Nested Categories**: Hierarchical category organization. Renaming a category also renames it in your organization rules, saved searches and smart collections. The toast says how many of each changed, and one Undo puts all of it back
 - **Advanced Tagging**: User tags + AI-suggested tags with color coding
 - **Premium Library Workspace**: Guided first-run capture, organization, and rediscovery actions; a dense searchable bookmark table; a contextual Focus inspector with one state-aware next action; and cohesive empty, multi-selection, and on-demand assistant states
 - **Full-text Search**: Advanced syntax with filters, boolean operators, and highlighting

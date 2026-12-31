@@ -1396,6 +1396,22 @@ class BookmarkManager:
                 results.append(bm)
         return results
 
+    def category_rename_refusal(self, old_name: str, new_name: str) -> str:
+        """Why ``old_name`` can't become ``new_name``, or "" when it can."""
+        new_name = str(new_name or "").strip()
+        categories = self.category_manager.categories
+        if old_name not in categories:
+            return format_message("There's no category named '{name}'.", name=old_name)
+        if "Uncategorized" in old_name:
+            return _("The review category can't be renamed.")
+        if not new_name or new_name == old_name:
+            return _("Type a new name with at least one visible character.")
+        if new_name in categories:
+            return format_message(
+                "A category named '{name}' already exists, so nothing was renamed.", name=new_name,
+            )
+        return ""
+
     def rename_category(self, old_name: str, new_name: str) -> Tuple[bool, str]:
         """Rename a category on its bookmarks and in the category list, in one save.
 
@@ -1405,17 +1421,9 @@ class BookmarkManager:
         reason says why nothing changed.
         """
         new_name = str(new_name or "").strip()
-        categories = self.category_manager.categories
-        if old_name not in categories:
-            return False, format_message("There's no category named '{name}'.", name=old_name)
-        if "Uncategorized" in old_name:
-            return False, _("The review category can't be renamed.")
-        if not new_name or new_name == old_name:
-            return False, _("Type a new name with at least one visible character.")
-        if new_name in categories:
-            return False, format_message(
-                "A category named '{name}' already exists, so nothing was renamed.", name=new_name,
-            )
+        refusal = self.category_rename_refusal(old_name, new_name)
+        if refusal:
+            return False, refusal
         try:
             with self.batch():
                 stamp = datetime.now().isoformat()

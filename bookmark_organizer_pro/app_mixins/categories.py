@@ -227,6 +227,31 @@ class CategoryActionsMixin:
         dialog.bind("<Escape>", lambda e: dialog.destroy())
         center_over(dialog, self.root)
     
+    def _rename_category_everywhere(self, old_name: str, new_name: str) -> tuple[bool, str]:
+        """Rename a category with its rules, saved searches and smart collections.
+
+        One undoable step. Returns ``(renamed, reason)``; the reason is empty
+        when the failure was already shown.
+        """
+        from bookmark_organizer_pro.services.category_rename import RenameCategoryCommand
+        from bookmark_organizer_pro.services.organization_rules import OrganizationRulesService
+
+        refusal = self.bookmark_manager.category_rename_refusal(old_name, new_name)
+        if refusal:
+            return False, refusal
+        command = RenameCategoryCommand(
+            self.bookmark_manager, old_name, new_name,
+            rules=lambda: OrganizationRulesService(self.bookmark_manager),
+            searches=self._saved_searches,
+            collections=self._smart_collections,
+        )
+
+        def refresh():
+            self._refresh_all()
+            self._smart_collections_changed()
+
+        return self._run_undoable(command, command.summary, refresh=refresh), ""
+
     def _rename_category_dialog(self, old_name: str):
         """Show dialog to rename category"""
         theme = get_theme()
@@ -258,23 +283,15 @@ class CategoryActionsMixin:
             if not new_name or new_name == old_name:
                 dialog.destroy()
                 return
-            try:
-                renamed, reason = self.bookmark_manager.rename_category(old_name, new_name)
-            except Exception as exc:
-                log.error(f"Category rename failed: {exc}")
-                renamed, reason = False, format_message(
-                    "The category was not renamed: {error}", error=exc,
-                )
+            renamed, reason = self._rename_category_everywhere(old_name, new_name)
             if not renamed:
                 # The dialog stays open so another name can be tried.
-                self._show_toast(reason, "error")
-                self._set_status(reason)
+                if reason:
+                    self._show_toast(reason, "error")
+                    self._set_status(reason)
                 return
             dialog.destroy()
-            self._refresh_category_list()
-            self._refresh_bookmark_list()
-            self._set_status(_("Renamed category to: {name}").format(name=new_name))
-        
+
         entry.bind("<Return>", lambda e: rename())
         dialog.bind("<Escape>", lambda e: dialog.destroy())
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)

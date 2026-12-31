@@ -240,6 +240,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Renaming a category, a parent one included, now carries the new name into
+  organization rules that file into it or test for it, saved searches that
+  filter on it with `category:` or `cat:`, and smart collections that list it.
+  The toast says how many rules, saved searches and smart collections changed,
+  and its Undo reverses the whole rename. Before, those kept the old name and
+  quietly stopped matching anything.
 - Assistant Settings has a Keyword search section that lists every keyword
   profile. Pick one and the app builds its index in the background, then a
   toast tells you how it went. Searches keep answering from the old index
