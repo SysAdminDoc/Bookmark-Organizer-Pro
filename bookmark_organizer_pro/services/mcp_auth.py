@@ -32,6 +32,9 @@ MCP_TOKENS_FILE = DATA_DIR / "mcp_tokens.json"
 TOKEN_SALT_BYTES = 16
 CREDENTIAL_SCHEMA_VERSION = 2
 MAX_AUDIT_EVENTS = 500
+# Accepted requests keep their own ring, so steady traffic can't push create,
+# rotate and revoke records out of the audit list.
+MAX_USE_EVENTS = 500
 FINGERPRINT_HEX_CHARS = 12
 
 # Refused requests live in their own ring, one entry per burst, so neither
@@ -306,6 +309,7 @@ class MCPTokenManager:
         return {
             "credentials": {},
             "audit": [],
+            "uses": [],
             "failures": [],
             "policy": {
                 "ever_configured": False,
@@ -483,11 +487,15 @@ class MCPTokenManager:
             "timestamp", "credential_id", "name", "audience",
             "operation", "result", "reason",
         }
+        # Absent in files written before accepted requests had their own ring.
+        uses = data.get("uses", [])
+        if not isinstance(uses, list) or len(uses) > MAX_USE_EVENTS:
+            raise ValueError("Credential use log is invalid")
         if any(
             not isinstance(event, dict)
             or set(event) != required_event_fields
             or any(not isinstance(value, str) for value in event.values())
-            for event in audit
+            for event in (*audit, *uses)
         ):
             raise ValueError("Credential audit log contains an invalid event")
         # Absent in files written before the ring existed.
@@ -681,6 +689,10 @@ class MCPTokenManager:
             "reason": str(reason)[:80],
         }
 
+    @staticmethod
+    def _is_use_event(event: dict) -> bool:
+        return event.get("result") == "success" and event.get("reason") == "authorized"
+
     @classmethod
     def _append_audit(cls, document: dict, **event_fields) -> None:
         audit = document.setdefault("audit", [])
@@ -797,7 +809,7 @@ class MCPTokenManager:
         held["count"] += 1
         held["last_at"] = timestamp
         held["events"].extend(use["events"])
-        del held["events"][:-MAX_AUDIT_EVENTS]
+        del held["events"][:-MAX_USE_EVENTS]
         if self._use_timer is None:
             self._arm_use_timer(written + USE_WRITE_INTERVAL_SECONDS - now)
         self._register_exit_flush()
@@ -835,9 +847,17 @@ class MCPTokenManager:
                         record["last_used_at"] = use["last_at"]
                 events.extend(use["events"])
             audit = document.setdefault("audit", [])
-            audit.extend(sorted(events, key=lambda event: event["timestamp"]))
-            if len(audit) > MAX_AUDIT_EVENTS:
-                del audit[:-MAX_AUDIT_EVENTS]
+            # Files from before the split hold accepted requests in the audit
+            # list; move them over so they stop crowding out security events.
+            earlier = [event for event in audit if self._is_use_event(event)]
+            if earlier:
+                audit[:] = [event for event in audit if not self._is_use_event(event)]
+            ring = document.setdefault("uses", [])
+            ring.extend(earlier)
+            ring.extend(events)
+            ring.sort(key=lambda event: event["timestamp"])
+            if len(ring) > MAX_USE_EVENTS:
+                del ring[:-MAX_USE_EVENTS]
 
         self._sync_views(self._store.update(record_uses))
         self._pending_uses.clear()
@@ -1449,10 +1469,12 @@ class MCPTokenManager:
         limit: int = 100,
         audience: Optional[str] = None,
     ) -> list[dict]:
-        """Return uses and refused bursts together, newest first.
+        """Return credential changes, uses and refused bursts together, newest first.
 
         ``count`` is how many requests an entry stands for: always one for a
-        use, and the size of the burst for a refusal.
+        change or a use, and the size of the burst for a refusal. ``limit``
+        applies to changes and to traffic separately, so a run of requests
+        never hides when a credential was created, rotated or revoked.
         """
         if isinstance(limit, bool):
             raise ValueError("Credential audit limit must be an integer")
@@ -1461,13 +1483,19 @@ class MCPTokenManager:
         except (TypeError, ValueError) as exc:
             raise ValueError("Credential audit limit must be an integer") from exc
         bounded = max(1, min(parsed_limit, MAX_AUDIT_EVENTS))
+
+        def newest(events: list) -> list:
+            if audience is not None:
+                events = [event for event in events if event.get("audience") == audience]
+            events.sort(key=lambda event: event["timestamp"])
+            return events[-bounded:]
+
         with self._lock:
             self.flush_failures()
             self.flush_uses()
             self._reload()
-            events = [
-                {**event, "count": 1} for event in self._document.get("audit", [])
-            ]
+            changes = [{**event, "count": 1} for event in self._document.get("audit", [])]
+            events = [{**event, "count": 1} for event in self._document.get("uses", [])]
             events.extend(
                 {
                     "timestamp": burst["last_at"],
@@ -1481,13 +1509,9 @@ class MCPTokenManager:
                 }
                 for burst in self._document.get("failures", [])
             )
-            events.sort(key=lambda event: event["timestamp"])
-            if audience is not None:
-                events = [
-                    event for event in events
-                    if event.get("audience") == audience
-                ]
-            return [dict(event) for event in events[-bounded:]][::-1]
+            listed = newest(changes) + newest(events)
+            listed.sort(key=lambda event: event["timestamp"])
+            return [dict(event) for event in listed][::-1]
 
     def diagnostics(self) -> dict:
         """Return content-free aggregate state for support diagnostics."""
@@ -1522,6 +1546,7 @@ class MCPTokenManager:
             ),
             "audit_events": (
                 len(self._document.get("audit", []))
+                + len(self._document.get("uses", []))
                 + len(self._document.get("failures", []))
             ),
         }

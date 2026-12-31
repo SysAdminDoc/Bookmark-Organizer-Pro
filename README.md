@@ -120,7 +120,9 @@ cannot silently inherit browser access. **Settings > Access Credentials** can
 issue separate REST read-only, REST read/write, or Browser extension credentials,
 show their creation/last-use/expiry state, and audit allowed or denied use.
 Accepted requests are saved at most once a minute per credential, so a busy
-client doesn't rewrite the credential file on every call.
+client doesn't rewrite the credential file on every call. They also keep a
+list of their own (the last 500), so heavy use never pushes out the record of
+when a credential was created, rotated or revoked.
 Rotate or revoke one client without interrupting unrelated integrations.
 Historical local API and MCP credentials migrate into this inventory with their
 existing privileges; migration never grants a broader scope.

@@ -42,6 +42,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   duplicate of the first. A `#` part with a slash anywhere in it now counts
   as a page of its own, while a plain `#section-2` anchor still matches its
   page. Nothing in an existing library is merged.
+- Every accepted API or MCP request went into the same 500-entry list as the
+  records of a credential being created, rotated or revoked, so a few
+  hundred page loads with the already-saved badge on pushed those records
+  out. Accepted requests now keep a list of their own, older files move
+  theirs over on the next write, and Access Credentials shows the changes
+  alongside the newest traffic.
 - The MCP HTTP server read a whole request body into memory before checking
   anything, so a huge upload could eat the PC's RAM. A body over 4 MiB is now
   turned away with 413, by its declared size when it has one and by counting

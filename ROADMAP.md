@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-359: Keep credential security events apart from routine use
-  Why: Every accepted request adds one event to the same 500-event list that holds credential create, rotate and revoke records. With the already-saved badge on, a few hundred page loads push those records out.
-  Evidence: `services/mcp_auth.py:34`, `:685-689`, `:776-800`. Refused requests already have their own burst ring (`:909-928`).
-  Touches: `services/mcp_auth.py`, the audit list in the CLI and Settings, tests.
-  Acceptance: Successful uses are folded into per-credential counts with first and last times, or kept in their own ring. Create, rotate and revoke events survive 10,000 accepted requests, and the audit view still shows recent use.
-  Complexity: S
-
 - [ ] P2: R-360: Lift the LanceDB pin past its code-execution advisory and refresh the lock
   Why: The project pins `lancedb>=0.37,<0.38` and locks 0.37.1, inside GHSA-x8v2-vj73-gfwm (fixed in 0.41.0). Reach is low today, but the pin also blocks every later fix. The lock also holds fastmcp 4.2.11, anyio 4.16.0 and python-dotenv 1.2.4 inside published advisories, and the build uses setuptools 80.10.2.
   Evidence: `pyproject.toml:48`, `pylock.toml`. PyPI lists lancedb 0.42.1 with a `cp311-abi3-win_amd64` wheel, Python 3.11 and up, and one new dependency (`lance-namespace`). fastmcp 4.2.12 fixes GHSA-fv6q-rxqh-729h. Calls the app makes: `services/vector_store.py:435`, `:1558`.

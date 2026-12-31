@@ -374,7 +374,8 @@ class TestMcpTokenAuth(unittest.TestCase):
             self.assertTrue(mgr.flush_uses())
 
             fresh = mcp_auth.MCPTokenManager(mgr.filepath)
-            self.assertEqual(len(fresh._document["audit"]), 5)
+            self.assertEqual([event["reason"] for event in fresh._document["audit"]], ["created"])
+            self.assertEqual(len(fresh._document["uses"]), 7)
             self.assertEqual(
                 [(burst["count"], burst["peer"]) for burst in fresh.list_failures()],
                 [(500, "client:127.0.0.1")],
@@ -383,6 +384,39 @@ class TestMcpTokenAuth(unittest.TestCase):
             self.assertEqual(fresh.failure_notice()["count"], 500)
             fresh.acknowledge_failures()
             self.assertIsNone(fresh.failure_notice())
+
+    def test_ten_thousand_accepted_requests_keep_create_rotate_and_revoke_records(self):
+        from bookmark_organizer_pro.services import mcp_auth
+
+        clock = [1000.0]
+        mgr = mcp_auth.MCPTokenManager(
+            Path(tempfile.mkdtemp()) / "mcp_tokens.json", clock=lambda: clock[0],
+        )
+        reader = mgr.create_credential("Extension", audience="rest", scopes=[mcp_auth.REST_READ_SCOPE])
+        spare = mgr.create_credential("Spare", audience="rest", scopes=[mcp_auth.REST_READ_SCOPE])
+        rotated = mgr.rotate_credential(reader.identifier)
+        mgr.revoke_credential(spare.identifier)
+        for request in range(10_000):
+            if request % 1000 == 0:
+                clock[0] += mcp_auth.USE_WRITE_INTERVAL_SECONDS
+            self.assertTrue(mgr.authorize(
+                rotated.token, mcp_auth.REST_READ_SCOPE,
+                operation="rest:GET:bookmarks", audience="rest",
+            ).allowed)
+        self.assertTrue(mgr.flush_uses())
+
+        fresh = mcp_auth.MCPTokenManager(mgr.filepath)
+        listed = fresh.list_audit(limit=100)
+        reasons = [event["reason"] for event in fresh._document["audit"]]
+        self.assertEqual(sorted(reasons), ["created", "created", "revoked", "rotated"])
+        self.assertEqual(len(fresh._document["uses"]), mcp_auth.MAX_USE_EVENTS)
+        self.assertEqual(listed[0]["reason"], "authorized")
+        self.assertEqual(
+            {event["reason"] for event in listed} - {"authorized"},
+            set(reasons),
+        )
+        self.assertEqual(fresh.list_credentials(audience="rest")[0]["successful_uses"]
+                         + fresh.list_credentials(audience="rest")[1]["successful_uses"], 10_000)
 
     def test_accepted_requests_write_the_store_once_a_minute_per_credential(self):
         from bookmark_organizer_pro.services import mcp_auth
@@ -406,7 +440,7 @@ class TestMcpTokenAuth(unittest.TestCase):
 
         def stored():
             document = json.loads(mgr.filepath.read_text(encoding="utf-8"))["document"]
-            return document["credentials"][reader.identifier], document["audit"]
+            return document["credentials"][reader.identifier], document["uses"]
 
         def get():
             return mgr.authorize(
