@@ -188,6 +188,12 @@ def build_untrusted_evidence(
 
 def _render_evidence(payload: Mapping[str, Any]) -> str:
     rendered = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    # A page that writes the closing marker into its own text could make the
+    # rest of it read as outside the envelope. In a JSON string the marker's
+    # underscore can be spelled as an escape that decodes to the same text.
+    for marker in (EVIDENCE_BEGIN, EVIDENCE_END):
+        head, _sep, tail = marker.rpartition("_")
+        rendered = rendered.replace(marker, f"{head}{chr(92)}u005f{tail}")
     return f"{EVIDENCE_BEGIN}\n{rendered}\n{EVIDENCE_END}"
 
 

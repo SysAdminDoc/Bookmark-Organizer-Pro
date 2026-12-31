@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-368: Wrap page titles in the untrusted envelope when categorizing
-  Why: The categorize prompt puts page-derived titles in raw, so a hostile title can steer its own category and tags. The summary and chat prompts already wrap page text.
-  Evidence: `ai.py:862-905`, compared with `wrap_untrusted_text` at `services/ai_context.py:194`.
-  Touches: `ai.py`, tests.
-  Acceptance: Titles, descriptions and any other page-derived field in the categorize and tag prompts go through `wrap_untrusted_text`. A test with a title that says to file it under a made-up category gets a normal result from the stub provider and shows the envelope in the prompt.
-  Complexity: S
-
 ### P3
 
 - [ ] P3: R-369: Declare the MCP search card's display modes on the resource

@@ -6,6 +6,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- AI categorizing and tag suggestions now hand page titles, addresses and
+  notes to the model marked as untrusted data, the way summaries and chat
+  already did, so a page can't pick its own category or tags by writing
+  instructions into its title. Page text that copies the end marker of that
+  data block can no longer close it early.
 - Running a stopped import again with a different duplicate choice or other
   folder picks now applies them to the whole file. Rows the first pass had
   skipped as duplicates or left out with their folder kept that outcome
