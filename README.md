@@ -1036,7 +1036,7 @@ New settings start each provider on a current model: `gemini-3.6-flash` for Goog
 
 **Free Options:**
 - **Groq**: Free tier available at [console.groq.com](https://console.groq.com)
-- **Google Gemini**: Free tier at [aistudio.google.com](https://aistudio.google.com)
+- **Google Gemini**: Free tier at [aistudio.google.com](https://aistudio.google.com). On the free tier Google may use your prompts to improve its products, and people at Google may read them, so keep private bookmarks off it. Every request the app sends asks Gemini not to log it, which a paid project honors.
 - **Ollama**: Run models locally (free, requires setup)
 
 The Ollama setup action opens Ollama's official download page in your browser.

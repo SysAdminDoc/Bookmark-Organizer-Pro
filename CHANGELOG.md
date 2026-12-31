@@ -42,6 +42,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   duplicate of the first. A `#` part with a slash anywhere in it now counts
   as a page of its own, while a plain `#section-2` anchor still matches its
   page. Nothing in an existing library is merged.
+- Every Gemini request now asks Google not to log it. Paid Gemini projects
+  made since late October 2026 keep requests by default, and the app never
+  opted out. Assistant Settings and the README also say what the free tier
+  means: Google may use those prompts to improve its products, and people
+  at Google may read them.
 - A CLI command with its output sent to `NUL` on Windows, such as
   `bop add <url> > NUL` in a script, no longer fails with a "charmap" error
   after doing its work.

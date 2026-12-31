@@ -232,6 +232,16 @@ class AiSettingsMixin:
                 bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(),
                 wraplength=430, justify=tk.LEFT,
             ).pack(side=tk.LEFT, padx=(4, 0), fill=tk.X, expand=True)
+            if pname == "google":
+                tk.Label(
+                    provider_frame,
+                    text=_(
+                        "On Gemini's free tier, Google may use your prompts to improve its "
+                        "products, and people at Google may read them."
+                    ),
+                    bg=theme.bg_primary, fg=theme.text_muted, font=FONTS.small(),
+                    wraplength=430, justify=tk.LEFT,
+                ).pack(anchor="w", padx=(28, 0), pady=(0, 2))
 
         # ── Separator ──
         tk.Frame(body, bg=theme.border_muted, height=1).pack(fill=tk.X, pady=10)

@@ -171,7 +171,8 @@ class TestAIStreamingAdapters(unittest.TestCase):
         self.assertEqual(models.kwargs["model"], "gemini-test")
         self.assertEqual(models.kwargs["contents"], "system\n\nprompt")
         self.assertEqual(models.kwargs["config"], {
-            "max_output_tokens": 15, "temperature": 0.3, "http_options": {"timeout": 60_000},
+            "max_output_tokens": 15, "temperature": 0.3, "store": False,
+            "http_options": {"timeout": 60_000},
         })
 
 

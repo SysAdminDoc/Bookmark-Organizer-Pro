@@ -19,13 +19,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
   Acceptance: The Firefox manifest declares `browsingActivity` as optional too. Saving a page copy or a selection from the popup, the sidebar or the context menu calls `permissions.request({ data_collection: [...] })` from the user action the first time, and turning the badge on in Options asks for `browsingActivity`. Declining saves the address and title only and leaves the badge off. Since Firefox lets users withdraw consent later, the retry queue checks it again before sending a queued page copy or selection and drops that part if consent is gone. The Chromium build behaves as it does today.
   Complexity: M
 
-- [ ] P1: R-353: Send `store=false` to Gemini and say what the free tier means
-  Why: Since 2026-10-26, new paid Gemini projects keep requests by default, and the app never opts out. The README recommends the free tier, whose terms let Google use the content and have people read it, without saying so.
-  Evidence: `ai.py:1255-1263` builds the config with no `store`, and the stream call at `:1320` uses the same. google-genai 3.12.0's `GenerateContentConfig.store` overrides the project setting. Free-tier listing at `README.md:1032`. Provider sign-up hint at `ai.py:179`.
-  Touches: `ai.py`, `README.md`, the Gemini hint in Assistant Settings, tests.
-  Acceptance: Every Gemini generate and stream request carries `store=False`, and a test pins it on the config. The README's Free Options entry and the Assistant Settings hint for Gemini say free-tier prompts may be used to improve Google's products and read by reviewers.
-  Complexity: S
-
 - [ ] P1: R-354: Stop calling the release signed, and explain Smart App Control
   Why: The dependency check tells users to reinstall "the complete signed release", and no release is signed. Windows 11 with Smart App Control on blocks an unsigned file whenever Microsoft's reputation service can't vouch for it, and that can include this app's exe and its Tcl/Tk DLLs. The README doesn't mention it.
   Evidence: `bootstrap_dependencies.py:121` and `README.md:1193`, asserted by `tests/test_core.py:1655` and `tests/test_packaging.py:518`, `:544`. CPython issue 163511 shows the "An application control policy has blocked this file" failure on the same unsigned Tcl/Tk, on a plain Python 3.14.11 install, so a source install hits it too. Microsoft's Smart App Control FAQ says there's no way to allow one app, and that recent Windows updates let users turn the feature back on without reinstalling.

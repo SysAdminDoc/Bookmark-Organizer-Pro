@@ -279,9 +279,12 @@ class TestGoogleGenAIClient(unittest.TestCase):
         self.assertEqual(complete_call["model"], "gemini-test")
         self.assertEqual(complete_call["contents"], "be brief\n\nprompt")
         self.assertEqual(complete_call["config"], {
-            "max_output_tokens": 50, "temperature": 0.4, "http_options": {"timeout": 60_000},
+            "max_output_tokens": 50, "temperature": 0.4, "store": False,
+            "http_options": {"timeout": 60_000},
         })
         self.assertEqual(categorize_call["config"]["max_output_tokens"], 4096)
+        self.assertIs(categorize_call["config"]["store"], False)
+        self.assertIs(test_call["config"]["store"], False)
         self.assertEqual(results[0]["category"], "News")
         self.assertEqual(test_call["contents"], "Say OK")
         self.assertEqual((ok, message), (True, "Connected to Google Gemini (gemini-test)"))

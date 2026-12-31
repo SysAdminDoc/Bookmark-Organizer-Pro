@@ -1254,9 +1254,14 @@ class GoogleClient(AIClient):
 
     @staticmethod
     def _config(operation: Any = None, **generation) -> Dict[str, Any]:
-        """One request's generation settings plus its timeout, which google-genai takes in milliseconds."""
+        """One request's generation settings plus its timeout, which google-genai takes in milliseconds.
+
+        ``store`` is always False. Paid Gemini projects made since late 2026
+        log requests unless told not to, and the per-request setting overrides
+        the project's.
+        """
         timeout = operation.timeout(REQUEST_TIMEOUT) if operation else REQUEST_TIMEOUT
-        return {**generation, "http_options": {"timeout": _milliseconds(timeout)}}
+        return {**generation, "store": False, "http_options": {"timeout": _milliseconds(timeout)}}
 
     def _generate(self, content, *, operation: Any = None, **generation):
         return self.client.models.generate_content(
