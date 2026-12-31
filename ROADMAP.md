@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-361: Read each locked package's own advisory list in the audit
-  Why: LanceDB published its advisory on its repository only. OSV and PyPI's feed still don't list it, so the project's audit can't see it, and the same was true for four other packages in the lock or the build.
-  Evidence: `scripts/dependency_vulnerability_audit.py:20` queries `pypi` and `osv` only. The 2026-12-31 OSV query over all 125 locked packages returned only the already-suppressed Pillow advisory. anyio and python-dotenv are transitive, and setuptools comes from the `build_tools` pins in `packaging/release_manifest.json`, installed by `scripts/build_release.py:111-116`, not from the runtime lock.
-  Touches: `scripts/dependency_vulnerability_audit.py`, `security/pip_audit_suppressions.json` if the format grows, tests.
-  Acceptance: For every package in `pylock.toml` and the `build_tools` pins whose PyPI metadata names a GitHub repository, the audit reads `repos/<owner>/<repo>/security-advisories` and matches the affected ranges against the pinned version. It authenticates through `gh` or `GITHUB_TOKEN` (125 packages is past the 60-an-hour anonymous limit), caches answers for a day, and when GitHub can't be reached it reports "repository advisories not checked" rather than clean. A run on today's lock names the LanceDB, fastmcp, anyio, python-dotenv and setuptools advisories, and the existing suppressions still apply.
-  Complexity: M
-
 - [ ] P2: R-362: Ship third-party license notices in the Windows zip
   Why: 18 bundled packages ship with no license file, among them ONNX Runtime, pyarrow, tokenizers, protobuf, pydantic-core and certifi. The zip also lacks the CPython and Tcl/Tk licenses and the app's own LICENSE.
   Evidence: Zip listing of 6.17.0 checked against `pylock.toml` on 2026-12-31. The spec collects package data at `packaging/bookmark_organizer.spec:218-234`.

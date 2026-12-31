@@ -206,7 +206,11 @@ parity, and Tk keyboard-focus activation contracts.
 The dependency audit checks the generated `pylock.toml` with `pip-audit --locked`, reports
 actionable vulnerability IDs and fix versions, and requires every suppression in
 `security/pip_audit_suppressions.json` to include package, version, ID, and
-rationale.
+rationale. It also reads the advisories each locked package and build tool
+publishes on its own GitHub repository, since some projects post there weeks
+before OSV picks them up. That part signs in through `gh` (or `GITHUB_TOKEN`)
+and keeps answers for a day under `build/advisory-cache`. When GitHub can't be
+read, the audit exits 3 and says the repository advisories weren't checked.
 The release artifact smoke runs the built executable with `--version` and its
 headless `--release-contract` probe. It fails when the artifact is missing or
 unexpectedly small, reports the wrong version, lacks bundled categories or a
