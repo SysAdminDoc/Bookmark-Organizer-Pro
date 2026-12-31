@@ -1142,6 +1142,7 @@ class TestNetworkSafety(unittest.TestCase):
                 self.url = url
                 self.status_code = 200
                 self.headers = {"Content-Location": "/web/20200101000000/https://example.com"}
+                self.text = ""
                 self.closed = False
 
             def json(self):
@@ -1169,6 +1170,9 @@ class TestNetworkSafety(unittest.TestCase):
                 patch(
                     "bookmark_organizer_pro.services.egress.public_egress.get",
                     side_effect=fake_requests.get,
+                ), patch(
+                    "bookmark_organizer_pro.services.egress.wayback_egress.get",
+                    side_effect=fake_requests.get,
                 ):
             self.assertEqual(metadata.wayback_check("https://example.com"), "https://web.archive.org/web/x")
             self.assertEqual(
@@ -1178,6 +1182,58 @@ class TestNetworkSafety(unittest.TestCase):
 
         self.assertTrue(check_response.closed)
         self.assertTrue(save_response.closed)
+
+    def test_a_wayback_save_counts_only_a_capture_made_after_the_request(self):
+        from contextlib import nullcontext
+        from datetime import datetime, timedelta, timezone
+
+        from bookmark_organizer_pro.utils import metadata
+
+        class Reply:
+            def __init__(self, status_code, location="", text="", payload=None):
+                self.status_code = status_code
+                self.headers = {"Location": location} if location else {}
+                self.text = text
+                self.payload = payload or {}
+
+            def json(self):
+                return self.payload
+
+            def close(self):
+                pass
+
+        later = (datetime.now(timezone.utc) + timedelta(seconds=30)).strftime("%Y%m%d%H%M%S")
+        page = "https://example.net/?probe=1"
+        cases = [
+            ([Reply(302, f"/web/{later}/{page}")], "saved", True),
+            ([Reply(302, f"/web/20261231114611/{page}")], "recent", True),
+            ([Reply(429, text="This URL has been already captured 5 times today, which is a "
+                               "daily limit we have set for that Resource type")], "limited", False),
+            ([Reply(503)], "busy", False),
+            ([Reply(200, text='<script>spn.watchJob("spn2-1a2b3c", "/_static/",6000);</script>'),
+              Reply(200, payload={"status": "pending"}),
+              Reply(200, payload={"status": "success", "timestamp": later, "original_url": page})],
+             "saved", True),
+            ([Reply(200, text='spn.watchJob("spn2-9f9f")'),
+              Reply(200, payload={"status": "error", "message": "Couldn't resolve host."})],
+             "failed", False),
+            ([Reply(200, text="<html>no capture here</html>")], "failed", False),
+        ]
+        for replies, status, captured in cases:
+            asked = []
+            logged = nullcontext() if captured else self.assertLogs("BookmarkOrganizer", "WARNING")
+            with patch("bookmark_organizer_pro.utils.metadata._is_safe_url", return_value=True), \
+                    patch(
+                        "bookmark_organizer_pro.services.egress.wayback_egress.get",
+                        side_effect=lambda url, **kw: asked.append((url, kw)) or replies.pop(0),
+                    ), logged:
+                result = metadata.request_wayback_capture(page, polls=3, poll_seconds=0)
+            self.assertEqual((result.status, result.captured), (status, captured), status)
+            self.assertFalse(asked[0][1]["allow_redirects"])
+            if captured:
+                self.assertTrue(result.snapshot_url.startswith("https://web.archive.org/web/"))
+            else:
+                self.assertTrue(result.reason)
 
 
 class TestAIConfigHardening(unittest.TestCase):

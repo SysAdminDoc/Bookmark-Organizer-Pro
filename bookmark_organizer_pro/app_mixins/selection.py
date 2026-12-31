@@ -5,15 +5,25 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import simpledialog
 import threading
+import urllib.parse
 import webbrowser
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from bookmark_organizer_pro.commands import FieldChangesCommand, MoveBookmarksCommand
-from bookmark_organizer_pro.i18n import _, format_date, format_message, format_plural
+from bookmark_organizer_pro.i18n import _, format_date, format_datetime, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.snapshot import open_snapshot_file
 from bookmark_organizer_pro.ui.widgets import get_theme
+from bookmark_organizer_pro.utils.metadata import (
+    WAYBACK_BUSY,
+    WAYBACK_FAILED,
+    WAYBACK_LIMITED,
+    WAYBACK_RECENT,
+    WAYBACK_RUNNING,
+    WAYBACK_SAVED,
+    WaybackSave,
+)
 from bookmark_organizer_pro.utils.runtime import open_external_url
 
 
@@ -129,7 +139,7 @@ class SelectionActionsMixin:
         menu.add_command(label=_("Reader View"), command=self._open_reader_view)
         if first_bookmark:
             menu.add_command(
-                label=_("Save to the Wayback Machine"),
+                label=self._wayback_menu_label(first_bookmark),
                 command=lambda: self._submit_to_wayback(first_bookmark),
             )
         selected_bookmarks = [
@@ -224,34 +234,80 @@ class SelectionActionsMixin:
         menu.tk_popup(x_root, y_root)
         return "break"
 
+    @staticmethod
+    def _wayback_menu_label(bookmark: Bookmark) -> str:
+        """Say up front that the copy is public, and that a query string goes with it."""
+        if urllib.parse.urlsplit(bookmark.url or "").query:
+            return _("Save a public copy to the Wayback Machine (its full address will be public)")
+        return _("Save a public copy to the Wayback Machine")
+
     def _submit_to_wayback(self, bookmark: Bookmark) -> None:
         """Ask the Wayback Machine to archive one page, then say how it went."""
         title = (bookmark.title or bookmark.url)[:60]
-        self._set_status(format_message("Asking the Wayback Machine to save {title}…", title=title))
+        self._set_status(format_message(
+            "Asking the Wayback Machine to save a public copy of {title}…", title=title,
+        ))
 
         def worker() -> None:
-            address = ""
             try:
-                address = self.bookmark_manager.save_to_wayback(bookmark.id) or ""
-            except Exception:
+                result = self.bookmark_manager.save_to_wayback(bookmark.id)
+            except Exception as exc:
                 log.warning("Wayback submission failed", exc_info=True)
-            self._post_to_ui(lambda: self._finish_wayback_submit(title, address))
+                result = WaybackSave(WAYBACK_FAILED, reason=type(exc).__name__)
+            self._post_to_ui(lambda: self._finish_wayback_submit(title, result))
 
         threading.Thread(target=worker, name="wayback-save", daemon=True).start()
 
-    def _finish_wayback_submit(self, title: str, address: str) -> None:
-        if address:
+    def _finish_wayback_submit(self, title: str, result: WaybackSave) -> None:
+        style = "error"
+        if result.status == WAYBACK_SAVED:
+            style = "success"
             message = format_message(
-                "The Wayback Machine saved {title}. Its copy is at {url}", title=title, url=address,
+                "The Wayback Machine saved a public copy of {title}. It's at {url}",
+                title=title, url=result.snapshot_url,
+            )
+        elif result.status == WAYBACK_RECENT:
+            style = "info"
+            message = format_message(
+                "The Wayback Machine kept the copy of {title} it made {when} instead of "
+                "making a new one. It's at {url}",
+                title=title, url=result.snapshot_url,
+                when=self._wayback_capture_time(result.timestamp),
+            )
+        elif result.status == WAYBACK_RUNNING:
+            style = "info"
+            message = format_message(
+                "The Wayback Machine is still saving {title}. Its copy should be on "
+                "web.archive.org in a few minutes.",
+                title=title,
+            )
+        elif result.status == WAYBACK_LIMITED:
+            style = "warning"
+            message = format_message(
+                "The Wayback Machine has already copied {title} as often as it allows today, "
+                "so try again tomorrow.",
+                title=title,
+            )
+        elif result.status == WAYBACK_BUSY:
+            message = format_message(
+                "The Wayback Machine is busy and didn't save {title} ({reason}). Try again later.",
+                title=title, reason=result.reason,
             )
         else:
             message = format_message(
-                "The Wayback Machine didn't save {title}. It may be busy or may not archive "
-                "that site, so try again later.",
-                title=title,
+                "The Wayback Machine didn't save {title}: {reason}.",
+                title=title, reason=result.reason,
             )
         self._set_status(message)
-        self._toast(message, "success" if address else "error")
+        self._toast(message, style)
+
+    @staticmethod
+    def _wayback_capture_time(stamp: str) -> str:
+        try:
+            captured = datetime.strptime(stamp[:14], "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
+        except ValueError:
+            return stamp
+        return format_datetime(captured.astimezone())
 
     @staticmethod
     def _is_youtube_bookmark(bookmark: Bookmark) -> bool:

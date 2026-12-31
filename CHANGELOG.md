@@ -42,6 +42,15 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   duplicate of the first. A `#` part with a slash anywhere in it now counts
   as a page of its own, while a plain `#section-2` anchor still matches its
   page. Nothing in an existing library is merged.
+- A Wayback Machine save used to say it worked when nothing new was
+  captured, and its read limit of 15 seconds cut off every fresh capture,
+  which takes a minute or more. The app now waits for the answer and checks
+  that a capture made after you asked exists. It tells you it saved, that
+  archive.org kept the copy it made earlier, that the job is still running,
+  that the address hit the archive's daily limit, or why it failed, and
+  failures reach the log. The menu item now reads Save a public copy to the
+  Wayback Machine, and for an address with a query string it says the full
+  address will be public too.
 - Every Gemini request now asks Google not to log it. Paid Gemini projects
   made since late October 2026 keep requests by default, and the app never
   opted out. Assistant Settings and the README also say what the free tier

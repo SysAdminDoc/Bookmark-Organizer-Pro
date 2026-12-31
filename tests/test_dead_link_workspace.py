@@ -538,12 +538,17 @@ def test_the_row_menu_submits_a_page_to_the_wayback_machine_and_reports_back(tmp
     from bookmark_organizer_pro.app_mixins import selection
     from bookmark_organizer_pro.managers import bookmarks as bookmarks_module
 
+    from bookmark_organizer_pro.utils.metadata import WaybackSave
+
     manager, ids = _library(tmp_path)
     submitted = []
     archived = {GONE: "https://web.archive.org/web/20261225000000/https://gone.example/page"}
     monkeypatch.setattr(
-        bookmarks_module, "wayback_save",
-        lambda url, **_kwargs: submitted.append(url) or archived.get(url),
+        bookmarks_module, "request_wayback_capture",
+        lambda url, **_kwargs: submitted.append(url) or (
+            WaybackSave("saved", snapshot_url=archived[url], timestamp="20261225000000")
+            if url in archived else WaybackSave("failed", reason="it answered HTTP 403 without a capture")
+        ),
     )
     monkeypatch.setattr(selection.threading, "Thread", _Inline)
 
@@ -569,5 +574,11 @@ def test_the_row_menu_submits_a_page_to_the_wayback_machine_and_reports_back(tmp
     assert submitted == [GONE, DOWN]
     assert app.toasts[0][0] == "success"
     assert archived[GONE] in app.toasts[0][1]
+    assert "public copy" in app.toasts[0][1]
     assert app.toasts[1][0] == "error"
     assert "didn't save" in app.toasts[1][1]
+    assert "HTTP 403" in app.toasts[1][1]
+    assert "full address will be public" in app._wayback_menu_label(
+        Bookmark(id=None, url="https://example.com/search?q=private", title="Search"))
+    assert "full address" not in app._wayback_menu_label(
+        Bookmark(id=None, url="https://example.com/page", title="Page"))

@@ -2,7 +2,9 @@
 
 - fetch_page_metadata(): auto-fetches title, description, favicon from live URLs
 - wayback_check(): checks for existing archive.org snapshot
-- wayback_save(): submits URL to Wayback Machine for archival
+- request_wayback_capture(): asks the Wayback Machine for a capture and reports
+  saved, an older copy kept, still running, limited, busy or failed
+- wayback_save(): the capture address once one exists, or None
 - wayback_original_url(): the toolbar-free address of a snapshot, for reading its text
 
 Inspired by Linkding, Shiori, Hoarder, Linkwarden, ArchiveBox.
@@ -10,9 +12,13 @@ Inspired by Linkding, Shiori, Hoarder, Linkwarden, ArchiveBox.
 
 import html as html_module
 import re
+import time
 import urllib.parse
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional
 
+from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.url_utils import URLUtilities
 from bookmark_organizer_pro.utils.charset import decode_page
 
@@ -219,30 +225,128 @@ def wayback_original_url(snapshot_url: str) -> str:
     return f"https://web.archive.org/web/{m.group(1)}id_/{m.group(2)}"
 
 
-def wayback_save(url: str, timeout: int = 30) -> Optional[str]:
-    """Submit a URL to the Wayback Machine for archival.
+WAYBACK_SAVED = 'saved'
+WAYBACK_RECENT = 'recent'
+WAYBACK_RUNNING = 'running'
+WAYBACK_LIMITED = 'limited'
+WAYBACK_BUSY = 'busy'
+WAYBACK_FAILED = 'failed'
 
-    Returns the archive URL on success, or None on failure.
-    """
-    from bookmark_organizer_pro.services.egress import public_egress as requests
+_WAYBACK_HOST = 'https://web.archive.org'
+_WAYBACK_JOB = re.compile(r"""watchJob\(\s*["'](spn2-[0-9a-f]+)["']""", re.IGNORECASE)
+# A capture stamped a little before the request still counts as new, for clock drift.
+_WAYBACK_CLOCK_SLACK = timedelta(minutes=2)
+_WAYBACK_POLLS = 6
+_WAYBACK_POLL_SECONDS = 5.0
 
-    if not _is_safe_url(url):
+
+@dataclass
+class WaybackSave:
+    """What came of asking the Wayback Machine for a capture."""
+
+    status: str
+    snapshot_url: str = ''
+    timestamp: str = ''
+    reason: str = ''
+    job_id: str = ''
+
+    @property
+    def captured(self) -> bool:
+        return self.status in (WAYBACK_SAVED, WAYBACK_RECENT) and bool(self.snapshot_url)
+
+
+def _wayback_stamp_time(stamp: str) -> Optional[datetime]:
+    try:
+        return datetime.strptime(stamp[:14].ljust(14, '0'), '%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
+    except ValueError:
         return None
 
+
+def _wayback_snapshot(location: str, requested_at: datetime) -> WaybackSave:
+    snapshot = urllib.parse.urljoin(_WAYBACK_HOST, location)
+    stamp = wayback_timestamp(snapshot)
+    captured_at = _wayback_stamp_time(stamp) if stamp else None
+    if captured_at is None:
+        return WaybackSave(WAYBACK_FAILED, reason=f"it pointed to {snapshot}, which isn't a capture")
+    if captured_at >= requested_at - _WAYBACK_CLOCK_SLACK:
+        return WaybackSave(WAYBACK_SAVED, snapshot_url=snapshot, timestamp=stamp)
+    return WaybackSave(WAYBACK_RECENT, snapshot_url=snapshot, timestamp=stamp)
+
+
+def _wayback_job_status(requests, job_id: str, original: str, requested_at: datetime,
+                        timeout: int, polls: int, poll_seconds: float) -> WaybackSave:
+    for attempt in range(polls):
+        if attempt:
+            time.sleep(poll_seconds)
+        resp = None
+        try:
+            resp = requests.get(f"{_WAYBACK_HOST}/save/status/{job_id}", timeout=min(timeout, 15))
+            data = resp.json() if resp.status_code == 200 else {}
+        except Exception:
+            log.warning("Couldn't read Wayback save job %s", job_id, exc_info=True)
+            data = {}
+        finally:
+            if resp is not None:
+                resp.close()
+        state = str(data.get('status') or '')
+        if state == 'success' and data.get('timestamp'):
+            target = data.get('original_url') or original
+            return _wayback_snapshot(f"/web/{data['timestamp']}/{target}", requested_at)
+        if state == 'error':
+            reason = str(data.get('message') or data.get('status_ext') or 'the capture failed')
+            return WaybackSave(WAYBACK_FAILED, reason=reason, job_id=job_id)
+    return WaybackSave(WAYBACK_RUNNING, job_id=job_id)
+
+
+def request_wayback_capture(url: str, timeout: int = 150, *, polls: int = _WAYBACK_POLLS,
+                            poll_seconds: float = _WAYBACK_POLL_SECONDS) -> WaybackSave:
+    """Ask the Wayback Machine for a public capture and report what really happened.
+
+    A capture counts as saved only when one stamped at or after the request
+    exists. An older copy means the archive kept the one it had.
+    """
+    from bookmark_organizer_pro.services.egress import wayback_egress as requests
+
+    if not _is_safe_url(url):
+        return WaybackSave(WAYBACK_FAILED, reason="that address isn't a public web page")
+
+    requested_at = datetime.now(timezone.utc)
     resp = None
     try:
-        save_url = f"https://web.archive.org/save/{url}"
-        resp = requests.get(save_url, timeout=timeout, headers={
+        resp = requests.get(f"{_WAYBACK_HOST}/save/{url}", timeout=timeout, headers={
             'User-Agent': 'BookmarkOrganizerPro (bookmark archival)',
-        }, allow_redirects=True)
-        if resp.status_code in (200, 301, 302):
-            location = resp.headers.get('Content-Location') or resp.headers.get('Location', '')
-            if location:
-                return f"https://web.archive.org{location}"
-            return resp.url
-    except Exception:
-        pass
+        }, allow_redirects=False)
+        code = resp.status_code
+        location = resp.headers.get('Location') or resp.headers.get('Content-Location') or ''
+        body = resp.text if code in (200, 429) else ''
+    except Exception as exc:
+        log.warning("Wayback save request for %s failed", url, exc_info=True)
+        return WaybackSave(WAYBACK_FAILED, reason=f"the request didn't go through ({type(exc).__name__})")
     finally:
         if resp is not None:
             resp.close()
-    return None
+
+    if code in _REDIRECT_STATUSES or (code == 200 and location):
+        result = _wayback_snapshot(location, requested_at) if location else WaybackSave(
+            WAYBACK_FAILED, reason=f"it answered HTTP {code} without a capture address")
+    elif code == 200 and (job := _WAYBACK_JOB.search(body)):
+        result = _wayback_job_status(
+            requests, job.group(1), url, requested_at, timeout, polls, poll_seconds)
+    elif code == 429 and 'daily limit' in body.lower():
+        result = WaybackSave(WAYBACK_LIMITED, reason="this address has reached the archive's daily capture limit")
+    elif code == 429 or code >= 500:
+        result = WaybackSave(WAYBACK_BUSY, reason=f"it answered HTTP {code}")
+    else:
+        result = WaybackSave(WAYBACK_FAILED, reason=f"it answered HTTP {code} without a capture")
+    if not result.captured and result.status != WAYBACK_RUNNING:
+        log.warning("Wayback didn't save %s: %s (%s)", url, result.reason, result.status)
+    return result
+
+
+def wayback_save(url: str, timeout: int = 150) -> Optional[str]:
+    """Submit a URL to the Wayback Machine for archival.
+
+    Returns the archive URL once a capture exists, or None otherwise.
+    """
+    result = request_wayback_capture(url, timeout=timeout)
+    return result.snapshot_url if result.captured else None

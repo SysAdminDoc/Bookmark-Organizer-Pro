@@ -54,7 +54,11 @@ from bookmark_organizer_pro.utils import (
     safe_int,
     validate_url,
     wayback_check,
-    wayback_save,
+)
+from bookmark_organizer_pro.utils.metadata import (
+    WAYBACK_FAILED,
+    WaybackSave,
+    request_wayback_capture,
 )
 from bookmark_organizer_pro.utils.runtime import csv_safe_cell as _csv_safe_cell
 from bookmark_organizer_pro.utils.safe import drop_artifact_paths
@@ -1756,15 +1760,16 @@ class BookmarkManager:
             return None
         return wayback_check(bm.url)
 
-    def save_to_wayback(self, bookmark_id: int) -> Optional[str]:
-        """Submit a bookmark to the Wayback Machine for archival.
+    def save_to_wayback(self, bookmark_id: int) -> WaybackSave:
+        """Ask the Wayback Machine for a public copy of a bookmark's page.
 
-        Returns the archive URL or None.
+        The result says whether a new capture exists, the archive kept an
+        older one, the job is still running, or why it failed.
         """
         bm = self.get_bookmark(bookmark_id)
         if not bm:
-            return None
-        return wayback_save(bm.url)
+            return WaybackSave(WAYBACK_FAILED, reason="that bookmark is no longer in the library")
+        return request_wayback_capture(bm.url)
     
     # ── Persistent trash ---------------------------------------------------
     def _trash_bookmark_locked(self, bookmark: Bookmark) -> bool:

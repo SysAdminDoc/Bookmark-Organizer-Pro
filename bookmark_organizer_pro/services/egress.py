@@ -167,7 +167,7 @@ EGRESS_INVENTORY = (
         name="Wayback Machine copies",
         trigger="user",
         destination="the Wayback Machine at archive.org, to find, read or save an archived copy",
-        control="Dead links, Open archived copy and Read archived text, and the row menu's Save to the Wayback Machine",
+        control="Dead links, Open archived copy and Read archived text, and the row menu's Save a public copy to the Wayback Machine",
         module="bookmark_organizer_pro.utils.metadata",
     ),
     EgressFeature(
@@ -378,3 +378,7 @@ class BoundedEgressClient:
 
 
 public_egress = BoundedEgressClient()
+# A Wayback save answers only once the capture is done, often after a minute or more.
+wayback_egress = BoundedEgressClient(EgressPolicy(
+    max_bytes=5_000_000, request_timeout_seconds=150.0, total_timeout_seconds=180.0,
+))

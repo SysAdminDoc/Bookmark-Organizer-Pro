@@ -12,13 +12,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P1
 
-- [ ] P1: R-355: Report a Wayback save only once a capture exists, and say the copy is public
-  Why: The save counts any 200 as success and hides every failure, while archive.org's save API wants a key and runs captures as jobs. Users also aren't told the copy and its full address, query string included, become public.
-  Evidence: `utils/metadata.py:222-243`, with `except Exception: pass` at `:243`. The SPN2 document says `/save` "requires authentication". `README.md:771` promises "you'll see whether it worked", and `CHANGELOG.md:223-224` describes the same toast.
-  Touches: `utils/metadata.py`, the Wayback menu action and its toast, `README.md` (the feature entry and Safety Notes), tests.
-  Acceptance: After asking for a save, the app checks for a capture newer than the request (availability API or the returned job) and reports saved, still running or failed with the reason. Failures reach the log. The warning comes before the action without a dialog: the menu item reads "Save a public copy to the Wayback Machine", and for an address with a query string it adds that the full address will be public. First settle the Open Question in `RESEARCH.md` on whether an anonymous save still works. If it doesn't, add an optional archive.org key in Settings, stored through the same keyring path and file fallback as the AI provider keys.
-  Complexity: M
-
 ### P2
 
 - [ ] P2: R-358: Cap the MCP HTTP body and tighten its Origin and host checks
