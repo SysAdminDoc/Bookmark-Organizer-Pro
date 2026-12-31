@@ -1619,8 +1619,12 @@ _bop_completions() {
                 -h
                 --help
                 --apply
+                --into
             )
             case "$prev" in
+                --into)
+                    return 0
+                    ;;
             esac
             if [[ "$cur" == -* ]]; then
                 _bop_complete_array "$cur" "${options[@]}"
@@ -1631,6 +1635,7 @@ _bop_completions() {
                     create
                     validate
                     restore
+                    checkpoints
                 )
                 _bop_complete_array "$cur" "${values[@]}"
                 return 0

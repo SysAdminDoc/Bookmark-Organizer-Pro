@@ -448,9 +448,11 @@ complete -c bop -n "__fish_seen_subcommand_from sqlite-migrate" -l dest -d "Dest
 complete -c bop -n "__fish_seen_subcommand_from recovery-bundle" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from recovery-bundle" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from recovery-bundle" -l apply -d "Apply a verified restore (restore is validation-only by default)"
+complete -c bop -n "__fish_seen_subcommand_from recovery-bundle" -l into -d "Restore into this folder instead of the library, as a Trash purge bundle needs" -r
 complete -c bop -f -n "__fish_seen_subcommand_from recovery-bundle" -a "create" -d ""
 complete -c bop -f -n "__fish_seen_subcommand_from recovery-bundle" -a "validate" -d ""
 complete -c bop -f -n "__fish_seen_subcommand_from recovery-bundle" -a "restore" -d ""
+complete -c bop -f -n "__fish_seen_subcommand_from recovery-bundle" -a "checkpoints" -d ""
 complete -c bop -n "__fish_seen_subcommand_from updates" -s h -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from updates" -l help -d "show this help message and exit"
 complete -c bop -n "__fish_seen_subcommand_from updates" -l dry-run -d "Preflight check only"

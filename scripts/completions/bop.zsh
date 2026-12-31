@@ -953,6 +953,7 @@ _bop() {
                             create
                             validate
                             restore
+                            checkpoints
                         )
                         _describe 'argument' values
                         return
@@ -966,7 +967,8 @@ _bop() {
             _arguments -s \
                 '-h[show this help message and exit]' \
                 '--help[show this help message and exit]' \
-                '--apply[Apply a verified restore (restore is validation-only by default)]'
+                '--apply[Apply a verified restore (restore is validation-only by default)]' \
+                '--into[Restore into this folder instead of the library, as a Trash purge bundle needs]:into:'
             return
             ;;
         updates)
