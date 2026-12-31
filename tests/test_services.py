@@ -4691,8 +4691,11 @@ class TestEgressInventory(unittest.TestCase):
         # yt-dlp reaches the network on the transcript path without going
         # through requests, so a marker set that only knows requests would
         # quietly exempt it. The embedding libraries fetch their own model.
-        markers = ("BoundedEgressClient", "requests.get(", "requests.post(",
-                   "requests.head(", "urlopen(", "yt_dlp", "TextEmbedding(")
+        # A module can also reach out through the shared clients egress.py
+        # builds, without naming the class (release_notice.py does).
+        markers = ("BoundedEgressClient", "public_egress.", "wayback_egress.",
+                   "requests.get(", "requests.post(", "requests.head(", "urlopen(",
+                   "yt_dlp", "TextEmbedding(")
         found = set()
         for source in sorted(root.rglob("*.py")):
             relative = source.relative_to(root.parent).as_posix()
