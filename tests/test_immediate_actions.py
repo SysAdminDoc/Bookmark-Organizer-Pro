@@ -654,6 +654,37 @@ def test_marking_a_link_broken_sets_the_flag_and_leaves_the_notes_alone(tmp_path
     assert bookmark.notes == "My own words"
 
 
+def test_undoing_a_delete_says_which_bookmark_a_live_duplicate_keeps_in_trash(tmp_path):
+    from bookmark_organizer_pro.commands import DeleteBookmarksCommand
+    from bookmark_organizer_pro.models import Bookmark
+
+    manager = _library_manager(tmp_path)
+    for number, url in ((1, "https://example.com/kept"), (2, "https://example.com/back")):
+        manager.add_bookmark(Bookmark(id=number, url=url, title=f"Page {number}"))
+    app = _edit_harness(manager)
+    toasts = []
+    app._show_toast = lambda message, style="info": toasts.append((style, message))
+    app.command_stack.execute(DeleteBookmarksCommand(manager, [1, 2]))
+    manager.add_bookmark(Bookmark(id=None, url="https://example.com/kept", title="Saved again"))
+
+    app._undo()
+
+    assert manager.get_bookmark(2) is not None
+    assert manager.get_bookmark(1) is None
+    style, message = toasts[-1]
+    assert style == "warning"
+    assert "Page 1" in message and "Saved again" in message and "same address" in message
+    assert "other 1 bookmark is back" in message
+    assert app.command_stack.can_undo() and not app.command_stack.can_redo()
+
+    # Once the copy is gone, the same Undo finishes the step.
+    manager.move_to_trash(manager.find_by_url("https://example.com/kept").id)
+    app._undo()
+    assert manager.get_bookmark(1) is not None
+    assert not app.command_stack.can_undo()
+    assert app.statuses[-1].startswith("Undid")
+
+
 def test_a_failed_undo_keeps_its_step_to_try_again():
     from bookmark_organizer_pro.commands import Command, CommandStack
 

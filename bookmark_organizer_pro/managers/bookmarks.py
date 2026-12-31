@@ -1822,6 +1822,25 @@ class BookmarkManager:
             self._save_snapshot(list(self.bookmarks.values()))
         return True
 
+    def restore_blocker(self, bookmark_id: int) -> tuple[str, Optional[Bookmark]]:
+        """Why ``restore_from_trash`` would refuse a bookmark.
+
+        ``("live", None)`` when it's already out of Trash, ``("gone", None)``
+        when it was purged, ``("duplicate", other)`` when a live bookmark has
+        its address, and ``("", None)`` when nothing stands in the way.
+        """
+        bookmark_id = self._coerce_bookmark_id(bookmark_id)
+        with self._lock:
+            bookmark = self.bookmarks.get(bookmark_id) if bookmark_id is not None else None
+            if bookmark is None:
+                return "gone", None
+            if not bookmark.is_deleted:
+                return "live", None
+            existing = self._lookup_by_normalized_url(normalize_url(bookmark.url))
+            if existing is not None and existing.id != bookmark_id:
+                return "duplicate", existing
+            return "", None
+
     def get_trash(self) -> List[Bookmark]:
         """Return trashed records newest first."""
         trashed = [

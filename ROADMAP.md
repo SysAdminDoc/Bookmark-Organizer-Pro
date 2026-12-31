@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-364: Tell the truth when undoing a delete can't bring the bookmark back
-  Why: Undo reports success when the restore is refused because a live bookmark now has the same address, and the step leaves history as if it worked.
-  Evidence: `commands.py:206-209` ignores the return value of `restore_from_trash` (`managers/bookmarks.py:1678-1697`).
-  Touches: `commands.py`, the Undo toast, tests.
-  Acceptance: A refused restore keeps the step in history, and the toast says which bookmark couldn't come back and why. Restores that succeed behave as today.
-  Complexity: S
-
 - [ ] P2: R-365: Carry a category rename into rules, saved searches and smart collections
   Why: Rules file bookmarks into categories by name, so after a rename they keep filing into the old name, and searches that filter on it stop matching.
   Evidence: Likely, from the source. `services/organization_rules.py:242` stores `set_category` by name. Renames happen in `managers/bookmarks.py:1301` and `core/category_manager.py:355`, neither of which touches rules, `services/saved_searches.py` or `services/smart_collections.py`.

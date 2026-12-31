@@ -978,23 +978,23 @@ msgstr ""
 msgid "Browser profiles"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:395
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:403
 msgid "Browser saves: could not start. The log has the details."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:391
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:399
 msgid "Browser saves: port {port} is in use by another program"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:387
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:395
 msgid "Browser saves: running on port {port}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:389
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:397
 msgid "Browser saves: starting on port {port}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:396
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:404
 msgid "Browser saves: stopped"
 msgstr ""
 
@@ -3215,7 +3215,7 @@ msgstr ""
 msgid "Library file: {path}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:54
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:55
 msgid "Library ready"
 msgstr ""
 
@@ -3223,7 +3223,7 @@ msgstr ""
 msgid "Library tools"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:43
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:44
 msgid "Library writes are blocked. Use File > Restore from Backup, or salvage recoverable records there."
 msgstr ""
 
@@ -4074,7 +4074,7 @@ msgstr ""
 msgid "Nothing to export"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:72
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:73
 msgid "Nothing to redo"
 msgstr ""
 
@@ -4082,7 +4082,7 @@ msgstr ""
 msgid "Nothing to show in this view."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:68
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:69
 msgid "Nothing to undo"
 msgstr ""
 
@@ -4938,7 +4938,7 @@ msgstr ""
 msgid "Recovery stopped unexpectedly; the source was left in place."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:72
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:73
 msgid "Redid: {action}"
 msgstr ""
 
@@ -5664,7 +5664,7 @@ msgstr ""
 msgid "Scheduled link checks are off"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:373
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:381
 msgid "Scheduled snapshot settings could not be saved"
 msgstr ""
 
@@ -5673,7 +5673,7 @@ msgstr ""
 msgid "Scheduled snapshots could not be initialized."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:370
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:378
 msgid "Scheduled snapshots were not updated: {error}"
 msgstr ""
 
@@ -6532,7 +6532,7 @@ msgstr ""
 msgid "That could not be saved. {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:79
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:87
 msgid "That couldn't be undone, and the step is still there to try again. {error}"
 msgstr ""
 
@@ -6670,7 +6670,7 @@ msgstr ""
 msgid "The bookmark keeps its title, tags and saved copy."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:424
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:432
 msgid "The browser saves setting could not be saved, so it lasts until you close the app"
 msgstr ""
 
@@ -6737,7 +6737,7 @@ msgstr ""
 msgid "The link check found a redirect"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:263
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:271
 msgid "The link check schedule could not be saved"
 msgstr ""
 
@@ -6829,19 +6829,19 @@ msgstr ""
 msgid "The saved text file is missing."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:287
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:295
 msgid "The scheduled link check could not be saved"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:284
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:292
 msgid "The scheduled link check could not be saved: {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:249
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:257
 msgid "The scheduled link check could not start. See the log for details."
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:275
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:283
 msgid "The scheduled link check stopped because this PC looks offline. No links were changed."
 msgstr ""
 
@@ -7263,7 +7263,7 @@ msgstr ""
 msgid "Uncategorized"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:68
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:69
 msgid "Undid: {action}"
 msgstr ""
 
@@ -7311,6 +7311,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/filing_plan.py:181
 msgid "Undo plan"
+msgstr ""
+
+#: bookmark_organizer_pro/commands.py:263
+msgid "Undo stays available, so you can try again once that's sorted out."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/about.py:280
@@ -7983,6 +7987,14 @@ msgstr ""
 msgid "{support} of your {total} bookmarks from {domain} are filed there"
 msgstr ""
 
+#: bookmark_organizer_pro/commands.py:244
+msgid "{title} can't come back because it was removed from Trash for good."
+msgstr ""
+
+#: bookmark_organizer_pro/commands.py:239
+msgid "{title} can't come back from Trash because {other} has the same address now."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:666
 msgid "{total} source records\n{ready} ready to import\n{duplicates} duplicates\n{invalid} invalid records\n\nTransformed: {transformed}\n\nUnsupported: {unsupported}"
 msgstr ""
@@ -8041,7 +8053,7 @@ msgstr ""
 msgid "{value_0} match for #{value_1}"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:151
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:159
 msgid "{value_0} selected"
 msgstr ""
 
@@ -8226,7 +8238,7 @@ msgid_plural "Accepted {count} suggested tags"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:289
+#: bookmark_organizer_pro/commands.py:344
 #, python-brace-format
 msgid "Add {count} bookmark"
 msgid_plural "Add {count} bookmarks"
@@ -8296,7 +8308,7 @@ msgid_plural "Categorization cancelled after {count} changes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:332
+#: bookmark_organizer_pro/commands.py:387
 #, python-brace-format
 msgid "Categorize {count} bookmark"
 msgid_plural "Categorize {count} bookmarks"
@@ -8324,7 +8336,7 @@ msgid_plural "Categorizing {count} bookmarks with {provider}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:261
+#: bookmark_organizer_pro/commands.py:316
 #, python-brace-format
 msgid "Change the address of {count} bookmark"
 msgid_plural "Change the address of {count} bookmarks"
@@ -8338,7 +8350,7 @@ msgid_plural "Change {count} addresses"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:459
+#: bookmark_organizer_pro/commands.py:514
 #, python-brace-format
 msgid "Change {count} bookmark"
 msgid_plural "Change {count} bookmarks"
@@ -8655,7 +8667,7 @@ msgid_plural "Links are checked every {hours} hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:49
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:50
 #, python-brace-format
 msgid "Loaded {count} bookmark"
 msgid_plural "Loaded {count} bookmarks"
@@ -8704,14 +8716,14 @@ msgid_plural "Migrating {count} bookmarks to SQLite"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:212
+#: bookmark_organizer_pro/commands.py:267
 #, python-brace-format
 msgid "Move {count} bookmark to Trash"
 msgid_plural "Move {count} bookmarks to Trash"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:175
+#: bookmark_organizer_pro/commands.py:193
 #, python-brace-format
 msgid "Move {count} bookmark to {category}"
 msgid_plural "Move {count} bookmarks to {category}"
@@ -8974,7 +8986,7 @@ msgid_plural "Scanned {count} files in {folder}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:290
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:298
 #, python-brace-format
 msgid "Scheduled link check done: {count} broken link"
 msgid_plural "Scheduled link check done: {count} broken links"
@@ -9093,6 +9105,13 @@ msgid_plural "The assistant suggested a place for {count} more bookmarks."
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/commands.py:258
+#, python-brace-format
+msgid "The other {count} bookmark is back."
+msgid_plural "The other {count} bookmarks are back."
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/ui/organization_rules.py:641
 #, python-brace-format
 msgid "The {count} rule it replaced can be restored."
@@ -9128,7 +9147,7 @@ msgid_plural "Undo {status}: {count} bookmarks."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/commands.py:404
+#: bookmark_organizer_pro/commands.py:459
 #, python-brace-format
 msgid "Update tags on {count} bookmark"
 msgid_plural "Update tags on {count} bookmarks"
@@ -9229,7 +9248,7 @@ msgstr[1] ""
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:125
 #: bookmark_organizer_pro/app_mixins/import_export.py:257
 #: bookmark_organizer_pro/app_mixins/import_export.py:269
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:144
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:152
 #: bookmark_organizer_pro/cli_commands/maintenance.py:29
 #: bookmark_organizer_pro/ui/full_backup.py:63
 #: bookmark_organizer_pro/ui/full_backup.py:64
@@ -9594,6 +9613,13 @@ msgid_plural "{count} missing favicons"
 msgstr[0] ""
 msgstr[1] ""
 
+#: bookmark_organizer_pro/commands.py:253
+#, python-brace-format
+msgid "{count} more can't come back either."
+msgid_plural "{count} more can't come back either."
+msgstr[0] ""
+msgstr[1] ""
+
 #: bookmark_organizer_pro/app_mixins/tools.py:750
 #, python-brace-format
 msgid "{count} needs you to sign in"
@@ -9665,7 +9691,7 @@ msgid_plural "{count} recoverable bookmarks in Trash."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/app_mixins/lifecycle.py:209
+#: bookmark_organizer_pro/app_mixins/lifecycle.py:217
 #, python-brace-format
 msgid "{count} request to the local API or MCP server was refused. Last attempt: {time}. See Settings > Access Credentials."
 msgid_plural "{count} requests to the local API or MCP server were refused. Last attempt: {time}. See Settings > Access Credentials."

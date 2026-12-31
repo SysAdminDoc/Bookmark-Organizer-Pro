@@ -6,6 +6,7 @@ import time
 import tkinter as tk
 from datetime import datetime
 
+from bookmark_organizer_pro.commands import UndoIncomplete
 from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.services.auto_snapshot import SnapshotScheduler
@@ -74,6 +75,13 @@ class LifecycleActionsMixin:
     def _step_history(self, step, done: str, empty: str):
         try:
             description = step()
+        except UndoIncomplete as exc:
+            # The undo did what it could and says which bookmark is left and why.
+            message = str(exc)
+            self._set_status(message)
+            self._show_toast(message, "warning")
+            self._refresh_all()
+            return
         except Exception as exc:
             log.warning("Undo or redo failed: %s", exc, exc_info=True)
             message = format_message(

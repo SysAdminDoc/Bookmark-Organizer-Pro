@@ -42,6 +42,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   duplicate of the first. A `#` part with a slash anywhere in it now counts
   as a page of its own, while a plain `#section-2` anchor still matches its
   page. Nothing in an existing library is merged.
+- Undoing a delete said it worked even when a bookmark stayed in Trash
+  because another one now had its address, and the step left history as if
+  it had. Undo now brings back the rest, says which bookmark stayed and
+  why, and keeps the step so a second Undo can finish once the copy is
+  gone. A bookmark that was emptied from Trash in the meantime is named
+  too.
 - The Windows zip now carries the licenses of everything it bundles.
   `THIRD-PARTY-NOTICES.txt` sits next to the program with an entry for
   each bundled package (its declared license and every license file its

@@ -8,7 +8,7 @@ import time
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
-from bookmark_organizer_pro.i18n import format_plural
+from bookmark_organizer_pro.i18n import _, format_message, format_plural
 from bookmark_organizer_pro.models import Bookmark
 
 _MISSING = object()
@@ -18,6 +18,18 @@ def _batch(manager):
     """One save for a whole command, and a rollback if that save fails."""
     batch = getattr(manager, "batch", None)
     return batch() if callable(batch) else contextlib.nullcontext()
+
+
+class UndoIncomplete(RuntimeError):
+    """Part of an undo was refused, and the message says what and why.
+
+    A retryable one keeps the step in history for what's left. One that can't
+    ever finish (the bookmark was purged) lets the step go.
+    """
+
+    def __init__(self, message: str, *, retryable: bool):
+        super().__init__(message)
+        self.retryable = retryable
 
 
 class Command:
@@ -98,7 +110,13 @@ class CommandStack:
         if not self._undo_stack:
             return None
         command = self._undo_stack[-1]
-        command.undo()
+        try:
+            command.undo()
+        except UndoIncomplete as exc:
+            if not exc.retryable:
+                self._undo_stack.pop()
+                self._redo_stack.append(command)
+            raise
         self._undo_stack.pop()
         self._redo_stack.append(command)
         return command.description()
@@ -204,9 +222,46 @@ class DeleteBookmarksCommand(Command):
                     self.deleted_bookmarks[bid] = Bookmark.from_dict(bm.to_dict())
 
     def undo(self):
+        refused: List[str] = []
+        waiting: Dict[int, Bookmark] = {}
+        restored = 0
         with self.manager.batch():
-            for bid in self.deleted_bookmarks:
-                self.manager.restore_from_trash(bid)
+            for bid, saved in self.deleted_bookmarks.items():
+                if self.manager.restore_from_trash(bid):
+                    restored += 1
+                    continue
+                reason, other = self.manager.restore_blocker(bid)
+                title = (saved.title or saved.url)[:60]
+                if reason == "live":
+                    restored += 1
+                elif reason == "duplicate":
+                    waiting[bid] = saved
+                    refused.append(format_message(
+                        "{title} can't come back from Trash because {other} has the same address now.",
+                        title=title, other=((other.title or other.url)[:60] if other else saved.url),
+                    ))
+                else:
+                    refused.append(format_message(
+                        "{title} can't come back because it was removed from Trash for good.",
+                        title=title,
+                    ))
+        if not refused:
+            return
+        self.deleted_bookmarks = waiting
+        parts = refused[:3]
+        if len(refused) > 3:
+            parts.append(format_plural(
+                "{count} more can't come back either.", "{count} more can't come back either.",
+                len(refused) - 3, count=len(refused) - 3,
+            ))
+        if restored:
+            parts.append(format_plural(
+                "The other {count} bookmark is back.", "The other {count} bookmarks are back.",
+                restored, count=restored,
+            ))
+        if waiting:
+            parts.append(_("Undo stays available, so you can try again once that's sorted out."))
+        raise UndoIncomplete(" ".join(parts), retryable=bool(waiting))
 
     def description(self) -> str:
         return format_plural(
@@ -312,7 +367,7 @@ class BulkCategorizeCommand(Command):
     
     def execute(self):
         with _batch(self.manager):
-            for bid, _, new_cat in self.changes:
+            for bid, _old_cat, new_cat in self.changes:
                 bm = self.manager.bookmarks.get(bid)
                 if bm:
                     bm.category = new_cat
