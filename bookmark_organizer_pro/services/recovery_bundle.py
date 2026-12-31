@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
 from bookmark_organizer_pro import constants as app_constants
+from bookmark_organizer_pro.core.revisions import advance_revision, read_revision
 from bookmark_organizer_pro.services.private_files import replace_with_retry
 from bookmark_organizer_pro.services.settings_store import active_storage_backend
 
@@ -864,6 +865,24 @@ def _validate_restored_state(
     return ids, checksums
 
 
+def _advance_restored_revisions(staging: Path, target: Path, restored: set[str]) -> None:
+    """Number each restored library file and document above the one it replaces.
+
+    Programs with the library open reload only when the number differs from the
+    one they last saw, so putting an older number back would let one of them
+    save its stale copy over the restore a few saves later.
+    """
+
+    libraries = {_backend_filename("json"), _backend_filename("sqlite")}
+    library_floor = max(read_revision(target / name) for name in libraries)
+    for relative in sorted(restored):
+        if "/" in relative or relative not in DATA_FILES:
+            continue
+        is_library = relative in libraries
+        floor = library_floor if is_library else read_revision(target / relative)
+        advance_revision(staging / relative, floor, library=is_library)
+
+
 def _remove_path(path: Path) -> None:
     if path.is_symlink() or path.is_file():
         path.unlink(missing_ok=True)
@@ -925,6 +944,7 @@ def restore_recovery_bundle(
         if extracted != expected_paths:
             raise ValueError("Extracted bundle members do not match validated recovery contents")
         _rewrite_portable_paths(staging, target, index)
+        _advance_restored_revisions(staging, target, expected_paths)
         managed_roots = report.managed_roots
         staged_ids, staged_checksums = _validate_restored_state(
             staging,

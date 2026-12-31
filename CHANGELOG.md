@@ -2,6 +2,19 @@
 
 All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- Restoring a backup, a safepoint or a full recovery bundle could be undone
+  silently by another program that had the library open, such as the MCP
+  server or the local API. The restored file kept its older revision number,
+  so after a couple of saves that program thought nothing had changed and
+  saved its old copy over the restore. A restored library, and every
+  document restored with it, is now numbered above the one it replaced, so
+  every open program reloads first. A program that had the library open in
+  SQLite also follows a restore that brings it back as JSON.
+
 ## [v6.17.0] - 2026-12-26
 
 ### Changed

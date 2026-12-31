@@ -24,6 +24,7 @@ from bookmark_organizer_pro.core.storage_manager import (
     _exclusive_file_lock,
     replace_file,
 )
+from bookmark_organizer_pro.core.revisions import advance_revision, read_revision
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 
@@ -764,6 +765,8 @@ class SQLiteStorageManager:
                 else:
                     self._backup_database("pre_restore")
             shutil.copy2(backup_path, temporary)
+            # Programs that missed the restore must see a new number, not an old one.
+            advance_revision(temporary, max(self.revision, read_revision(self.filepath)), library=True)
             self._validate_database_file(temporary)
             self._close_wal_for_replacement()
             replace_file(temporary, self.filepath)

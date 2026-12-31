@@ -16,6 +16,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from ..constants import BACKUP_DIR
 from ..logging_config import log
 from ..models import Bookmark
+from .revisions import advance_revision, read_revision
 
 # Preserved "safepoint" snapshots (startup, pre-import, manual) live in a
 # subdirectory so the rolling per-save backup rotation never deletes them.
@@ -629,13 +630,25 @@ class StorageManager:
             except Exception as ve:
                 log.warning(f"Could not verify backup hash: {ve}")
         try:
-            with self._lock:
-                self.filepath.parent.mkdir(parents=True, exist_ok=True)
+            self.filepath.parent.mkdir(parents=True, exist_ok=True)
+            with self._lock, _exclusive_file_lock(self.filepath):
+                floor = max(self.revision, read_revision(self.filepath))
                 if self.filepath.is_file():
                     pre_restore = BACKUP_DIR / f"pre_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
                     shutil.copy2(self.filepath, pre_restore)
                     log.info(f"Pre-restore backup saved: {pre_restore.name}")
-                shutil.copy2(backup_path, self.filepath)
+                fd, temporary = tempfile.mkstemp(
+                    dir=self.filepath.resolve().parent, prefix=f".{self.filepath.name}.", suffix=".restore"
+                )
+                os.close(fd)
+                try:
+                    shutil.copy2(backup_path, temporary)
+                    # Programs that missed the restore must see a new number, not an old one.
+                    advance_revision(temporary, floor, library=True)
+                    replace_file(temporary, self.filepath)
+                finally:
+                    if os.path.exists(temporary):
+                        os.remove(temporary)
                 self.status = StorageStatus(
                     "valid_empty" if not restored else "valid",
                     self.filepath,

@@ -8,12 +8,18 @@ import sqlite3
 import zipfile
 from pathlib import Path
 
+import pytest
+
 import bookmark_organizer_pro.services.recovery_bundle as recovery_bundle_module
 from bookmark_organizer_pro.cli import BookmarkCLI
 from bookmark_organizer_pro.core import CategoryManager
 from bookmark_organizer_pro.core.sqlite_storage import SQLiteStorageManager
 from bookmark_organizer_pro.managers import BookmarkManager, TagManager
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.services.atomic_document_store import (
+    AtomicDocumentConflictError,
+    AtomicDocumentStore,
+)
 from bookmark_organizer_pro.services.reader_annotations import ReaderAnnotationStore
 from bookmark_organizer_pro.services.reader_progress import ReaderProgressStore
 from bookmark_organizer_pro.services.recovery_bundle import (
@@ -621,3 +627,85 @@ def test_sqlite_trash_purge_verifies_the_stored_record(tmp_path):
     assert report.storage_backend == "json"
     assert report.scope == "trash_purge"
     assert manager.get_bookmark(bookmark.id, include_deleted=True) is None
+
+
+def _named_manager(root: Path, backend: str) -> BookmarkManager:
+    return BookmarkManager(
+        CategoryManager(filepath=root / "categories.json"),
+        TagManager(filepath=root / "tags.json"),
+        filepath=root / "master_bookmarks.json",
+        storage_backend=backend,
+    )
+
+
+def _library_in(root: Path, backend: str, titles: list[str], *, first_id: int) -> None:
+    """A library saved once per bookmark, so its revision equals len(titles)."""
+    root.mkdir(parents=True, exist_ok=True)
+    manager = _named_manager(root, backend)
+    for offset, title in enumerate(titles):
+        manager.add_bookmark(Bookmark(id=first_id + offset, url=f"https://example.com/{title.lower().replace(' ', '-')}", title=title))
+
+
+@pytest.mark.parametrize(
+    ("library_backend", "bundle_backend"),
+    [("json", "json"), ("json", "sqlite"), ("sqlite", "json")],
+)
+def test_a_program_that_missed_a_restore_reloads_instead_of_saving_over_it(
+    tmp_path, monkeypatch, library_backend, bundle_backend
+):
+    # R-347: the restore used to put the bundle's older revision back, so two
+    # saves later the number matched what the stale program saw and its save
+    # replaced the restored library without an error.
+    monkeypatch.delenv("BOOKMARK_STORAGE_BACKEND", raising=False)
+    source = tmp_path / "source"
+    _library_in(source, bundle_backend, ["Restored"], first_id=1)
+    flows = AtomicDocumentStore(source / "flows.json", schema="bookmark-organizer-pro/flows", default_factory=list)
+    flows.save([{"name": "From the bundle"}])
+    bundle = create_recovery_bundle(tmp_path / "older.zip", data_dir=source)
+
+    root = tmp_path / "library"
+    _library_in(root, library_backend, ["Old one", "Old two", "Old three"], first_id=10)
+    target_flows = AtomicDocumentStore(root / "flows.json", schema="bookmark-organizer-pro/flows", default_factory=list)
+    for name in ("one", "two", "three"):
+        target_flows.save([{"name": name}])
+    stale = _make_bookmark_manager(root)
+    stale_flows = AtomicDocumentStore(root / "flows.json", schema="bookmark-organizer-pro/flows", default_factory=list)
+    stale_flows.load()
+    seen_flow_revision = stale_flows.revision
+
+    restorer = _make_bookmark_manager(root)
+    result = restorer.install_recovery_bundle(bundle, data_dir=root)
+    assert result.applied
+    restorer.add_bookmark(Bookmark(id=50, url="https://example.com/after-one", title="After one"))
+    restorer.add_bookmark(Bookmark(id=51, url="https://example.com/after-two", title="After two"))
+    restored_flows = AtomicDocumentStore(root / "flows.json", schema="bookmark-organizer-pro/flows", default_factory=list)
+    restored_flows.load()
+    restored_flows.save(restored_flows.load() + [{"name": "after one"}])
+    restored_flows.save(restored_flows.load() + [{"name": "after two"}])
+
+    stale.add_bookmark(Bookmark(id=60, url="https://example.com/from-stale", title="From stale"))
+    with pytest.raises(AtomicDocumentConflictError):
+        stale_flows.save([{"name": "stale"}], expected_revision=seen_flow_revision)
+
+    titles = {bookmark.title for bookmark in _make_bookmark_manager(root).get_all_bookmarks()}
+    assert titles == {"Restored", "After one", "After two", "From stale"}
+    assert [flow["name"] for flow in restored_flows.load()] == ["From the bundle", "after one", "after two"]
+
+
+@pytest.mark.parametrize("backend", ["json", "sqlite"])
+def test_a_safepoint_restore_is_numbered_above_the_library_it_replaces(tmp_path, backend):
+    root = tmp_path / "library"
+    _library_in(root, backend, ["Kept"], first_id=1)
+    stale = _named_manager(root, backend)
+    safepoint = stale.create_safepoint("r347")
+    stale.add_bookmark(Bookmark(id=2, url="https://example.com/dropped", title="Dropped"))
+    stale.add_bookmark(Bookmark(id=3, url="https://example.com/also-dropped", title="Also dropped"))
+
+    restorer = _named_manager(root, backend)
+    assert restorer.restore_backup(safepoint)
+    restorer.add_bookmark(Bookmark(id=4, url="https://example.com/after-one", title="After one"))
+    restorer.add_bookmark(Bookmark(id=5, url="https://example.com/after-two", title="After two"))
+    stale.add_bookmark(Bookmark(id=6, url="https://example.com/from-stale", title="From stale"))
+
+    titles = {bookmark.title for bookmark in _named_manager(root, backend).get_all_bookmarks()}
+    assert titles == {"Kept", "After one", "After two", "From stale"}

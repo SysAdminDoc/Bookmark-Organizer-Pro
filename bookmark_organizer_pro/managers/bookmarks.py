@@ -286,30 +286,39 @@ class BookmarkManager:
     # --- Moving the library into SQLite -------------------------------------
 
     def _library_has_moved(self) -> bool:
-        """Whether the JSON library this manager opened now lives in SQLite."""
-        return (
-            self.filepath.with_suffix(".sqlite").is_file()
-            and saved_storage_backend(self.filepath) == "sqlite"
-        )
+        """Whether the library this manager opened now lives in the other format.
+
+        Moving into SQLite records the choice in settings. Restoring a recovery
+        bundle in the other format leaves only that file behind instead.
+        """
+        if self.storage_backend == "json":
+            return self.filepath.with_suffix(".sqlite").is_file() and (
+                saved_storage_backend(self.filepath) == "sqlite" or not self.filepath.is_file()
+            )
+        return not self.filepath.is_file() and self.filepath.with_suffix(".json").is_file()
 
     def _follow_library_move(self) -> bool:
-        """Carry on in SQLite once the JSON library has been moved there.
+        """Carry on in the other format once the library has moved there.
 
         The desktop, the MCP server and the local API are separate programs
         with the same library open. The SQLite copy keeps the JSON revision, so
         a manager that was up to date still is, and one that was behind reloads
-        the way it would after any other change on disk.
+        the way it would after any other change on disk. A restore numbers the
+        library above anything it replaced, so every manager reloads after one.
         """
-        if not self._follows_saved_backend or self.storage_backend != "json":
+        if not self._follows_saved_backend:
             return False
         with self._lock:
-            if self.storage_backend != "json" or not self._library_has_moved():
+            if not self._library_has_moved():
                 return False
-            path = self._resolve_storage_path(self.filepath, "sqlite")
-            self.storage = self._create_storage(path, "sqlite")
-            self.storage_backend = "sqlite"
+            backend = "sqlite" if self.storage_backend == "json" else "json"
+            path = self._resolve_storage_path(self.filepath.with_suffix(f".{backend}"), backend)
+            self.storage = self._create_storage(path, backend)
+            self.storage_backend = backend
             self.filepath = path
-        log.info(f"The library was moved into SQLite; now using {path}")
+            if backend == "json":
+                self.storage.library_has_moved = self._library_has_moved
+        log.info(f"The library moved; now using {path}")
         return True
 
     def _write_storage(self, records: List[Dict], expected_revision: int) -> int:

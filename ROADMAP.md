@@ -10,14 +10,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P0
 
-- [ ] P0: R-347: Move the library revision forward on every restore and rollback
-  Why: The desktop, CLI, MCP and REST managers reload only when the stored revision differs from the one they last saw. A restore copies an old revision back, so a server that missed the restore saves its old copy over it and nobody is told.
-  Evidence: Reproduced 2026-12-31. `services/recovery_bundle.py:948-961` reinstalls the bundle's library file with its revision, `core/storage_manager.py:240` numbers the next save from it, and `managers/bookmarks.py:568` and `:608` skip the reload on a match. In the probe an MCP-style manager at revision 4 skipped the reload after a restore to 2 plus two adds, then saved, and the restore and both adds were gone. Safepoint restore (`core/storage_manager.py:638`), import rollback (`services/import_sessions.py:682`) and the SQLite backend (`core/sqlite_storage.py:453`, `:539`) copy back the same way.
-  Likely the same: `services/atomic_document_store.py:186-199` guards annotations, flows, feeds, smart collections and saved searches with the same equality check, and recovery bundles copy those documents back too.
-  Touches: `core/storage_manager.py`, `core/sqlite_storage.py`, `services/atomic_document_store.py`, `services/recovery_bundle.py`, `services/import_sessions.py`, `managers/bookmarks.py`, tests.
-  Acceptance: Before a copy-back replaces a file, it reads that file's current revision and writes the restored content at one above the higher of the two, so old bundles and safepoints need no migration. The test restores to a bundle two revisions older and then adds twice, which brings a plain counter back to the number the second manager saw. That manager still reloads before its next save, and the restore and both adds survive. The same test passes for safepoint restore, import rollback, a JSON-to-SQLite and a SQLite-to-JSON restore, and one atomic document store (flows).
-  Complexity: L
-
 - [ ] P0: R-348: Stop a held bookmark object from overwriting another program's edit
   Why: Saving a `Bookmark` the caller has held for a while replaces the whole fresh record, so a tag the CLI or the extension just added disappears when the desktop saves a different field.
   Evidence: Reproduced 2026-12-31. `managers/bookmarks.py:980` reloads first, the held object then no longer matches by identity, and `:1000-1003` deep-copies it over the fresh record. Callers that pass a held object: `app_mixins/selection.py:68-73`, `app_mixins/app_shell.py:989`, `:1069`, `ui/dead_links.py:564`, `:621`, `ui/reader_view.py:529`, `services/category_delete_recovery.py:82`, `:123`.
