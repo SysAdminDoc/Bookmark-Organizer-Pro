@@ -47,6 +47,13 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   opted out. Assistant Settings and the README also say what the free tier
   means: Google may use those prompts to improve its products, and people
   at Google may read them.
+- Status text in the bookmark table is readable in every built-in theme,
+  selected rows included. "Needs review" in Nord was 1.8:1 on a selected
+  row. Each status color is now made lighter or darker, in its own hue,
+  until it reaches 4.5:1 on both a normal and a selected row.
+- In the extension's light popup, the main button's text, the small grey
+  text and the keyboard focus ring are easier to see. The focus ring was a
+  faint tint in both themes and is a solid color now.
 - Importing a Zen profile from the Import Center works. The profile picker
   handed every browser except Firefox the Chromium bookmarks file, so a Zen
   profile, which keeps Firefox's `places.sqlite`, failed to open.

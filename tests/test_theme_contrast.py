@@ -162,6 +162,39 @@ class TestThemeContrast(unittest.TestCase):
                         f"{key}: no readable ink for {token} {background}",
                     )
 
+    def test_status_text_reads_on_normal_and_selected_rows_in_every_theme(self):
+        from bookmark_organizer_pro.app_mixins.bookmarks import _status_color
+
+        statuses = (
+            "● Needs review", "● Finished", "● Read", "● In progress", "● Read later", "● Unread",
+        )
+        for key, info in BUILT_IN_THEMES.items():
+            colors = info.colors
+            for status in statuses:
+                ink = _status_color(status, colors)
+                for surface in ("bg_primary", "selection"):
+                    with self.subTest(theme=key, status=status, row=surface):
+                        self.assertGreaterEqual(
+                            contrast_ratio(ink, getattr(colors, surface)), AA_TEXT,
+                            f"{key}: {status} {ink} on {surface}",
+                        )
+
+    def test_light_popup_button_subtle_text_and_focus_ring_meet_their_minimums(self):
+        import re
+        from pathlib import Path
+
+        css = (Path(__file__).resolve().parents[1] / "browser-extension" / "popup.css").read_text(
+            encoding="utf-8"
+        )
+        light_block = css.split("@media (prefers-color-scheme: light)", 1)[1].split("}", 1)[0]
+        light = dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;", light_block))
+        surfaces = ("bg", "panel", "surface", "surface-2", "hover", "selected")
+        self.assertGreaterEqual(contrast_ratio(light["accent-ink"], light["accent-strong"]), AA_TEXT)
+        for surface in surfaces:
+            with self.subTest(surface=surface):
+                self.assertGreaterEqual(contrast_ratio(light["subtle"], light[surface]), AA_TEXT)
+                self.assertGreaterEqual(contrast_ratio(light["focus"], light[surface]), 3.0)
+
 
 if __name__ == "__main__":
     unittest.main()

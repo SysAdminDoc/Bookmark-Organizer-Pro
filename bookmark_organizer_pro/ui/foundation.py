@@ -7,6 +7,8 @@ reuse the same product formatting rules.
 
 from __future__ import annotations
 
+import colorsys
+import functools
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
@@ -266,3 +268,34 @@ def contrast_ratio(first: str, second: str) -> float:
     lighter = max(first_luminance, second_luminance)
     darker = min(first_luminance, second_luminance)
     return (lighter + 0.05) / (darker + 0.05)
+
+
+@functools.lru_cache(maxsize=512)
+def readable_on(color: str, backgrounds: tuple[str, ...], minimum: float = 4.5) -> str:
+    """``color`` made lighter or darker, keeping its hue, until it reads on every background.
+
+    A theme's accent can be fine for a dot and too dim for text, worst on a
+    selected row. Dark backgrounds lighten the color, light ones darken it.
+    A color that already passes comes back unchanged.
+    """
+    if not backgrounds or all(contrast_ratio(color, bg) >= minimum for bg in backgrounds):
+        return color
+    text = str(color or "").lstrip("#")
+    if len(text) == 3:
+        text = "".join(character * 2 for character in text)
+    try:
+        red, green, blue = (int(text[index:index + 2], 16) / 255 for index in (0, 2, 4))
+    except ValueError:
+        return color
+    hue, lightness, saturation = colorsys.rgb_to_hls(red, green, blue)
+    dark = sum(contrast_ratio(bg, "#000000") for bg in backgrounds) < sum(
+        contrast_ratio(bg, "#ffffff") for bg in backgrounds
+    )
+    step = 0.01 if dark else -0.01
+    while 0.0 <= lightness <= 1.0:
+        lightness += step
+        channels = colorsys.hls_to_rgb(hue, min(1.0, max(0.0, lightness)), saturation)
+        candidate = "#" + "".join(f"{round(channel * 255):02x}" for channel in channels)
+        if all(contrast_ratio(candidate, bg) >= minimum for bg in backgrounds):
+            return candidate
+    return "#ffffff" if dark else "#000000"

@@ -26,13 +26,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
   Acceptance: After asking for a save, the app checks for a capture newer than the request (availability API or the returned job) and reports saved, still running or failed with the reason. Failures reach the log. The warning comes before the action without a dialog: the menu item reads "Save a public copy to the Wayback Machine", and for an address with a query string it adds that the full address will be public. First settle the Open Question in `RESEARCH.md` on whether an anonymous save still works. If it doesn't, add an optional archive.org key in Settings, stored through the same keyring path and file fallback as the AI provider keys.
   Complexity: M
 
-- [ ] P1: R-357: Meet text contrast for status colors and the light popup in every theme
-  Why: Status text in several built-in themes is hard to read, worst on a selected row, and the light popup's main button and focus ring fall below the usual minimums.
-  Evidence: Measured 2026-12-31 from the palettes. "Needs review" in Nord is 2.46:1 on a normal row and 1.80:1 selected. Solarized Dark is 3.25 and 2.91, Monokai 3.93 and 2.43, Gruvbox 4.29 and 2.56, and GitHub Light's "In progress" is 3.46. Colors come from `app_mixins/bookmarks.py:61-71` and the palettes in `theme_runtime.py`. In the light popup the primary button is 2.97:1, `--subtle` is 4.43 and 4.11, and the focus outline is 2.06 and 1.38 (`browser-extension/popup.css:20`, `:24-45`, `:269-277`, `:370-375`).
-  Touches: `app_mixins/bookmarks.py`, `theme_runtime.py`, `browser-extension/popup.css`, tests.
-  Acceptance: A test computes every theme's status colors against its normal and selected row colors and requires 4.5:1. The light popup's button text and `--subtle` reach 4.5:1 and its focus ring 3:1 against what surrounds it.
-  Complexity: M
-
 ### P2
 
 - [ ] P2: R-358: Cap the MCP HTTP body and tighten its Origin and host checks

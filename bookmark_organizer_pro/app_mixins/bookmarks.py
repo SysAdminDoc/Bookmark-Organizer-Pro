@@ -17,7 +17,12 @@ from bookmark_organizer_pro.i18n import (
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.ui.feedback import ToastNotification
-from bookmark_organizer_pro.ui.foundation import DesignTokens, display_or_fallback, truncate_middle
+from bookmark_organizer_pro.ui.foundation import (
+    DesignTokens,
+    display_or_fallback,
+    readable_on,
+    truncate_middle,
+)
 from bookmark_organizer_pro.ui.shell_widgets import ViewMode
 from bookmark_organizer_pro.ui.treeview import TableRowSource
 from bookmark_organizer_pro.ui.widgets import get_theme
@@ -59,8 +64,12 @@ def _bookmark_status(bookmark: Bookmark) -> str:
 
 
 def _status_color(status: str, theme) -> str | None:
-    """Theme color for a status cell; the words still carry the meaning."""
-    return {
+    """Theme color for a status cell; the words still carry the meaning.
+
+    The accent is nudged lighter or darker until the text reaches 4.5:1 on
+    both a normal and a selected row, since several themes' accents don't.
+    """
+    accent = {
         "● Needs review": theme.accent_error,
         "● Finished": theme.accent_success,
         "● Read": theme.accent_success,
@@ -69,6 +78,9 @@ def _status_color(status: str, theme) -> str | None:
         # Not status_info: in some themes that is a teal next to the green.
         "● Unread": theme.accent_secondary,
     }.get(status)
+    if not accent:
+        return accent
+    return readable_on(accent, (theme.bg_primary, theme.selection))
 
 
 def _saved_cell(value: str, now: datetime | None = None) -> str:
