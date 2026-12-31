@@ -572,15 +572,8 @@ class ImportExportMixin:
             if not selection:
                 return
             profile_name, profile_path = profiles[selection[0]]
-            source_path = profile_path / ("places.sqlite" if browser == "firefox" else "Bookmarks")
             dlg.destroy()
-            self._begin_import_session(
-                f"{browser.title()} ({profile_name})",
-                BrowserProfileSessionImporter(browser),
-                source_path,
-                source=f"browserprofile:{browser}",
-                next_action=_("Review browser folders, then run duplicate and tag cleanup."),
-            )
+            self._import_browser_profile(browser, profile_name, profile_path)
 
         buttons = tk.Frame(dlg, bg=theme.bg_primary)
         buttons.pack(side=tk.BOTTOM, fill=tk.X, padx=22, pady=18, before=listing)
@@ -592,7 +585,21 @@ class ImportExportMixin:
         listing.bind("<Return>", lambda _event: choose())
         listing.bind("<space>", lambda _event: choose())
         dlg.bind("<Escape>", lambda _event: dlg.destroy())
-    
+
+    def _import_browser_profile(self, browser: str, profile_name: str, profile_path):
+        """Start the import of the profile picked in the picker."""
+        # Zen keeps Firefox's places.sqlite, so the engine decides the file.
+        bookmarks_file = (
+            "places.sqlite" if BrowserProfileImporter.is_firefox_family(browser) else "Bookmarks"
+        )
+        return self._begin_import_session(
+            f"{browser.title()} ({profile_name})",
+            BrowserProfileSessionImporter(browser),
+            Path(profile_path) / bookmarks_file,
+            source=f"browserprofile:{browser}",
+            next_action=_("Review browser folders, then run duplicate and tag cleanup."),
+        )
+
     def _import_service_file(self, importer_cls, label, filetypes):
         from tkinter import filedialog
 

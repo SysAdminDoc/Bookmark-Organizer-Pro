@@ -47,6 +47,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   opted out. Assistant Settings and the README also say what the free tier
   means: Google may use those prompts to improve its products, and people
   at Google may read them.
+- Importing a Zen profile from the Import Center works. The profile picker
+  handed every browser except Firefox the Chromium bookmarks file, so a Zen
+  profile, which keeps Firefox's `places.sqlite`, failed to open.
 - Replace Site Address no longer makes a duplicate when another window saves
   a bookmark at one of the new addresses while the preview is open. Each
   change is checked again right before it applies, and the result says how

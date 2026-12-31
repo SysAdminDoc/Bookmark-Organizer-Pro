@@ -508,6 +508,38 @@ def test_vivaldi_opera_and_zen_profiles_import_like_their_engines(tmp_path):
         assert zen_marks[0].source_file == f"zen:{zen_profile.name}"
 
 
+def test_picking_a_zen_profile_imports_its_places_file(tmp_path):
+    import sqlite3
+
+    from bookmark_organizer_pro.app_mixins.import_export import ImportExportMixin
+
+    profile = tmp_path / "zen" / "Profiles" / "abc123.Default (release)"
+    profile.mkdir(parents=True)
+    connection = sqlite3.connect(profile / "places.sqlite")
+    connection.executescript(
+        "CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT);"
+        "CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER,"
+        " parent INTEGER, title TEXT, dateAdded INTEGER);"
+        "INSERT INTO moz_places VALUES (1, 'https://zen.example/picked');"
+        "INSERT INTO moz_bookmarks VALUES (1, 2, NULL, 0, 'Research', 0);"
+        "INSERT INTO moz_bookmarks VALUES (2, 1, 1, 1, 'Picked page', 1700000000000000);"
+    )
+    connection.commit()
+    connection.close()
+    started = []
+
+    class Picker(ImportExportMixin):
+        def _begin_import_session(self, label, importer, path, **kwargs):
+            started.append((label, importer, path))
+
+    Picker()._import_browser_profile("zen", profile.name, profile)
+
+    label, importer, path = started[0]
+    assert path == profile / "places.sqlite"
+    assert label == f"Zen ({profile.name})"
+    assert [b.url for b in importer.from_path(str(path))] == ["https://zen.example/picked"]
+
+
 def test_import_center_offers_fork_profiles_and_says_when_one_is_missing():
     from bookmark_organizer_pro.ui.import_center import build_import_sources
 

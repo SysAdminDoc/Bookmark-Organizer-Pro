@@ -33,13 +33,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
   Acceptance: A test computes every theme's status colors against its normal and selected row colors and requires 4.5:1. The light popup's button text and `--subtle` reach 4.5:1 and its focus ring 3:1 against what surrounds it.
   Complexity: M
 
-- [ ] P1: R-373: Fix the desktop import from a Zen profile
-  Why: Picking a Zen profile in the Import Center fails. The picker hands every browser except Firefox the Chromium `Bookmarks` file, and the Zen importer accepts only `places.sqlite`.
-  Evidence: Verified in source. `app_mixins/import_export.py:575` chooses `places.sqlite` only when `browser == "firefox"`, while `importers.py:593` puts Zen in `FIREFOX_FAMILY` and `:901-902` refuses any other file name. The test calls the importer with `places.sqlite` directly and skips the picker (`tests/test_import_sessions.py:504`). `README.md:498` lists Zen as detected.
-  Touches: `app_mixins/import_export.py`, tests.
-  Acceptance: The picker asks `BrowserProfileImporter.is_firefox_family()` which file to use, and a test drives the picker path with a Zen profile and gets its bookmarks.
-  Complexity: S
-
 ### P2
 
 - [ ] P2: R-358: Cap the MCP HTTP body and tighten its Origin and host checks
