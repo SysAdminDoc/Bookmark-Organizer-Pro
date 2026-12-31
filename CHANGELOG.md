@@ -4,6 +4,24 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ## Unreleased
 
+### Added
+
+- Settings has a "Tell me when a new version is out" switch, off by default.
+  When it's on, the app asks GitHub for the latest release once a day at most
+  when it starts and shows a toast with a link when there's a newer one. The
+  request sends no version, account or other identifier, and the About window
+  shows whether it's on.
+- Importing a Zen profile also reads its sidebar. Spaces become categories with
+  their folders nested under them, pinned tabs are tagged `zen-pinned` and
+  Essentials `zen-essential`, and tabs you renamed keep the name you gave
+  them. `bop import-browser zen` does the same.
+- Renaming a category, a parent one included, now carries the new name into
+  organization rules that file into it or test for it, saved searches that
+  filter on it with `category:` or `cat:`, and smart collections that list it.
+  The toast says how many rules, saved searches and smart collections changed,
+  and its Undo reverses the whole rename. Before, those kept the old name and
+  quietly stopped matching anything.
+
 ### Fixed
 
 - The search results card for MCP Apps clients now says on the card resource
@@ -252,21 +270,6 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
-- Settings has a "Tell me when a new version is out" switch, off by default.
-  When it's on, the app asks GitHub for the latest release once a day at most
-  when it starts and shows a toast with a link when there's a newer one. The
-  request sends no version, account or other identifier, and the About window
-  shows whether it's on.
-- Importing a Zen profile also reads its sidebar. Spaces become categories with
-  their folders nested under them, pinned tabs are tagged `zen-pinned` and
-  Essentials `zen-essential`, and tabs you renamed keep the name you gave
-  them. `bop import-browser zen` does the same.
-- Renaming a category, a parent one included, now carries the new name into
-  organization rules that file into it or test for it, saved searches that
-  filter on it with `category:` or `cat:`, and smart collections that list it.
-  The toast says how many rules, saved searches and smart collections changed,
-  and its Undo reverses the whole rename. Before, those kept the old name and
-  quietly stopped matching anything.
 - Assistant Settings has a Keyword search section that lists every keyword
   profile. Pick one and the app builds its index in the background, then a
   toast tells you how it went. Searches keep answering from the old index
