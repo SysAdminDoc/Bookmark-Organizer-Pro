@@ -26,7 +26,11 @@ SEARCH_CARD_DESCRIPTION = "Shows search_bookmarks results as a list of cards."
 
 # No csp entry: the host then applies the spec's restrictive default, which
 # allows no outside origins at all. The card needs none.
-SEARCH_CARD_RESOURCE_META: Dict[str, Any] = {"ui": {"prefersBorder": True}}
+# Display modes sit on the resource since MCP Apps 2.2.0, so a host knows them
+# before it renders the card; the old appCapabilities field is deprecated.
+SEARCH_CARD_RESOURCE_META: Dict[str, Any] = {
+    "ui": {"prefersBorder": True, "availableDisplayModes": ["inline"], "preferredDisplayMode": "inline"},
+}
 SEARCH_CARD_TOOL_UI: Dict[str, Any] = {"resourceUri": SEARCH_CARD_URI}
 
 SEARCH_CARD_CSP = (
@@ -265,7 +269,7 @@ SEARCH_CARD_HTML = """<!DOCTYPE html>
 
   request("ui/initialize", {
     appInfo: { name: "Bookmark Organizer Pro search results", version: "1" },
-    appCapabilities: { availableDisplayModes: ["inline"] },
+    appCapabilities: {},
     protocolVersion: "2026-01-26"
   }).then(function (result) {
     applyContext(result && result.hostContext);

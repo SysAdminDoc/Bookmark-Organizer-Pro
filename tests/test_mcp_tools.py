@@ -1534,6 +1534,9 @@ class TestSearchResultsCard(MCPToolTestBase):
         )
         self.assertEqual("text/html;profile=mcp-app", read["contents"][0]["mimeType"])
         self.assertTrue(read["contents"][0]["text"].startswith("<!DOCTYPE html>"))
+        card_ui = read["contents"][0]["_meta"]["ui"]
+        self.assertEqual((["inline"], "inline"), (card_ui["availableDisplayModes"], card_ui["preferredDisplayMode"]))
+        self.assertNotIn("availableDisplayModes", read["contents"][0]["text"])
 
         async def fastmcp_view():
             app = self.ms._build_fastmcp_server()
@@ -1547,6 +1550,7 @@ class TestSearchResultsCard(MCPToolTestBase):
         self.assertEqual(SEARCH_CARD_URI, search.meta["ui"]["resourceUri"])
         self.assertEqual("text/html;profile=mcp-app", contents[0].mime_type)
         self.assertEqual(read["contents"][0]["text"], contents[0].text)
+        self.assertEqual(["inline"], contents[0].meta["ui"]["availableDisplayModes"])
 
     def test_the_card_never_turns_saved_text_into_markup_or_loads_anything(self):
         from bookmark_organizer_pro.mcp_search_card import SEARCH_CARD_HTML

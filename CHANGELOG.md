@@ -6,6 +6,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- The search results card for MCP Apps clients now says on the card resource
+  that it shows inline, where hosts look since MCP Apps 2.2.0, instead of in
+  the startup message that version deprecated.
 - AI categorizing and tag suggestions now hand page titles, addresses and
   notes to the model marked as untrusted data, the way summaries and chat
   already did, so a page can't pick its own category or tags by writing

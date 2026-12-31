@@ -16,13 +16,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P3
 
-- [ ] P3: R-369: Declare the MCP search card's display modes on the resource
-  Why: MCP Apps v2.2.0 deprecated `appCapabilities.availableDisplayModes`. Hosts still fall back to it, but only when the resource itself declares nothing.
-  Evidence: `mcp_search_card.py:29` declares `{"ui": {"prefersBorder": True}}` and `:268` still sends `availableDisplayModes: ["inline"]`.
-  Touches: `mcp_search_card.py`, tests.
-  Acceptance: The resource's `_meta.ui` lists `inline` as its display mode, and the deprecated field is gone from the card.
-  Complexity: S
-
 - [ ] P3: R-370: Add a switchable "a new version is out" notice, off by default
   Why: Users on old builds miss fixes because the only update path is the blocked tufup apply stage. A plain notice is allowed by the no-tracking rule when it's disclosed and can be turned off.
   Evidence: `services/updates.py` holds only the tufup path. The R-41 entry in `Roadmap_Blocked.md` recommends this notice.
