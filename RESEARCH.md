@@ -1,197 +1,163 @@
 # Research: Bookmark Organizer Pro
 
-Date: 2026-12-25. Replaces all prior research.
+Date: 2026-12-31. Replaces all prior research.
 
-Confidence labels: **Verified** means read end to end in the source, reproduced on this machine, or stated by a primary source opened on 2026-12-25. **Likely** follows from verified signals but was not exercised. **Needs live validation** depends on a measurement or a real file nobody has tried yet.
+Confidence labels: **Verified** means read in the source at commit `b72d7e2`, or stated by a primary source opened on 2026-12-31. **Reproduced** means a small probe on this machine showed it, each run in its own data folder. **Likely** follows from the source but wasn't exercised. **Needs live validation** depends on a real browser, a real account or a real display.
 
-Method note: code was read at commit `7021596`, and every `path:line` below refers to that commit. Main has moved since, so check a line before trusting it. About 300 external pages and API records were opened, and every URL in this file was opened or queried again on 2026-12-25. GitHub and PyPI times were converted to US Eastern. Reddit was reachable this time through `old.reddit.com`, but only three threads were read, so community evidence still leans toward Hacker News and self-hosters. Web search was down for part of the standards work, which ran from known primary sources, so gaps there are possible.
+Method note: code was read at `b72d7e2` (v6.17.0, released 2026-12-26), and every `path:line` below refers to that commit. Code paths sit under `bookmark_organizer_pro/` unless they start with `browser-extension/`, `scripts/`, `tests/` or `packaging/`, or name a root file such as `README.md` or `bootstrap_dependencies.py`. The 2026-12-25 pass was followed by 171 commits in one day that closed every item it filed, so this pass read that new code first and then looked at what changed outside since 2026-12-25. Every URL below was opened on 2026-12-31. GitHub, PyPI and Hacker News times were converted to US Eastern.
 
 ## Executive Summary
 
-**Verified.** Bookmark Organizer Pro is a local, single-user Windows bookmark and research manager at `APP_VERSION = "6.16.0"`: a Tkinter desktop app, a `bop` CLI, an MCP server, a loopback REST API and an MV3 extension over one JSON or SQLite library, with page copies, reader highlights, hybrid search and wide import and export. Its strongest shape is the breadth of what it gives away. Full-text search, saved page copies, dead-link and duplicate checks, annotations, backups and search over MCP are all paid tiers at Raindrop, Instapaper, Pinboard or start.me (https://help.raindrop.io/premium-features, https://help.raindrop.io/integrations/mcp).
+**Verified.** Bookmark Organizer Pro is a local, single-user Windows bookmark and research manager at v6.17.0: a Tkinter desktop app, a `bop` CLI with 74 subcommands, an MCP server with 41 tools, a loopback REST API and an MV3 extension, all over one JSON or SQLite library. The December drain left it in its strongest shape yet. Imports report what landed, saved addresses are kept as typed, captures refuse error pages, servers reload a changed library, and the field's most-asked requests (custom tagging instructions, reminders, already-saved badges, Wayback reads, an address-bar keyword, find similar) all shipped. Raindrop still charges for most of that list, Find similar included (https://blog.raindrop.io/v7/).
 
-The September pass found the product correct at small sizes and quietly wrong above them, and most of that is now fixed. This pass found a different class of problem. The guarded paths are sound, and the copies that skip them are not. Imports can report rows that never reached the library. Every save path stores a rewritten address in place of the one the user gave. The MCP token check can be skipped with a UTF-16 body. A category rename flattens its subcategories. The desktop never starts the API its own extension tells people to start. Around that sit dependency pins inside published advisory ranges that the project's audit cannot see, and two library defaults that call out to the network while the README says nothing does.
+The fast drain left a new class of defect behind it. The servers decide whether to reload by comparing a revision number, and a restore or rollback puts an old number back. So an MCP or REST server that missed the restore can save its old copy over it, silently. Two more paths lose another program's edit (a stale object saved whole, and a Trash purge racing a restore), and the "checkpoint of what you had" that every restore writes can't be restored by anything. Around that sit truth-in-labeling gaps: the app tells users to reinstall "the complete signed release" when no release is signed, Firefox gets page text and tab addresses without the consent its policy asks for, a Wayback save can report success when nothing was saved, and Gemini requests are stored by default on new paid projects while the README recommends the free tier without saying Google uses that content.
 
-The field also woke up. Karakeep, Linkwarden, Grimoire and ArchiveBox all shipped major releases since September, two direct desktop rivals appeared (Pond and Linkit), and Arc and Edge Collections both ended, leaving users with files this product could read and currently cannot.
-
-The highest-value direction is trust first, then migration, then the handful of requests the whole field keeps asking for.
+Outside, little moved in six days. Pond shipped multi-library windows on 2026-12-31, CPython merged signed Tcl/Tk for Windows on 2026-12-30 after Smart App Control blocked the unsigned DLLs this app also bundles, and LanceDB's repository-only advisory sits on the exact version the project pins below.
 
 Top opportunities in priority order:
 
-1. Make import reports match the library, and store the address the user saved.
-2. Close the MCP token bypass and bind the API port exclusively.
-3. Raise the dependency floors with published fixes, and stop bundled libraries calling out on their own.
-4. Fix the category rename, the recovery bundle's missing files and the stale library in the MCP and REST servers.
-5. Stop error pages, sign-in walls and unsanitized HTML from becoming the saved copy.
-6. Keep an offline link check from marking the library broken.
-7. Run the browser API from the desktop app, and report every extension save outcome.
-8. Read real Arc sidebar files and import Edge Collections while people still have the files.
-9. Move the release build off Python 3.11, whose last Windows installer was 3.11.9.
-10. Then build what the field asks for most: "already saved" in the extension, an address-bar keyword, find similar, custom tagging instructions, reminders and reading the Wayback copy of a dead page.
+1. Move the library revision forward on every restore and rollback, and stop a stale object or a running purge from overwriting newer edits.
+2. Make the restore checkpoint restorable, pruned and previewed by bookmark count.
+3. Ask Firefox for data consent before page text, page copies or tab addresses reach the app.
+4. Stop saying the release is signed, send `store=false` to Gemini, and report a Wayback save only once a capture exists.
+5. Keep two Gmail messages as two bookmarks, and recheck address collisions when a bulk repair applies.
+6. Bring status colors and the light popup to 4.5:1 text contrast and 3:1 focus rings in every theme.
+7. Lift the LanceDB pin past its advisory, read direct dependencies' own advisory lists, and ship license notices in the zip.
+8. Fix the desktop Zen import, which fails today, then read Zen's spaces, pinned tabs and Essentials for Arc users who moved there.
+9. Freeze the next release on Python 3.14.12 (2027-02-02), the first 3.14 with signed Tcl/Tk, and keep pushing the SignPath application.
 
 ## Product Map
 
 ### Core workflows
 
-- **Verified.** Capture through desktop forms, the extension popup, context menu and side panel, file drops, and more than twenty importers in `bookmark_organizer_pro/importers.py` and `importers_extra.py`.
-- **Verified.** Organize with nested categories, tags, versioned rules with preview and undo, a tag linter, duplicate review, smart collections and saved searches.
-- **Verified.** Preserve and read through page copies, extracted text, reader highlights with quote and position selectors, and W3C annotation import and export.
-- **Verified.** Recover through safepoints, rolling backups, recovery bundles, a persistent Trash and a dead-link workspace with retry, mark good, new address and archived copy.
-- **Verified.** Automate through about 70 CLI subcommands, 41 MCP tools and the loopback API (`packaging/product_claims.json`).
+- **Verified.** Capture from the desktop, the extension popup, side panel, context and tab-strip menus, pasted link lists, file drops, and more than twenty importers (`importers.py`, `importers_extra.py`, `services/migration.py`).
+- **Verified.** Organize with nested categories, tags, versioned rules, a reviewable import filing plan, bulk address repair, duplicate review, smart collections and saved searches.
+- **Verified.** Preserve and read through sanitized page copies, reader text with highlights and spaced repetition, Wayback lookups and a changed-links list.
+- **Verified.** Recover through safepoints, rolling backups, recovery bundles, Restore Everything, a persistent Trash and toast Undo.
+- **Verified.** Automate through the CLI, MCP (stdio and opt-in Streamable HTTP) and the REST API, which the desktop now runs itself for the extension.
 
 ### User personas
 
-- **Verified.** People leaving a product that is ending. Arc shut down on 2026-12-22 and Edge Collections was removed on 2026-06-04, and a Microsoft Q&A thread on recovering Collections shows "Same question (80+)" (https://learn.microsoft.com/en-us/answers/questions/5912670/how-do-i-recover-all-of-my-collections-in-microsof).
-- **Verified.** Privacy-minded desktop users who distrust hosted tools: "I no longer trust hosted or commercial products" (https://news.ycombinator.com/item?id=50437704).
-- **Likely.** Researchers who need durable sources and quotations, served by the reader, highlights, Zotero and Obsidian paths.
-- **Verified.** CLI and MCP users. The 40-tool server is wider than the community Raindrop server, which lists its tools in its README (https://github.com/adeze/raindrop-mcp).
+- **Verified.** People leaving products that ended. Arc's FAQ says "your Easels and Boosts don't come over when you import from Arc" into Dia (https://resources.arc.net/hc/en-us/articles/44413577819159-Arc-Sunset-Frequently-Asked-Questions), and Zen 1.25b added "importing from Dia on Windows" (https://github.com/zen-browser/desktop/releases/tag/1.25b).
+- **Verified.** Researchers who lose what they saved: "More than once I ended up redoing research that I had already done because the resource I saved was burried somewhere in my bookmarks or tabs" (https://news.ycombinator.com/item?id=50408438, 2026-11-07).
+- **Likely.** Privacy-minded Windows users who pick a local tool on purpose, which is why the consent and disclosure gaps below matter more here than at a hosted rival.
 
 ### Platforms and distribution
 
-- **Verified.** Windows desktop, built locally with PyInstaller. The verified lock targets Python 3.11 on win32 (`packaging/release_manifest.json:20`), and `requires-python` still admits 3.10, which reached end of life on 2026-10-01 (https://peps.python.org/api/release-cycle.json).
-- **Verified.** The extension targets Chromium MV3 and Firefox and is side-loaded. Store publication, MSIX, a signed updater and the MCP registry remain parked in `Roadmap_Blocked.md`.
+- **Verified.** Windows desktop as a one-folder PyInstaller zip frozen on CPython 3.14 with Tk 9.0. The shipped 6.17.0 folder carries `python314.dll` 3.14.10, though 3.14.11 shipped on 2026-12-08, and its `tcl90.dll`, `tcl9tk90.dll`, `zlib1.dll` and `libtommath.dll` are unsigned (Authenticode check on `dist/BookmarkOrganizerPro/_internal`).
+- **Verified.** Source installs on Python 3.11 to 3.15. The extension is side-loaded for Chromium and Firefox 140 or newer. Store listings, PyPI, MSIX and SignPath remain parked in `Roadmap_Blocked.md`.
 
 ### Key integrations and data flows
 
-- **Verified.** Extension to loopback REST to `BookmarkManager`. `bop api-server` starts that server, and so does the desktop app's **Accept saves from the browser** switch, which runs it on the window's own manager.
-- **Verified.** Desktop, CLI, MCP and REST each hold their own manager over the same files. Only the desktop reloads on change (`bookmark_organizer_pro/app.py:188`).
-- **Verified.** Page copies come from `services/snapshot.py`. In a normal install only the pure-Python backend runs: Playwright is a development dependency and Monolith and SingleFile stay off unless `BOOKMARK_SNAPSHOT_ALLOW_UNSAFE_EXTERNAL=1` is set.
+- **Verified.** Extension to loopback REST to `BookmarkManager`, either from `bop api-server` or from the desktop's own switch.
+- **Verified.** Desktop, CLI, MCP and REST each hold a manager over the same files and reload when `current_revision()` differs from what they last saw (`managers/bookmarks.py:587-614`, `:559-573`). That equality test is the root of the first finding below.
+- **Verified.** Cloud AI goes through the provider SDKs in `ai.py`. Gemini calls `models.generate_content` with a config that sets no `store` field (`ai.py:1255-1263`).
 
 ## Competitive Landscape
 
+### Pond
+
+- **Verified.** v2.13.0, published 2026-12-31: "Open a second Library in its own window, save from your browser while Pond is closed" (https://github.com/raphaelsalaja/pond/releases/tag/v2.13.0). v2.12.10 on 2026-12-25 fixed semantic search freezing the app.
+- **Learn.** It is the closest rival and ships fast. Its two-library windows are the one capability this product lacks outright.
+- **Avoid.** Pulling saves from signed-in social accounts and iCloud albums.
+
 ### Karakeep
 
-- **Verified.** v0.36.0, published 2026-12-05 Eastern (https://github.com/karakeep-app/karakeep/releases). Since September it added a broken-links page grouped by cause (https://github.com/karakeep-app/karakeep/pull/3105), a smart-list builder with a live match count (https://github.com/karakeep-app/karakeep/pull/3340), `has:` qualifiers for notes and highlights (https://github.com/karakeep-app/karakeep/pull/3053), and wall detection so that "a recrawl no longer overwrites a good earlier capture" (https://github.com/karakeep-app/karakeep/pull/3494). Titles and full annotations on every MCP tool merged on 2026-12-24 (https://github.com/karakeep-app/karakeep/pull/3650).
-- **Learn.** Refuse a wall or an error page at the moment a capture is committed. Give every MCP tool a title.
-- **Avoid.** Server operation, mobile clients and OAuth for a single-user desktop tool.
+- **Verified.** Still at v0.36.0 (2026-12-05). Since 2026-12-25 it merged sharing a highlight as an image (https://github.com/karakeep-app/karakeep/pull/3746) and whitespace-tolerant highlight anchoring (https://github.com/karakeep-app/karakeep/pull/3752). This product already falls back to whitespace-tolerant matching (`services/reader_annotations.py:613`).
+- **Learn.** Its open "Basic article TTS" request has 9 reactions (https://github.com/karakeep-app/karakeep/issues/2591), and PDF highlighting has 15 (https://github.com/karakeep-app/karakeep/issues/836).
+- **Avoid.** Server operation and mobile clients.
 
-### Linkwarden
+### Linkwarden, linkding, Grimoire, Readeck, ArchiveBox
 
-- **Verified.** v2.17.0 on 2026-11-10 added address-bar search with an `lw` keyword and custom tagging prompts. v2.18.0 on 2026-12-22 hides cookie banners and ads before preserving a page (https://github.com/linkwarden/linkwarden/releases). Search now takes phrases, OR, exclusion and parentheses (https://docs.linkwarden.app/usage/advanced-search).
-- **Learn.** The cookie-banner request had 27 reactions and was open since 2023 (https://github.com/linkwarden/linkwarden/issues/138). An address-bar keyword is typed text, so it fits a no-hotkeys product.
-- **Avoid.** Shared collections and accounts. Its exports frustrate users: "the JSON isn't in a universal format so no other app will accept it" (https://old.reddit.com/r/selfhosted/comments/1nq9drl/linkwarden_v213_opensource_collaborative_bookmark/ngem4r5/).
-
-### Grimoire
-
-- **Verified.** v1.6.2 on 2026-12-23, eight releases since September (https://github.com/goniszewski/grimoire/releases). It added short review rounds over saved items and paste-many-links with a result per link, and it stopped trashing suspected duplicates automatically (https://github.com/goniszewski/grimoire/pull/284).
-- **Learn.** Duplicates go to review, never to automatic removal. This product already works that way.
-- **Avoid.** Public demo mode and object storage.
-
-### ArchiveBox
-
-- **Verified.** The 0.9 line shipped on 2026-09-22 with native desktop builds and an MCP server (https://github.com/ArchiveBox/ArchiveBox/releases/tag/v0.9.36).
-- **Learn.** It is now a desktop competitor for the preservation-first user, so capture quality here needs to be honest about what one backend can do.
+- **Verified.** No releases after 2026-12-25. Linkwarden 2.18.0 (2026-12-22) is where cookie banners left its copies, which this product matched. Readeck exports a zip of `bookmarks/<id>/info.json` plus each archived page (https://codeberg.org/readeck/readeck/raw/branch/main/internal/portability/export.go), and the importer table here has no Readeck row.
+- **Learn.** ArchiveBox's WARC import request still has 21 reactions (https://github.com/ArchiveBox/ArchiveBox/issues/160).
 - **Avoid.** A plugin system and a headless browser as a hard dependency.
 
-### Pond, Linkit and StashDock
+### Zen and Dia, where Arc users went
 
-- **Verified.** Pond is the closest match to this product's pitch: an MIT desktop app for Windows, macOS and Linux with no account, a local API, MCP and a CLI, 619 stars, created 2026-04-22, v2.12.9 on 2026-12-25 (https://github.com/raphaelsalaja/pond). Linkit is a closed-source desktop manager with local SQLite, local models and link health, 442 stars since 2026-07-31 (https://github.com/blue-idea/linkit). StashDock reached 1,206 stars in two months by treating bookmarks as context for chat tools (https://github.com/StashDock/StashDock).
-- **Learn.** A local desktop library with MCP is no longer a unique position. Reliability and migration are where this product can stay ahead.
-- **Avoid.** Pulling saves from signed-in social accounts, optional cloud sync and global quick-search hotkeys.
+- **Verified.** Zen keeps spaces, pinned tabs, folders and Essentials in `zen-sessions.jsonlz4` in the profile (https://raw.githubusercontent.com/zen-browser/desktop/HEAD/src/zen/sessionstore/ZenSessionManager.sys.mjs). Zen 1.25b "Kept the names of tabs renamed in Arc when importing from Arc". This product reads Zen as a Firefox profile, bookmarks only (`importers.py:584-593`).
+- **Learn.** Arc users who imported into Zen keep their sidebar outside `places.sqlite`, so a Zen import here misses most of it.
+- **Avoid.** Live sync with a browser's session state. A one-time read is enough.
 
 ### Raindrop.io
 
-- **Verified.** The 7.0 beta of 2026-12-03 adds Find similar, an "Organize Inbox" filing plan to approve or reject, import choices and a sortable table (https://blog.raindrop.io/v7/). On the free plan "text and semantic search are not available" over MCP (https://help.raindrop.io/integrations/mcp), and after a downgrade archive copies are "permanently deleted after about a month" (https://help.raindrop.io/premium-features).
-- **Learn.** Find similar and a reviewable filing plan are the two features it charges for that this product lacks.
-- **Avoid.** Hosted storage of page copies.
+- **Verified.** 7.0 is still beta: "The current web app stays available until the full release, planned for early 2027", and "Find similar is part of Pro" (https://blog.raindrop.io/v7/).
+- **Learn.** Find similar, reminders, the broken-link finder and MCP search all sit behind Pro there and are free here. That's the clearest positioning line.
+- **Avoid.** Hosted page copies that disappear after a downgrade.
 
-### Zotero, DEVONthink, Calibre
+### Commercial read-later apps
 
-- **Verified.** Zotero 11 shipped on 2026-12-21. Plugins "can now be blocked between releases" (https://www.zotero.org/support/changelog), which is a cost this product avoids by having no executable plugins. Its duplicate merge keeps "all of the collections and tags of the merged items" (https://www.zotero.org/support/duplicate_detection). DEVONthink lists suggested groups with a relevance score beside similar documents (https://download.devontechnologies.com/download/devonthink/3.8.2/DEVONthink.help/Contents/Resources/pgs/inspectors-seealso.html). A Calibre virtual library also restricts the Tag browser, so counts match the scope (https://manual.calibre-ebook.com/virtual_libraries.html).
-- **Learn.** Suggest a place to file with a score, and keep sidebar counts in step with the active collection.
-- **Avoid.** A plugin API.
+- **Verified.** Text-to-speech, Send to Kindle and PDF highlighting are where Matter, Instapaper and Readwise still lead. wallabag's Kindle request has 16 reactions (https://github.com/wallabag/wallabag/issues/770).
+- **Learn.** Read-aloud fits a local app, since Windows ships voices. Kindle delivery needs mail credentials and doesn't.
 
-### Hister
+### Hacker News and Reddit, 2026-11-01 onward
 
-- **Verified.** A private full-text index of visited pages with MCP, 6,469 stars, 741 points on Hacker News on 2026-09-17 (https://github.com/asciimoo/nogon, https://news.ycombinator.com/item?id=49743097).
-- **Learn.** It answers "find that page again" without anyone bookmarking, which is the complaint users voice most: "when you remember there was something useful but can't remember enough to search for it" (https://news.ycombinator.com/item?id=49630874).
-- **Avoid.** Indexing all browsing. That is a different product with a heavy privacy surface.
-
-### Windows desktop incumbents
-
-- **Verified.** Linkman's maker posted "Outertech is awake again" on 2026-09-24 (https://www.outertech.com/en/blog). AM-DeadLink 7.2 is alive and advertises better handling of Cloudflare-protected pages (https://www.aignes.com/deadlink.htm). Pinboard is live and sells accounts at $27 a year (https://pinboard.in/), so `README.md:379` is wrong to file it under services that shut down.
-- **Learn.** start.me never flags timeouts or sign-in pages as broken (https://support.start.me/en/articles/9182823-broken-link-checker-pro).
-
-### Community signal
-
-- **Find it again.** "it never seems to find it - not by name, not by URL - until it gets a 100% unique match" (https://news.ycombinator.com/item?id=49751227).
-- **Out of sight.** "Bookmarks are a case of 'out of sight, out of mind'" (https://news.ycombinator.com/item?id=50240653). Reminders and review rounds answer this.
-- **Keep my own copy.** "many times there is nothing on Archive.org" (https://news.ycombinator.com/item?id=50338928).
-- **A way out.** "an easy way to export everything manually to a file" (https://news.ycombinator.com/item?id=49630480).
-- **Dead-link checks that know my network.** "All my work bookmarks are only reachable from my work computer or if I'm on the VPN" and a home scan "marks them all as 'dead'" (https://old.reddit.com/r/chrome_extensions/comments/1r19m2f/i_built_a_free_extension_to_find_and_remove_dead/odln3gu/).
-
-Most-reacted open requests this product does not meet, counted on 2026-12-25: custom tagging prompt, 33 (https://github.com/karakeep-app/karakeep/issues/2189). Cookie banners, 27. Read the archive.org copy of a dead page, 19 and 15 (https://github.com/karakeep-app/karakeep/issues/1652, https://github.com/karakeep-app/karakeep/issues/1522). "Remind me of this", 18 (https://github.com/karakeep-app/karakeep/issues/705). Show that a page is already saved, 17 (https://github.com/obsidianmd/obsidian-clipper/issues/112). Import a folder of saved pages, 13 (https://github.com/wallabag/wallabag/issues/6847). Rewrite a hostname across bookmarks, 12 (https://github.com/sissbruecker/linkding/issues/1082).
+- **Archives fail.** "Wayback Machine is very spotty, unfortunately" (https://news.ycombinator.com/item?id=50345974, 2026-11-02). Keeping one's own copy still beats relying on archive.org, and a Wayback save that may not have happened shouldn't say it did.
+- **Lost research.** The 2026-11-07 Ask HN above. Reminders, the digest and find similar answer it, and the omnibox keyword answers the "too much friction" complaint other tools draw.
 
 ## Reported Issues
 
-**Verified on 2026-12-25.** The tracker is empty: 0 open issues, 0 closed issues, 0 pull requests. The two discussions are maintainer posts from 2026-07-30 with no replies. The repository has 12 stars and 2 forks, and neither fork has a commit of its own. There is no `KNOWN_ISSUES.md`. No item in this pass claims demand from this repository. Defects come from source tracing and small probes, and demand comes from other projects' trackers and the threads above.
+**Verified on 2026-12-31.** The tracker is still empty: no issues and no pull requests, open or closed. The two discussions are maintainer posts with no replies. The repository has 12 stars and 2 forks. So every defect here comes from source reading and probes, and demand comes from other projects' trackers.
 
 ## Security, Privacy, and Reliability
 
 Bugs and risks found:
 
-- **Reproduced in a probe.** A second import of the same file can add nothing and report every row as added. `services/import_sessions.py:292` returns the old report for a completed session, `:195` skips rows already marked completed, and `rollback()` at `:406` never resets them. Rows are marked completed at `:212` before the surrounding batch saves, so a failed save leaves the ledger saying done.
-- **Reproduced in a probe.** Every save path stores the normalized address. `managers/bookmarks.py:1486` computes `clean = normalize_url(url)` and stores it at `:1510`. `utils/url.py:130` drops the fragment and the tracking list drops `ref`, `source` and `feature` on every host. A Gmail or Element link loses its target, and two hash-routed pages become one bookmark. ClearURLs and Brave scope such names per host (https://github.com/ClearURLs/Rules, https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/clean-urls.json).
-- **Reproduced at function level.** The MCP HTTP token check returns "allow" when the body does not decode as UTF-8 (`mcp_server.py`, the `except (UnicodeDecodeError, json.JSONDecodeError): return None` branch), while the SDK goes on to parse UTF-16 bytes. Not tried against a running server.
-- **Verified.** Renaming a category rewrites every bookmark whose parent is that category (`app_mixins/categories.py:244`, `ui/management_dialogs.py:308`), so "Work / Python" lands in the renamed parent. A rename onto an existing name merges silently.
-- **Verified.** `services/recovery_bundle.py:48` lists the retired `smart_tag_rules.json` and omits `organization_rules.json` and `extraction_repairs.json`.
-- **Verified.** The MCP and REST processes never reload before a read, six MCP tools save a live object with no sync, and no desktop code catches `StorageConflictError`, so a conflicting edit is dropped behind a generic crash toast.
-- **Verified.** Page copies made by the Python and Playwright backends are opened from `file://` without the sanitizer and CSP that extension captures get (`services/snapshot.py:343`, `:870`, `:1222`, `:1302`). Linkwarden's stored XSS from an uploaded archive is the same class (GHSA-fjvg-mch3-j3vg).
-- **Verified.** A capture is committed whatever the HTTP status, so a 404 or bot check replaces the current copy (`services/snapshot.py:1210-1232`). Reader extraction never checks for a 2xx status (`services/ingest.py:242-289`).
-- **Verified.** Connection errors and timeouts set `is_valid = False` (`link_checker.py:197-205`, `services/dead_link_scanner.py:241-245`), so a scan with no internet flips the broken filter and the dashboard count for the whole library. The scanner's own docstring says such a host "has not told us the link is dead".
-- **Verified.** The dead-link workspace stores any redirect target as the suggested new address, including a 302 to a sign-in page (`link_checker.py:154`, `services/dead_link_scanner.py:504`).
-- **Reproduced in a probe.** Pages with no declared charset decode as Latin-1 in four fetch paths, and the damage is stored and indexed (`utils/metadata.py:94`, `services/ingest.py:289`, `services/snapshot.py:1254`, `services/rss_feeds.py:336`).
-- **Reproduced in a probe.** The API server inherits `allow_reuse_address`, which on Windows lets a second local process bind the same loopback port and receive the extension's token (`services/api.py:302`).
-- **Verified.** `handle_error` logs every handler exception at debug level as a client disconnect (`services/api.py:407-409`). A BrokenPipe traceback was hidden this way during this pass.
-- **Verified.** `bop import` trusts artifact paths in a JSON file, and three readers follow them outside the data folder, one of which sends the text to the configured AI provider (`managers/bookmarks.py:785`, `services/zip_export.py:37`, `services/citation_summarizer.py:128`).
-- **Verified.** Pins inside published advisory ranges: Pillow 12.3.0 (GHSA-78g4-xqwv-q3g8, GHSA-9v9v-9qvf-h2hj, fixed in 13.0.0), urllib3 2.7.0 (GHSA-vxq7-64xx-v4gw fixed in 2.8.0, GHSA-3964-798m-7ccq fixed in 2.8.1), certifi 2026.7.22 (GHSA-6q48-6c7w-9gw2, critical, fixed in 2026.10.18), soupsieve 2.9.2 (GHSA-mmhr-3c5m-f64f, fixed in 4.0), mcp 1.29.1 (GHSA-qx49-fqc8-xw99, fixed in 1.30.0) and lxml 6.1.3 (GHSA-59qx-3jjv-x996, fixed in 6.2.0). FastMCP 3.4.7 is inside GHSA-8wrm-97hg-3347 (DNS rebinding, fixed in 3.4.14), which the server's own Host and Origin checks cover. Favicon bytes reach `Image.open` with no format list (`services/favicons.py:461-471`).
-- **Verified.** The project's audit runs `pip_audit --locked` against PyPI's feed, which carries none of the lxml advisories and not the urllib3 2.8.1 fixes (`scripts/dependency_vulnerability_audit.py:62-71`).
-- **Verified by source, not by packet capture.** FastMCP's startup banner checks `pypi.org` for a newer version unless `show_banner` is off, and neither `run()` call in `mcp_server.py` sets it. ONNX Runtime sends telemetry by default on Windows from 1.31.0 (https://github.com/microsoft/onnxruntime/pull/32384), fastembed opted its own users out (https://github.com/qdrant/fastembed/pull/892), and the `[ai]` extra puts no cap on onnxruntime. `README.md:680-709` says nothing runs by itself.
-- **Reproduced.** The SSRF guard's answer depends on the interpreter: on Python 3.11.9 the 6to4 forms of loopback and private addresses pass `url_utils.py:44-67`, and on 3.13 they are blocked.
+- **Reproduced.** A restore reinstalls the bundle's library file byte for byte, revision counter included (`services/recovery_bundle.py:948-961`), and the next save numbers from it (`core/storage_manager.py:240`). `refresh_if_changed` and `_sync_before_write` treat an equal number as an unchanged library (`managers/bookmarks.py:608`, `:568`). In a probe, an MCP-style manager that last saw revision 4 skipped the reload after a restore to 2 plus two adds, then saved its pre-restore copy. The restore and both adds were gone with no error. Safepoint restore (`core/storage_manager.py:638`) and import rollback (`services/import_sessions.py:682`) copy files the same way, and SQLite keeps the same counter (`core/sqlite_storage.py:453`, `:539`). **Likely** the same for the thirteen services built on `services/atomic_document_store.py` (annotations, flows, saved searches, settings and others), whose writes use the same equality check (`:186-199`) and whose files recovery bundles also copy back.
+- **Reproduced.** `update_bookmark(obj)` reloads first (`managers/bookmarks.py:980`), the stale object then no longer matches by identity, and lines 1000-1003 deep-copy it over the fresh record. Another process's tag disappeared in the probe. Callers that pass a held object: `app_mixins/selection.py:68-73`, `app_mixins/app_shell.py:989`, `:1069`, `ui/dead_links.py:564`, `:621`, `ui/reader_view.py:529`, `services/category_delete_recovery.py:82`, `:123`.
+- **Reproduced.** A Trash purge syncs once (`managers/bookmarks.py:1774`), releases the lock while the bundle is written (`:1842-1858`), compares against stale memory (`:1899-1911`), and on a lost save `_retry_on_newer_library` drops every removed key without checking it's still in Trash (`:850-851`). A bookmark restored by `bop trash restore` during the bundle write was deleted for good, files included (`:1925-1928`), with `errors=()`.
+- **Reproduced.** The checkpoint every restore writes uses `rollback-manifest.json` (`services/recovery_bundle.py:31`, `:782-828`), validation requires `recovery-manifest.json` (`:505-507`), and nothing reads the checkpoint format. The dialog still says "What you had before is saved in {name}" (`ui/full_backup.py:209-216`). Checkpoints in `backups/recovery_bundles` are never pruned. The checkpoint also copies files raw (`:795-798`), so a live SQLite library can lose pages still in its write-ahead log, while bundles use SQLite's backup (`:245-255`).
+- **Verified.** Importing from a Zen profile in the desktop Import Center fails. The picker gives every browser except Firefox the Chromium `Bookmarks` file (`app_mixins/import_export.py:575`), and the Zen importer accepts only `places.sqlite` (`importers.py:593`, `:901-902`). The test calls the importer directly and never goes through the picker (`tests/test_import_sessions.py:504`).
+- **Reproduced.** The match key keeps a fragment only when it starts with `/` or `!` (`utils/url.py:227-235`), so two Gmail links ending `#inbox/<id>` share one key and the second is never saved (`managers/bookmarks.py:2160`). The v6.17.0 CHANGELOG names Gmail as what this release fixed.
+- **Reproduced.** Replace Site Address checks for collisions only when it builds the plan (`managers/bookmarks.py:1479`). Apply (`app_mixins/tools_maintenance.py:449-466`) doesn't check again, so a bookmark saved while the preview is open ends up duplicated.
+- **Verified.** The Firefox manifest declares `websiteContent` optional and `bookmarksInfo` required (`browser-extension/manifest.firefox.json:63-67`). No code calls `permissions.request` with `data_collection`, yet page copies and selected text go to the app (`browser-extension/shared.js:663-670`, `popup.js:119-121`, `:314-317`, `background.js:342-347`), and the already-saved badge sends each tab's address (`background.js:355-377`) under a `browsingActivity` type the manifest never declares. Mozilla counts anything "handled outside of the add-on or the local browser" as transmission (https://extensionworkshop.com/documentation/publish/add-on-policies/), and optional types must be asked for "by calling permissions.request() in a user-activated event handler" (https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/).
+- **Verified.** `bootstrap_dependencies.py:121` and `README.md:1193` tell users to reinstall "the complete signed release". No release is signed.
+- **Verified.** Gemini changed the default on 2026-10-26: new paid projects "now store requests by default (`store=true`)" (https://aistudio.google.com/docs/changelog). google-genai 3.12.0's `GenerateContentConfig` has a `store` field that "takes precedence over the project-level logging config" (https://raw.githubusercontent.com/googleapis/python-genai/v3.12.0/google/genai/types.py). The app never sets it. On the free tier, Google "uses the content you submit ... to provide, improve, and develop Google products" and "human reviewers may read, annotate, and process your API input and output" (https://ai.google.dev/gemini-api/terms), while `README.md:1032` lists that free tier under Free Options with no note.
+- **Likely, needs live validation.** `wayback_save` sends an anonymous GET to `/save/<url>`, counts any 200 as success and returns `resp.url` when there's no `Content-Location` (`utils/metadata.py:222-243`), and its `except Exception: pass` hides every failure. The SPN2 API "requires authentication" and answers with a `job_id` while the capture runs (https://docs.google.com/document/d/1Nsv52MvSjbLb2PCpHlat0gkzw0EvtSgpKHu4mk0MnrA/export?format=txt). `README.md:771` promises "you'll see whether it worked", and nothing says the copy, query string included, becomes public. Not tried live, since a test would publish a real capture.
+- **Verified.** The MCP HTTP middleware reads the whole POST body into memory before it checks the token, with no size limit and a quadratic `body +=` (`mcp_server.py:599-606`). Its Origin check compares host names and ignores the port (`:640-652`), and `--host 0.0.0.0` sets the allowed hosts to `{"0.0.0.0"}`, so every real request gets 421 (`:716-724`).
+- **Verified.** Every accepted request becomes one event in a single 500-event audit list shared with create, rotate and revoke records (`services/mcp_auth.py:34`, `:685-689`, `:776-800`). Refused requests already have their own ring. With the already-saved badge on, a few hundred page loads push the security records out.
+- **Verified.** The categorize prompt puts page-derived titles in as raw JSON (`ai.py:862-905`), without the `wrap_untrusted_text` envelope the summary and chat prompts use (`services/ai_context.py:194`). A hostile title can steer its own category and tags.
+- **Verified.** LanceDB GHSA-x8v2-vj73-gfwm (high, published 2026-10-29) lets a crafted table's metadata run a remote model's code on open, fixed in 0.41.0 (https://github.com/lancedb/lancedb/security/advisories/GHSA-x8v2-vj73-gfwm). The project pins `lancedb>=0.37,<0.38` and locks 0.37.1, while 0.42.1 is current (https://pypi.org/pypi/lancedb/json). Reachability is low: the chain needs `sentence-transformers` installed, which the release lacks, and a hostile table inside the user's data folder, which recovery bundles never carry (`services/recovery_bundle.py:91`). The advisory itself says apps that open only their own tables aren't affected.
+- **Verified.** The lock also holds fastmcp 4.2.11, the exact version in GHSA-fv6q-rxqh-729h, a client-side OAuth token leak fixed in 4.2.12 (https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-fv6q-rxqh-729h). The app runs only the server, so it isn't reachable. anyio 4.16.0 (GHSA-g36m-r6gw-cj73), python-dotenv 1.2.4 (GHSA-3f4c-pq79-c39p) and setuptools 80.10.2 as a build tool (GHSA-xmj3-9gf7-h52w) sit in ranges for code paths the app never calls. OSV and PyPI's feed list only the already-suppressed Pillow advisory, so the project's audit (`scripts/dependency_vulnerability_audit.py:20`) can't see any of these.
+- **Verified.** The 6.17.0 zip ships 18 locked packages with no license file, among them ONNX Runtime, pyarrow, tokenizers, protobuf, pydantic-core and certifi, plus no CPython or Tcl/Tk license and no copy of the app's own LICENSE (zip listing against `pylock.toml`).
+- **Verified.** CPython's Windows builds shipped unsigned Tcl/Tk, and with Smart App Control on, `import tkinter` fails with "An application control policy has blocked this file" (https://github.com/python/cpython/issues/163511). The fix, "Update Windows builds to use signed Tcl/Tk 9.0.5", merged to 3.14 on 2026-12-30 (https://github.com/python/cpython/pull/165103), and 3.14.12 is due 2027-02-02 (https://peps.python.org/pep-0745/). The bug report shows it on a plain 3.14.11 install, so a source install hits it as well. This app's own exe is unsigned too. Smart App Control lets an unsigned file run only when Microsoft's reputation service is confident it's safe, "There is currently no way to bypass Smart App Control protection for individual apps", and recent Windows updates let users turn the feature back on without reinstalling (https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions). So signing the exe through SignPath is the only fix in the project's hands.
 
 Missing guardrails:
 
-- No test sends a non-UTF-8 body, a foreign Host or a foreign Origin to the MCP server.
-- Imported rules and extraction templates are code-like input. wallabag's tagging-rule import led to remote code execution (GHSA-2cfc-5mg3-74jc). Whether `services/organization_rules.py:1102` `import_rules` runs the editor's validator was not traced. **Needs live validation.**
-- REST and MCP search accept unbounded query strings. FreshRSS burned tens of seconds on a 1.6 KB query (GHSA-pm58-g35h-w85q).
-- The test suite reads the real Windows Credential Manager entry for the API token (`tests/test_browser_extension.py:975-987`), because nothing in `conftest.py` isolates `keyring`.
+- No test restores a bundle while a second manager holds the library, and none saves a stale `Bookmark` object after another process changed it.
+- No check that the app's status colors meet contrast in every theme. A probe measured Nord's "Needs review" at 2.46:1 on a normal row and 1.80:1 selected, Solarized Dark 3.25, Monokai 3.93, Gruvbox 4.29, and GitHub Light's "In progress" 3.46 (`app_mixins/bookmarks.py:61-71`, palettes in `theme_runtime.py`). The light popup's primary button is 2.97:1 and its focus outline under 3:1 (`browser-extension/popup.css:20`, `:24-45`, `:269-277`, `:370-375`).
+- `README.md:1048-1049` says the network list is generated from the inventory, "so a feature cannot reach the network without appearing here". Nothing generates it, and its HTTPS check and Scheduled link check entries aren't in `EGRESS_INVENTORY` (`services/egress.py:81-189`). The Site icons control names a menu item that doesn't exist (`README.md:1070`, `services/egress.py:98`).
 
 Recovery and rollback needs:
 
-- Purge holds the manager lock while it builds and verifies a bundle, deletes files before the record save, and never prunes old purge bundles (`managers/bookmarks.py:1197-1350`).
-- Undo covers Delete and the dead-link fixes only (`commands.py`, two callers of `command_stack.execute`), while `README.md:498` promises a full command history.
-- A full recovery bundle can be made and restored only from the CLI.
+- Undoing a delete reports success when `restore_from_trash` returns False because a live bookmark now has that address (`commands.py:206-209`, `managers/bookmarks.py:1678-1697`), and the step leaves history anyway.
+- **Likely.** Renaming a category leaves organization rules filing into the old name (`services/organization_rules.py:242`), and changing import choices on an unfinished session skips rows already marked excluded or duplicate (`services/import_sessions.py:38`, `:278-283`).
+- `README.md:753` says a purge bundle "restores into an empty folder", and no screen or command lets the user pick one.
 
 ## Architecture Assessment
 
-- **Verified.** The pattern "change a live object, then call `save_bookmarks()`" appears at about 60 call sites outside the manager. Category rename, metadata refresh and field edits each exist two or three times with different behavior, and most of the bugs above sit in the copy that skipped the guarded manager method. Supports R-173.
-- **Verified.** About 3,000 lines of desktop code that edits bookmarks in bulk have no test: the AI mixins, `zoom.py`, four `ui/workflow_*` modules and `services/zotero_interop.py`. Supports R-197.
-- **Verified.** README claims with nothing behind them: drag and drop (`app_mixins/lifecycle.py:138` is a stub), submitting pages to the Wayback Machine (`managers/bookmarks.py:1082` has no caller), sanitized HTML snapshots, a full undo history, exit code 1 for a failed `bop import`, and no host permission beyond `127.0.0.1` (both manifests also ask for `http://localhost/*`). Supports R-172 and R-191.
-- **Verified.** Standing interface rules are broken in places: root-level accelerators at `app.py:194-209` (Delete and Ctrl+A fire while the search box has focus), a suggested Ctrl+Shift+B in both manifests, a consent dialog at `app_mixins/tools.py:198`, and about 15 blocking success boxes.
-- **Reproduced on 2026-12-25.** The suite on CPython 3.14.10 with Tk 9.0.4 ran 1,276 passed and 12 failed at `cc03b2e`. On current main the failures reduce to three causes, none of them the interpreter: trafilatura 2.4.0 keeps a sponsored line that 2.2.0 dropped (`tests/test_extraction_fixtures.py`), one test starts `python` from `PATH` and finds the base interpreter inside a venv (`tests/test_script_contracts.py:49`), and deadline tests with sub-second waits fail when the machine is busy (`tests/test_browser_extension.py:1182`).
-- **Verified.** PyInstaller 6.21.0, the pinned build tool, cannot freeze a python.org Tk 9 build. Support for "Tcl/Tk 9 builds with embedded data archives" arrived in 6.22.0 (https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/doc/CHANGES.rst). R-198 therefore has to land before R-189, not after it.
-- **Verified.** The release lock sits on Python 3.11, whose final release with binary installers was 3.11.9 on 2024-04-02 (https://raw.githubusercontent.com/python/peps/main/peps/pep-0664.rst). A frozen Windows build cannot pick up the parser and `http.client` fixes shipped in source-only 3.11 releases since. Python 3.14 keeps binary installers through 3.14.16 (https://raw.githubusercontent.com/python/peps/main/peps/pep-0745.rst).
-- **Verified.** Tk 9.1.0 shipped on 2026-09-29 with `tk accessible` (https://www.tcl-lang.org/software/tcltk/9.1.html). The tkinter wrapper merged on 2026-11-24 for Python 3.16 only (https://github.com/python/cpython/pull/153247), so no python.org build reaches it yet. R-201 can prepare names and roles now.
-- **Verified.** FastMCP is at 4.2.11 and the MCP SDK at 2.4.1, both stable and both needing Python 3.11 or newer. The safe 4.x floor is 4.2.11 (GHSA-6hqr-xhrp-282v). The next MCP specification is targeted for 2027-03-30 (https://modelcontextprotocol.io/development/roadmap). MCP Apps already works in a small Python bookmark server, where hosts without support "ignore the card entirely" (https://raw.githubusercontent.com/rossshannon/pinboard-bookmarks-mcp-server/main/docs/mcp-apps-ui.md).
-- **Verified.** Blockers in `Roadmap_Blocked.md` whose recorded reason is stale: sqlite-vec ships Windows wheels (0.1.9), MCP Apps and the 2026-07-28 prototype no longer wait on SDK support, and Microsoft states there are "no registration fees" for a developer account (https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account). Still blocked: tufup pins `tuf==4.0.*`, and Chrome's Prompt API needs 22 GB of free disk (https://developer.chrome.com/docs/ai/prompt-api).
-- **Needs live validation.** Chrome's Local Network Access prompts widened during 2026 (https://developer.chrome.com/blog/local-network-access). No source says an extension fetch to `127.0.0.1` under a host permission is exempt.
+- **Verified.** Revision numbers are doing the job of identity. Every manager trusts "same number, same library", and every path that copies a library file back breaks that. One fix in the storage layer (advance past the highest number ever seen, or add a generation id that every write changes) covers restore, safepoint restore, import rollback, both backends and the atomic document stores. That's R-347, and R-348 and R-349 are the same stale-copy problem in the manager.
+- **Verified.** The extension's data flows grew one feature at a time (captures, selections, the badge lookup, tab-strip saves) without a single place that asks Firefox for consent. A small `ensureDataConsent(kind)` in `shared.js`, called from each user action, is the boundary.
+- **Verified.** The release check list has two blind spots: repository-only advisories and third-party notices. Both are cheap to add to the existing release scripts.
+- **Verified.** Test gaps follow the defects: a two-manager restore test, a stale-object save test, a purge-versus-restore race, a checkpoint round trip, a Gmail key test and a theme contrast test.
+- **Verified.** The repo's agent notes list 37 MCP tools and 69 CLI subcommands, while `packaging/product_claims.json` and `README.md:5` say 41 and 74.
 
 ## Rejected Ideas
 
-- **CPU cross-encoder reranking.** Still rejected, now with figures. A December 2026 benchmark reports seconds per query on a desktop CPU for 50 candidates (https://arxiv.org/abs/2612.08384), and an off-the-shelf cross-encoder hurt first-hit accuracy on personal-memory search (https://arxiv.org/abs/2606.04194). Tiny English models are the exception (https://arxiv.org/abs/2403.20222) and are not worth a second stack.
-- **Blending a static embedder into the hybrid ranker.** Rejected. Adding one to BM25 plus a transformer brought nothing (https://arxiv.org/abs/2608.02112). Keep it as the fallback.
-- **Late-interaction retrieval and embedding quantization.** Still parked for the reasons recorded on 2026-09-04. No measured bottleneck exists.
-- **Bundling the ClearURLs rule file.** Rejected. It is LGPL-3.0 data, and fetching it at run time would be a new background call (https://github.com/ClearURLs/Rules). Write a small host-scoped table instead.
-- **Applying redirects without review.** Rejected. A 302 to a sign-in page looks like a move.
-- **Turning Monolith and SingleFile on by default.** Rejected. They bypass the network guard.
-- **Binding the REST API beyond loopback for phones or a LAN.** Rejected. Single-user desktop, and the auth is not ready for it.
-- **Indexing every visited page, pulling saves from signed-in social accounts, team spaces, OIDC, Postgres.** Rejected as different products (Hister, Pond, Toby, wallabag issue 4205, Karakeep issue 1782).
-- **A command palette, global quick-search and more accelerators.** Rejected by the no-hotkeys rule. The existing root-level accelerators are on the roadmap for removal.
-- **The Windows agent registry for local MCP servers.** Rejected for now. It needs package identity, which this project does not have.
-- **`embeddinggemma-300m` as a default model.** Rejected. The download is gated, so an unattended first run fails.
-- **WARC import.** Parked. 21 reactions on ArchiveBox issue 160, but it brings a replay format this product does not otherwise read.
-- **Year in review, tag descriptions, a watched inbox folder, a browser choice per bookmark, an update notice.** Parked as low-evidence. Each has one source and no reaction count behind it.
-- **WACZ or WARC output, OPDS as interchange, JSON Feed, ActivityPub bookmarks, Data Transfer Project adapters, Memento server support, the W3C Web Annotation Protocol, Safari, Notion and Diigo importers, hosted sync, multi-user, live two-way browser sync, executable plugins, cloud AI or telemetry by default.** All still rejected for the reasons recorded on 2026-09-04. Nothing in this window changes them. Zotero now needing a remote block list for plugins strengthens the plugin decision.
+- **A separate throttle bucket for unpaired extensions.** Dropped after review. A page sending refused requests can't slow a valid pairing request, because accepted requests skip the failure delay entirely (`services/api.py:751-761`).
+- **Two libraries in separate windows (Pond v2.13.0).** Under consideration. Real, but the library path is process-wide today (`bookmark_organizer_pro/constants.py:16` reads `BOOKMARK_DATA_DIR` once), so it's an XL change for one rival's feature.
+- **WARC import.** Still parked, now at 21 reactions (ArchiveBox issue 160). It brings a replay format the app doesn't otherwise read.
+- **Send to Kindle.** Rejected. It needs stored mail credentials, and the EPUB export already gives users a file to send (wallabag issue 770).
+- **PDF highlighting.** Under consideration. 15 reactions (Karakeep issue 836), but the reader highlights extracted text, and a PDF layer is L or bigger.
+- **A Readeck importer.** Under consideration. The export format is known and simple, but no request for it exists anywhere yet.
+- **Dia profile import.** Under consideration. Dia is Chromium-based, but no primary source gives its Windows profile path yet.
+- **An xBrowserSync importer.** Not needed. The service adminForge ran ended on 2026-12-20, and its notice tells users their bookmarks stay in the browser and to export HTML (https://community.adminforge.de/t/1851), which the browser importers already read.
+- **Requesting Markdown with `Accept: text/markdown`.** Under consideration. Cloudflare converts pages for clients that ask (https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/), but nobody has measured whether it beats trafilatura on a real library, and it adds a second content path.
+- **Page watchers for a price or a word.** Rejected. A different product (nexmark). Changed-link detection covers drift.
+- **Indexing browser history, mobile clients, cloud sync and store-first distribution.** Still rejected or parked for the reasons recorded on 2026-12-25 and in `Roadmap_Blocked.md`.
+- **Sharing a highlight as an image (Karakeep PR 3746, Matter).** Rejected for now. Two reactions, and the existing W3C annotation export already moves quotes out.
+- **Setting `persistAcrossSessions` on the retry alarm.** Rejected. `background.js:97-119` already recreates the alarm on start and install.
+- **CPU cross-encoder reranking, blending a static embedder, late-interaction retrieval, `embeddinggemma-300m` by default, executable plugins, WACZ output, hosted sync and the rest of the 2026-12-25 rejections.** Nothing in this window changes them.
 
 ## Sources
 
@@ -201,151 +167,64 @@ https://github.com/SysAdminDoc/Bookmark-Organizer-Pro
 
 ### Competitors and adjacent projects
 
-https://github.com/karakeep-app/karakeep/releases
-https://github.com/karakeep-app/karakeep/pull/3494
-https://github.com/karakeep-app/karakeep/pull/3650
-https://github.com/karakeep-app/karakeep/pull/3105
-https://github.com/karakeep-app/karakeep/pull/3340
-https://github.com/karakeep-app/karakeep/pull/3053
-https://github.com/linkwarden/linkwarden/releases
-https://docs.linkwarden.app/usage/advanced-search
-https://github.com/goniszewski/grimoire/releases
-https://github.com/goniszewski/grimoire/pull/284
-https://github.com/ArchiveBox/ArchiveBox/releases/tag/v0.9.36
-https://github.com/raphaelsalaja/pond
-https://github.com/blue-idea/linkit
-https://github.com/StashDock/StashDock
-https://github.com/asciimoo/nogon
-https://github.com/Harshitjoc/Bookmark-Manager
-https://github.com/tjchester/Cairn
-https://github.com/adeze/raindrop-mcp
-https://github.com/ni-c/linkwarden-mcp
-https://github.com/punkpeye/awesome-mcp-servers
+https://github.com/raphaelsalaja/pond/releases/tag/v2.13.0
+https://github.com/raphaelsalaja/pond/releases/tag/v2.12.10
+https://github.com/karakeep-app/karakeep/pull/3746
+https://github.com/karakeep-app/karakeep/pull/3752
+https://github.com/karakeep-app/karakeep/issues/2591
+https://github.com/karakeep-app/karakeep/issues/836
+https://github.com/ArchiveBox/ArchiveBox/issues/160
+https://github.com/wallabag/wallabag/issues/770
+https://codeberg.org/readeck/readeck/raw/branch/main/internal/portability/export.go
+https://raw.githubusercontent.com/zen-browser/desktop/HEAD/src/zen/sessionstore/ZenSessionManager.sys.mjs
+https://github.com/zen-browser/desktop/releases/tag/1.25b
+https://resources.arc.net/hc/en-us/articles/44413577819159-Arc-Sunset-Frequently-Asked-Questions
 https://blog.raindrop.io/v7/
-https://help.raindrop.io/premium-features
-https://help.raindrop.io/integrations/mcp
-https://www.zotero.org/support/changelog
-https://www.zotero.org/support/duplicate_detection
-https://manual.calibre-ebook.com/virtual_libraries.html
-https://download.devontechnologies.com/download/devonthink/3.8.2/DEVONthink.help/Contents/Resources/pgs/inspectors-seealso.html
-https://support.start.me/en/articles/9182823-broken-link-checker-pro
-https://www.outertech.com/en/blog
-https://www.aignes.com/deadlink.htm
-https://pinboard.in/
-
-### Requests and bug reports in other trackers
-
-https://github.com/linkwarden/linkwarden/issues/138
-https://github.com/linkwarden/linkwarden/issues/907
-https://github.com/linkwarden/linkwarden/issues/1942
-https://github.com/linkwarden/linkwarden/issues/1882
-https://github.com/karakeep-app/karakeep/issues/2189
-https://github.com/karakeep-app/karakeep/issues/705
-https://github.com/karakeep-app/karakeep/issues/1652
-https://github.com/karakeep-app/karakeep/issues/1522
-https://github.com/karakeep-app/karakeep/issues/3082
-https://github.com/karakeep-app/karakeep/issues/3050
-https://github.com/obsidianmd/obsidian-clipper/issues/112
-https://github.com/wallabag/wallabag/issues/6847
-https://github.com/sissbruecker/linkding/issues/68
-https://github.com/sissbruecker/linkding/issues/1082
-https://github.com/sissbruecker/linkding/issues/1510
-https://github.com/shaarli/Shaarli/issues/1444
-https://github.com/jarun/buku/issues/930
-https://github.com/ArchiveBox/ArchiveBox/issues/1890
-
-### Migration sources
-
-https://resources.arc.net/hc/en-us/articles/44412972248471-Arc-Sunset-Key-Dates-and-What-to-Expect
-https://dev.to/linkguardtools/arc-shuts-down-on-22-december-and-its-sidebar-is-a-swift-dictionary-dump-not-a-bookmark-file-3ejp
-https://github.com/ivnvxd/arc-export
-https://support.microsoft.com/en-us/edge/organize-your-ideas-with-collections-in-microsoft-edge
-https://learn.microsoft.com/en-us/answers/questions/5912670/how-do-i-recover-all-of-my-collections-in-microsof
-https://contextbolt.com/blog/edge-collections-gone/
+https://community.adminforge.de/t/1851
 
 ### Community threads
 
-https://news.ycombinator.com/item?id=49630874
-https://news.ycombinator.com/item?id=49751227
-https://news.ycombinator.com/item?id=50338928
-https://news.ycombinator.com/item?id=50240653
-https://news.ycombinator.com/item?id=50437704
-https://news.ycombinator.com/item?id=49630480
-https://news.ycombinator.com/item?id=49743097
-https://news.ycombinator.com/item?id=50907488
-https://old.reddit.com/r/selfhosted/comments/1nq9drl/linkwarden_v213_opensource_collaborative_bookmark/ngem4r5/
-https://old.reddit.com/r/chrome_extensions/comments/1r19m2f/i_built_a_free_extension_to_find_and_remove_dead/odln3gu/
+https://news.ycombinator.com/item?id=50408438
+https://news.ycombinator.com/item?id=50345974
 
-### Advisories
+### Platform and provider policy
 
-https://github.com/advisories/GHSA-78g4-xqwv-q3g8
-https://github.com/advisories/GHSA-9v9v-9qvf-h2hj
-https://github.com/advisories/GHSA-vxq7-64xx-v4gw
-https://github.com/urllib3/urllib3/security/advisories/GHSA-3964-798m-7ccq
-https://github.com/advisories/GHSA-6q48-6c7w-9gw2
-https://github.com/advisories/GHSA-mmhr-3c5m-f64f
-https://github.com/advisories/GHSA-qx49-fqc8-xw99
-https://github.com/lxml/lxml/security/advisories/GHSA-59qx-3jjv-x996
-https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-8wrm-97hg-3347
-https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-6hqr-xhrp-282v
-https://github.com/wallabag/wallabag/security/advisories/GHSA-2cfc-5mg3-74jc
-https://github.com/karakeep-app/karakeep/security/advisories/GHSA-4vx2-9j8p-jg8v
-https://github.com/karakeep-app/karakeep/security/advisories/GHSA-r2p4-9phf-453g
-https://github.com/FreshRSS/FreshRSS/security/advisories/GHSA-pm58-g35h-w85q
-https://github.com/linkwarden/linkwarden/security/advisories/GHSA-fjvg-mch3-j3vg
-https://github.com/advisories/GHSA-833v-v58w-294h
-
-### Dependencies and platform
-
-https://peps.python.org/api/release-cycle.json
-https://raw.githubusercontent.com/python/peps/main/peps/pep-0664.rst
-https://raw.githubusercontent.com/python/peps/main/peps/pep-0745.rst
-https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/doc/CHANGES.rst
-https://www.tcl-lang.org/software/tcltk/9.1.html
-https://github.com/python/cpython/pull/153247
-https://github.com/microsoft/onnxruntime/pull/32384
-https://github.com/qdrant/fastembed/pull/892
-https://pypi.org/pypi/pillow/json
-https://pypi.org/pypi/urllib3/json
-https://pypi.org/pypi/certifi/json
-https://pypi.org/pypi/soupsieve/json
-https://pypi.org/pypi/lxml/json
-https://pypi.org/pypi/mcp/json
-https://pypi.org/pypi/fastmcp/json
-https://pypi.org/pypi/trafilatura/json
-https://pypi.org/pypi/pyinstaller/json
-https://pypi.org/pypi/nuitka/json
-https://pypi.org/pypi/sqlite-vec/json
-https://pypi.org/pypi/tufup/json
-https://github.com/ClearURLs/Rules
-https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/clean-urls.json
-
-### MCP and browser platform
-
-https://modelcontextprotocol.io/development/roadmap
-https://modelcontextprotocol.io/extensions/client-matrix
-https://raw.githubusercontent.com/rossshannon/pinboard-bookmarks-mcp-server/main/docs/mcp-apps-ui.md
+https://extensionworkshop.com/documentation/publish/add-on-policies/
+https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/
 https://developer.chrome.com/docs/extensions/whats-new
-https://developer.chrome.com/docs/ai/prompt-api
-https://developer.chrome.com/blog/local-network-access
-https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account
+https://aistudio.google.com/docs/changelog
+https://ai.google.dev/gemini-api/terms
+https://raw.githubusercontent.com/googleapis/python-genai/v3.12.0/google/genai/types.py
+https://docs.google.com/document/d/1Nsv52MvSjbLb2PCpHlat0gkzw0EvtSgpKHu4mk0MnrA/export?format=txt
+https://github.com/modelcontextprotocol/ext-apps/releases/tag/v2.2.0
+https://modelcontextprotocol.io/development/roadmap
+https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/
 
-### Retrieval and link-rot research
+### Python and Windows
 
-https://arxiv.org/abs/2612.08384
-https://arxiv.org/abs/2606.04194
-https://arxiv.org/abs/2608.02112
-https://arxiv.org/abs/2403.20222
-https://arxiv.org/abs/2507.22019
-https://arxiv.org/abs/2604.05711
-https://huggingface.co/ibm-granite/granite-embedding-small-english-r2
-https://huggingface.co/minishlab/potion-multilingual-128M
-https://raw.githubusercontent.com/adbar/trafilatura/master/docs/evaluation.rst
+https://github.com/python/cpython/issues/163511
+https://github.com/python/cpython/pull/165103
+https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions
+https://peps.python.org/pep-0745/
+https://endoflife.date/api/v1/products/python/
+https://github.com/python/cpython/blob/v3.16.0a3/PCbuild/get_externals.bat
+
+### Advisories and dependencies
+
+https://github.com/lancedb/lancedb/security/advisories/GHSA-x8v2-vj73-gfwm
+https://pypi.org/pypi/lancedb/json
+https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-fv6q-rxqh-729h
+https://github.com/PrefectHQ/fastmcp/releases/tag/v4.2.12
+https://github.com/agronholm/anyio/security/advisories/GHSA-g36m-r6gw-cj73
+https://github.com/theskumar/python-dotenv/security/advisories/GHSA-3f4c-pq79-c39p
+https://github.com/pypa/setuptools/security/advisories/GHSA-xmj3-9gf7-h52w
+https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9
+https://api.osv.dev/v1/vulns/GHSA-rr9w-vmjp-9cg9
+https://pypi.org/pypi/tufup/json
 
 ## Open Questions
 
-- **Needs live validation.** Does a real Arc `StorableSidebar.json` import as expected once the reader follows `sidebar.containers[]`? The layout is known from two independent parsers, and no real file was available here.
-- **Needs live validation.** Does Edge's `collectionsSQLite` keep note text and deleted-row flags the way one vendor's write-up describes? The schema comes from a single source.
-- **Needs live validation.** Do extension saves to `127.0.0.1` still work on current Chrome without a Local Network Access prompt?
-- **Needs live validation.** Is body text the same physical size at 100% and 150% display scaling? `launcher.py:91` divides the DPI by 96 where Tk's unit is points, and the fixed 115% starting zoom may be hiding it.
-- **Owner decision.** Should the release build move to Python 3.14 in the next release, or stay on the 3.11 lock one more cycle? The evidence favors moving, and a move changes what users download.
+- **Needs live validation.** Does an anonymous `GET /save/<url>` still create a capture, and what does it return? The answer decides whether R-355 needs an archive.org key setting or only a check that a capture exists. A test publishes a real URL, so pick one that's already public.
+- **Needs live validation.** Does Smart App Control block the 6.17.0 exe outright, or only the Tcl DLLs, or neither once Microsoft's reputation service knows the files? Unsigned files run when that service is confident they're safe, and recent Windows 11 updates let the feature be turned back on without reinstalling (https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions), so a test PC can be switched on for the check and back off afterward.
+- **Needs live validation.** Do popup and side-panel fetches to `127.0.0.1` skip Chrome's local network prompt the way the service worker's do? `README.md:446-450` claims all of them do, and only the worker was tested (ea04383).
+- **Needs live validation.** Is text the right size on a secondary monitor at a different scale? Tk scaling comes once from `GetDpiForSystem()` (`launcher.py:93-116`), while saved window positions can land on any connected monitor (`window_geometry.py:100-160`).

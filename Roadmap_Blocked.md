@@ -1,14 +1,14 @@
 # Blocked Roadmap Items
 
-Work that can't move until something outside the code changes. Every entry was re-tested on 2026-12-25 and ends with a recommendation. Two entries from earlier passes are gone: MCP Apps and the R-106 specification prototype no longer wait on SDK support (FastMCP 4.2.11 and the MCP SDK 2.4.1 are stable). The R-268 search card and the server itself now run on that FastMCP 4 and SDK 2 line.
+Work that can't move until something outside the code changes. Every entry was re-tested on 2026-12-25 and ends with a recommendation. The entries that wait on a package or a Python release were checked again on 2026-12-31. Two entries from earlier passes are gone: MCP Apps and the R-106 specification prototype no longer wait on SDK support (FastMCP 4.2.11 and the MCP SDK 2.4.1 are stable). The R-268 search card and the server itself now run on that FastMCP 4 and SDK 2 line.
 
 ## R-41: Apply downloaded updates with tufup
 
 **Blocker:** Two things. Applying an update needs a design for replacing a running Windows executable, rolling back a build that won't start, and showing the user what is about to happen. The updater library is also stuck: tufup 0.10.0 (2025-10-04) is still the newest release and still pins `tuf==4.0.*`, which GHSA-qp9x-wp8f-qgjj affects on Windows. The fix is in tuf 7.0.0, outside tufup's range. The non-mutating parts (policy, check, download, staging, preflight, cleanup) exist, and `apply_preflight()` refuses on purpose. tufup stays out of the release extras.
 
-**Re-tested 2026-12-25:** PyPI still lists tufup 0.10.0 as latest with the same `tuf` pin.
+**Re-tested 2026-12-31:** PyPI still lists tufup 0.10.0 as latest with the same `tuf==4.0.*` pin.
 
-**Recommendation:** Keep applying updates blocked, and don't wait on tufup for the rest. A plain "a new version is out" notice is not blocked. It can read the GitHub releases feed, be disclosed in the README network inventory and be switched off in Settings, which fits the no-tracking rule. If tufup ships a release on tuf 7, revisit the apply stage then. Risk of waiting: users on old builds miss fixes, which the notice covers. Fallback if the notice is refused too: the README tells people to check the releases page.
+**Recommendation:** Keep applying updates blocked, and don't wait on tufup for the rest. A plain "a new version is out" notice is not blocked, and it's on `ROADMAP.md` as R-370. It can read the GitHub releases feed, be disclosed in the README network inventory and be switched off in Settings, which fits the no-tracking rule. If tufup ships a release on tuf 7, revisit the apply stage then. Risk of waiting: users on old builds miss fixes, which the notice covers. Fallback if the notice is refused too: the README tells people to check the releases page.
 
 ## R-02: Web client (FastAPI, HTMX, installable web app)
 
@@ -64,7 +64,7 @@ Work that can't move until something outside the code changes. Every entry was r
 
 **Re-tested 2026-12-25:** `packaging/server.json` still validates against the live app. The registry's `mcp-publisher` tool can now publish from a script, so GitHub namespace sign-in is no longer the hard part.
 
-**Recommendation:** Do it with the next release you approve. Publish the wheel to PyPI with a trusted-publisher setup, then run `mcp-publisher` once. It puts the 40-tool server in front of every MCP client that browses the registry, which is the cheapest reach this project has. Risk: a public package name is permanent, so the name has to be right first. Fallback: list the install-from-GitHub command in the README.
+**Recommendation:** Do it with the next release you approve. Publish the wheel to PyPI with a trusted-publisher setup, then run `mcp-publisher` once. It puts the 41-tool server in front of every MCP client that browses the registry, which is the cheapest reach this project has. Risk: a public package name is permanent, so the name has to be right first. Fallback: list the install-from-GitHub command in the README.
 
 ## Submit to awesome lists
 
@@ -80,7 +80,9 @@ Work that can't move until something outside the code changes. Every entry was r
 
 **Re-tested 2026-12-25:** Microsoft now states there are no registration fees for individual Store developers, so the old $19 fee is gone. The SignPath application is still the open step.
 
-**Recommendation:** Apply to SignPath now. Unsigned builds raise SmartScreen warnings, and signing helps every download, MSIX or not. Package MSIX only after signing works. Fallback: ship the signed onefile build alone.
+**New on 2026-12-31:** Unsigned files now cost more than a SmartScreen warning. With Smart App Control on, Windows 11 blocks unsigned code whenever Microsoft's reputation service can't vouch for it, with no per-app exception, and CPython issue 163511 shows `import tkinter` failing that way on the unsigned Tcl/Tk DLLs this app bundles too. The 6.17.0 folder's `python314.dll` is signed, but `tcl90.dll`, `tcl9tk90.dll`, `zlib1.dll`, `libtommath.dll` and the app's own exe aren't. The Python side gets fixed by R-374 below. The exe needs this entry.
+
+**Recommendation:** Apply to SignPath now. Unsigned builds raise SmartScreen warnings and can be blocked under Smart App Control, and signing helps every download, MSIX or not. Package MSIX only after signing works. Fallback: ship the signed onefile build alone.
 
 ## sqlite-vec as a vector backend beside LanceDB
 
@@ -94,7 +96,7 @@ Work that can't move until something outside the code changes. Every entry was r
 
 **Blocker:** The AI stack has no free-threaded wheels. Python 3.14t itself is available.
 
-**Re-tested 2026-12-25:** onnxruntime and lancedb still publish no `cp314t` wheels. Everything else this feature needs installs.
+**Re-tested 2026-12-31:** onnxruntime 1.32.0 still publishes no `cp314t` wheels, and lancedb 0.42.1 ships one `abi3` wheel, which free-threaded Python can't load. Everything else this feature needs installs.
 
 **Recommendation:** Keep blocked and check again when onnxruntime ships `cp314t` wheels. The gain is faster batch embedding on many cores, which matters little next to model download time. Fallback: the process pool the embedder can already use.
 
@@ -118,6 +120,8 @@ Bulk work isn't affected. Imports already run inside a batch.
 
 **Blocker:** No Python for Windows carries Tk 9.1. The 3.14 and 3.15 installers bundle Tk 9.0.5, and Python 3.16 is the first planned release with the newer one (checked 2026-12-25).
 
+**Re-tested 2026-12-31:** Python 3.16.0a3 (2026-12-15) still fetches `tk-9.0.5.0` in `PCbuild/get_externals.bat`.
+
 Every control already stores its name and role, and `accessible()` in `bookmark_organizer_pro/ui/tk_interactions.py` sends them through `tk accessible` when `tk.TkVersion` is 9.1 or newer. That path has only run against a stand-in.
 
 **To unblock:** install a Python with Tk 9.1, run `python scripts/accessibility_contract_smoke.py`, then walk the main window, Quick Add, Assistant Settings and the bookmark graph with Narrator on. Each control should read its own name and role, and moving between graph nodes should read the new node.
@@ -132,6 +136,8 @@ Every control already stores its name and role, and `accessible()` in `bookmark_
 
 **Re-tested 2026-12-25:** On CPython 3.15.3 for Windows x64, a wheels-only install of every runtime, release and dev requirement stops at exactly those three. PyInstaller 6.22.3 imports on 3.15.3 and its Tk is 9.0, so nothing known blocks the freeze itself.
 
+**Re-tested 2026-12-31:** lingua-language-detector 2.2.0 and onnxruntime 1.32.0 are still the latest, and neither has a `cp315` wheel.
+
 **Recommendation:** Keep freezing the release on 3.14. Its lock stays verified, and the 3.14 build runs everywhere a 3.15 one would, so users lose nothing while this waits. Don't drop the two capabilities from the manifest just to get a 3.15 lock. At the next dependency refresh, check PyPI for cp315 wheels of lingua-language-detector, onnxruntime and lz4. Once all three exist, regenerate the lock on 3.15 with `python scripts/package_contract_audit.py --update-lock`, build with `python scripts/build_release.py` and run the artifact smoke. Fallback if a 3.15 build is wanted sooner: a release profile without `ai`, which gives up local embeddings and lingua's language detection in the packaged app.
 
 ## R-290: Check one live request per provider on the new default models
@@ -145,3 +151,11 @@ Every control already stores its name and role, and `accessible()` in `bookmark_
 **To unblock:** put a key per provider in Assistant Settings, press Test Provider, and run one categorize on a few bookmarks. A provider that refuses a field gets its request shape fixed and a test that pins it.
 
 **Recommendation:** create free keys for Google (aistudio.google.com) and Groq (console.groq.com) under the personal Google account and check those two first. Both have free tiers, and Google's client is the one that just moved to a new SDK, so it carries the most risk. Add $5 of API credit to OpenAI and Anthropic only if you want those two proven before the next release. Otherwise check them in the release walk with whatever key exists, and leave any claim that they're verified out of the release notes. Risk of waiting: a request-shape change on one of those four ships unseen, and users would get an error from Test Provider rather than wrong results.
+
+## R-374: Freeze the release on Python 3.14.12 for signed Tcl/Tk
+
+**Blocker:** A Python release. CPython's Windows builds have shipped unsigned Tcl/Tk, and with Smart App Control on, `import tkinter` fails with "An application control policy has blocked this file" (CPython issue 163511). The fix, "Update Windows builds to use signed Tcl/Tk 9.0.5" (PR 165103), merged to the 3.14 branch on 2026-12-30. The first release carrying it is 3.14.12, scheduled for 2027-02-02 by PEP 745. The 6.17.0 folder was frozen on 3.14.10 and bundles Tcl/Tk 9.0.4, where `tcl90.dll`, `tcl9tk90.dll`, `zlib1.dll` and `libtommath.dll` are all unsigned.
+
+**To unblock:** once 3.14.12 is out, install it, regenerate the lock if any wheel changed, build with `python scripts/build_release.py` and run the artifact smoke. Then check every DLL under `_internal` with `Get-AuthenticodeSignature` and confirm the Tcl/Tk files report Valid.
+
+**Recommendation:** Freeze the first release after 2027-02-02 on 3.14.12 or newer, and don't hand-sign or swap in Tcl/Tk builds before then, because a home-made DLL swap is what the lock and the artifact smoke exist to prevent. This fixes only half the Smart App Control problem, since the app's own exe stays unsigned until the SignPath entry above lands, so do both. Until then R-354 tells users plainly what's blocked. Fallback if a release is needed sooner: ship on 3.14.11, the newest 3.14 today, with the README entry from R-354.
