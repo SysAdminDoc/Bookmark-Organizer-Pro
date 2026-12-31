@@ -487,7 +487,7 @@ class MigrationCommandsMixin(CommandBase):
         self._print_import_session(importer)
 
     def _cmd_import_browser(self, ns: argparse.Namespace):
-        from bookmark_organizer_pro.importers import BrowserProfileImporter
+        from bookmark_organizer_pro.importers import BrowserProfileImporter, SessionImportStats
         importer = BrowserProfileImporter()
         if ns.browser == "edge-collections":
             return self._import_edge_collections(importer, ns.profile)
@@ -515,7 +515,12 @@ class MigrationCommandsMixin(CommandBase):
                     continue
             for profile_name, profile_path in target_profiles:
                 matched_profiles += 1
-                if importer.is_firefox_family(browser):
+                if browser == "zen":
+                    stats = SessionImportStats()
+                    bookmarks = importer.import_from_zen(profile_path, stats)
+                    for extras in stats.library_extras:
+                        self.bookmark_manager.import_library_extras(extras)
+                elif importer.is_firefox_family(browser):
                     bookmarks = importer.import_from_firefox(profile_path)
                 else:
                     bookmarks = importer.import_from_chrome(profile_path)

@@ -1,0 +1,35 @@
+{
+  "lastCollected": 1767225600000,
+  "spaces": [
+    {"uuid": "{space-work}", "name": "Work", "icon": "", "containerTabId": 0, "position": 0, "theme": null},
+    {"uuid": "{space-home}", "name": "Home", "icon": "", "containerTabId": 0, "position": 1, "theme": null}
+  ],
+  "folders": [
+    {"pinned": true, "essential": false, "splitViewGroup": false, "id": "folder-projects", "name": "Projects",
+     "collapsed": false, "parentId": null, "prevSiblingInfo": null, "emptyTabIds": [], "workspaceId": "{space-work}"},
+    {"pinned": true, "essential": false, "splitViewGroup": false, "id": "folder-docs", "name": "Docs",
+     "collapsed": true, "parentId": "folder-projects", "prevSiblingInfo": null, "emptyTabIds": [], "workspaceId": "{space-work}"},
+    {"pinned": true, "essential": false, "splitViewGroup": true, "id": "split-1", "name": "",
+     "collapsed": false, "parentId": "folder-docs", "prevSiblingInfo": null, "emptyTabIds": [], "workspaceId": "{space-work}"}
+  ],
+  "groups": [],
+  "splitViewData": [],
+  "tabs": [
+    {"entries": [{"url": "https://mail.example/", "title": "Inbox (3)"}], "index": 1, "pinned": true,
+     "zenEssential": true, "zenWorkspace": "{space-work}", "zenSyncId": "t1"},
+    {"entries": [{"url": "https://tracker.example/", "title": "Board"}], "index": 1, "pinned": true,
+     "zenEssential": false, "zenWorkspace": "{space-work}", "zenSyncId": "t2", "zenStaticLabel": "Sprint board"},
+    {"entries": [{"url": "https://old.example/", "title": "Old"}, {"url": "https://docs.example/api", "title": "API reference"}],
+     "index": 2, "pinned": true, "zenEssential": false, "zenWorkspace": "{space-work}", "zenSyncId": "t3", "groupId": "folder-docs"},
+    {"entries": [{"url": "https://zen.example/saved", "title": "Saved page"}], "index": 1, "pinned": true,
+     "zenEssential": false, "zenWorkspace": "{space-work}", "zenSyncId": "t4", "groupId": "split-1"},
+    {"entries": [{"url": "https://recipes.example/", "title": "Recipes"}], "index": 1, "pinned": true,
+     "zenEssential": false, "zenWorkspace": "{space-home}", "zenSyncId": "t5"},
+    {"entries": [{"url": "https://news.example/", "title": "Open news tab"}], "index": 1, "pinned": false,
+     "zenEssential": false, "zenWorkspace": "{space-home}", "zenSyncId": "t6"},
+    {"entries": [{"url": "about:blank"}], "index": 1, "pinned": true, "zenIsEmpty": true,
+     "zenWorkspace": "{space-home}", "zenSyncId": "t7"},
+    {"entries": [{"url": "about:preferences", "title": "Settings"}], "index": 1, "pinned": true,
+     "zenWorkspace": "{space-home}", "zenSyncId": "t8"}
+  ]
+}

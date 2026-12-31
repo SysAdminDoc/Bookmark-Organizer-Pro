@@ -203,6 +203,10 @@ def _browser_source(browser: str, detected: bool) -> ImportSource:
         browser_title = "Safari"
 
     description = "Bring over browser folders and saved pages."
+    if browser == "zen":
+        description = (
+            "Bring over Zen's bookmarks, plus the spaces, folders, pinned tabs and Essentials in its sidebar."
+        )
     if detected and browser in _PROFILE_BROWSERS:
         accepted = "Detected local profile"
         action_label = f"Import {browser_title} Profile"

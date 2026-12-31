@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-367: Import Zen's spaces, pinned tabs, folders and Essentials
-  Why: Arc users who moved to Zen keep their sidebar in `zen-sessions.jsonlz4`, not in `places.sqlite`, and the Zen import reads bookmarks only. Zen 1.25b also imports from Arc and keeps renamed tab names.
-  Evidence: `importers.py:584-593` reads Zen as a Firefox profile. Zen's session manager writes `zen-sessions.jsonlz4` with the sidebar's tabs, groups, folders and split views. JSONLZ4 readers already exist in `importers.py`, `batch_import.py`, `import_center.py` and `cli_commands/migration.py`.
-  Touches: `importers.py`, `import_center.py`, `cli_commands/migration.py`, `README.md:498`, a sample fixture, tests.
-  Acceptance: Lands after R-373. Importing a Zen profile offers its spaces as categories, with folders nested, and pinned tabs and Essentials tagged so they're easy to find. Renamed tab titles are kept. A profile without the session file imports as today.
-  Complexity: M
-
 - [ ] P2: R-368: Wrap page titles in the untrusted envelope when categorizing
   Why: The categorize prompt puts page-derived titles in raw, so a hostile title can steer its own category and tags. The summary and chat prompts already wrap page text.
   Evidence: `ai.py:862-905`, compared with `wrap_untrusted_text` at `services/ai_context.py:194`.

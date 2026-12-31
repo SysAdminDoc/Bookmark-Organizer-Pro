@@ -8,6 +8,7 @@ import contextlib
 import json
 import threading
 import urllib.request
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -535,9 +536,60 @@ def test_picking_a_zen_profile_imports_its_places_file(tmp_path):
     Picker()._import_browser_profile("zen", profile.name, profile)
 
     label, importer, path = started[0]
-    assert path == profile / "places.sqlite"
+    assert path == [profile / "places.sqlite"]
     assert label == f"Zen ({profile.name})"
-    assert [b.url for b in importer.from_path(str(path))] == ["https://zen.example/picked"]
+    assert [b.url for b in importer.from_path(str(path[0]))] == ["https://zen.example/picked"]
+
+
+def test_a_zen_profile_brings_its_spaces_folders_pinned_tabs_and_essentials(tmp_path):
+    import sqlite3
+
+    import lz4.block
+
+    from bookmark_organizer_pro.app_mixins.import_export import ImportExportMixin
+    from bookmark_organizer_pro.importers import ZEN_SIDEBAR_FILE
+
+    profile = tmp_path / "zen" / "Profiles" / "abc123.Default (release)"
+    profile.mkdir(parents=True)
+    connection = sqlite3.connect(profile / "places.sqlite")
+    connection.executescript(
+        "CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT);"
+        "CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER,"
+        " parent INTEGER, title TEXT, dateAdded INTEGER);"
+        "INSERT INTO moz_places VALUES (1, 'https://zen.example/saved');"
+        "INSERT INTO moz_bookmarks VALUES (1, 2, NULL, 0, 'Research', 0);"
+        "INSERT INTO moz_bookmarks VALUES (2, 1, 1, 1, 'Zen page', 1700000000000000);"
+    )
+    connection.commit()
+    connection.close()
+    sample = (Path(__file__).parent / "fixtures" / "zen-sessions.json").read_bytes()
+    (profile / ZEN_SIDEBAR_FILE).write_bytes(b"mozLz40\0" + lz4.block.compress(sample))
+    started = []
+
+    class Picker(ImportExportMixin):
+        def _begin_import_session(self, label, importer, path, **kwargs):
+            started.append((importer, path, kwargs["source"]))
+
+    Picker()._import_browser_profile("zen", profile.name, profile)
+    importer, paths, source = started[0]
+    assert paths == [profile / "places.sqlite", profile / ZEN_SIDEBAR_FILE]
+
+    manager = _real_manager(tmp_path)
+    report = ImportSessionManager(tmp_path / "sessions.json").run(manager, importer, paths, source=source)
+
+    assert (report.added, report.failed) == (5, 0)
+    rows = {b.url: (b.title, b.category, b.tags) for b in manager.get_all_bookmarks()}
+    assert rows == {
+        "https://zen.example/saved": ("Zen page", "Research", ["zen-pinned"]),
+        "https://mail.example/": ("Inbox (3)", "Work", ["zen-essential"]),
+        "https://tracker.example/": ("Sprint board", "Work", ["zen-pinned"]),
+        "https://docs.example/api": ("API reference", "Work / Projects / Docs", ["zen-pinned"]),
+        "https://recipes.example/": ("Recipes", "Home", ["zen-pinned"]),
+    }
+    categories = manager.category_manager.categories
+    assert categories["Work / Projects / Docs"].parent == "Work / Projects"
+    assert categories["Work / Projects"].parent == "Work"
+    assert categories["Home"].parent == ""
 
 
 def test_import_center_offers_fork_profiles_and_says_when_one_is_missing():

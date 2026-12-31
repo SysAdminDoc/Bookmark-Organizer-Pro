@@ -503,6 +503,15 @@ This reads the database layout Edge 149 leaves behind, with `collections`,
 `items`, `collections_items_relationship` and `comments` tables (checked
 against a real file in December 2026).
 
+Zen keeps its sidebar in `zen-sessions.jsonlz4`, next to `places.sqlite` in the
+profile, and that's where most of what Arc users brought over ends up. A Zen
+profile import reads both. Each space becomes a category, with its folders
+nested under it as "Work / Projects" style categories. Pinned tabs are tagged
+`zen-pinned` and Essentials `zen-essential`, a tab you renamed keeps your name,
+and a pinned tab that's also a bookmark stays one bookmark with the tag added.
+Open tabs that aren't pinned stay out. A profile without the file imports its
+bookmarks as before.
+
 Every path is the same three steps. Export from the old service, run the
 matching import, then check the reported counts against what you expected.
 Imports run as a durable session with a rollback safepoint, so a bad import can

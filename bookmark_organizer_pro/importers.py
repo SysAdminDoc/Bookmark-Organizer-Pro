@@ -24,7 +24,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from .constants import DATA_DIR, IS_WINDOWS, IS_MAC
@@ -547,6 +547,109 @@ def _clean_firefox_tags(value) -> List[str]:
     return out
 
 
+#: Zen keeps its sidebar (spaces, pinned tabs, folders and Essentials) here,
+#: outside places.sqlite. Written by ZenSessionManager.sys.mjs.
+ZEN_SIDEBAR_FILE = "zen-sessions.jsonlz4"
+ZEN_PINNED_TAG = "zen-pinned"
+ZEN_ESSENTIAL_TAG = "zen-essential"
+
+
+def _zen_tab_address(tab: Dict) -> Tuple[str, str]:
+    """The address and page title a Zen tab shows: its current history entry."""
+    entries = [entry for entry in tab.get("entries") or () if isinstance(entry, dict)]
+    if not entries:
+        return "", ""
+    try:
+        index = int(tab.get("index") or len(entries))
+    except (TypeError, ValueError):
+        index = len(entries)
+    entry = entries[max(1, min(index, len(entries))) - 1]
+    return str(entry.get("url") or "").strip(), str(entry.get("title") or "").strip()
+
+
+def read_zen_sidebar(path, stats: Optional["SessionImportStats"] = None) -> List[Bookmark]:
+    """Pinned tabs, folder tabs and Essentials from a Zen ``zen-sessions.jsonlz4``.
+
+    Each space becomes a category and each folder a category nested under the
+    space or folder that holds it, named by its path ("Space / Folder") like
+    the Arc import. The tree goes to ``stats.library_extras``
+    the way the HTML importer hands over folders. Pinned tabs and Essentials
+    are tagged, and a title the user renamed the tab to is kept. Unpinned tabs
+    are open pages rather than saved ones, so they stay out, as do empty
+    tabs, Glance previews and live-folder feed items.
+    """
+    data = FirefoxBookmarkBackupImporter._load_json(Path(path))
+    if not isinstance(data, dict):
+        raise ValueError("Zen sidebar file does not hold a session object")
+    spaces = {
+        str(space.get("uuid")): str(space.get("name") or "").strip()
+        for space in data.get("spaces") or () if isinstance(space, dict) and space.get("uuid")
+    }
+    groups = {
+        str(folder.get("id")): folder
+        for folder in data.get("folders") or () if isinstance(folder, dict) and folder.get("id")
+    }
+    tree: Dict[str, Dict[str, str]] = {}
+
+    def remember(name: str, parent: str) -> None:
+        if name:
+            tree.setdefault(name, {"name": name, "parent": parent})
+
+    def folder_category(group_id: str, space: str) -> str:
+        """The folder's category, with its parents and space put in the tree."""
+        chain, seen = [], set()
+        folder = groups.get(group_id)
+        while folder is not None and str(folder.get("id")) not in seen:
+            seen.add(str(folder.get("id")))
+            if not folder.get("splitViewGroup"):
+                chain.append(folder)
+            folder = groups.get(str(folder.get("parentId") or ""))
+        if not chain:
+            return ""
+        top_space = spaces.get(str(chain[-1].get("workspaceId") or "")) or space
+        remember(top_space, "")
+        parent = top_space
+        for folder in reversed(chain):
+            name = str(folder.get("name") or "").strip()
+            if not name:
+                continue
+            # The full path, as the Arc import names them, so two spaces'
+            # "Work" folders stay apart; the parent link nests it.
+            path = f"{parent} / {name}" if parent else name
+            remember(path, parent)
+            parent = path
+        return parent
+
+    bookmarks: List[Bookmark] = []
+    for tab in data.get("tabs") or ():
+        if not isinstance(tab, dict):
+            continue
+        essential = bool(tab.get("zenEssential"))
+        if not (tab.get("pinned") or essential):
+            continue
+        if tab.get("zenIsEmpty") or tab.get("zenIsGlance") or tab.get("zenLiveFolderItemId"):
+            continue
+        url, page_title = _zen_tab_address(tab)
+        if not _is_supported_web_url(url):
+            if stats is not None:
+                stats.record("pinned tab address was not http(s)")
+            continue
+        space = spaces.get(str(tab.get("zenWorkspace") or ""), "")
+        category = folder_category(str(tab.get("groupId") or ""), space)
+        if not category and space:
+            remember(space, "")
+            category = space
+        label = tab.get("zenStaticLabel")
+        title = label.strip() if isinstance(label, str) and label.strip() else page_title
+        bookmarks.append(Bookmark(
+            id=None, url=url, title=title or url, category=category or "Imported",
+            tags=[ZEN_ESSENTIAL_TAG if essential else ZEN_PINNED_TAG],
+        ))
+    if tree and stats is not None:
+        stats.library_extras.append({"categories": tree})
+    return bookmarks
+
+
 class BrowserProfileImporter:
     """Import bookmarks directly from browser profiles"""
 
@@ -802,6 +905,34 @@ class BrowserProfileImporter:
 
         return bookmarks
 
+    @staticmethod
+    def zen_sidebar_file(profile_path: Path) -> Optional[Path]:
+        """The profile's Zen sidebar file, or None for a profile without one."""
+        path = Path(profile_path) / ZEN_SIDEBAR_FILE
+        return path if path.is_file() else None
+
+    def import_from_zen(self, profile_path: Path, stats: Optional[SessionImportStats] = None) -> List[Bookmark]:
+        """Zen's places.sqlite bookmarks plus its sidebar's spaces, folders and pinned tabs.
+
+        A pinned tab that is also a bookmark stays one row: the bookmark keeps
+        its folder and gains the tab's tag. A profile without the sidebar file
+        imports its bookmarks only.
+        """
+        bookmarks = self.import_from_firefox(profile_path)
+        sidebar = self.zen_sidebar_file(profile_path)
+        if sidebar is None:
+            return bookmarks
+        by_url = {bookmark.url.strip().lower().rstrip("/"): bookmark for bookmark in bookmarks}
+        for tab in read_zen_sidebar(sidebar, stats):
+            key = tab.url.strip().lower().rstrip("/")
+            saved = by_url.get(key)
+            if saved is None:
+                by_url[key] = tab
+                bookmarks.append(tab)
+            else:
+                saved.tags = _clean_firefox_tags([*(saved.tags or []), *tab.tags])
+        return bookmarks
+
 
 class GenericFileSessionImporter:
     """Adapt every generic file format to the durable session contract."""
@@ -893,6 +1024,14 @@ class BrowserProfileSessionImporter:
         self.browser = browser
         self.stats = SessionImportStats()
 
+    def from_paths(self, paths: List[str]) -> List[Bookmark]:
+        """A Zen import names places.sqlite and the sidebar file, so both are in its digest."""
+        sources = [Path(path) for path in paths]
+        main = [source for source in sources if source.name != ZEN_SIDEBAR_FILE]
+        if len(main) != 1 or len(sources) - len(main) > 1:
+            raise ValueError("A browser profile import reads one bookmarks file and at most one Zen sidebar file")
+        return self.from_path(str(main[0]))
+
     def from_path(self, path: str) -> List[Bookmark]:
         self.stats = SessionImportStats()
         source = Path(path)
@@ -901,7 +1040,10 @@ class BrowserProfileSessionImporter:
         if importer.is_firefox_family(self.browser):
             if source.name != "places.sqlite":
                 raise ValueError("Firefox session source must be places.sqlite")
-            bookmarks = importer.import_from_firefox(profile)
+            if self.browser == "zen":
+                bookmarks = importer.import_from_zen(profile, self.stats)
+            else:
+                bookmarks = importer.import_from_firefox(profile)
         else:
             if source.name != "Bookmarks":
                 raise ValueError("Chromium session source must be the Bookmarks file")

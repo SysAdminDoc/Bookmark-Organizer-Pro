@@ -244,6 +244,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Added
 
+- Importing a Zen profile also reads its sidebar. Spaces become categories with
+  their folders nested under them, pinned tabs are tagged `zen-pinned` and
+  Essentials `zen-essential`, and tabs you renamed keep the name you gave
+  them. `bop import-browser zen` does the same.
 - Renaming a category, a parent one included, now carries the new name into
   organization rules that file into it or test for it, saved searches that
   filter on it with `category:` or `cat:`, and smart collections that list it.

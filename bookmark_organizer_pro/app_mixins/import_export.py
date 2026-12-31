@@ -592,10 +592,15 @@ class ImportExportMixin:
         bookmarks_file = (
             "places.sqlite" if BrowserProfileImporter.is_firefox_family(browser) else "Bookmarks"
         )
+        sources = [Path(profile_path) / bookmarks_file]
+        # Zen's spaces, folders and pinned tabs live in a file of their own.
+        sidebar = BrowserProfileImporter.zen_sidebar_file(profile_path) if browser == "zen" else None
+        if sidebar is not None:
+            sources.append(sidebar)
         return self._begin_import_session(
             f"{browser.title()} ({profile_name})",
             BrowserProfileSessionImporter(browser),
-            Path(profile_path) / bookmarks_file,
+            sources,
             source=f"browserprofile:{browser}",
             next_action=_("Review browser folders, then run duplicate and tag cleanup."),
         )
