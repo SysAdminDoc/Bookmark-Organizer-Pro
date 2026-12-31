@@ -3,7 +3,7 @@
   "release_profile": "all",
   "build_tools": {
     "pip": "26.1.2",
-    "setuptools": "80.10.2",
+    "setuptools": "84.2.1",
     "wheel": "0.47.0",
     "pyinstaller": "6.22.3"
   },
@@ -24,7 +24,7 @@
       "python": "3.14",
       "platform": "win32",
       "verified": true,
-      "sha256": "66b9ddc585ae99076e312e4663dec1899f0b09fa5cbaf2b4b3ad9b2c6b3c66a4"
+      "sha256": "537a2a2c066b6362f02bbbffa2887b6c9c210b799c13e15ae3229df982ae1488"
     }
   ],
   "unlocked_supported_environments": {

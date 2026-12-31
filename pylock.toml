@@ -36,14 +36,14 @@ sha256 = "59470fb899e8312fccb0b63314d97787f8b5ac2b2298cf4c8c21afd29a010f2e"
 
 [[packages]]
 name = "anyio"
-version = "4.16.0"
+version = "4.17.0"
 
 [[packages.wheels]]
-name = "anyio-4.16.0-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl"
+name = "anyio-4.17.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7f/91/e3093099b1b5fc519da2d0a3c08068408f0e9693481ae7bce5ccfd444280/anyio-4.17.0-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026"
+sha256 = "211f4001d0faeb9c51acbb0555f063aa074a1b19f93ae577af258c1a4b6db765"
 
 [[packages]]
 name = "attrs"
@@ -306,25 +306,25 @@ sha256 = "441aac5bd639e9d2a3297890cdbbed883f38c2ec78e72491ebc89ec74f24af04"
 
 [[packages]]
 name = "fastmcp"
-version = "4.2.11"
+version = "4.2.12"
 
 [[packages.wheels]]
-name = "fastmcp-4.2.11-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/58/72/30445a4b1c1b5e57b3e4953d6d90e01a14f0aa489db17cd32f83565b2026/fastmcp-4.2.11-py3-none-any.whl"
+name = "fastmcp-4.2.12-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/1e/e5/6da6848647633470f66591181f09f3f630adffbd084f06363af35b4e4c74/fastmcp-4.2.12-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "e27edb678f0c30f586ba97f504e84bbb4726e2ca0e20ae5f75e82579e17f7a3f"
+sha256 = "677b729a200c7fa68a3f5de3acd807dbbeec01c209706a291a72ef6747507de1"
 
 [[packages]]
 name = "fastmcp-slim"
-version = "4.2.11"
+version = "4.2.12"
 
 [[packages.wheels]]
-name = "fastmcp_slim-4.2.11-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/24/9a/136f034a821ce1382911ebae93a5a5f27407a36da4b5760db5824afdacc7/fastmcp_slim-4.2.11-py3-none-any.whl"
+name = "fastmcp_slim-4.2.12-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/76/29/c6c46aa7c2241211f149c7abbabecb96193ed0905e2c0ab8f9b8a0598a20/fastmcp_slim-4.2.12-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "a7ca6d08c609a645ffb8931c37b4a5c7efbabdc8a965871f9ae3885c658e3649"
+sha256 = "9f76ccaa55ca779a5cd0e8f332f64965e5a57a5199810515248fd148779da006"
 
 [[packages]]
 name = "filelock"
@@ -647,14 +647,14 @@ sha256 = "fb361eb4f6c7f2d1f9e92809609657b73e38241393e9c4516e12d6b6ee643a0a"
 
 [[packages]]
 name = "lancedb"
-version = "0.37.1"
+version = "0.42.1"
 
 [[packages.wheels]]
-name = "lancedb-0.37.1-cp310-abi3-win_amd64.whl"
-url = "https://files.pythonhosted.org/packages/42/55/65c69307373b7f05dea38465b7d3836c86390f0ebc79b5c56d2c0919f229/lancedb-0.37.1-cp310-abi3-win_amd64.whl"
+name = "lancedb-0.42.1-cp311-abi3-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/47/2e/fb2e3ed285380547756dd061dd3cc4b247886bdcecef731d98ad8129e7be/lancedb-0.42.1-cp311-abi3-win_amd64.whl"
 
 [packages.wheels.hashes]
-sha256 = "488eca15361dfc34439500c9e2607c4fb2b8bf190fa1003bd54b1d6eb40e0316"
+sha256 = "f6ca49dc640e1b7077daf6efecdfa5e2292eabee01ae4e721bb385414b6a418d"
 
 [[packages]]
 name = "lingua-language-detector"
@@ -1021,14 +1021,14 @@ sha256 = "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c"
 
 [[packages]]
 name = "python-dotenv"
-version = "1.2.4"
+version = "1.2.5"
 
 [[packages.wheels]]
-name = "python_dotenv-1.2.4-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl"
+name = "python_dotenv-1.2.5-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/d8/a4/fcf237989bf55cbec89815d0520bc804748ff216537b905b8bc1efa902b6/python_dotenv-1.2.5-py3-none-any.whl"
 
 [packages.wheels.hashes]
-sha256 = "42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc"
+sha256 = "073c49d7fb901a4825ab4a42bb8c4b18e1a13b7b920344888a6f40dc1f9ae300"
 
 [[packages]]
 name = "python-multipart"

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=77.0"]
+requires = ["setuptools>=84.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -45,10 +45,10 @@ ai = [
     # embeddings both fall back at runtime (services/ingest.py, embeddings.py).
     "lingua-language-detector>=2.0; python_version >= '3.12' and python_version < '3.15'",
     "fastembed>=0.10,<1.0; python_version < '3.15'",
-    "lancedb>=0.37,<0.38",
+    "lancedb>=0.42.1,<0.43",
 ]
 encryption = ["cryptography>=50.0.0"]
-mcp = ["mcp>=2.4.1,<3.0", "fastmcp>=4.2.11,<5.0"]
+mcp = ["mcp>=2.4.1,<3.0", "fastmcp>=4.2.12,<5.0"]
 nuitka = ["Nuitka>=4.4,<5.0"]
 # Cloud AI provider SDKs. ai.py imports them on demand, so the release lock and
 # the PyInstaller spec have to name them or the Windows app ships without them.

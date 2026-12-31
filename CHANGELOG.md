@@ -42,6 +42,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   duplicate of the first. A `#` part with a slash anywhere in it now counts
   as a page of its own, while a plain `#section-2` anchor still matches its
   page. Nothing in an existing library is merged.
+- The release now ships LanceDB 0.42.1, past a code-execution advisory in
+  0.40 and older that only LanceDB's own repository lists. It also moves to
+  fastmcp 4.2.12, python-dotenv 1.2.5 and anyio 4.17.0, each past a
+  published advisory, and builds with setuptools 84.2.1. Search indexes made
+  with the old LanceDB open as they are, with no rebuild.
 - Every accepted API or MCP request went into the same 500-entry list as the
   records of a credential being created, rotated or revoked, so a few
   hundred page loads with the already-saved badge on pushed those records

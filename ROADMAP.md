@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-360: Lift the LanceDB pin past its code-execution advisory and refresh the lock
-  Why: The project pins `lancedb>=0.37,<0.38` and locks 0.37.1, inside GHSA-x8v2-vj73-gfwm (fixed in 0.41.0). Reach is low today, but the pin also blocks every later fix. The lock also holds fastmcp 4.2.11, anyio 4.16.0 and python-dotenv 1.2.4 inside published advisories, and the build uses setuptools 80.10.2.
-  Evidence: `pyproject.toml:48`, `pylock.toml`. PyPI lists lancedb 0.42.1 with a `cp311-abi3-win_amd64` wheel, Python 3.11 and up, and one new dependency (`lance-namespace`). fastmcp 4.2.12 fixes GHSA-fv6q-rxqh-729h. Calls the app makes: `services/vector_store.py:435`, `:1558`.
-  Touches: `pyproject.toml`, `pylock.toml`, the `build_tools` pins in `packaging/release_manifest.json`, `services/vector_store.py` if an API moved, tests.
-  Acceptance: The pin reads `lancedb>=0.42.1,<0.43` and fastmcp is at least 4.2.12. The lock is regenerated with hashes, python-dotenv moves to 1.2.5 or newer, anyio to the first fixed release once one exists, and the build's setuptools to 84.1 or newer, the vector store tests pass on the new LanceDB, and an existing index opens without a rebuild.
-  Complexity: M
-
 - [ ] P2: R-361: Read each locked package's own advisory list in the audit
   Why: LanceDB published its advisory on its repository only. OSV and PyPI's feed still don't list it, so the project's audit can't see it, and the same was true for four other packages in the lock or the build.
   Evidence: `scripts/dependency_vulnerability_audit.py:20` queries `pypi` and `osv` only. The 2026-12-31 OSV query over all 125 locked packages returned only the already-suppressed Pillow advisory. anyio and python-dotenv are transitive, and setuptools comes from the `build_tools` pins in `packaging/release_manifest.json`, installed by `scripts/build_release.py:111-116`, not from the runtime lock.
