@@ -36,6 +36,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   the backup holds and how many your library holds now.
 - `bop recovery-bundle restore --into <folder>` restores a bundle into a
   folder you pick, which is how a Trash purge bundle comes back.
+- A CLI command with its output sent to `NUL` on Windows, such as
+  `bop add <url> > NUL` in a script, no longer fails with a "charmap" error
+  after doing its work.
 
 ## [v6.17.0] - 2026-12-26
 

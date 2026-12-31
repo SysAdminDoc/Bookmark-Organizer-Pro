@@ -1804,14 +1804,23 @@ def _use_utf8_when_redirected() -> None:
     """Write UTF-8 to pipes and files, where Windows would pick a legacy code page.
 
     Without this, ``bop add ... > log.txt`` saved the bookmark and then failed on
-    the check mark. PYTHONIOENCODING still wins for anyone who sets it.
+    the check mark. PYTHONIOENCODING still wins for anyone who sets it. Windows
+    reports the NUL device as a terminal, so ``> NUL`` is told apart from a real
+    console by the console stream Python opens for one.
     """
     if os.environ.get("PYTHONIOENCODING"):
         return
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None and not stream.isatty():
+        if reconfigure is not None and not _is_console(stream):
             reconfigure(encoding="utf-8", errors="replace")
+
+
+def _is_console(stream) -> bool:
+    if os.name == "nt":
+        raw = getattr(getattr(stream, "buffer", None), "raw", None)
+        return type(raw).__name__ == "_WindowsConsoleIO"
+    return stream.isatty()
 
 
 def main(argv=None) -> int:

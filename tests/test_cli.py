@@ -216,6 +216,22 @@ class TestCLIAdd(CLITestBase):
             piped.flush()
         self.assertIn("\u2713", raw.getvalue().decode("utf-8"))
 
+    @unittest.skipUnless(os.name == "nt", "the NUL device answers isatty() only on Windows")
+    def test_output_sent_to_nul_is_utf8_too(self):
+        from bookmark_organizer_pro import cli
+
+        class LikeNul(BytesIO):
+            def isatty(self):
+                return True
+
+        raw = LikeNul()
+        nul = TextIOWrapper(raw, encoding="cp1252")
+        with patch.dict(os.environ), patch.object(sys, "stdout", nul):
+            os.environ.pop("PYTHONIOENCODING", None)
+            self.assertEqual(cli.main(["add", "https://nul.example/", "Nul"]), 0)
+            nul.flush()
+        self.assertIn("\u2713", raw.getvalue().decode("utf-8"))
+
     def test_redirected_output_through_main_py_is_utf8(self):
         from bookmark_organizer_pro import launcher
 
