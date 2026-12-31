@@ -47,6 +47,14 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   opted out. Assistant Settings and the README also say what the free tier
   means: Google may use those prompts to improve its products, and people
   at Google may read them.
+- In Firefox, the extension now asks for your consent before page content
+  or tab addresses leave the browser, as Mozilla's data collection rules
+  require. Saving a page copy or a selected passage asks the first time,
+  and turning on **Mark pages already in my library** asks to share
+  browsing activity. Saying no still saves the address, title and your
+  details, and leaves the mark off. A save waiting in the retry journal
+  drops its passage if consent was taken back meanwhile. Chrome and Edge
+  work as before.
 - Status text in the bookmark table is readable in every built-in theme,
   selected rows included. "Needs review" in Nord was 1.8:1 on a selected
   row. Each status color is now made lighter or darker, in its own hue,

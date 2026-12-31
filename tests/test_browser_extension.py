@@ -2655,6 +2655,95 @@ vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
         self.assertEqual({first["url"], second["url"]}, {"https://example.com/page"})
         self.assertEqual((first["category"], first["tags"], first["notes"]), ("Research", ["typed"], "Mine"))
 
+    def test_firefox_without_data_consent_sends_no_passage_and_no_tab_addresses(self):
+        harness = r"""
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const folder = path.dirname(process.argv[1]);
+const state = {};
+const requested = [];
+let clicked;
+let activated;
+const passage = { exact: "Exact words", prefix: "before ", suffix: " after" };
+const browser = {
+  storage: { local: {
+    async get(keys) {
+      return JSON.parse(JSON.stringify(Object.fromEntries(
+        Object.entries(keys).map(([key, fallback]) => [key, key in state ? state[key] : fallback])
+      )));
+    },
+    async set(values) { Object.assign(state, JSON.parse(JSON.stringify(values))); },
+    async remove(_keys) {}
+  } },
+  runtime: {
+    getURL: name => name,
+    getManifest: () => ({ browser_specific_settings: { gecko: { data_collection_permissions: {
+      required: ["bookmarksInfo"], optional: ["websiteContent", "browsingActivity"]
+    } } } }),
+    sendMessage: async (_message) => ({ ok: true, config: { apiPort: 8765, apiToken: "t" } }),
+    onInstalled: { addListener() {} },
+    onMessage: { addListener() {} }
+  },
+  permissions: {
+    contains: async () => false,
+    request: async (permission) => { requested.push(permission); return false; }
+  },
+  tabs: {
+    onActivated: { addListener(listener) { activated = listener; } },
+    onUpdated: { addListener() {} },
+    get: async id => ({ id, url: "https://example.com/other-tab" })
+  },
+  contextMenus: { create() {}, onClicked: { addListener(listener) { clicked = listener; } } },
+  scripting: { executeScript: async () => [{ result: passage }] }
+};
+const fetched = [];
+const context = vm.createContext({
+  browser, console,
+  fetch: async (url, options) => {
+    fetched.push({ url, body: options && options.body ? JSON.parse(options.body) : null });
+    return { status: 201, ok: true, json: async () => ({ bookmarks: [] }) };
+  },
+  CredentialVault: { getToken: async () => "t" }
+});
+context.importScripts = (...names) => names.filter(name => name !== "credential-vault.js")
+  .forEach(name => vm.runInContext(fs.readFileSync(path.join(folder, name), "utf8"), context));
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
+
+(async () => {
+  const tab = { id: 1, url: "https://example.com/page", title: "Page" };
+  await clicked({ menuItemId: "save-to-bop-selection", pageUrl: tab.url, selectionText: "Exact words" }, tab);
+  const menuPost = fetched.find(item => item.body)?.body;
+
+  await vm.runInContext(`enqueuePendingSave({
+    url: "https://example.com/queued", title: "Queued", tags: ["typed"],
+    highlight: { exact: "Given before consent was taken back" }
+  }, "offline", "popup")`, context);
+  fetched.length = 0;
+  await vm.runInContext("retryPendingSaves()", context);
+  const replayPost = fetched.find(item => item.body)?.body;
+
+  fetched.length = 0;
+  activated({ tabId: 5 });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  process.stdout.write(JSON.stringify({ requested, menuPost, replayPost, lookups: fetched.map(item => item.url) }));
+})().catch(error => { console.error(error.stack); process.exit(1); });
+"""
+        completed = subprocess.run(
+            ["node", "-e", harness, str(EXT_DIR / "background.js")],
+            capture_output=True, text=True, check=False, timeout=20,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        result = json.loads(completed.stdout)
+
+        self.assertEqual(result["requested"], [{"data_collection": ["websiteContent"]}])
+        self.assertEqual(result["menuPost"]["url"], "https://example.com/page")
+        self.assertNotIn("highlight", result["menuPost"])
+        self.assertEqual(result["replayPost"]["url"], "https://example.com/queued")
+        self.assertEqual(result["replayPost"]["tags"], ["typed"])
+        self.assertNotIn("highlight", result["replayPost"])
+        self.assertEqual(result["lookups"], [])
+
     REALMS_PRELUDE = r"""
 const fs = require("fs");
 const path = require("path");

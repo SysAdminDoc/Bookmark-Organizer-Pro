@@ -236,6 +236,9 @@
   "offlineCopyNotQueued": {
     "message": "The offline copy cannot wait in the journal, so this save goes through without it."
   },
+  "pageContentDeclined": {
+    "message": "Firefox wasn't allowed to send page content, so only the address and your details were saved."
+  },
   "alreadySavedHeading": {
     "message": "Already in your library"
   },

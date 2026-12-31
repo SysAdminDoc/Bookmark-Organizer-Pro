@@ -586,7 +586,12 @@ The Firefox manifest declares Mozilla's data collection consent categories, whic
 Firefox shows before install. Saving a bookmark always sends its URL, title, tags,
 and notes to the local API, so `bookmarksInfo` is declared as required. Page
 content leaves the browser only when you tick the snapshot box or save selected
-text on an individual save, so `websiteContent` is declared as optional.
+text on an individual save, so `websiteContent` is declared as optional, and
+Firefox asks for it the first time you do either. Turning on **Mark pages
+already in my library** in Options asks for `browsingActivity`, since that
+sends each tab's address to the app. Say no and the save keeps its address,
+title and your details, or the mark stays off. If you take consent back later
+in Firefox, a save still waiting in the retry journal goes without its passage.
 Everything goes to the API on your own machine at `127.0.0.1`. The extension's
 only host permissions are `http://127.0.0.1/*` and `http://localhost/*`, both of
 them this computer, and it reports nothing to the developer.

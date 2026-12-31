@@ -389,6 +389,9 @@ async function loadAddTab() {
 }
 
 async function saveBookmark() {
+  // Asked inside the click, before anything waits, or Firefox ignores it.
+  const sendsContent = document.getElementById("addCaptureSnapshot").checked;
+  const contentConsent = sendsContent ? requestDataConsent("websiteContent") : Promise.resolve(true);
   const titleEl = document.getElementById("addPageTitle");
   const saveBtn = document.getElementById("addSaveBtn");
   const url = titleEl.dataset.url;
@@ -415,8 +418,9 @@ async function saveBookmark() {
   try {
     saveBtn.disabled = true;
     saveBtn.textContent = extensionMessage("saving", [], "Saving...");
-    let copy = "";
-    if (document.getElementById("addCaptureSnapshot").checked) {
+    const contentAllowed = await contentConsent;
+    let copy = sendsContent && !contentAllowed ? "declined" : "";
+    if (sendsContent && contentAllowed) {
       setAddStatus(extensionMessage("sanitizingPage", [], "Sanitizing this page before upload..."), "info");
       try {
         const tabs = await queryTabs({ active: true, currentWindow: true });
@@ -493,6 +497,9 @@ function withCopyNote(message, copy) {
   }
   if (copy === "not_queued") {
     return `${message} ${extensionMessage("offlineCopyNotQueued", [], "The offline copy cannot wait in the journal, so this save goes through without it.")}`;
+  }
+  if (copy === "declined") {
+    return `${message} ${extensionMessage("pageContentDeclined", [], "Firefox wasn't allowed to send page content, so only the address and your details were saved.")}`;
   }
   return message;
 }

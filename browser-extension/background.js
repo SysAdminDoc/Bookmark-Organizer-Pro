@@ -316,6 +316,9 @@ async function saveSelectedTabs(clicked) {
 }
 
 api.contextMenus.onClicked.addListener(async (info, tab) => {
+  // Asked inside the menu click, before anything waits, or Firefox ignores it.
+  const passageConsent = info.menuItemId === "save-to-bop-selection"
+    ? requestDataConsent("websiteContent") : Promise.resolve(true);
   if (info.menuItemId === SAVE_TABS_MENU) return saveSelectedTabs(tab);
   if (info.menuItemId === "open-bop-sidepanel") {
     if (api.sidePanel && api.sidePanel.open) {
@@ -339,7 +342,8 @@ api.contextMenus.onClicked.addListener(async (info, tab) => {
   // The tab's title names the page the link sits on, not the link. Firefox
   // passes the link's own text; Chromium passes nothing, so the address stands in.
   const title = savingLink ? String(info.linkText || "").trim() || url : tab && tab.title || url;
-  const highlight = isSelection
+  // Without consent the page is still saved, just without the passage.
+  const highlight = isSelection && await passageConsent
     ? await captureSelection(tab && tab.id, { frameId: info.frameId, fallbackText: info.selectionText })
     : null;
 
@@ -356,6 +360,8 @@ api.contextMenus.onClicked.addListener(async (info, tab) => {
 // the user has opened the extension on it, so other tabs are left alone.
 async function markTabFromUrl(tabId, url) {
   if (!url) return;
+  // Every tab's address is browsing activity to Firefox, asked for in Options.
+  if (!(await hasDataConsent("browsingActivity"))) return;
   const config = await getTrustedConfig();
   if (!config.apiToken) return;
   const lookup = await lookupSavedBookmark(url, config);

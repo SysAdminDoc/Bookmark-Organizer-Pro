@@ -12,13 +12,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P1
 
-- [ ] P1: R-352: Ask Firefox for data consent before page content or tab addresses leave the browser
-  Why: Mozilla's policy treats anything the add-on hands to the desktop app as transmitted data, and optional types must be requested from a user action. The extension declares `websiteContent` as optional but never asks for it, and the already-saved badge sends tab addresses under a type it never declares.
-  Evidence: `browser-extension/manifest.firefox.json:63-67` declares `bookmarksInfo` required and `websiteContent` optional. Page copies and selections go out from `shared.js:663-670`, `popup.js:119-121`, `:314-317`, `sidepanel.js:424` and `background.js:342-347`. Saves that couldn't reach the app wait in a queue and are sent later by `retryPendingSaves` (`shared.js:1244-1265`). The badge lookup at `background.js:355-377` sends each tab's address. `options.js:184-192` requests the tabs permission only. `README.md:577-582` describes the consent categories as if they were enforced.
-  Touches: `browser-extension/manifest.firefox.json`, `shared.js`, `popup.js`, `sidepanel.js`, `background.js`, `options.js`, `scripts/build_extension.py`, `README.md`, the extension smoke.
-  Acceptance: The Firefox manifest declares `browsingActivity` as optional too. Saving a page copy or a selection from the popup, the sidebar or the context menu calls `permissions.request({ data_collection: [...] })` from the user action the first time, and turning the badge on in Options asks for `browsingActivity`. Declining saves the address and title only and leaves the badge off. Since Firefox lets users withdraw consent later, the retry queue checks it again before sending a queued page copy or selection and drops that part if consent is gone. The Chromium build behaves as it does today.
-  Complexity: M
-
 - [ ] P1: R-355: Report a Wayback save only once a capture exists, and say the copy is public
   Why: The save counts any 200 as success and hides every failure, while archive.org's save API wants a key and runs captures as jobs. Users also aren't told the copy and its full address, query string included, become public.
   Evidence: `utils/metadata.py:222-243`, with `except Exception: pass` at `:243`. The SPN2 document says `/save` "requires authentication". `README.md:771` promises "you'll see whether it worked", and `CHANGELOG.md:223-224` describes the same toast.

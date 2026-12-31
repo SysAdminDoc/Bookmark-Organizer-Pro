@@ -669,6 +669,53 @@ async function captureSanitizedPage(tabId, options = {}) {
   return result;
 }
 
+// Firefox treats whatever an add-on hands to another program, the app on this
+// computer included, as collected data, and asks before an optional type goes
+// out. Only the Firefox manifest lists optional types, so on Chromium every
+// check below passes without asking.
+function optionalDataCollection() {
+  try {
+    const gecko = api.runtime.getManifest().browser_specific_settings?.gecko;
+    const optional = gecko?.data_collection_permissions?.optional;
+    return Array.isArray(optional) ? optional : [];
+  } catch {
+    return [];
+  }
+}
+
+async function hasDataConsent(type) {
+  if (!optionalDataCollection().includes(type)) return true;
+  try {
+    return Boolean(await api.permissions.contains({ data_collection: [type] }));
+  } catch {
+    return false;
+  }
+}
+
+// Call this first thing in the click or menu handler that needs the consent,
+// before anything awaits: Firefox ignores a request made outside a user action.
+// An already granted type resolves true without a prompt.
+function requestDataConsent(types) {
+  const wanted = (Array.isArray(types) ? types : [types])
+    .filter(type => optionalDataCollection().includes(type));
+  if (!wanted.length) return Promise.resolve(true);
+  try {
+    return Promise.resolve(api.permissions.request({ data_collection: wanted }))
+      .then(Boolean, () => false);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
+// A page copy and a selected passage are page content. Without consent the
+// save keeps its address, title and typed details and loses only those.
+function withoutPageContent(payload) {
+  const trimmed = { ...payload };
+  delete trimmed.browser_snapshot;
+  delete trimmed.highlight;
+  return trimmed;
+}
+
 function isSaveableUrl(url) {
   return /^https?:\/\//i.test(url || "");
 }
@@ -1262,7 +1309,12 @@ async function runPendingReplay(owner, config) {
     const item = (await getPendingSaves()).find(entry => !tried.has(entry.id));
     if (!item) break;
     tried.add(item.id);
-    const result = await saveBookmarkPayload(item.payload, config, {
+    // Consent can be withdrawn in Firefox while a save waits, so it's checked
+    // again here and a queued passage goes without it when it's gone.
+    const payload = (item.payload?.highlight || item.payload?.browser_snapshot)
+      && !(await hasDataConsent("websiteContent"))
+      ? withoutPageContent(item.payload) : item.payload;
+    const result = await saveBookmarkPayload(payload, config, {
       source: item.source || "retry", journal: false, timeoutMs: REPLAY_ENTRY_TIMEOUT_MS
     });
     const saved = isSavedStatus(result.status) || result.status === 409;

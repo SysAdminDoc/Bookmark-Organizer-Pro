@@ -873,9 +873,10 @@ class TestExtensionDistribution(unittest.TestCase):
         declared = firefox["browser_specific_settings"]["gecko"]["data_collection_permissions"]
 
         # Saving always transmits bookmark data to the local API; page content is
-        # only sent when the user ticks the per-save snapshot capture box.
+        # only sent when the user ticks the per-save snapshot capture box, and
+        # every tab's address only once the saved-page mark is turned on.
         self.assertEqual(declared["required"], ["bookmarksInfo"])
-        self.assertEqual(declared["optional"], ["websiteContent"])
+        self.assertEqual(declared["optional"], ["websiteContent", "browsingActivity"])
 
         stripped = copy.deepcopy(firefox)
         del stripped["browser_specific_settings"]["gecko"]["data_collection_permissions"]

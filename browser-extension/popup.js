@@ -98,7 +98,7 @@ function highlightNote(highlight) {
 // Writes the form over the saved row's details. A selected passage or a page
 // copy then goes through the usual save, which attaches either one to the row.
 // Returns false when the row is gone and the page should be saved as new.
-async function updateSavedDetails(payload, values) {
+async function updateSavedDetails(payload, values, wantsCopy) {
   const updated = await updateSavedBookmark(payload, values);
   if (updated.status === 404) {
     showSavedBookmark(null);
@@ -116,7 +116,7 @@ async function updateSavedDetails(payload, values) {
   const extra = { url: payload.url, title: payload.title, category: payload.category };
   let copy = "";
   if (payload.highlight) extra.highlight = payload.highlight;
-  if (document.getElementById("captureSnapshot").checked) {
+  if (wantsCopy) {
     try {
       extra.browser_snapshot = await captureSanitizedPage(activeTab.id);
     } catch {
@@ -153,6 +153,9 @@ function withCopyNote(message, copy) {
   }
   if (copy === "not_queued") {
     return `${message} ${extensionMessage("offlineCopyNotQueued", [], "The offline copy cannot wait in the journal, so this save goes through without it.")}`;
+  }
+  if (copy === "declined") {
+    return `${message} ${extensionMessage("pageContentDeclined", [], "Firefox wasn't allowed to send page content, so only the address and your details were saved.")}`;
   }
   return message;
 }
@@ -281,6 +284,10 @@ async function restorePendingQueue() {
 }
 
 async function saveBookmark() {
+  // Asked inside the click, before anything waits, or Firefox ignores it.
+  const sendsContent = document.getElementById("captureSnapshot").checked
+    || Boolean(selectedPassage && document.getElementById("saveHighlight").checked);
+  const contentConsent = sendsContent ? requestDataConsent("websiteContent") : Promise.resolve(true);
   if (!activeTab || !isSaveableUrl(activeTab.url)) {
     setStatus(extensionMessage("pageCannotBeSaved", [], "This page cannot be saved."), "error");
     return;
@@ -304,14 +311,16 @@ async function saveBookmark() {
     notes: document.getElementById("notes").value,
     read_later: document.getElementById("readLater").checked
   };
-  if (selectedPassage && document.getElementById("saveHighlight").checked) {
+  const contentAllowed = await contentConsent;
+  if (contentAllowed && selectedPassage && document.getElementById("saveHighlight").checked) {
     payload.highlight = selectedPassage;
   }
+  const wantsCopy = contentAllowed && document.getElementById("captureSnapshot").checked;
 
   try {
-    if (savedBookmark && await updateSavedDetails(payload, values)) return;
-    let copy = "";
-    if (document.getElementById("captureSnapshot").checked) {
+    if (savedBookmark && await updateSavedDetails(payload, values, wantsCopy)) return;
+    let copy = sendsContent && !contentAllowed ? "declined" : "";
+    if (wantsCopy) {
       setStatus(extensionMessage("sanitizingPage", [], "Sanitizing this page before upload..."));
       try {
         payload.browser_snapshot = await captureSanitizedPage(activeTab.id);

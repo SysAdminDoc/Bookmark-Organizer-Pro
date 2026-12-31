@@ -173,7 +173,15 @@ async function testConnection() {
 }
 
 // Reading every tab's address is an optional permission, asked for only here.
-const TAB_ADDRESS_PERMISSION = { permissions: ["tabs"] };
+// Firefox also counts those addresses as browsing activity and asks for that
+// consent in the same prompt, so declining leaves the mark off.
+function tabAddressPermission() {
+  const permission = { permissions: ["tabs"] };
+  if (optionalDataCollection().includes("browsingActivity")) {
+    permission.data_collection = ["browsingActivity"];
+  }
+  return permission;
+}
 
 async function loadMarkSavedPages() {
   const box = document.getElementById("markSavedPages");
@@ -181,7 +189,7 @@ async function loadMarkSavedPages() {
     box.disabled = true;
     return;
   }
-  box.checked = Boolean(await api.permissions.contains(TAB_ADDRESS_PERMISSION));
+  box.checked = Boolean(await api.permissions.contains(tabAddressPermission()));
 }
 
 function changeMarkSavedPages(event) {
@@ -189,8 +197,8 @@ function changeMarkSavedPages(event) {
   const wanted = box.checked;
   // A browser grants a permission only from inside the click that asked for it.
   const change = wanted
-    ? api.permissions.request(TAB_ADDRESS_PERMISSION)
-    : api.permissions.remove(TAB_ADDRESS_PERMISSION);
+    ? api.permissions.request(tabAddressPermission())
+    : api.permissions.remove(tabAddressPermission());
   Promise.resolve(change).then(done => {
     const on = wanted ? Boolean(done) : !done;
     box.checked = on;
