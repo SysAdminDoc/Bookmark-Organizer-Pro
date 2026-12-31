@@ -166,6 +166,11 @@
       "name": "os_theme_detection",
       "module": "darkdetect",
       "distribution": "darkdetect"
+    },
+    {
+      "name": "windows_speech",
+      "module": "win32com.client",
+      "distribution": "pywin32"
     }
   ],
   "module_ownership": {

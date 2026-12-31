@@ -697,6 +697,9 @@ raise SystemExit(entry())
         self.assertEqual(manifest["release_profile"], "all")
         self.assertEqual(capabilities["firefox_jsonlz4"]["distribution"], "lz4")
         self.assertIn("default_categories", capabilities)
+        # Read aloud talks to Windows voices through pywin32, which only mcp
+        # pulls in, so a frozen build has to prove it can still load it.
+        self.assertEqual(capabilities["windows_speech"]["distribution"], "pywin32")
 
     def test_shipped_categories_clear_the_floor_a_frozen_build_enforces(self):
         from bookmark_organizer_pro.core.default_categories import DEFAULT_CATEGORIES

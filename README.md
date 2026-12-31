@@ -90,6 +90,14 @@ in a separate local sidecar. Choose Unread, In progress, or Finished, resume at
 the nearest anchored passage after re-extraction, reset the position, or use
 `is:in-progress` in search and the sidebar’s In Progress filter.
 
+On Windows, Reader View can read an article aloud with the voices Windows
+already has. Press Read aloud to start from the top, or select a passage first
+to start there. The word being spoken is underlined as it goes, and Pause,
+Resume and Stop sit beside it. The voice follows the article's language when a
+matching one is installed. Pick a different voice or speed under **Settings >
+Read Aloud Voice and Speed**. Speech runs on your computer and nothing is sent
+anywhere.
+
 Not every page is an article. When text is extracted, the app also records
 whether it reads like one: suitable, marginal, unsuitable or failed, with the
 reason. A link list, a sign-in form or a video page opens in Reader View with a

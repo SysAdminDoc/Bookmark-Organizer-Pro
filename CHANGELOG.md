@@ -21,6 +21,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   The toast says how many rules, saved searches and smart collections changed,
   and its Undo reverses the whole rename. Before, those kept the old name and
   quietly stopped matching anything.
+- Reader View can read an article aloud on Windows, from the top or from the
+  passage you selected, underlining each word as it's spoken. Pause, Resume and
+  Stop sit next to it. It uses a voice in the article's language when one is
+  installed, and Settings > Read Aloud Voice and Speed picks the voice and pace.
 
 ### Fixed
 

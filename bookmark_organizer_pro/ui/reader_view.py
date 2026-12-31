@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import queue
 import threading
 import tkinter as tk
 from datetime import datetime
@@ -10,6 +11,13 @@ from typing import Callable, List
 
 from bookmark_organizer_pro.i18n import _, format_date, format_message, format_plural
 from bookmark_organizer_pro.logging_config import log
+from bookmark_organizer_pro.services.speech import (
+    ReadAloud,
+    list_voices,
+    pick_voice,
+    speech_available,
+    speech_settings,
+)
 from bookmark_organizer_pro.models import Bookmark
 from bookmark_organizer_pro.services.ingest import (
     TEXT_SOURCE_KEY,
@@ -125,8 +133,17 @@ def suitability_message(verdict: ReaderSuitability) -> str:
     return " ".join(notice) if notice else _("This page reads well in Reader View.")
 
 
+#: How often Reader View moves the spoken-word mark while reading aloud.
+_SPEECH_POLL_MS = 150
+
+
 class ReaderViewDialog(tk.Toplevel):
     """Read extracted bookmark text and manage persisted highlights."""
+
+    # Nothing is being read aloud until Play is pressed; _build gives each
+    # window its own button map.
+    _speech = None
+    speech_buttons: dict = {}
 
     def __init__(
         self,
@@ -198,6 +215,7 @@ class ReaderViewDialog(tk.Toplevel):
             style="primary",
         )
         self.export_button.pack(side=tk.RIGHT, padx=(12, 0))
+        self._build_speech_controls(header)
         title_stack = tk.Frame(header, bg=theme.bg_secondary)
         title_stack.pack(side=tk.LEFT, fill=tk.X, expand=True)
         wrap_to_width(tk.Label(
@@ -431,6 +449,113 @@ class ReaderViewDialog(tk.Toplevel):
         )
         self._show_notice()
 
+    # ---- read aloud -----------------------------------------------------------
+    def _build_speech_controls(self, header) -> None:
+        """Play, Pause and Stop, shown only where Windows voices can be used."""
+        self._speech: ReadAloud | None = None
+        self._speech_events: "queue.Queue[tuple]" = queue.Queue()
+        self.speech_buttons: dict[str, ModernButton] = {}
+        if not speech_available() or not self.text_content:
+            return
+        theme = get_theme()
+        controls = tk.Frame(header, bg=theme.bg_secondary)
+        controls.pack(side=tk.RIGHT, padx=(12, 0))
+        for key, label, command in (
+            ("play", _("Read aloud"), self._speech_play),
+            ("pause", _("Pause"), self._speech_pause),
+            ("stop", _("Stop"), self._speech_stop),
+        ):
+            button = ModernButton(controls, text=label, command=command, padx=8, pady=4)
+            button.pack(side=tk.LEFT, padx=(0, 4))
+            self.speech_buttons[key] = button
+        self._sync_speech_buttons()
+
+    def _sync_speech_buttons(self) -> None:
+        if not self.speech_buttons:
+            return
+        speaking = self._speech is not None and self._speech.running
+        paused = speaking and self._speech.paused
+        self.speech_buttons["play"].set_text(_("Resume") if paused else _("Read aloud"))
+        for key, enabled in (
+            ("play", not speaking or paused),
+            ("pause", speaking and not paused),
+            ("stop", speaking),
+        ):
+            self.speech_buttons[key].set_state("normal" if enabled else "disabled")
+
+    def _speech_start_position(self) -> int:
+        """Where to begin: the selection if there is one, else the first visible line."""
+        try:
+            first = self.text.index(tk.SEL_FIRST) if self.text.tag_ranges(tk.SEL) else self.text.index("@0,0")
+            counted = self.text.count("1.0", first, "chars")
+            return max(0, min(len(self.text_content), int(counted[0]) if counted else 0))
+        except (tk.TclError, TypeError, ValueError):
+            return self._visible_position()
+
+    def _speech_play(self) -> None:
+        if self._speech is not None and self._speech.running:
+            if self._speech.paused:
+                self._speech.resume()
+            self._sync_speech_buttons()
+            return
+        preferred, rate = speech_settings()
+        language = self.bookmark.language or ""
+        voice = pick_voice(list_voices(), language, preferred)
+        # A queue per run, so a stopped run's last events can't end this one.
+        events: "queue.Queue[tuple]" = queue.Queue()
+        self._speech_events = events
+        self._speech = ReadAloud(
+            self.text_content,
+            start=self._speech_start_position(),
+            voice_name=voice.name if voice else "",
+            rate=rate,
+            on_word=lambda start, end: events.put(("word", start, end)),
+            on_finished=lambda reason: events.put(("finished", reason)),
+        )
+        self._speech.start()
+        self._sync_speech_buttons()
+        self.after(_SPEECH_POLL_MS, self._drain_speech_events, events)
+
+    def _speech_pause(self) -> None:
+        if self._speech is not None and self._speech.running and not self._speech.paused:
+            self._speech.pause()
+        self._sync_speech_buttons()
+
+    def _speech_stop(self) -> None:
+        if self._speech is not None:
+            self._speech.stop()
+
+    def _drain_speech_events(self, events: "queue.Queue[tuple]") -> None:
+        """Follow the spoken word on the UI thread; the speech thread only queues."""
+        finished = False
+        word = None
+        while True:
+            try:
+                event = events.get_nowait()
+            except queue.Empty:
+                break
+            if event[0] == "word":
+                word = event[1:]
+            elif event[0] == "finished":
+                finished = True
+        # A stopped run's queue drains out quietly once a new run has begun.
+        current = events is self._speech_events
+        try:
+            if word is not None and current:
+                start, end = f"1.0 + {word[0]} chars", f"1.0 + {word[1]} chars"
+                self.text.tag_remove("reader-speaking", "1.0", tk.END)
+                self.text.tag_add("reader-speaking", start, end)
+                self.text.tag_configure("reader-speaking", underline=True)
+                self.text.see(start)
+            if finished and current:
+                self.text.tag_remove("reader-speaking", "1.0", tk.END)
+                self._speech = None
+            self._sync_speech_buttons()
+        except tk.TclError:
+            return  # The window closed between polls.
+        if not finished:
+            self.after(_SPEECH_POLL_MS, self._drain_speech_events, events)
+
     def _build_notice(self) -> None:
         """Build the strip that says why a page may not be readable, and what to try."""
         theme = get_theme()
@@ -556,6 +681,8 @@ class ReaderViewDialog(tk.Toplevel):
         self._show_notice()
         if text == self.text_content:
             return
+        # The spoken word's offsets belong to the old text.
+        self._speech_stop()
         if self._progress_after is not None:
             self.after_cancel(self._progress_after)
             self._progress_after = None
@@ -713,6 +840,7 @@ class ReaderViewDialog(tk.Toplevel):
         )
 
     def _close(self):
+        self._speech_stop()
         if self._progress_after is not None:
             try:
                 self.after_cancel(self._progress_after)

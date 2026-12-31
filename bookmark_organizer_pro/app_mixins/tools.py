@@ -26,6 +26,7 @@ from bookmark_organizer_pro.services.release_notice import (
     set_release_notice_enabled,
 )
 from bookmark_organizer_pro.services.settings_store import load_settings, update_settings
+from bookmark_organizer_pro.services.speech import speech_available
 from bookmark_organizer_pro.services.snapshot import (
     HIDE_CONSENT_OVERLAYS_SETTING,
     consent_overlays_hidden,
@@ -138,6 +139,8 @@ class ToolsActionsMixin(ToolsDataMixin, ToolsMaintenanceMixin, ToolsResearchMixi
             command=self._save_favicon_proxy_preference,
         )
         menu.add_cascade(label=_("Fallback icon proxy"), menu=proxy_menu)
+        if speech_available():
+            menu.add_command(label=_("Read Aloud Voice and Speed"), command=self._show_speech_settings)
         self._release_notice_var = tk.BooleanVar(value=release_notice_enabled())
         menu.add_checkbutton(
             label=_("Tell me when a new version is out"),
@@ -176,6 +179,20 @@ class ToolsActionsMixin(ToolsDataMixin, ToolsMaintenanceMixin, ToolsResearchMixi
             _("Accessible bookmark table {mode}; applies on next launch").format(mode=mode),
             "success",
         )
+
+    def _show_speech_settings(self):
+        """Pick the default voice and speed for reading articles aloud."""
+        from bookmark_organizer_pro.ui.speech_settings import SpeechSettingsDialog
+
+        def saved(voice: str) -> None:
+            name = voice or _("the Windows default voice")
+            self._show_toast(format_message("Reader View will read aloud with {voice}", voice=name), "success")
+
+        try:
+            SpeechSettingsDialog(self.root, on_saved=saved)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            log.warning("Could not open the read aloud settings: %s", exc)
+            self._show_toast(_("The read aloud settings could not be opened"), "error")
 
     def _save_release_notice_preference(self):
         """Store the new version notice switch; turning it on checks right away."""

@@ -16,13 +16,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P3
 
-- [ ] P3: R-371: Read articles aloud in Reader View with Windows voices
-  Why: Text-to-speech is one of the most-asked read-later features (Karakeep's request has 9 reactions), and Windows ships voices, so it can run with nothing sent anywhere.
-  Evidence: No speech code exists in the app. pywin32 is already in the lock (`pylock.toml:1056`), which gives access to SAPI voices.
-  Touches: `ui/reader_view.py`, a small speech service under `services/`, Settings for voice and rate, `README.md`, tests.
-  Acceptance: Reader View gets Play, Pause and Stop. Speech runs on its own thread with COM initialized there, starts at the reading position, follows the text it reads, and stops when the window closes. It picks an installed voice for the article's language (lingua already detects it) and falls back to the chosen default. It never starts by itself, so it can't talk over Narrator. Source installs without pywin32 hide the controls.
-  Complexity: M
-
 - [ ] P3: R-372: Size text right on a second monitor with a different scale
   Why: Tk scaling is set once from the system DPI, so a window opened or moved onto a monitor at another scale may show text too small or too big.
   Evidence: Needs live validation. `launcher.py:93-116` sets Tk scaling once from `GetDpiForSystem()`. `desktop_bootstrap.py:28` declares per-monitor DPI awareness, so Windows won't rescale the window either, and `ui/window_geometry.py:100-160` restores windows onto any connected monitor.
