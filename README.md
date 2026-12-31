@@ -1082,17 +1082,17 @@ That download is the only call an AI feature makes by itself. Usage reporting in
 - **Offline copy** reaches the page being saved and whatever it embeds. Control: the Save offline copy action, Tools, Archive storage, and Settings, Archiving.
 - **Reader text extraction** reaches the page being read. Control: the Reader View action.
 - **Quick Add preview** reaches the URL and custom icon you paste into Quick Add. Control: the Quick Add dialog.
-- **HTTPS check** sends one HEAD request to the https form of each plain http bookmark. Control: it runs only when you pick Tools > Move Links to HTTPS or run `bop urls https`.
+- **HTTPS check** reaches the https form of each plain http bookmark, with one HEAD request each. Control: it runs only when you pick Tools, Move Links to HTTPS, or run `bop urls https`.
 - **URL checks and upgrades** reaches the site being checked, to follow redirects and test HTTPS. Control: the action that triggered it, such as adding or checking a link.
 - **Title and description lookup** reaches the bookmarked page. Control: Library tools, Refresh metadata.
 - **Wayback Machine copies** reaches the Wayback Machine at archive.org, to find, read or save an archived copy. Control: Dead links, Open archived copy and Read archived text, and the row menu's Save a public copy to the Wayback Machine.
 
 **Off until you turn it on:**
 
-- **Site icons** reaches the bookmarked site, or the icon proxy you choose. Control: Settings, Appearance, Show site icons.
+- **Site icons** reaches the bookmarked site, or the icon proxy you choose. Control: Settings, Show and fetch site icons.
 - **Feed ingestion** reaches the feeds you subscribe to. Control: bop feed, and the feeds you register.
 - **YouTube transcripts** reaches YouTube. Control: Library tools, Fetch YouTube Transcript.
-- **Scheduled link check** reaches the same sites as the broken link check, every few hours while the app is open, and saves what it finds to your library. Control: Settings, Link Checks, Check links on a schedule.
+- **Scheduled link check** reaches the same sites as the broken link check, every few hours while the app is open, and saves what it finds to your library. Control: Settings, Link Checks, Check links on a schedule while the app is open.
 
 **Goes to a service you configure:**
 

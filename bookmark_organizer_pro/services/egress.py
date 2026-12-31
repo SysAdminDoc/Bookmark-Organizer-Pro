@@ -75,8 +75,22 @@ class EgressFeature:
 
 
 # The inventory the first-run copy and the README privacy section are both
-# built from. It lists every module that can make a request, and nothing else.
+# built from (scripts/egress_readme.py writes the README part). It lists every
+# module that can make a request, and nothing else.
 EGRESS_TRIGGERS = ("automatic", "user", "opt-in", "provider")
+EGRESS_TRIGGER_HEADINGS = {
+    "automatic": "Runs on its own",
+    "user": "Runs when you ask for it",
+    "opt-in": "Off until you turn it on",
+    "provider": "Goes to a service you configure",
+}
+EGRESS_TRIGGER_NOTES = {
+    "automatic": (
+        "That download is the only call an AI feature makes by itself. Usage reporting "
+        "in the bundled AI libraries is switched off, and so is the MCP library's own "
+        "update check."
+    ),
+}
 
 EGRESS_INVENTORY = (
     EgressFeature(
@@ -95,15 +109,18 @@ EGRESS_INVENTORY = (
         name="Site icons",
         trigger="opt-in",
         destination="the bookmarked site, or the icon proxy you choose",
-        control="Settings, Appearance, Show site icons",
+        control="Settings, Show and fetch site icons",
         module="bookmark_organizer_pro.services.favicons",
     ),
     EgressFeature(
         key="link_check",
         name="Broken link check",
         trigger="user",
-        destination="each bookmarked site",
-        control="Library tools, Check for broken links",
+        destination=(
+            "each bookmarked site, apart from private and intranet addresses and the "
+            "sites you list to skip"
+        ),
+        control="Library tools, Check for broken links, and Settings, Link Checks",
         module="bookmark_organizer_pro.link_checker",
     ),
     EgressFeature(
@@ -139,12 +156,31 @@ EGRESS_INVENTORY = (
         module="bookmark_organizer_pro.services.youtube_transcript",
     ),
     EgressFeature(
+        key="scheduled_link_check",
+        name="Scheduled link check",
+        trigger="opt-in",
+        destination=(
+            "the same sites as the broken link check, every few hours while the app is "
+            "open, and saves what it finds to your library"
+        ),
+        control="Settings, Link Checks, Check links on a schedule while the app is open",
+        module="bookmark_organizer_pro.link_checker",
+    ),
+    EgressFeature(
         key="quick_add_preview",
         name="Quick Add preview",
         trigger="user",
         destination="the URL and custom icon you paste into Quick Add",
         control="the Quick Add dialog",
         module="bookmark_organizer_pro.ui.workflow_quick_add",
+    ),
+    EgressFeature(
+        key="https_check",
+        name="HTTPS check",
+        trigger="user",
+        destination="the https form of each plain http bookmark, with one HEAD request each",
+        control="it runs only when you pick Tools, Move Links to HTTPS, or run `bop urls https`",
+        module="bookmark_organizer_pro.url_utils",
     ),
     EgressFeature(
         key="url_probe",

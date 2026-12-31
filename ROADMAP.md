@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-363: Make the README network list match the inventory it claims to come from
-  Why: The README says its network list is generated from the same inventory as the first-run notice, so nothing can reach the network unlisted. Nothing generates it, two README entries aren't in the inventory, and one control names a setting that doesn't exist.
-  Evidence: `README.md:1048-1049`. `services/egress.py:81-189` has no entry for the HTTPS check or the scheduled link check that the README lists. `README.md:1070` and `services/egress.py:98` say "Settings, Appearance, Show site icons", while the control is "Show and fetch site icons" (`app_mixins/tools.py:101`).
-  Touches: `services/egress.py`, `README.md`, a small generator script under `scripts/`, tests.
-  Acceptance: The two missing features join `EGRESS_INVENTORY`, the site icons control names the real setting, and a script writes the README section between markers from the inventory. A test fails when the README section and the inventory differ.
-  Complexity: S
-
 - [ ] P2: R-364: Tell the truth when undoing a delete can't bring the bookmark back
   Why: Undo reports success when the restore is refused because a live bookmark now has the same address, and the step leaves history as if it worked.
   Evidence: `commands.py:206-209` ignores the return value of `restore_from_trash` (`managers/bookmarks.py:1678-1697`).
