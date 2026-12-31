@@ -6,6 +6,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Running a stopped import again with a different duplicate choice or other
+  folder picks now applies them to the whole file. Rows the first pass had
+  skipped as duplicates or left out with their folder kept that outcome
+  before, so the new choice only reached the rows it hadn't got to yet.
 - Restoring a backup, a safepoint or a full recovery bundle could be undone
   silently by another program that had the library open, such as the MCP
   server or the local API. The restored file kept its older revision number,

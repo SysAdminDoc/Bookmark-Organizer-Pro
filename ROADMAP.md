@@ -14,13 +14,6 @@ These hold for every item below, so they aren't repeated in each one. New or cha
 
 ### P2
 
-- [ ] P2: R-366: Apply changed import choices to rows already marked excluded or duplicate
-  Why: On an unfinished import, changing a choice such as the duplicate handling skips rows the first pass already settled, so the new choice applies to only part of the file.
-  Evidence: Likely, from the source. `services/import_sessions.py:38`, `:278-283`, `:515-520`, `:804-810`.
-  Touches: `services/import_sessions.py`, the import review screen, tests.
-  Acceptance: Changing a choice re-evaluates every row it affects that hasn't been written yet, and the review counts update to match.
-  Complexity: M
-
 - [ ] P2: R-367: Import Zen's spaces, pinned tabs, folders and Essentials
   Why: Arc users who moved to Zen keep their sidebar in `zen-sessions.jsonlz4`, not in `places.sqlite`, and the Zen import reads bookmarks only. Zen 1.25b also imports from Arc and keeps renamed tab names.
   Evidence: `importers.py:584-593` reads Zen as a Firefox profile. Zen's session manager writes `zen-sessions.jsonlz4` with the sidebar's tabs, groups, folders and split views. JSONLZ4 readers already exist in `importers.py`, `batch_import.py`, `import_center.py` and `cli_commands/migration.py`.

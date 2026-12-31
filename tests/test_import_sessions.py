@@ -1037,6 +1037,43 @@ def test_duplicate_choices_and_folder_picks_each_get_counted(tmp_path):
     assert manager.find_by_url("https://games.example/d") is not None
 
 
+def test_changed_choices_reach_rows_an_unfinished_import_already_settled(tmp_path):
+    source = tmp_path / "export.html"
+    source.write_text(
+        "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n"
+        "<DT><H3>Games</H3>\n<DL><p>\n"
+        '<DT><A HREF="https://games.example/d">D</A>\n'
+        "</DL><p>\n"
+        "<DT><H3>Work</H3>\n<DL><p>\n"
+        '<DT><A HREF="https://dup.example/a">New A</A>\n'
+        '<DT><A HREF="https://new.example/c">C</A>\n'
+        "</DL><p>\n</DL><p>\n",
+        encoding="utf-8",
+    )
+    manager = _real_manager(tmp_path)
+    manager.add_bookmark(Bookmark(id=None, url="https://dup.example/a", title="Old A", category="Saved"))
+    sessions = ImportSessionManager(tmp_path / "sessions.json")
+    checks = 0
+
+    def cancel_after_two():
+        nonlocal checks
+        checks += 1
+        return checks > 2
+
+    stopped = sessions.run(manager, GenericFileSessionImporter(), source, source="generic-files",
+                           duplicate_policy="skip", folders=["Work"], cancel_requested=cancel_after_two)
+    assert (stopped.status, stopped.excluded, stopped.duplicates, stopped.pending) == ("cancelled", 1, 1, 1)
+
+    finished = sessions.run(manager, GenericFileSessionImporter(), source, source="generic-files",
+                            duplicate_policy="update")
+
+    assert finished.session_id == stopped.session_id
+    assert (finished.added, finished.updated, finished.duplicates, finished.excluded) == (2, 1, 0, 0)
+    assert finished.balances
+    assert manager.find_by_url("https://games.example/d") is not None
+    assert manager.find_by_url("https://dup.example/a").title == "New A"
+
+
 def test_bop_import_takes_the_same_choices(tmp_path, capsys):
     from bookmark_organizer_pro.cli import BookmarkCLI
 

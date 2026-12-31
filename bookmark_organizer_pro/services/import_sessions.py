@@ -40,6 +40,10 @@ _SETTLED_ROW_STATES = frozenset({"completed", "duplicate", "updated", "merged", 
 # States whose row is a bookmark in the library now.
 _LANDED_ROW_STATES = frozenset({"completed", "updated", "merged"})
 
+# Settled states that wrote nothing. The duplicate choice and the folder picks
+# decided them, so a run with other choices looks at them again.
+_CHOICE_SETTLED_ROW_STATES = frozenset({"duplicate", "excluded"})
+
 # Every state a row can end in that one of the report's counters covers. A row
 # outside this set is a record with no reported outcome.
 _COUNTED_ROW_STATES = _SETTLED_ROW_STATES | {"failed", "pending"}
@@ -391,6 +395,24 @@ class ImportSessionManager:
         return bool(states) and states <= _SETTLED_ROW_STATES
 
     @staticmethod
+    def _choices_changed(session: dict[str, Any], policy: str, chosen: frozenset[str] | None) -> bool:
+        """Whether this run's choices differ from the ones the session last ran with."""
+        if "duplicate_policy" not in session:
+            return False
+        folders = session.get("folders")
+        stored = None if folders is None else frozenset(str(name) for name in folders)
+        return str(session.get("duplicate_policy") or "skip") != policy or stored != chosen
+
+    @staticmethod
+    def _reopen_choice_settled_rows(item):
+        # A row skipped as a duplicate or left out with its folder wrote
+        # nothing, so the new choices decide it. Rows already written stay.
+        for row in item.get("rows", []):
+            if row.get("state") in _CHOICE_SETTLED_ROW_STATES:
+                row.update(state="pending", cause="")
+        return item
+
+    @staticmethod
     def _start_new_pass(item):
         # Every row is checked against the library again: one still there is a
         # duplicate, one deleted or rolled back since is added again. The old
@@ -518,6 +540,8 @@ class ImportSessionManager:
             # Handing back the earlier report would count rows the library may
             # no longer hold, after a delete or a rollback.
             self._update_session(session_id, self._start_new_pass)
+        if self._choices_changed(session, duplicate_policy, chosen):
+            self._update_session(session_id, self._reopen_choice_settled_rows)
         session = self.get(session_id) or session
         if not session.get("safepoint"):
             safepoint = manager.create_safepoint(f"pre-import-{session_id[:8]}") or ""
