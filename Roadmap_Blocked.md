@@ -122,9 +122,11 @@ Bulk work isn't affected. Imports already run inside a batch.
 
 **Re-tested 2026-12-31:** Python 3.16.0a3 (2026-12-15) still fetches `tk-9.0.5.0` in `PCbuild/get_externals.bat`.
 
+**Re-tested 2027-01-01:** That file moved to `Platforms/Windows/get_externals.bat` on CPython main, which still pins `tcltk-9.0.5.1` (commit 1fb2a2715d, 2026-12-30). The tkinter wrapper for the API (issue 145578, PR 153247, merged 2026-11-24) is in 3.16 only, with no 3.15 or 3.14 backport. TIP 733 adds two limits. Tk uses MSAA on Windows, so "Narrator will not provide as good of an experience because it is primarily based on UIA", and "the canvas widget is not exposed as an accessible object except by name". The redesigned library list is a canvas, so only accessible mode's table will ever be readable.
+
 Every control already stores its name and role, and `accessible()` in `bookmark_organizer_pro/ui/tk_interactions.py` sends them through `tk accessible` when `tk.TkVersion` is 9.1 or newer. That path has only run against a stand-in.
 
-**To unblock:** install a Python with Tk 9.1, run `python scripts/accessibility_contract_smoke.py`, then walk the main window, Quick Add, Assistant Settings and the bookmark graph with Narrator on. Each control should read its own name and role, and moving between graph nodes should read the new node.
+**To unblock:** install a Python with Tk 9.1, run `python scripts/accessibility_contract_smoke.py`, then turn on Settings > Accessible bookmark table and walk the main window, Quick Add, Assistant Settings and the bookmark graph with NVDA first and Narrator second. Each control should read its own name and role, and moving between graph nodes should read the new node.
 
 **Recommendation:** wait for the first Python 3.16 beta rather than building Tk by hand. Nothing changes for users until then, and the README makes no screen reader claim that depends on it.
 
@@ -155,6 +157,8 @@ Every control already stores its name and role, and `accessible()` in `bookmark_
 ## R-374: Freeze the release on Python 3.14.12 for signed Tcl/Tk
 
 **Blocker:** A Python release. CPython's Windows builds have shipped unsigned Tcl/Tk, and with Smart App Control on, `import tkinter` fails with "An application control policy has blocked this file" (CPython issue 163511). The fix, "Update Windows builds to use signed Tcl/Tk 9.0.5" (PR 165103), merged to the 3.14 branch on 2026-12-30. The first release carrying it is 3.14.12, scheduled for 2027-02-02 by PEP 745. The 6.17.0 folder was frozen on 3.14.10 and bundles Tcl/Tk 9.0.4, where `tcl90.dll`, `tcl9tk90.dll`, `zlib1.dll` and `libtommath.dll` are all unsigned.
+
+**Re-tested 2027-01-01:** PR 165103 and its 3.15 backport are merged, and PEP 745 still lists "3.14.12: Tuesday, 2027-02-02".
 
 **To unblock:** once 3.14.12 is out, install it, regenerate the lock if any wheel changed, build with `python scripts/build_release.py` and run the artifact smoke. Then check every DLL under `_internal` with `Get-AuthenticodeSignature` and confirm the Tcl/Tk files report Valid.
 
