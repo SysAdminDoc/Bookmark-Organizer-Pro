@@ -26,7 +26,7 @@ from .drawing import circle_image, favicon_image, is_dark_surface, rounded_rect_
 from .foundation import FONTS, DesignTokens, display_or_fallback, format_size, scaled_px
 from .icons import icon_label
 from .reader_view import suitability_message
-from .shell_widgets import StyledDropdownMenu
+from .shell_widgets import popup_menu
 from .tk_interactions import accessible, make_keyboard_activatable, route_pointer_to_control
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import get_theme
@@ -720,7 +720,7 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         items.append((_("Move bookmark to Trash"), self._delete_bookmark))
         button = self.more_button
         button.update_idletasks()
-        StyledDropdownMenu(
+        popup_menu(
             self.winfo_toplevel(), items,
             button.winfo_rootx(), button.winfo_rooty() + button.winfo_height() + scaled_px(button, 4),
         )

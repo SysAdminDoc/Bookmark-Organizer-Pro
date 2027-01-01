@@ -224,6 +224,39 @@ def test_dropdown_keyboard_selection_wraps(monkeypatch):
     assert menu._selected_index == 0
 
 
+def test_accessible_mode_keeps_menus_native_for_screen_readers(monkeypatch):
+    monkeypatch.setattr(shell_widgets, "_native_menus", True)
+    posted = []
+    monkeypatch.setattr(
+        tkinter.Menu, "tk_popup", lambda self, x, y, entry="": posted.append((x, y)))
+    try:
+        root = tkinter.Tk()
+    except tkinter.TclError as exc:
+        pytest.skip(f"Tk is not available here: {exc}")
+    root.withdraw()
+
+    class _Commands:
+        def __getattr__(self, _name):
+            return lambda: None
+
+    harness = _Commands()
+    harness.root = root
+    try:
+        menu = shell_widgets.popup_menu(
+            root, [("Undo", lambda: None), (None, None), ("Redo", lambda: None)], 10, 20)
+        assert isinstance(menu, tkinter.Menu)
+        assert posted == [(10, 20)]
+        assert [menu.type(index) for index in range(3)] == ["command", "separator", "command"]
+        assert menu.entrycget(2, "label") == "Redo"
+
+        menu_bar = AppShellMixin._create_accessible_menu_bar(harness)
+        assert root.cget("menu") == str(menu_bar)
+        assert [menu_bar.entrycget(index, "label") for index in range(5)] == [
+            "File", "Edit", "View", "Tools", "Help"]
+    finally:
+        root.destroy()
+
+
 def test_library_rows_surface_time_and_state_without_color_only():
     now = datetime(2026, 7, 12, 12, 0)
     assert _relative_added("2026-07-12T08:00:00", now) == "Today"

@@ -1409,6 +1409,9 @@ recovery key once, with a Copy button, after the file is written.
   named Site and Pinned columns, selected-row position and sort announcements,
   and explicit empty/loading/error state. Use **Enter** to open, **Space** to
   toggle Pinned, and **Row actions** in the footer for row actions and sorting.
+  The same setting brings back the Windows menu bar (File, Edit, View, Tools,
+  Help) and keeps every menu native, since Windows reads native menus to a
+  screen reader and can't read the themed ones.
 - Both tables load 200 rows at a time. Scrolling to the end brings in the next
   page, and so does **Show more** in the table footer. Counts, sorting and
   **More > Select All** always cover every bookmark in the view.

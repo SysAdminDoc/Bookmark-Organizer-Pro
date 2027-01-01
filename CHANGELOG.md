@@ -27,7 +27,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   accent, and the browser extension's popup uses the same colors.
 - Every menu in the main window follows the theme. The Windows menu bar stayed
   light in dark mode, so its commands moved into the More menu next to New
-  bookmark.
+  bookmark. With Settings > Accessible bookmark table turned on, the app keeps
+  the Windows menu bar and native menus, because those are what a screen
+  reader can read.
 - Buttons are smaller and calmer, and the app uses Segoe UI Variable and the
   Fluent icon font on Windows when they're installed.
 

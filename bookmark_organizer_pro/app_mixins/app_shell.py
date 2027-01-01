@@ -32,7 +32,11 @@ from bookmark_organizer_pro.ui.foundation import (
 )
 from bookmark_organizer_pro.ui.icons import icon_label
 from bookmark_organizer_pro.ui.reader_view import suitability_message
-from bookmark_organizer_pro.ui.shell_widgets import StyledDropdownMenu
+from bookmark_organizer_pro.ui.shell_widgets import (
+    StyledDropdownMenu,
+    native_menus_wanted,
+    popup_menu,
+)
 from bookmark_organizer_pro.ui.tk_interactions import (
     accessible,
     make_keyboard_activatable,
@@ -113,9 +117,59 @@ class AppShellMixin:
         from bookmark_organizer_pro.ui.about import AboutDialog
         AboutDialog(self.root)
 
+    def _create_accessible_menu_bar(self):
+        """A native menu bar in accessible mode, the one place a screen reader finds every command."""
+        menu_bar = tk.Menu(self.root, tearoff=0)
+        cascades = (
+            (_("File"), (
+                (_("New Bookmark"), self._add_bookmark),
+                (_("Import…"), self._show_import_dialog),
+                (_("Export bookmarks…"), self._show_export_dialog),
+                (None, None),
+                (_("Restore from Backup…"), self._show_restore_dialog),
+                (_("Trash…"), self._show_trash),
+                (None, None),
+                (_("Exit"), self._on_close),
+            )),
+            (_("Edit"), (
+                (_("Undo"), self._undo),
+                (_("Redo"), self._redo),
+                (None, None),
+                (_("Select All"), self._select_all_bookmarks),
+            )),
+            (_("View"), (
+                (_("Refresh"), self._refresh_all),
+                (_("Command Palette"), self._show_command_palette),
+                (_("Show or hide the details panel"), self._toggle_right_rail),
+            )),
+            (_("Tools"), (
+                (_("Ask your library"), self._show_right_rail_assistant),
+                (_("Assistant tools…"), self._show_ai_menu),
+                (_("Library tools"), self._show_tools_menu),
+                (_("Settings"), self._show_settings_menu),
+            )),
+            (_("Help"), (
+                (_("Search Syntax"), self._show_search_syntax_help),
+                (_("Keyboard Navigation"), self._show_keyboard_navigation),
+                (_("About"), self._show_about_dialog),
+            )),
+        )
+        for title, items in cascades:
+            cascade = tk.Menu(menu_bar, tearoff=0)
+            for label, command in items:
+                if label is None:
+                    cascade.add_separator()
+                else:
+                    cascade.add_command(label=label, command=command)
+            menu_bar.add_cascade(label=title, menu=cascade)
+        self.root.config(menu=menu_bar)
+        return menu_bar
+
     def _create_main_layout(self):
         """Build the shell: a full-height sidebar, then the library and its inspector."""
         theme = get_theme()
+        if native_menus_wanted():
+            self._create_accessible_menu_bar()
 
         self.main_container = tk.Frame(self.root, bg=theme.bg_primary)
         self.main_container.pack(fill=tk.BOTH, expand=True)
@@ -720,8 +774,8 @@ class AppShellMixin:
         anchor.update_idletasks()
         x = anchor.winfo_rootx()
         y = anchor.winfo_rooty() + anchor.winfo_height() + scaled_px(anchor, 4)
-        menu = StyledDropdownMenu(self.root, items, x, y)
-        if align_right:
+        menu = popup_menu(self.root, items, x, y)
+        if align_right and isinstance(menu, StyledDropdownMenu):
             menu.update_idletasks()
             right = anchor.winfo_rootx() + anchor.winfo_width()
             menu.geometry(f"+{max(0, right - menu.winfo_reqwidth())}+{y}")

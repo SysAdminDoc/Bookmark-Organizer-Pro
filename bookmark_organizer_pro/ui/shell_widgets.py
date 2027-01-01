@@ -477,6 +477,36 @@ class StyledDropdownMenu(tk.Toplevel):
             command()
 
 
+_native_menus: bool | None = None
+
+
+def native_menus_wanted() -> bool:
+    """Whether menus stay native, read once per run like the accessible table.
+
+    Windows reads a native menu to a screen reader. Tk 9.0 can't expose the
+    drawn dropdown, so accessible mode keeps the native one.
+    """
+    global _native_menus
+    if _native_menus is None:
+        from .treeview import accessible_list_mode_enabled
+        _native_menus = accessible_list_mode_enabled()
+    return _native_menus
+
+
+def popup_menu(parent, items: List[Tuple[str, Callable]], x: int, y: int):
+    """The themed dropdown at ``x, y``, or a native menu in accessible mode."""
+    if not native_menus_wanted():
+        return StyledDropdownMenu(parent, items, x, y)
+    menu = tk.Menu(parent, tearoff=0)
+    for label, command in items:
+        if label is None:
+            menu.add_separator()
+        else:
+            menu.add_command(label=label, command=command)
+    menu.tk_popup(x, y)
+    return menu
+
+
 def show_styled_menu(parent, button_widget, items: List[Tuple[str, Callable]]):
     """
     Show a styled dropdown menu below a button widget.
@@ -490,5 +520,5 @@ def show_styled_menu(parent, button_widget, items: List[Tuple[str, Callable]]):
     button_widget.update_idletasks()
     x = button_widget.winfo_rootx()
     y = button_widget.winfo_rooty() + button_widget.winfo_height() + 2
-    
-    return StyledDropdownMenu(parent, items, x, y)
+
+    return popup_menu(parent, items, x, y)
