@@ -11,6 +11,7 @@ from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 
 from .foundation import FONTS, readable_text_on, scaled_px
+from .icons import icon_font, icon_text
 from .tk_interactions import make_keyboard_activatable, route_pointer_to_control
 from .widgets import ModernButton, get_theme
 
@@ -59,7 +60,7 @@ class HoverPreview:
         tk.Label(
             frame, text=title, bg=theme.bg_dark,
             fg=theme.text_primary, font=FONTS.body(bold=True),
-            wraplength=300, justify=tk.LEFT
+            wraplength=scaled_px(frame, 300), justify=tk.LEFT
         ).pack(anchor="w")
         
         # URL
@@ -84,7 +85,7 @@ class HoverPreview:
             tk.Label(
                 frame, text=notes_preview, bg=theme.bg_dark,
                 fg=theme.text_secondary, font=FONTS.small(),
-                wraplength=280, justify=tk.LEFT
+                wraplength=scaled_px(frame, 280), justify=tk.LEFT
             ).pack(anchor="w", pady=(8, 0))
         
         # Stats
@@ -175,7 +176,7 @@ class EmptyState(tk.Frame):
         btn_row.pack(anchor="w")
 
         import_btn = ModernButton(
-            btn_row, text=_("Import bookmarks"), icon="⇩",
+            btn_row, text=_("Import bookmarks"), icon="import",
             style="primary", command=self._on_import,
             font=FONTS.body(bold=True), padx=22, pady=11,
             tooltip=_("Import from a browser, service, or bookmark file"),
@@ -183,7 +184,7 @@ class EmptyState(tk.Frame):
         import_btn.pack(side=tk.LEFT, padx=(0, 10))
 
         add_btn = ModernButton(
-            btn_row, text=_("Add one link"), icon="∞",
+            btn_row, text=_("Add one link"), icon="link",
             command=self._on_add,
             font=FONTS.body(), padx=20, pady=11,
             tooltip=_("Save one bookmark manually"),
@@ -206,12 +207,15 @@ class EmptyState(tk.Frame):
             cards.grid_columnconfigure(column, weight=1, uniform="quick-start")
 
         card_specs = (
-            ("⇩", "Capture", "Import from your browser or file to bring everything into one place.",
-             "Import bookmarks  →", theme.accent_primary, self._on_import),
-            ("▦", "Organize", "Find duplicates, fix tags, and group bookmarks into collections.",
-             "Start organizing  →", theme.accent_secondary, self._on_organize),
-            ("⌕", "Rediscover", "Search with filters, tags, and saved views that surface what you need.",
-             "Go to search  →", theme.accent_purple, self._on_search),
+            ("import", _("Capture"),
+             _("Import from your browser or file to bring everything into one place."),
+             _("Import bookmarks  →"), theme.accent_primary, self._on_import),
+            ("library", _("Organize"),
+             _("Find duplicates, fix tags, and group bookmarks into collections."),
+             _("Start organizing  →"), theme.accent_secondary, self._on_organize),
+            ("search", _("Rediscover"),
+             _("Search with filters, tags, and saved views that surface what you need."),
+             _("Go to search  →"), theme.accent_purple, self._on_search),
         )
         for column, spec in enumerate(card_specs):
             self._create_quick_start_card(cards, theme, column, *spec)
@@ -279,8 +283,8 @@ class EmptyState(tk.Frame):
             padx=(0 if column == 0 else 5, 0 if column == 2 else 5),
         )
         tk.Label(
-            card, text=icon, bg=theme.bg_card, fg=accent,
-            font=FONTS.custom(26), anchor="w",
+            card, text=icon_text(icon, card), bg=theme.bg_card, fg=accent,
+            font=icon_font(22, card), anchor="w",
         ).pack(fill=tk.X, padx=16, pady=(15, 8))
         tk.Label(
             card, text=title, bg=theme.bg_card, fg=theme.text_primary,
@@ -288,7 +292,7 @@ class EmptyState(tk.Frame):
         ).pack(fill=tk.X, padx=16)
         tk.Label(
             card, text=body, bg=theme.bg_card, fg=theme.text_secondary,
-            font=FONTS.small(), anchor="nw", justify=tk.LEFT, wraplength=205,
+            font=FONTS.small(), anchor="nw", justify=tk.LEFT, wraplength=scaled_px(card, 205),
         ).pack(fill=tk.X, expand=True, padx=16, pady=(6, 10))
         action = tk.Label(
             card, text=action_text, bg=theme.bg_card, fg=accent,
@@ -328,7 +332,7 @@ class FilteredEmptyState(tk.Frame):
             center,
             text=_("Broaden the search, choose another filter, or reset the view to return to the full library."),
             bg=theme.bg_primary, fg=theme.text_secondary,
-            font=FONTS.body(), justify="center", wraplength=420
+            font=FONTS.body(), justify="center", wraplength=scaled_px(center, 420)
         ).pack(pady=(0, 24))
 
         btn_row = tk.Frame(center, bg=theme.bg_primary)
@@ -350,7 +354,7 @@ class FilteredEmptyState(tk.Frame):
             center,
             text=_("Try domain:example.com, is:pinned, is:broken, or #tag in search."),
             bg=theme.bg_primary, fg=theme.text_muted,
-            font=FONTS.small(), wraplength=440, justify="center"
+            font=FONTS.small(), wraplength=scaled_px(center, 440), justify="center"
         ).pack(pady=(20, 0))
 
 
@@ -402,7 +406,7 @@ class ToastNotification(tk.Toplevel):
         message_lbl = tk.Label(
             inner, text=message, bg=theme.bg_card,
             fg=theme.text_primary, font=FONTS.body(),
-            pady=10, wraplength=340, justify="left"
+            pady=10, wraplength=scaled_px(inner, 340), justify="left"
         )
         message_lbl.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(4, 14))
 

@@ -67,7 +67,7 @@ msgstr ""
 msgid "- {value_0}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:67
+#: bookmark_organizer_pro/ui/feedback.py:68
 msgid "..."
 msgstr ""
 
@@ -357,7 +357,7 @@ msgstr ""
 msgid "Add action"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:344
+#: bookmark_organizer_pro/ui/feedback.py:348
 #: bookmark_organizer_pro/ui/widget_bookmark_editor.py:59
 #: bookmark_organizer_pro/ui/workflow_quick_add.py:93
 #: bookmark_organizer_pro/ui/workflow_quick_add.py:210
@@ -406,7 +406,7 @@ msgstr ""
 msgid "Add one bookmark manually"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:186
+#: bookmark_organizer_pro/ui/feedback.py:187
 msgid "Add one link"
 msgstr ""
 
@@ -454,7 +454,7 @@ msgstr ""
 msgid "Added this week"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:100
+#: bookmark_organizer_pro/ui/feedback.py:101
 msgid "Added {date}"
 msgstr ""
 
@@ -939,7 +939,7 @@ msgstr ""
 msgid "Bring bookmarks in"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:329
+#: bookmark_organizer_pro/ui/feedback.py:333
 msgid "Broaden the search, choose another filter, or reset the view to return to the full library."
 msgstr ""
 
@@ -987,7 +987,7 @@ msgstr ""
 msgid "Browser saves: stopped"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:154
+#: bookmark_organizer_pro/ui/feedback.py:155
 msgid "Build a library worth returning to"
 msgstr ""
 
@@ -1062,6 +1062,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:690
 msgid "Cancelling…"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/feedback.py:210
+msgid "Capture"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:344
@@ -1904,7 +1908,7 @@ msgstr ""
 msgid "Disable"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:431
+#: bookmark_organizer_pro/ui/feedback.py:435
 msgid "Dismiss"
 msgstr ""
 
@@ -2453,6 +2457,10 @@ msgstr ""
 msgid "Find Duplicates by Final Address"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/feedback.py:214
+msgid "Find duplicates, fix tags, and group bookmarks into collections."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/management_dialogs.py:725
 msgid "Fingerprint"
 msgstr ""
@@ -2543,6 +2551,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/saved_searches.py:58
 msgid "Give this search a name, then choose Save as new."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/feedback.py:218
+msgid "Go to search  →"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:130
@@ -2784,8 +2796,12 @@ msgstr ""
 msgid "Import a folder of saved web pages"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:178
+#: bookmark_organizer_pro/ui/feedback.py:179
 msgid "Import bookmarks"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/feedback.py:212
+msgid "Import bookmarks  →"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/organization_rules.py:628
@@ -2800,8 +2816,12 @@ msgstr ""
 msgid "Import from Zotero"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:181
+#: bookmark_organizer_pro/ui/feedback.py:182
 msgid "Import from a browser, service, or bookmark file"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/feedback.py:211
+msgid "Import from your browser or file to bring everything into one place."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:612
@@ -2854,7 +2874,7 @@ msgstr ""
 msgid "Import session {status}: {added} added, {failed} failed, {losses} losses."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:162
+#: bookmark_organizer_pro/ui/feedback.py:163
 msgid "Import your existing bookmarks or add new ones. We'll help you clean up, organize, and rediscover what matters."
 msgstr ""
 
@@ -3776,7 +3796,7 @@ msgstr ""
 msgid "No bookmarks match the current view."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:322
+#: bookmark_organizer_pro/ui/feedback.py:326
 msgid "No bookmarks match this view"
 msgstr ""
 
@@ -3887,7 +3907,7 @@ msgstr ""
 msgid "No readable bookmarks were found in {folder}."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:238
+#: bookmark_organizer_pro/ui/feedback.py:242
 msgid "No recent activity yet"
 msgstr ""
 
@@ -4375,6 +4395,7 @@ msgid "Organization run {status}: {counts}"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/dashboard.py:148
+#: bookmark_organizer_pro/ui/feedback.py:213
 msgid "Organize"
 msgstr ""
 
@@ -4675,7 +4696,7 @@ msgstr ""
 msgid "Queue order saved."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:197
+#: bookmark_organizer_pro/ui/feedback.py:198
 msgid "Quick start"
 msgstr ""
 
@@ -4867,7 +4888,7 @@ msgstr ""
 msgid "Recapturing without media would free nothing here."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:220
+#: bookmark_organizer_pro/ui/feedback.py:224
 msgid "Recent activity"
 msgstr ""
 
@@ -4944,6 +4965,7 @@ msgstr ""
 msgid "Redirects: {hops}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/feedback.py:216
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:127
 msgid "Rediscover"
 msgstr ""
@@ -5156,7 +5178,7 @@ msgstr ""
 msgid "Reset to Base"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:338
+#: bookmark_organizer_pro/ui/feedback.py:342
 msgid "Reset view"
 msgstr ""
 
@@ -5518,7 +5540,7 @@ msgstr ""
 msgid "Save note"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:189
+#: bookmark_organizer_pro/ui/feedback.py:190
 msgid "Save one bookmark manually"
 msgstr ""
 
@@ -5710,7 +5732,7 @@ msgstr ""
 msgid "Search Syntax Help"
 msgstr ""
 
-#: bookmark_organizer_pro/search.py:1010
+#: bookmark_organizer_pro/search.py:1044
 msgid "Search Syntax:"
 msgstr ""
 
@@ -5780,6 +5802,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/search.py:95
 msgid "Search with a time-bounded regular expression"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/feedback.py:217
+msgid "Search with filters, tags, and saved views that surface what you need."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/saved_searches.py:131
@@ -6317,6 +6343,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools_maintenance.py:514
 msgid "Start of the address"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/feedback.py:215
+msgid "Start organizing  →"
 msgstr ""
 
 #: bookmark_organizer_pro/ai.py:310
@@ -7263,7 +7293,7 @@ msgstr ""
 msgid "Try Add, Import, Export, Search, Theme, or Settings."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:351
+#: bookmark_organizer_pro/ui/feedback.py:355
 msgid "Try domain:example.com, is:pinned, is:broken, or #tag in search."
 msgstr ""
 
@@ -7641,7 +7671,7 @@ msgstr ""
 msgid "Write the date in Added before like 2026-01-31."
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:148
+#: bookmark_organizer_pro/ui/feedback.py:149
 msgid "YOUR LIBRARY"
 msgstr ""
 
@@ -7703,7 +7733,7 @@ msgstr ""
 msgid "Your highlights could not be read, so nothing will be changed. {error}"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:242
+#: bookmark_organizer_pro/ui/feedback.py:246
 msgid "Your imports, edits, and searches will appear here."
 msgstr ""
 
@@ -8213,7 +8243,7 @@ msgstr ""
 msgid "↓"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:232
+#: bookmark_organizer_pro/ui/feedback.py:236
 msgid "↻"
 msgstr ""
 
@@ -8241,7 +8271,7 @@ msgstr ""
 msgid "✓"
 msgstr ""
 
-#: bookmark_organizer_pro/ui/feedback.py:424
+#: bookmark_organizer_pro/ui/feedback.py:428
 msgid "✕"
 msgstr ""
 
@@ -9850,7 +9880,7 @@ msgid_plural "{count} variant tags."
 msgstr[0] ""
 msgstr[1] ""
 
-#: bookmark_organizer_pro/ui/feedback.py:93
+#: bookmark_organizer_pro/ui/feedback.py:94
 #, python-brace-format
 msgid "{count} visit"
 msgid_plural "{count} visits"

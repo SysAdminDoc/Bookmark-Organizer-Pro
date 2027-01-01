@@ -257,6 +257,32 @@ def test_accessible_mode_keeps_menus_native_for_screen_readers(monkeypatch):
         root.destroy()
 
 
+def test_first_run_cards_are_translatable_and_use_the_icon_font(monkeypatch):
+    from bookmark_organizer_pro.ui import feedback, icons
+
+    monkeypatch.setattr(feedback, "_", lambda text: f"<{text}>")
+    try:
+        root = tkinter.Tk()
+    except tkinter.TclError as exc:
+        pytest.skip(f"Tk is not available here: {exc}")
+    root.withdraw()
+    try:
+        state = feedback.EmptyState(root)
+        texts = []
+        stack = [state._cards]
+        while stack:
+            widget = stack.pop()
+            stack.extend(widget.winfo_children())
+            if isinstance(widget, tkinter.Label):
+                texts.append(widget.cget("text"))
+        for words in ("<Capture>", "<Organize>", "<Rediscover>", "<Go to search  \u2192>"):
+            assert words in texts
+        for name in ("import", "library", "search"):
+            assert icons.icon_text(name, root) in texts
+    finally:
+        root.destroy()
+
+
 def test_library_rows_surface_time_and_state_without_color_only():
     now = datetime(2026, 7, 12, 12, 0)
     assert _relative_added("2026-07-12T08:00:00", now) == "Today"

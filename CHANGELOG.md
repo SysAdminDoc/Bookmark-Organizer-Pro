@@ -44,6 +44,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   too narrow for the title and the buttons side by side. The buttons now move
   under the title.
 - The Trash window's buttons could be cut off when the status line was long.
+- The first-run quick start cards couldn't be translated, and their buttons
+  used stand-in symbols instead of the app's icons. Their text, and the wrap
+  width of toasts and the no-results message, now follow display scaling.
 - Hybrid search (`bop hybrid` and the MCP `hybrid_search` tool) ignored filters
   for pages it found by meaning, so `tag:python docker` could return bookmarks
   without the tag, and `-word` didn't keep them out. Filters, quoted words and
