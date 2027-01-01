@@ -30,7 +30,7 @@ def _documented_contract_commands() -> list[list[str]]:
     ]
 
 
-def test_documented_contract_commands_run_without_pythonpath() -> None:
+def test_documented_contract_commands_run_without_pythonpath(tmp_path: Path) -> None:
     commands = _documented_contract_commands()
     assert commands
     environment = os.environ.copy()
@@ -41,6 +41,10 @@ def test_documented_contract_commands_run_without_pythonpath() -> None:
         # none of the project's dependencies (inside an unactivated venv it is).
         if command[0] == "python":
             command = [sys.executable, *command[1:]]
+        # The extension build writes packages. Keep them out of build/, where
+        # the release's own packages live.
+        if command[1:2] == ["scripts/build_extension.py"]:
+            command = [*command, "--output", str(tmp_path / "extension")]
         completed = subprocess.run(
             command,
             cwd=ROOT,
