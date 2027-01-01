@@ -11,8 +11,16 @@ from unittest import mock
 import unittest
 
 from PIL import Image
+import pytest
 
 from scripts import visual_regression_smoke as smoke
+
+
+@pytest.fixture(autouse=True)
+def _real_foreground_lock_untouched(monkeypatch):
+    """The foreground lock is desktop-wide, and these tests only fake windows."""
+    monkeypatch.setattr(smoke, "lock_foreground", lambda: None)
+    monkeypatch.setattr(smoke, "unlock_foreground", lambda: None)
 
 
 def test_visual_smoke_fails_on_background_thread_exception(
@@ -363,6 +371,13 @@ class _FakeUser32:
     def GetForegroundWindow(self):
         return 4242
 
+    # The process that owns every window the fake reports.
+    window_pid = 0
+
+    def GetWindowThreadProcessId(self, _hwnd, pointer):
+        pointer._obj.value = self.window_pid
+        return 1
+
     def GetWindowLongW(self, _hwnd, _index):
         return 0
 
@@ -669,14 +684,27 @@ class TestCaptureStaysOffTheUsersScreen(unittest.TestCase):
         self.assertFalse(smoke._rect_is_offscreen((-100, 0, 100, 600), bounds))
 
     def test_a_run_that_stole_focus_fails(self):
+        """A window from a process this run started (a browser) is still ours."""
         fake = _FakeUser32()
+        fake.window_pid = 777
+        parents = {777: smoke.os.getpid(), smoke.os.getpid(): 1}
         with mock.patch.object(smoke.os, "name", "nt"), \
-             mock.patch.object(smoke, "_user32", return_value=fake):
+             mock.patch.object(smoke, "_user32", return_value=fake), \
+             mock.patch.object(smoke, "_process_parents", return_value=parents):
             smoke._assert_foreground_unchanged(4242)  # unchanged: fine
             with self.assertRaises(smoke.VisualSmokeError) as raised:
                 smoke._assert_foreground_unchanged(9999)
 
         self.assertIn("foreground window", str(raised.exception))
+
+    def test_the_user_switching_windows_mid_run_is_not_a_theft(self):
+        fake = _FakeUser32()
+        fake.window_pid = 555
+        parents = {555: 2, 2: 0, smoke.os.getpid(): 1}
+        with mock.patch.object(smoke.os, "name", "nt"), \
+             mock.patch.object(smoke, "_user32", return_value=fake), \
+             mock.patch.object(smoke, "_process_parents", return_value=parents):
+            smoke._assert_foreground_unchanged(9999)
 
     def test_an_unmeasurable_window_is_refused_rather_than_assumed_offscreen(self):
         """A failed GetWindowRect leaves a zero rect, which reads as offscreen."""

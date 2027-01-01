@@ -19,7 +19,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.contract_runtime import release_log_files_under  # noqa: E402
+from scripts.contract_runtime import (  # noqa: E402
+    lock_foreground,
+    release_log_files_under,
+    unlock_foreground,
+)
 
 EXTENSION_FILES = ("popup.html", "options.html", "sidepanel.html")
 INTERACTIVE_TAGS = {"button", "input", "select", "textarea"}
@@ -233,6 +237,10 @@ def check_tk_interactions() -> dict[str, object]:
         from bookmark_organizer_pro.ui.treeview import BookmarkListWidget, SortableTreeview
         from bookmark_organizer_pro.ui.widget_controls import ModernButton
 
+        # Tk activates the window when it maps it. Locked, the window keeps
+        # Tk's own focus for the key checks below without taking the
+        # foreground from the user, or losing focus when they click elsewhere.
+        lock_foreground()
         root = tk.Tk()
         root.geometry("520x220+32000+32000")
         root.title("Bookmark Organizer Pro Accessibility Smoke")
@@ -338,6 +346,7 @@ def check_tk_interactions() -> dict[str, object]:
             }
         finally:
             root.destroy()
+            unlock_foreground()
 
 
 def run_checks() -> dict[str, object]:

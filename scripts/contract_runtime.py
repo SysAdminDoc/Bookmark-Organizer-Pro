@@ -189,6 +189,36 @@ def release_log_files_under(folder: str | os.PathLike[str]) -> None:
                 handler.close()
 
 
+_LSFW_LOCK = 1
+_LSFW_UNLOCK = 2
+
+
+def lock_foreground() -> None:
+    """Keep this run's windows from taking the foreground from the user.
+
+    Tk activates a top-level window when it first maps it, and Windows allows
+    that for a process started from the foreground app, such as a terminal in
+    the editor the user is typing in. While locked, a window still gets Tk's
+    own focus, so generated key events and focus checks work, but the
+    foreground stays where the user left it. A click or an Alt press lifts
+    the lock, so call this again before each new window. Off Windows it does
+    nothing, and Windows refuses it only to a process that could not take the
+    foreground anyway.
+    """
+    if os.name == "nt":
+        import ctypes
+
+        ctypes.windll.user32.LockSetForegroundWindow(_LSFW_LOCK)
+
+
+def unlock_foreground() -> None:
+    """Let other programs come to the front again."""
+    if os.name == "nt":
+        import ctypes
+
+        ctypes.windll.user32.LockSetForegroundWindow(_LSFW_UNLOCK)
+
+
 def terminate_process_tree(process: subprocess.Popen, *, grace_seconds: float = 5.0) -> None:
     """Terminate a child and all descendants, then wait for the root process."""
     if process.poll() is not None:

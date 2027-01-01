@@ -26,7 +26,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.contract_runtime import ScriptWatchdog, release_log_files_under
+from scripts.contract_runtime import (
+    ScriptWatchdog,
+    lock_foreground,
+    release_log_files_under,
+    unlock_foreground,
+)
 
 DEFAULT_OUTPUT_DIR = Path(tempfile.gettempdir()) / "bookmark-organizer-pro-visual-smoke"
 DESKTOP_VIEWPORTS = (
@@ -196,6 +201,7 @@ def _user32():
             "GetSystemMetrics": ([ctypes.c_int], ctypes.c_int),
             "GetAncestor": ([hwnd, wintypes.UINT], hwnd),
             "GetForegroundWindow": ([], hwnd),
+            "GetWindowThreadProcessId": ([hwnd, ctypes.POINTER(wintypes.DWORD)], wintypes.DWORD),
             "GetWindowLongW": ([hwnd, ctypes.c_int], wintypes.LONG),
             "SetWindowLongW": ([hwnd, ctypes.c_int, wintypes.LONG], wintypes.LONG),
             "SetWindowPos": (
@@ -465,6 +471,9 @@ def _prepare_background_window(window) -> int:
         return _get_toplevel_hwnd(window)
 
     user32 = _user32()
+    # Tk activates a window as it maps it. A click since the last window lifts
+    # the lock, so it goes back on before each one.
+    lock_foreground()
     bounds = _virtual_desktop_bounds()
     # Tk keeps its own idea of where a window belongs and puts it back there
     # when it maps the window, or maps a dialog again after its owner returns.
@@ -587,12 +596,80 @@ def _foreground_window() -> int:
     return int(_user32().GetForegroundWindow() or 0)
 
 
+class _ProcessEntry(ctypes.Structure):
+    """PROCESSENTRY32W, one row of a Toolhelp process snapshot."""
+
+    _fields_ = [
+        ("dwSize", wintypes.DWORD),
+        ("cntUsage", wintypes.DWORD),
+        ("th32ProcessID", wintypes.DWORD),
+        ("th32DefaultHeapID", ctypes.c_size_t),
+        ("th32ModuleID", wintypes.DWORD),
+        ("cntThreads", wintypes.DWORD),
+        ("th32ParentProcessID", wintypes.DWORD),
+        ("pcPriClassBase", wintypes.LONG),
+        ("dwFlags", wintypes.DWORD),
+        ("szExeFile", wintypes.WCHAR * 260),
+    ]
+
+
+def _process_parents() -> dict[int, int]:
+    """Every running process id mapped to its parent's, or {} when unreadable."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    for name in ("Process32FirstW", "Process32NextW"):
+        function = getattr(kernel32, name)
+        function.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ProcessEntry)]
+        function.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if not snapshot or snapshot == ctypes.c_void_p(-1).value:
+        return {}
+    parents: dict[int, int] = {}
+    entry = _ProcessEntry()
+    entry.dwSize = ctypes.sizeof(entry)
+    try:
+        more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            parents[int(entry.th32ProcessID)] = int(entry.th32ParentProcessID)
+            more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snapshot)
+    return parents
+
+
+def _window_belongs_to_this_run(hwnd: int) -> bool:
+    """True when this process or one it started owns the window.
+
+    A window whose owner can't be read counts as ours, so the focus guard
+    fails closed.
+    """
+    pid = wintypes.DWORD()
+    _user32().GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    parents = _process_parents()
+    if not pid.value or not parents:
+        return True
+    me = os.getpid()
+    current, seen = int(pid.value), set()
+    while current and current not in seen:
+        if current == me:
+            return True
+        seen.add(current)
+        current = parents.get(current, 0)
+    return False
+
+
 def _assert_foreground_unchanged(before: int) -> None:
-    """Fail a run that stole focus from whoever is at the machine."""
+    """Fail a run that stole focus from whoever is at the machine.
+
+    A run takes minutes, and the person at the machine may switch windows in
+    that time. Only a foreground window this run owns counts as a theft.
+    """
     if os.name != "nt":
         return
     after = _foreground_window()
-    if before and after != before:
+    if before and after != before and _window_belongs_to_this_run(after):
         raise VisualSmokeError(
             f"capture changed the foreground window from {before} to {after}; "
             "a run must not take focus from the user"
@@ -2917,6 +2994,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     threading.excepthook = _record_thread_error
     # Whatever the user is doing must still be in front when this finishes.
     foreground_before = _foreground_window()
+    # Some windows map themselves while they are built, before the capture
+    # helper parks them, so the lock goes on before the first one.
+    lock_foreground()
     focus_checked = False
     try:
         results: list[CaptureResult] = []
@@ -2956,6 +3036,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     finally:
         threading.excepthook = previous_thread_hook
+        unlock_foreground()
         if temp_data is not None:
             release_log_files_under(temp_data.name)
             temp_data.cleanup()
