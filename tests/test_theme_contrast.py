@@ -162,6 +162,20 @@ class TestThemeContrast(unittest.TestCase):
                         f"{key}: no readable ink for {token} {background}",
                     )
 
+    def test_selected_library_rows_keep_muted_text_and_their_markers_visible(self):
+        """ui/bookmark_list.py draws the site line in text_muted on the selection fill,
+        and marks the row with an accent_primary bar and a border_active focus ring."""
+        for key, info in BUILT_IN_THEMES.items():
+            colors = info.colors
+            with self.subTest(theme=key):
+                self.assertGreaterEqual(
+                    contrast_ratio(colors.text_muted, colors.selection), AA_TEXT,
+                    f"{key}: text_muted on selection")
+                for marker in ("accent_primary", "border_active"):
+                    self.assertGreaterEqual(
+                        contrast_ratio(getattr(colors, marker), colors.selection), 3.0,
+                        f"{key}: {marker} on selection")
+
     def test_status_text_reads_on_normal_and_selected_rows_in_every_theme(self):
         from bookmark_organizer_pro.app_mixins.bookmarks import _status_color
 

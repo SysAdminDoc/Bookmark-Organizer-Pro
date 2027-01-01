@@ -44,6 +44,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   too narrow for the title and the buttons side by side. The buttons now move
   under the title.
 - The Trash window's buttons could be cut off when the status line was long.
+- In Nord, the bar and focus ring that mark the selected bookmark were too
+  faint against the selection. In Tokyo Night and Midnight Blue, the site line
+  on a selected bookmark was too dim to read comfortably.
 
 ## [v6.18.0] - 2027-01-01
 
