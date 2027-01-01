@@ -2,7 +2,7 @@
 
 All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
-## Unreleased
+## [v6.18.0] - 2027-01-01
 
 ### Added
 
@@ -20,7 +20,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   filter on it with `category:` or `cat:`, and smart collections that list it.
   The toast says how many rules, saved searches and smart collections changed,
   and its Undo reverses the whole rename. Before, those kept the old name and
-  quietly stopped matching anything.
+  stopped matching anything without a word.
 - Reader View can read an article aloud on Windows, from the top or from the
   passage you selected, underlining each word as it's spoken. Pause, Resume and
   Stop sit next to it. It uses a voice in the article's language when one is
@@ -29,9 +29,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 ### Fixed
 
 - With monitors set to different scales, text on any monitor that didn't match
-  the main display came out the wrong size: 25% too big on a 100% monitor next
-  to a 125% main one, and too small on a monitor scaled higher. Windows now
-  sizes each window for the monitor it's on, dialogs included.
+  the main display came out the wrong size. It was 25% too big on a 100%
+  monitor next to a 125% main one, and too small on a monitor scaled
+  higher. Windows now sizes each window for the monitor it's on, dialogs
+  included.
 - The search results card for MCP Apps clients now says on the card resource
   that it shows inline, where hosts look since MCP Apps 2.2.0, instead of in
   the startup message that version deprecated.
@@ -41,9 +42,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   instructions into its title. Page text that copies the end marker of that
   data block can no longer close it early.
 - Running a stopped import again with a different duplicate choice or other
-  folder picks now applies them to the whole file. Rows the first pass had
-  skipped as duplicates or left out with their folder kept that outcome
-  before, so the new choice only reached the rows it hadn't got to yet.
+  folder picks now applies them to the whole file. Before, rows the first
+  pass had skipped as duplicates or left out with their folder stayed that
+  way, so the new choice only reached the rows it hadn't got to yet.
 - Restoring a backup, a safepoint or a full recovery bundle could be undone
   silently by another program that had the library open, such as the MCP
   server or the local API. The restored file kept its older revision number,
@@ -124,7 +125,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - Every Gemini request now asks Google not to log it. Paid Gemini projects
   made since late October 2026 keep requests by default, and the app never
   opted out. Assistant Settings and the README also say what the free tier
-  means: Google may use those prompts to improve its products, and people
+  means. Google may use those prompts to improve its products, and people
   at Google may read them.
 - In Firefox, the extension now asks for your consent before page content
   or tab addresses leave the browser, as Mozilla's data collection rules
