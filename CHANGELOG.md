@@ -85,7 +85,7 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   because another one now had its address, and the step left history as if
   it had. Undo now brings back the rest, says which bookmark stayed and
   why, and keeps the step so a second Undo can finish once the copy is
-  gone. A bookmark that was emptied from Trash in the meantime is named
+  gone. A bookmark that was emptied from Trash since the delete is named
   too.
 - The Windows zip now carries the licenses of everything it bundles.
   `THIRD-PARTY-NOTICES.txt` sits next to the program with an entry for
@@ -133,8 +133,8 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   and turning on **Mark pages already in my library** asks to share
   browsing activity. Saying no still saves the address, title and your
   details, and leaves the mark off. A save waiting in the retry journal
-  drops its passage if consent was taken back meanwhile. Chrome and Edge
-  work as before.
+  drops its passage if consent was taken back before it went out. Chrome
+  and Edge work as before.
 - Status text in the bookmark table is readable in every built-in theme,
   selected rows included. "Needs review" in Nord was 1.8:1 on a selected
   row. Each status color is now made lighter or darker, in its own hue,
