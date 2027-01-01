@@ -612,7 +612,9 @@ Keep, Read later and Move to Trash for each one.
 
 The Firefox manifest declares Mozilla's data collection consent categories, which
 Firefox shows before install. Saving a bookmark always sends its URL, title, tags,
-and notes to the local API, so `bookmarksInfo` is declared as required. Page
+and notes to the local API, so `bookmarksInfo` is declared as required. A search
+typed after the `bop` keyword in the address bar goes to the same API, so
+`searchTerms` is required too. Page
 content leaves the browser only when you tick the snapshot box or save selected
 text on an individual save, so `websiteContent` is declared as optional, and
 Firefox asks for it the first time you do either. Turning on **Mark pages

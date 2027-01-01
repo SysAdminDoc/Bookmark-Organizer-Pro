@@ -44,6 +44,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   too narrow for the title and the buttons side by side. The buttons now move
   under the title.
 - The Trash window's buttons could be cut off when the status line was long.
+- The Firefox extension's data collection list left out search terms, though a
+  search typed after `bop` in the address bar goes to the app. Firefox now
+  lists it at install.
 - The MCP server over HTTP turned away a tool or resource name sent in the
   Base64 form the MCP spec uses for names that aren't plain ASCII. When a
   request's headers don't match its body, the server now answers with the

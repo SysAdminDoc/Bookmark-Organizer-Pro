@@ -62,7 +62,7 @@
       "id": "bookmark-organizer-pro@sysadmindoc",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": ["bookmarksInfo"],
+        "required": ["bookmarksInfo", "searchTerms"],
         "optional": ["websiteContent", "browsingActivity"]
       }
     },
