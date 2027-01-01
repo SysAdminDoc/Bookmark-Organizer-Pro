@@ -3135,7 +3135,7 @@ unchanged.
   fastembed, lancedb, cryptography, mcp) using Python version markers.
 - Local working notes rewritten for v6.
 
-## Unreleased
+## Repository reorganization before v6.0.0 - 2026-04-19
 
 ### Changed
 - **Repository organization**: moved source assets to `assets/`, build helpers to
