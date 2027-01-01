@@ -1466,6 +1466,10 @@ msgstr ""
 msgid "Collection name"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1117
+msgid "Collection, Z to A"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/app_shell.py:238
 msgid "Collections"
 msgstr ""
@@ -3662,6 +3666,10 @@ msgstr ""
 msgid "New: {url}"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1115
+msgid "Newest first"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/highlights_workspace.py:191
 msgid "Next"
 msgstr ""
@@ -4443,6 +4451,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/search.py:72
 msgid "Pinned bookmarks"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1120
+msgid "Pinned first"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/dashboard.py:59
@@ -6114,6 +6126,10 @@ msgstr ""
 msgid "Site icons now come only from each site. No other service gets your domains."
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1116
+msgid "Site, Z to A"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/tools.py:464
 msgid "Sites to skip"
 msgstr ""
@@ -6226,7 +6242,7 @@ msgstr ""
 msgid "Sort: Recently saved"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1145
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1156
 msgid "Sort: {order}"
 msgstr ""
 
@@ -6298,6 +6314,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/search.py:71
 msgid "Status Filters:"
+msgstr ""
+
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1118
+msgid "Status, reversed"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/live_workflow.py:194
@@ -7358,6 +7378,10 @@ msgstr ""
 msgid "Unknown state"
 msgstr ""
 
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1119
+msgid "Unpinned first"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/reader_view.py:311
 #: bookmark_organizer_pro/ui/reader_view.py:731
 #: bookmark_organizer_pro/ui/reader_view.py:846
@@ -7532,7 +7556,7 @@ msgstr ""
 msgid "With Descriptions"
 msgstr ""
 
-#: bookmark_organizer_pro/app_mixins/app_shell.py:1275
+#: bookmark_organizer_pro/app_mixins/app_shell.py:1286
 msgid "Workflow: {name}"
 msgstr ""
 

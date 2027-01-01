@@ -826,6 +826,26 @@ class TestBookmarkTableRefresh(unittest.TestCase):
         self.assertEqual(sorted(shuffled), sorted(call.args[0] for call in key.call_args_list))
         self.assertEqual(ordered, source.take(source.total))
 
+    def test_the_sort_button_names_a_reversed_header_sort_by_its_real_order(self):
+        """Clicking Saved twice sorts newest first; the button once said Oldest first."""
+        from bookmark_organizer_pro.app_mixins.app_shell import AppShellMixin
+
+        shown = []
+        app = SimpleNamespace(
+            sort_btn=SimpleNamespace(set_text=shown.append),
+            LIBRARY_SORTS=AppShellMixin.LIBRARY_SORTS,
+            HEADER_SORT_LABELS=AppShellMixin.HEADER_SORT_LABELS,
+        )
+        for state, expected in (
+            (("saved", True), "Sort: Newest first"),
+            (("saved", False), "Sort: Oldest first"),
+            (("favorite", True), "Sort: Pinned first"),
+            ((None, False), "Sort: Recently saved"),
+        ):
+            app.tree = SimpleNamespace(sort_state=lambda state=state: state)
+            AppShellMixin._update_sort_label(app)
+            self.assertEqual(expected, shown[-1])
+
 
 class StandInRoot:
     """Collects after() callbacks so a test runs the Tk side by hand."""

@@ -1109,6 +1109,16 @@ class AppShellMixin:
         (N_("Collection"), "organization", False),
         (N_("Status"), "status", False),
     )
+    # Header clicks reach orders the Sort menu doesn't list. Each gets its own
+    # name, so the button never reads as the opposite of what the list shows.
+    HEADER_SORT_LABELS = (
+        (N_("Newest first"), "saved", True),
+        (N_("Site, Z to A"), "#0", True),
+        (N_("Collection, Z to A"), "organization", True),
+        (N_("Status, reversed"), "status", True),
+        (N_("Unpinned first"), "favorite", False),
+        (N_("Pinned first"), "favorite", True),
+    )
 
     def _show_library_sort_menu(self):
         """Order the whole view; Recently saved keeps pinned bookmarks first."""
@@ -1137,11 +1147,12 @@ class AppShellMixin:
         except Exception:
             column, reverse = None, False
         label = next(
-            (name for name, key, direction in self.LIBRARY_SORTS if key == column and direction == bool(reverse)),
-            None,
+            (
+                name for name, key, direction in (*self.LIBRARY_SORTS, *self.HEADER_SORT_LABELS)
+                if key == column and direction == bool(reverse)
+            ),
+            self.LIBRARY_SORTS[0][0],
         )
-        if label is None:
-            label = next((name for name, key, _direction in self.LIBRARY_SORTS if key == column), self.LIBRARY_SORTS[0][0])
         button.set_text(format_message("Sort: {order}", order=_(label)))
 
     def _on_table_sorted(self, event=None):
