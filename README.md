@@ -747,6 +747,9 @@ default extraction untouched.
 - **Versioned Local Retrieval**: Semantic indexes and answer caches are bound
   to their embedder, chunker, source, and AI configuration; stale generations
   are bypassed with a clear `bop embed` rebuild instruction
+- **Filters hold in hybrid search**: Only the plain words of a query are matched
+  by meaning. Filters like `tag:` and `domain:`, quoted words and `-` exclusions
+  stay exact, and a page found by meaning still has to pass them
 - **Keyword Search Profiles**: The keyword half of hybrid search uses the Auto
   profile unless you pick another under Keyword search in Assistant Settings,
   or with `bop embed --fts-profile <name>`. Auto

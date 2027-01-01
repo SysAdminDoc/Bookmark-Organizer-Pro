@@ -917,6 +917,40 @@ class SearchQuery:
 
         return not matched if clause.negated else matched
 
+    @staticmethod
+    def _is_plain_word(clause: SearchClause) -> bool:
+        # A bare word can't hold a space, so a term with one was a quoted phrase.
+        return (clause.kind == "term" and not clause.negated
+                and not any(char.isspace() for char in str(clause.value)))
+
+    def meaning_text(self) -> str:
+        """The plain words, the only part of a query that's matched by meaning.
+
+        Filters, quoted words and exclusions stay exact, so they never go to
+        the embedding or the full-text index's own query parser.
+        """
+        if not self.valid:
+            return ""
+        words: List[str] = []
+        for group in self.ast.groups:
+            for clause in group:
+                if self._is_plain_word(clause) and clause.value not in words:
+                    words.append(clause.value)
+        return " ".join(words)
+
+    def matches_besides_words(self, bookmark: Bookmark) -> bool:
+        """Whether a bookmark found by meaning meets everything but the plain words."""
+        if not self.valid or not self.ast.groups:
+            return False
+        if self._evaluation_deadline is None:
+            self.begin_evaluation()
+        matched = any(
+            all(self._matches_clause(clause, bookmark)
+                for clause in group if not self._is_plain_word(clause))
+            for group in self.ast.groups
+        )
+        return matched and self.valid
+
     def matches(self, bookmark: Bookmark) -> bool:
         """Check if a bookmark matches this query, failing closed on errors."""
         if not self.valid or not self.ast.groups:

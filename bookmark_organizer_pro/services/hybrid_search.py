@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Sequence
 
 from bookmark_organizer_pro.models import Bookmark
-from bookmark_organizer_pro.search import SearchEngine
+from bookmark_organizer_pro.search import SearchEngine, SearchQuery
 from bookmark_organizer_pro.services.vector_store import (
     VectorStore,
     reciprocal_rank_fusion,
@@ -76,7 +76,12 @@ class HybridSearch:
         keyword_hits = self.keyword_engine.search(list(bookmarks), query)
         keyword_ids = [bm.id for bm, _ in keyword_hits]
 
-        semantic_results = self.vector_store.search(query, k=semantic_k)
+        # Only the plain words are matched by meaning. Whatever the two other
+        # lists bring in still has to pass the filters and exclusions.
+        parsed = SearchQuery(query)
+        meaning = parsed.meaning_text()
+
+        semantic_results = self.vector_store.search(meaning, k=semantic_k) if meaning else []
         semantic_ids: List[int] = []
         snippet_map: Dict[int, str] = {}
         for hit in semantic_results:
@@ -86,7 +91,7 @@ class HybridSearch:
             if bid not in semantic_ids:
                 semantic_ids.append(bid)
 
-        fts_ids = self.vector_store.fts_search(query, k=semantic_k)
+        fts_ids = self.vector_store.fts_search(meaning, k=semantic_k) if meaning else []
 
         if not semantic_ids and not fts_ids:
             return [
@@ -107,6 +112,8 @@ class HybridSearch:
         for bid, score in fused[:max(window * 2, limit * 2)]:
             bm = bm_lookup.get(bid)
             if bm is None:
+                continue
+            if bid not in keyword_rank and not parsed.matches_besides_words(bm):
                 continue
             final_score = score
             if tw > 0:

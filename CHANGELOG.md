@@ -44,6 +44,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   too narrow for the title and the buttons side by side. The buttons now move
   under the title.
 - The Trash window's buttons could be cut off when the status line was long.
+- Hybrid search (`bop hybrid` and the MCP `hybrid_search` tool) ignored filters
+  for pages it found by meaning, so `tag:python docker` could return bookmarks
+  without the tag, and `-word` didn't keep them out. Filters, quoted words and
+  exclusions now hold for every result, and only the plain words are matched by
+  meaning. A query of filters alone no longer goes to the meaning search.
 - The Firefox extension's data collection list left out search terms, though a
   search typed after `bop` in the address bar goes to the app. Firefox now
   lists it at install.

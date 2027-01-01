@@ -107,6 +107,49 @@ class TestHybridPagination(unittest.TestCase):
                 self.assertEqual(page, base)
 
 
+class _RecordingVectorStore(_StubVectorStore):
+    def __init__(self, semantic=(), fts=()):
+        super().__init__(semantic, fts)
+        self.queries: List[tuple] = []
+
+    def search(self, query, k=50):
+        self.queries.append(("semantic", query))
+        return super().search(query, k)
+
+    def fts_search(self, query, k=50, offset=0):
+        self.queries.append(("fts", query))
+        return super().fts_search(query, k, offset)
+
+
+class TestHybridFilters(unittest.TestCase):
+    """Results found by meaning still have to pass the query's filters."""
+
+    def setUp(self):
+        self.bookmarks = [
+            Bookmark(id=1, url="https://a.test/", title="Docker networking", tags=["python"]),
+            Bookmark(id=2, url="https://b.test/", title="Docker volumes"),
+            Bookmark(id=3, url="https://c.test/", title="Container basics", tags=["python"]),
+        ]
+
+    def test_filters_and_exclusions_hold_for_semantic_and_full_text_hits(self):
+        store = _RecordingVectorStore(semantic=[2, 3, 1], fts=[2])
+        results = HybridSearch(store).search(self.bookmarks, "tag:python docker")
+        self.assertEqual({r.bookmark.id for r in results}, {1, 3})
+        # Only the plain words are matched by meaning; the filter never reaches
+        # the embedding or LanceDB's query parser.
+        self.assertEqual(store.queries, [("semantic", "docker"), ("fts", "docker")])
+
+        store = _RecordingVectorStore(semantic=[2, 1], fts=[])
+        results = HybridSearch(store).search(self.bookmarks, "docker -volumes")
+        self.assertEqual([r.bookmark.id for r in results], [1])
+
+    def test_a_query_of_filters_alone_stays_keyword_only(self):
+        store = _RecordingVectorStore(semantic=[2], fts=[2])
+        results = HybridSearch(store).search(self.bookmarks, "tag:python")
+        self.assertEqual({r.bookmark.id for r in results}, {1, 3})
+        self.assertEqual(store.queries, [])
+
+
 class _FakeSearch:
     def __init__(self, rows, supports_offset=True):
         self.rows = rows
