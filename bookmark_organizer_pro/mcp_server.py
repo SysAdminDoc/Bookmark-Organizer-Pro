@@ -41,6 +41,8 @@ Tools exposed:
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import importlib
 import json
 import os
@@ -578,6 +580,7 @@ class MCPHTTPHeaderValidationMiddleware:
     """Protect Streamable HTTP origin, host, mirrored headers, and auth."""
 
     NAMED_METHODS = {"tools/call", "resources/read", "prompts/get"}
+    HEADER_MISMATCH = -32020
 
     def __init__(self, app: Any, allowed_hosts: Optional[set[str]] = None):
         self.app = app
@@ -622,7 +625,7 @@ class MCPHTTPHeaderValidationMiddleware:
 
         error = self._validate(scope, body, headers)
         if error:
-            await self._send_error(send, error[0], error[1])
+            await self._send_error(send, *error)
             return
 
         sent = False
@@ -714,9 +717,12 @@ class MCPHTTPHeaderValidationMiddleware:
             method = ""
 
         headers = headers or self._headers(scope)
+        # The spec's HeaderMismatch error. A plain-text 400 tells a current
+        # client to fall back to the old initialize handshake instead.
+        mismatch = {"code": self.HEADER_MISMATCH, "id": payload.get("id")}
         header_method = headers.get("mcp-method")
         if header_method is not None and header_method != method:
-            return 400, "Mcp-Method header must match JSON-RPC method"
+            return 400, "Mcp-Method header must match JSON-RPC method", mismatch
 
         expected_name = None
         params = payload.get("params")
@@ -726,19 +732,43 @@ class MCPHTTPHeaderValidationMiddleware:
                 if isinstance(value, str) and value:
                     expected_name = value
                     break
-        header_name = headers.get("mcp-name")
+        header_name = self._decoded_header_value(headers.get("mcp-name"))
         if expected_name and header_name is not None and header_name != expected_name:
-            return 400, "Mcp-Name header must match JSON-RPC params.name or params.uri"
+            return 400, "Mcp-Name header must match JSON-RPC params.name or params.uri", mismatch
 
         status, auth_error = _authorize_mcp_operation(
             self._bearer_token(headers), method, expected_name,
         )
         return (status, auth_error) if auth_error else None
 
-    async def _send_error(self, send: Any, status: int, message: str) -> None:
-        body = message.encode("utf-8")
+    @staticmethod
+    def _decoded_header_value(value: Optional[str]) -> Optional[str]:
+        """A mirrored header value, with the spec's ``=?base64?...?=`` form decoded.
+
+        Clients send a name or URI that isn't plain ASCII in that form. One that
+        won't decode comes back as itself, so it can't match the body.
+        """
+        if value is None or not (value.startswith("=?base64?") and value.endswith("?=")):
+            return value
+        try:
+            return base64.b64decode(value[9:-2], validate=True).decode("utf-8")
+        except (binascii.Error, UnicodeDecodeError):
+            return value
+
+    async def _send_error(self, send: Any, status: int, message: str,
+                          rpc_error: Optional[Dict[str, Any]] = None) -> None:
+        if rpc_error is None:
+            body = message.encode("utf-8")
+            content_type = b"text/plain; charset=utf-8"
+        else:
+            body = json.dumps({
+                "jsonrpc": "2.0",
+                "id": rpc_error.get("id"),
+                "error": {"code": rpc_error["code"], "message": message},
+            }).encode("utf-8")
+            content_type = b"application/json"
         response_headers = [
-            (b"content-type", b"text/plain; charset=utf-8"),
+            (b"content-type", content_type),
             (b"content-length", str(len(body)).encode("ascii")),
         ]
         if status == 401:

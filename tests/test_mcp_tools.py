@@ -1160,6 +1160,39 @@ class TestMCPRuntimeCompatibility(MCPToolTestBase):
 
         self.assertEqual(sent[0]["status"], 400)
         self.assertNotIn({"type": "downstream"}, sent)
+        # A JSON-RPC HeaderMismatch, so a current client corrects the request
+        # instead of falling back to the old handshake.
+        self.assertIn((b"content-type", b"application/json"), sent[0]["headers"])
+        error = json.loads(sent[1]["body"])
+        self.assertEqual(error["id"], 1)
+        self.assertEqual(error["error"]["code"], -32020)
+
+    def test_http_header_validation_decodes_a_base64_mcp_name(self):
+        import base64
+
+        reached = []
+
+        async def app(scope, receive, send):
+            await receive()
+            reached.append(True)
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"", "more_body": False})
+
+        uri = "bookmark://collection/Caf\u00e9"
+        encoded = "=?base64?" + base64.b64encode(uri.encode("utf-8")).decode("ascii") + "?="
+        payload = {"jsonrpc": "2.0", "id": 7, "method": "resources/read", "params": {"uri": uri}}
+
+        sent = self._run_http_middleware(
+            self.ms.MCPHTTPHeaderValidationMiddleware(app), payload,
+            {"mcp-method": "resources/read", "mcp-name": encoded})
+        self.assertEqual((sent[0]["status"], reached), (200, [True]))
+
+        garbled = "=?base64?" + base64.b64encode(b"bookmark://other").decode("ascii") + "?="
+        sent = self._run_http_middleware(
+            self.ms.MCPHTTPHeaderValidationMiddleware(app), payload,
+            {"mcp-method": "resources/read", "mcp-name": garbled})
+        self.assertEqual(sent[0]["status"], 400)
+        self.assertEqual(json.loads(sent[1]["body"])["error"]["code"], -32020)
 
     def test_http_header_validation_replays_valid_body(self):
         seen = {}

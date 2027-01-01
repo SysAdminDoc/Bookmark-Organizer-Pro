@@ -44,6 +44,11 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   too narrow for the title and the buttons side by side. The buttons now move
   under the title.
 - The Trash window's buttons could be cut off when the status line was long.
+- The MCP server over HTTP turned away a tool or resource name sent in the
+  Base64 form the MCP spec uses for names that aren't plain ASCII. When a
+  request's headers don't match its body, the server now answers with the
+  spec's HeaderMismatch error instead of plain text, which newer clients read
+  as a sign to fall back to the old handshake.
 - In Nord, the bar and focus ring that mark the selected bookmark were too
   faint against the selection. In Tokyo Night and Midnight Blue, the site line
   on a selected bookmark was too dim to read comfortably.
