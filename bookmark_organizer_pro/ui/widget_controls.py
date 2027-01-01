@@ -18,7 +18,7 @@ from bookmark_organizer_pro.tag_suggestions import (
     unique_tags,
 )
 
-from .foundation import FONTS, DesignTokens, readable_text_on
+from .foundation import FONTS, DesignTokens, readable_text_on, scaled_px
 from .theme import ThemeColors
 from .tk_interactions import accessible, make_keyboard_activatable
 from .widget_runtime import get_theme
@@ -179,32 +179,36 @@ def create_tooltip(widget, text: str, delay: int = 350) -> Tooltip:
 # =============================================================================
 class ModernButton(tk.Frame, ThemedWidget):
     """
-        Modern styled button with hover effects.
-        
-        Custom button widget with rounded appearance, hover states,
-        and optional icon support.
-        
+        Themed button with hover, focus and pressed states.
+
         Attributes:
             text: Button text
             command: Click callback
-            style: Button style (primary, secondary, danger, success)
-            icon: Optional icon text (emoji)
+            style: default (hairline), primary (filled accent), ghost (no chrome),
+                success, danger or warning
+            icon: An icon name from ``ui.icons.ICONS`` drawn in the system icon
+                font before the text, or any short text used as a prefix
+            icon_after: An icon name drawn after the text (a menu chevron)
+            accessible_name: Screen-reader name; required for icon-only buttons
             state: Button state (normal, disabled)
-        
+
         Methods:
-            configure(**kwargs): Update button properties
-            invoke(): Programmatically trigger click
+            set_text(text): Change the label
+            set_state(state): Enable or disable
+            rescale(scale): Re-pad for the zoom level
         """
-    
+
+    FILLED_STYLES = {"primary", "success", "danger", "warning"}
+
     def __init__(self, parent, text="", command=None,
                  bg=None, fg=None, hover_bg=None,
-                 width=None, font=FONTS.small(), icon=None,
-                 state='normal', padx=12, pady=7, style="default",
-                 tooltip: str = None):
-        
+                 width=None, font=None, icon=None,
+                 state='normal', padx=12, pady=6, style="default",
+                 tooltip: str = None, icon_after=None, accessible_name=None):
+
         theme = get_theme()
-        
-        # Determine colors based on style
+        font = font or FONTS.small()
+
         if style == "primary":
             bg = bg or theme.accent_primary
             hover_bg = hover_bg or theme.selected
@@ -221,59 +225,74 @@ class ModernButton(tk.Frame, ThemedWidget):
             bg = bg or theme.accent_warning
             hover_bg = hover_bg or theme.status_warning
             fg = fg or readable_text_on(bg)
+        elif style == "ghost":
+            bg = bg or _parent_background(parent, theme.bg_primary)
+            hover_bg = hover_bg or theme.bg_hover
+            fg = fg or theme.text_secondary
         else:
             bg = bg or theme.bg_secondary
             hover_bg = hover_bg or theme.bg_hover
             fg = fg or theme.text_primary
 
+        self._normal_border = theme.border if style == "default" else bg
         super().__init__(
             parent, bg=bg, takefocus=1 if state == 'normal' else 0,
             bd=0, relief=tk.FLAT,
             highlightthickness=DesignTokens.BORDER_WIDTH,
-            highlightbackground=theme.border if style == "default" else bg,
+            highlightbackground=self._normal_border,
             highlightcolor=theme.border_active
         )
         self.command = command
         self.text = text
         self.icon = icon
+        self.icon_after = icon_after
         self.default_bg = bg
         self.hover_bg = hover_bg
         self.fg = fg
-        self.hover_fg = readable_text_on(hover_bg) if style in {"primary", "success", "danger", "warning"} else fg
+        if style in self.FILLED_STYLES:
+            self.hover_fg = readable_text_on(hover_bg)
+        elif style == "ghost":
+            self.hover_fg = theme.text_primary
+        else:
+            self.hover_fg = fg
         self.state = state
         self.style = style
         self.focus_bg = hover_bg
-        self._pressed_bg = theme.selection if style == "default" else hover_bg
+        self._pressed_bg = theme.selection if style in {"default", "ghost"} else hover_bg
         self._is_hovered = False
         self._is_focused = False
         self._is_pressed = False
         self._key_fire_id = None
-        # Secondary buttons get a visible hairline so they read as buttons
-        # without a fill competing with the one primary action.
-        self._normal_border = theme.border if style == "default" else bg
-        self._disabled_bg = theme.bg_tertiary
+        self._hover_border = theme.border_active if style == "default" else hover_bg
+        self._disabled_bg = bg if style == "ghost" else theme.bg_tertiary
         self._disabled_fg = theme.text_muted
-        
-        # Icon + text
-        display_text = self._display_text()
-        
+        self._accessible_name = accessible_name
+        self._pad = (padx, max(pady, DesignTokens.BUTTON_PAD_Y))
+        cursor = "hand2" if state == 'normal' else "arrow"
+        label_fg = fg if state == 'normal' else self._disabled_fg
+
+        self._body = tk.Frame(self, bg=bg, cursor=cursor)
+        self._body.pack(padx=scaled_px(self, self._pad[0]), pady=scaled_px(self, self._pad[1]))
+        self._parts = [self._body]
+        icon_size = max(8, int(font[1]) + 1) if isinstance(font, tuple) and len(font) > 1 else 10
+        self._icon_label = self._make_icon(icon, icon_size, label_fg, bg, cursor)
         self.label = tk.Label(
-            self, text=display_text, bg=bg,
-            fg=fg if state == 'normal' else self._disabled_fg,
-            font=font, cursor="hand2" if state == 'normal' else "arrow",
-            anchor="center"
+            self._body, text=self._display_text(), bg=bg, fg=label_fg,
+            font=font, cursor=cursor, anchor="center", padx=0, pady=0,
         )
-        effective_pady = max(pady, DesignTokens.BUTTON_PAD_Y)
-        self.label.pack(padx=padx, pady=effective_pady)
-        
+        if self.label.cget("text") or self._icon_label is None:
+            self.label.pack(side=tk.LEFT)
+        self._parts.append(self.label)
+        self._after_label = self._make_icon(icon_after, max(7, icon_size - 2), label_fg, bg, cursor)
+        self._layout_icons()
+
         if width:
             self.configure(width=width)
-        
-        # Add tooltip if provided
+
         if tooltip:
             self.tooltip = Tooltip(self, tooltip)
-        
-        for widget in [self, self.label]:
+
+        for widget in [self, *self._parts]:
             widget.bind("<Enter>", self._on_enter)
             widget.bind("<Leave>", self._on_leave)
             widget.bind("<ButtonPress-1>", self._on_press)
@@ -286,24 +305,56 @@ class ModernButton(tk.Frame, ThemedWidget):
         self.bind("<KP_Enter>", self._on_key_activate)
         self.bind("<space>", self._on_key_activate)
         self.bind("<Destroy>", self._cancel_key_fire, add="+")
-        accessible(self, self.text, role="Button")
+        accessible(self, self._accessible_name or self.text, role="Button")
+
+    def _make_icon(self, name, size, fg, bg, cursor):
+        from .icons import ICONS, icon_font, icon_text
+
+        if not name or name not in ICONS:
+            return None
+        label = tk.Label(
+            self._body, text=icon_text(name, self), font=icon_font(size, self),
+            bg=bg, fg=fg, cursor=cursor, padx=0, pady=0,
+        )
+        self._parts.append(label)
+        return label
+
+    def _layout_icons(self):
+        gap = scaled_px(self, 6)
+        text_shown = bool(self.label.winfo_manager())
+        if self._icon_label is not None:
+            self._icon_label.pack(side=tk.LEFT, before=self.label if text_shown else None,
+                                  padx=(0, gap if text_shown else 0))
+        if self._after_label is not None:
+            self._after_label.pack(side=tk.LEFT, padx=(gap, 0))
 
     def _display_text(self):
-        return f"{self.icon} {self.text}" if self.icon else self.text
+        from .icons import ICONS
+
+        if self.icon and self.icon not in ICONS:
+            return f"{self.icon} {self.text}" if self.text else self.icon
+        return self.text
+
+    def _paint(self, bg, fg=None):
+        self.configure(bg=bg)
+        for part in getattr(self, "_parts", (self.label,)):
+            options = {"bg": bg}
+            if fg is not None and part is not getattr(self, "_body", None):
+                options["fg"] = fg
+            part.configure(**options)
 
     def _on_enter(self, e):
         if self.state == 'normal':
             self._is_hovered = True
-            theme = get_theme()
-            self.configure(bg=self.hover_bg, highlightbackground=theme.border_active)
-            self.label.configure(bg=self.hover_bg, fg=self.hover_fg)
+            self.configure(highlightbackground=self._hover_border)
+            self._paint(self.hover_bg, self.hover_fg)
 
     def _on_leave(self, e):
         if self.state == 'normal':
             self._is_hovered = False
             border = get_theme().border_active if self._is_focused else self._normal_border
-            self.configure(bg=self.default_bg, highlightbackground=border)
-            self.label.configure(bg=self.default_bg, fg=self.fg)
+            self.configure(highlightbackground=border)
+            self._paint(self.default_bg, self.fg)
 
     def _on_focus_in(self, e):
         if self.state == 'normal':
@@ -317,7 +368,7 @@ class ModernButton(tk.Frame, ThemedWidget):
     def _on_focus_out(self, e):
         if self.state == 'normal':
             self._is_focused = False
-            border = get_theme().border_active if self._is_hovered else self._normal_border
+            border = self._hover_border if self._is_hovered else self._normal_border
             self.configure(
                 highlightbackground=border,
                 highlightthickness=DesignTokens.BORDER_WIDTH,
@@ -326,18 +377,17 @@ class ModernButton(tk.Frame, ThemedWidget):
     def _on_press(self, e):
         if self.state == 'normal':
             self._is_pressed = True
-            self.configure(bg=self._pressed_bg)
-            self.label.configure(bg=self._pressed_bg, fg=readable_text_on(self._pressed_bg))
+            self._paint(self._pressed_bg, readable_text_on(self._pressed_bg))
 
     def _on_release(self, e):
         if self.state != 'normal':
             return
         should_invoke = self._is_pressed
         self._is_pressed = False
-        bg = self.hover_bg if self._is_hovered else self.default_bg
-        fg = self.hover_fg if self._is_hovered else self.fg
-        self.configure(bg=bg)
-        self.label.configure(bg=bg, fg=fg)
+        self._paint(
+            self.hover_bg if self._is_hovered else self.default_bg,
+            self.hover_fg if self._is_hovered else self.fg,
+        )
         if should_invoke and self.command:
             self.command()
 
@@ -367,37 +417,89 @@ class ModernButton(tk.Frame, ThemedWidget):
     def _on_release_and_fire(self, e):
         self._key_fire_id = None
         self._is_pressed = False
-        bg = self.hover_bg if self._is_hovered else self.default_bg
-        fg = self.hover_fg if self._is_hovered else self.fg
-        self.configure(bg=bg)
-        self.label.configure(bg=bg, fg=fg)
+        self._paint(
+            self.hover_bg if self._is_hovered else self.default_bg,
+            self.hover_fg if self._is_hovered else self.fg,
+        )
         if self.command:
             self.command()
-    
+
     def set_state(self, state):
         self.state = state
         theme = get_theme()
         if state == 'normal':
-            self.label.configure(fg=self.fg, cursor="hand2")
             bg = self.hover_bg if self._is_hovered else self.default_bg
             fg = self.hover_fg if self._is_hovered else self.fg
-            border = theme.border_active if self._is_hovered or self._is_focused else self._normal_border
-            self.configure(bg=bg, highlightbackground=border, cursor="hand2", takefocus=1)
-            self.label.configure(bg=bg, fg=fg)
+            border = self._hover_border if self._is_hovered else self._normal_border
+            if self._is_focused:
+                border = theme.border_active
+            self.configure(highlightbackground=border, cursor="hand2", takefocus=1)
+            for part in self._parts:
+                part.configure(cursor="hand2")
+            self._paint(bg, fg)
         else:
             self._is_pressed = False
             self._is_focused = False
-            self.label.configure(fg=self._disabled_fg, cursor="arrow")
-            self.configure(
-                bg=self._disabled_bg, highlightbackground=theme.border_muted,
-                cursor="arrow", takefocus=0,
-            )
-            self.label.configure(bg=self._disabled_bg)
-    
+            border = theme.border_muted if self.style == "default" else self._disabled_bg
+            self.configure(highlightbackground=border, cursor="arrow", takefocus=0)
+            for part in self._parts:
+                part.configure(cursor="arrow")
+            self._paint(self._disabled_bg, self._disabled_fg)
+
     def set_text(self, text):
         self.text = _(text)
         self.label.configure(text=self._display_text())
-        accessible(self, self.text, role="Button")
+        if self.label.cget("text") and not self.label.winfo_manager():
+            self.label.pack(side=tk.LEFT)
+            self._layout_icons()
+        accessible(self, self._accessible_name or self.text, role="Button")
+
+    @property
+    def compact(self) -> bool:
+        """True while only the icon shows."""
+        return self._icon_label is not None and not self.label.winfo_manager()
+
+    def text_room(self) -> int:
+        """Pixels the words take next to the icon, the width set_compact frees."""
+        if self._icon_label is None:
+            return 0
+        return self.label.winfo_reqwidth() + scaled_px(self, 6)
+
+    def set_compact(self, compact: bool):
+        """Show only the icon, or the icon and the words again.
+
+        A toolbar that runs short drops the words; the accessible name and the
+        tooltip still say what the button does.
+        """
+        if self._icon_label is None or not self.text or compact == self.compact:
+            return
+        if compact:
+            self.label.pack_forget()
+        else:
+            options = {"before": self._after_label} if self._after_label is not None else {}
+            self.label.pack(side=tk.LEFT, **options)
+        self._layout_icons()
+
+    def align_left(self):
+        """Left-align the label across the full width, for list-like buttons."""
+        self._body.pack_configure(fill=tk.X)
+        self.label.pack_configure(fill=tk.X, expand=True)
+        self.label.configure(anchor="w", justify=tk.LEFT)
+
+    def rescale(self, scale: float):
+        """Pad for the zoom level; the fonts themselves scale through FONTS."""
+        padx, pady = self._pad
+        self._body.pack_configure(
+            padx=max(scaled_px(self, 4), int(scaled_px(self, padx) * scale)),
+            pady=max(scaled_px(self, 3), int(scaled_px(self, pady) * scale)),
+        )
+
+
+def _parent_background(parent, default: str) -> str:
+    try:
+        return str(parent.cget("bg")) or default
+    except (tk.TclError, AttributeError):
+        return default
 
 
 # =============================================================================

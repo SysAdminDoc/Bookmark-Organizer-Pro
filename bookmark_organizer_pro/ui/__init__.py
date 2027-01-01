@@ -81,7 +81,8 @@ from .shell_widgets import (
 from .style_manager import StyleManager, style_manager
 from .system_theme import SystemThemeDetector
 from .tk_interactions import make_keyboard_activatable
-from .treeview import BookmarkListWidget, SortableTreeview, TKSHEET_AVAILABLE, VirtualBookmarkSheet
+from .treeview import BookmarkListWidget, SortableTreeview
+from .bookmark_list import BookmarkCanvasList
 from .view_models import (
     CollectionSummaryViewModel,
     DashboardStatisticsViewModel,
@@ -193,8 +194,7 @@ __all__ = [
     "make_keyboard_activatable",
     "BookmarkListWidget",
     "SortableTreeview",
-    "TKSHEET_AVAILABLE",
-    "VirtualBookmarkSheet",
+    "BookmarkCanvasList",
     "CollectionSummaryViewModel",
     "DashboardStatisticsViewModel",
     "FilterCountsViewModel",

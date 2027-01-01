@@ -2,6 +2,47 @@
 
 All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
+## Unreleased
+
+### Changed
+
+- The main window has a new design. The sidebar runs the full height of the
+  window with your views on top and your collections under them, each with its
+  own color dot. The library shows two lines per bookmark: the title with its
+  pin and status, then the site and a short description. Collection, tags and
+  the saved date get their own columns, and tags drop out first when the window
+  gets narrow. In a narrow window, Import and New bookmark shrink to their
+  icons so the search box keeps its room.
+- The library reads newest first, with pinned bookmarks on top. A Sort menu
+  above the list switches to oldest first, title, site, collection or status.
+- Collection, Tags and Status menus sit under the title, so the second search
+  box that used to sit above the list is gone. The toolbar search does the same
+  job.
+- The details panel was rebuilt around the selected bookmark. It shows the site
+  icon and title with a link that opens the page, then Open and Edit, a list of
+  properties, a notes box you can click to edit, and related bookmarks from the
+  search index.
+- Read later has its own place in the sidebar next to Pinned and Inbox.
+- Studio Dark and GitHub Light now use the blue from the app icon as their
+  accent, and the browser extension's popup uses the same colors.
+- Every menu in the main window follows the theme. The Windows menu bar stayed
+  light in dark mode, so its commands moved into the More menu next to New
+  bookmark.
+- Buttons are smaller and calmer, and the app uses Segoe UI Variable and the
+  Fluent icon font on Windows when they're installed.
+
+### Fixed
+
+- Side panels show a scrollbar only when there's something to scroll.
+- Picking a bookmark while the window was still opening scrolled the list until
+  that row sat at the very top.
+- Muted text in Studio Dark was a little too dim to read on raised surfaces.
+- Sidebar counts of zero show nothing instead of a 0.
+- Reader View squeezed the article title into a thin column when the window was
+  too narrow for the title and the buttons side by side. The buttons now move
+  under the title.
+- The Trash window's buttons could be cut off when the status line was long.
+
 ## [v6.18.0] - 2027-01-01
 
 ### Added

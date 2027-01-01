@@ -39,11 +39,6 @@
       "requirement": "defusedxml>=0.7"
     },
     {
-      "distribution": "tksheet",
-      "import_name": "tksheet",
-      "requirement": "tksheet>=7.6,<8"
-    },
-    {
       "distribution": "urllib3",
       "import_name": "urllib3",
       "requirement": "urllib3>=2.8.1"

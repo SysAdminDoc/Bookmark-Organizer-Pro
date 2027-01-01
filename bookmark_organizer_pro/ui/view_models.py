@@ -22,6 +22,7 @@ class FilterCountsViewModel:
 
     all: int = 0
     pinned: int = 0
+    read_later: int = 0
     recent: int = 0
     broken: int = 0
     untagged: int = 0
@@ -32,6 +33,7 @@ class FilterCountsViewModel:
         return {
             "All": self.all,
             "Pinned": self.pinned,
+            "Read Later": self.read_later,
             "Recent": self.recent,
             "Broken": self.broken,
             "Untagged": self.untagged,
@@ -136,6 +138,7 @@ def build_filter_counts(bookmarks: Sequence, now: Optional[datetime] = None) -> 
     return FilterCountsViewModel(
         all=len(bookmarks),
         pinned=sum(1 for bm in bookmarks if bool(getattr(bm, "is_pinned", False))),
+        read_later=sum(1 for bm in bookmarks if bool(getattr(bm, "read_later", False))),
         recent=sum(1 for bm in bookmarks if _is_recent(bm, week_ago)),
         broken=sum(1 for bm in bookmarks if not bool(getattr(bm, "is_valid", True))),
         untagged=sum(1 for bm in bookmarks if _is_untagged(bm)),

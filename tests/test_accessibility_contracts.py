@@ -160,7 +160,6 @@ def test_wheel_normalization_handles_linux_buttons_and_small_macos_deltas():
 def test_pointer_and_wheel_contracts_enumerate_custom_surfaces():
     click_surfaces = (
         "bookmark_organizer_pro/app_mixins/app_shell.py",
-        "bookmark_organizer_pro/app_mixins/categories.py",
         "bookmark_organizer_pro/ui/feedback.py",
         "bookmark_organizer_pro/ui/shell_widgets.py",
         "bookmark_organizer_pro/ui/widget_chat_panel.py",
@@ -579,7 +578,7 @@ def _unnamed_controls(root: Path) -> list[str]:
                 scroll_hosts.add(ast.unparse(node.func.value))
             elif name in INTERACTIVE_WIDGETS:
                 owner = getattr(getattr(node.func, "value", None), "id", "")
-                if owner in {"tk", "ttk", "scrolledtext", "tksheet"} or name == "Sheet":
+                if owner in {"tk", "ttk", "scrolledtext"}:
                     controls.append(node)
             elif name == "make_keyboard_activatable" and node.args:
                 controls.append(node)

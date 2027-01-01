@@ -142,7 +142,6 @@ class LifecycleActionsMixin:
     def _refresh_sidebar_sections(self):
         """Fill the parts of the sidebar under the filters and collections."""
         for refresh in (
-            self._refresh_read_later_sidebar,
             self._refresh_highlights_due,
             self._refresh_flows_sidebar,
         ):

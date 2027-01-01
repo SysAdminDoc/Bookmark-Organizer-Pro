@@ -10,10 +10,8 @@ from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.ui.foundation import FONTS, format_compact_count, scaled_px, truncate_middle
 from bookmark_organizer_pro.ui.tk_interactions import (
     accessible,
-    make_keyboard_activatable,
-    route_pointer_to_control,
 )
-from bookmark_organizer_pro.ui.widgets import ModernButton, Tooltip, apply_window_chrome, get_theme
+from bookmark_organizer_pro.ui.widgets import ModernButton, apply_window_chrome, get_theme
 from bookmark_organizer_pro.ui.window_geometry import center_over
 
 
@@ -24,9 +22,7 @@ class CategoryActionsMixin:
         """Refresh category list in sidebar with right-click support"""
         if not hasattr(self, 'categories_frame') or not self.categories_frame:
             return
-        
-        theme = get_theme()
-        
+
         for widget in self.categories_frame.winfo_children():
             widget.destroy()
         
@@ -40,106 +36,48 @@ class CategoryActionsMixin:
 
         total_bookmarks = len(self.bookmark_manager.get_all_bookmarks())
         if total_bookmarks == 0:
-            tk.Label(
-                self.categories_frame,
-                text=_("Categories appear after you import or add bookmarks."),
-                bg=theme.bg_dark, fg=theme.text_muted,
-                font=FONTS.small(), wraplength=185, justify=tk.LEFT, anchor="w",
-            ).pack(fill=tk.X, padx=10, pady=8)
+            self._sidebar_hint(_("Collections appear after you import or add bookmarks."))
             return
 
         categories = [cat for cat in categories if counts.get(cat, 0) > 0 or cat == self.current_category]
         if not categories:
-            tk.Label(
-                self.categories_frame,
-                text=_("No active categories yet."),
-                bg=theme.bg_dark, fg=theme.text_muted,
-                font=FONTS.small(), wraplength=185, justify=tk.LEFT, anchor="w",
-            ).pack(fill=tk.X, padx=10, pady=8)
+            self._sidebar_hint(_("No active collections yet."))
             return
-        
+
         for cat in categories:
             count = counts.get(cat, 0)
-            is_selected = (cat == self.current_category)
-            bg = theme.bg_tertiary if is_selected else theme.bg_dark
-
             depth = cat.count(" / ")
-            indent = depth * 16
             display_name = cat.rsplit(" / ", 1)[-1] if " / " in cat else cat
-
-            row = tk.Frame(
-                self.categories_frame, bg=bg, cursor="hand2",
-                highlightthickness=1, highlightbackground=bg,
-            )
-            row.pack(fill=tk.X, pady=1)
-            # Same selection language as the library filters above: a thin
-            # accent bar on a neutral fill.
-            marker = tk.Frame(
-                row, width=3, bg=theme.accent_primary if is_selected else bg,
-            )
-            marker.pack(side=tk.LEFT, fill=tk.Y)
-
-            name_lbl = tk.Label(
-                row, text=truncate_middle(display_name, 20 - depth * 2),
-                bg=bg, fg=theme.text_primary if is_selected else theme.text_secondary,
-                font=FONTS.body(bold=is_selected), anchor="w",
-                padx=4, pady=6, cursor="hand2"
-            )
-            name_lbl.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(10 + indent, 0))
-
-            if count > 0:
-                count_lbl = tk.Label(
-                    row, text=format_compact_count(count),
-                    bg=bg, fg=theme.text_primary if is_selected else theme.text_muted,
-                    font=FONTS.tiny(bold=True), padx=4, pady=1,
-                    cursor="hand2"
-                )
-                count_lbl.pack(side=tk.RIGHT, padx=(4, 8), pady=6)
-            else:
-                count_lbl = None
-
-            for w in [row, name_lbl] + ([count_lbl] if count_lbl else []):
-                w.bind("<Button-3>", lambda e, c=cat: self._show_category_context_menu(e, c))
-
-            def on_enter(e, r=row, n=name_lbl, cl=count_lbl, c=cat, m=marker):
-                if c != self.current_category:
-                    for w in [r, n, m] + ([cl] if cl else []):
-                        w.configure(bg=theme.bg_hover)
-                    r.configure(highlightbackground=theme.bg_hover)
-                    n.configure(fg=theme.text_primary)
-                    if cl:
-                        cl.configure(fg=theme.text_primary)
-            def on_leave(e, r=row, n=name_lbl, cl=count_lbl, c=cat, m=marker):
-                if c != self.current_category:
-                    bg_ = theme.bg_dark
-                    for w in [r, n, m]:
-                        w.configure(bg=bg_)
-                    r.configure(highlightbackground=bg_)
-                    n.configure(fg=theme.text_secondary)
-                    if cl:
-                        cl.configure(bg=bg_, fg=theme.text_muted)
-
-            for w in [row, name_lbl] + ([count_lbl] if count_lbl else []):
-                w.bind("<Enter>", on_enter)
-                w.bind("<Leave>", on_leave)
-
-            make_keyboard_activatable(
-                row,
-                lambda c=cat: self._select_category(c),
+            parts = self._nav_row(
+                self.categories_frame,
+                text=truncate_middle(display_name, 24 - depth * 2),
+                dot=self._collection_color(cat),
+                count=format_compact_count(count) if count else "",
+                active=cat == self.current_category,
+                indent=depth * 12,
+                command=lambda c=cat: self._select_category(c),
                 accessible_name=_("Show category: {category}").format(category=cat),
+                tooltip=format_plural(
+                    "Show {category} ({count} bookmark)",
+                    "Show {category} ({count} bookmarks)",
+                    count, category=cat, count=count,
+                ),
+                is_active=lambda c=cat: c == self.current_category,
             )
-            route_pointer_to_control(row, name_lbl, count_lbl)
-            row.bind("<FocusIn>", lambda e, r=row, n=name_lbl, cl=count_lbl, c=cat: on_enter(e, r, n, cl, c), add="+")
-            row.bind("<FocusOut>", lambda e, r=row, n=name_lbl, cl=count_lbl, c=cat: on_leave(e, r, n, cl, c), add="+")
-            Tooltip(row, format_plural(
-                "Show {category} ({count} bookmark)",
-                "Show {category} ({count} bookmarks)",
-                count, category=cat, count=count,
-            ))
-        
+            for widget in (parts.row, parts.name, parts.count, parts.lead):
+                widget.bind("<Button-3>", lambda e, c=cat: self._show_category_context_menu(e, c))
+
         # Also bind right-click on empty space for "Add Category"
         self.categories_frame.bind("<Button-3>", self._show_add_category_menu)
-    
+
+    def _sidebar_hint(self, text: str):
+        theme = get_theme()
+        tk.Label(
+            self.categories_frame, text=text, bg=theme.bg_dark, fg=theme.text_muted,
+            font=FONTS.small(), wraplength=scaled_px(self.categories_frame, 200),
+            justify=tk.LEFT, anchor="w",
+        ).pack(fill=tk.X, padx=scaled_px(self.categories_frame, 11), pady=scaled_px(self.categories_frame, 6))
+
     def _show_category_context_menu(self, event, category: str):
         """Show context menu for category"""
         theme = get_theme()

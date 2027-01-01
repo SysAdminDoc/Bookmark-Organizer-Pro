@@ -71,7 +71,6 @@ class ThemeActionsMixin:
 
         self.root.configure(bg=theme.bg_primary)
         apply_window_chrome(self.root)
-        self._create_menu()
         self._create_main_layout()
         self._create_status_bar()
         self.active_filter = active_filter

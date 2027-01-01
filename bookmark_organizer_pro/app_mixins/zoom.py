@@ -98,13 +98,8 @@ class ZoomActionsMixin:
 
         scale = self.zoom_level / 100.0
 
-        # Scale the global FONTS config (base sizes at 100%)
-        FONTS.size_title = max(12, int(18 * scale))
-        FONTS.size_subtitle = max(10, int(14 * scale))
-        FONTS.size_header = max(10, int(13 * scale))
-        FONTS.size_body = max(8, int(11 * scale))
-        FONTS.size_small = max(7, int(10 * scale))
-        FONTS.size_tiny = max(7, int(9 * scale))
+        # Every size scales from the same 100% base the font config starts at.
+        FONTS.scale(scale)
 
         # Scale treeview. Row heights are pixels, so they grow with the display
         # scale as well as the zoom, or taller text would be cut off.
@@ -168,9 +163,7 @@ class ZoomActionsMixin:
         try:
             for child in widget.winfo_children():
                 if isinstance(child, ModernButton):
-                    pad_x = max(scaled_px(child, 6), int(scaled_px(child, 14) * scale))
-                    pad_y = max(scaled_px(child, 4), int(scaled_px(child, 7) * scale))
-                    child.label.configure(padx=pad_x, pady=pad_y)
+                    child.rescale(scale)
                 self._rescale_buttons(child, scale)
         except Exception:
             pass

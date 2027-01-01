@@ -469,9 +469,9 @@ class FaviconStatusDisplay(tk.Frame, ThemedWidget):
 # SCROLLABLE FRAME WIDGET
 # =============================================================================
 class ScrollableFrame(tk.Frame):
-    """A scrollable frame widget that properly handles content overflow"""
+    """A scrollable frame whose scrollbar shows only while content overflows."""
     
-    def __init__(self, parent, bg=None, **kwargs):
+    def __init__(self, parent, bg=None, scrollbar_style: str = "Vertical.TScrollbar", **kwargs):
         theme = get_theme()
         bg = bg or theme.bg_secondary
         
@@ -479,7 +479,9 @@ class ScrollableFrame(tk.Frame):
         
         # Create canvas and scrollbar
         self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0)
-        self.scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.scrollbar = ttk.Scrollbar(
+            self, orient="vertical", command=self.canvas.yview, style=scrollbar_style,
+        )
         
         # Create inner frame
         self.inner = tk.Frame(self.canvas, bg=bg)
@@ -488,13 +490,14 @@ class ScrollableFrame(tk.Frame):
         self.canvas_window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         
         # Configure scrolling
-        self.canvas.configure(yscrollcommand=self.scrollbar.set)
-        
+        self.canvas.configure(yscrollcommand=self._on_scroll_changed)
+
         # Pack widgets. The scrollbar goes first: a canvas asks for 10 cm, which
         # grows with display scaling, and packed first it took the whole width
         # of a narrow sidebar and left the scrollbar no room at all.
         self.scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self._scrollbar_shown = True
         
         # Bind events
         self.inner.bind("<Configure>", self._on_frame_configure)
@@ -509,6 +512,18 @@ class ScrollableFrame(tk.Frame):
         self.canvas.configure(takefocus=1)
         for key in ("<Prior>", "<Next>", "<Home>", "<End>"):
             self.canvas.bind(key, self._on_key_scroll)
+
+    def _on_scroll_changed(self, first, last):
+        """Show the scrollbar only while there is something to scroll."""
+        self.scrollbar.set(first, last)
+        needed = float(first) > 0.0 or float(last) < 1.0
+        if needed == self._scrollbar_shown:
+            return
+        self._scrollbar_shown = needed
+        if needed:
+            self.scrollbar.pack(side=tk.RIGHT, fill=tk.Y, before=self.canvas)
+        else:
+            self.scrollbar.pack_forget()
 
     def _on_frame_configure(self, event):
         """Update scroll region when inner frame changes"""

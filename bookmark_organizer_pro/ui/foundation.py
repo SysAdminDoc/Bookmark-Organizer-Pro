@@ -9,69 +9,126 @@ from __future__ import annotations
 
 import colorsys
 import functools
-from dataclasses import dataclass
-from typing import Optional, Tuple
+import os
+from dataclasses import dataclass, field
+from typing import Dict, Optional, Tuple
 
 from bookmark_organizer_pro.constants import IS_MAC, IS_WINDOWS
 from bookmark_organizer_pro.text_format import plural_of, pluralize
 
+# Point sizes at 100% zoom. Zoom scales from these, so the two never drift.
+BASE_FONT_SIZES: Dict[str, int] = {
+    "display": 20,
+    "hero": 17,
+    "title": 15,
+    "subtitle": 12,
+    "header": 11,
+    "body": 10,
+    "small": 9,
+    "tiny": 8,
+}
+
+# Sizes from here up use the display cut of a family that has one.
+_DISPLAY_FROM_POINTS = 14
+
 
 @dataclass
 class FontConfig:
-    """Centralized font configuration for consistent typography."""
+    """Centralized font configuration for consistent typography.
+
+    ``strong_family`` names a semibold face. Bold text uses it at normal
+    weight when the platform has one, since a true bold reads heavy at the
+    small sizes a dense library uses.
+    """
 
     family: str
     mono_family: str = ""
-    # The desktop shell is information-dense. Keep the display scale compact
-    # enough that hierarchy comes from weight and spacing rather than oversized
-    # type that crowds the working area.
-    size_display: int = 24
-    size_hero: int = 20
-    size_title: int = 17
-    size_subtitle: int = 14
-    size_header: int = 13
-    size_body: int = 11
-    size_small: int = 10
-    size_tiny: int = 9
+    display_family: str = ""
+    strong_family: str = ""
+    display_strong_family: str = ""
+    size_display: int = BASE_FONT_SIZES["display"]
+    size_hero: int = BASE_FONT_SIZES["hero"]
+    size_title: int = BASE_FONT_SIZES["title"]
+    size_subtitle: int = BASE_FONT_SIZES["subtitle"]
+    size_header: int = BASE_FONT_SIZES["header"]
+    size_body: int = BASE_FONT_SIZES["body"]
+    size_small: int = BASE_FONT_SIZES["small"]
+    size_tiny: int = BASE_FONT_SIZES["tiny"]
+    base_sizes: Dict[str, int] = field(default_factory=lambda: dict(BASE_FONT_SIZES))
+
+    def _font(self, size: int, bold: bool) -> Tuple[str, int, str]:
+        large = size >= _DISPLAY_FROM_POINTS
+        if bold:
+            strong = (self.display_strong_family if large else "") or self.strong_family
+            if strong:
+                return (strong, size, "normal")
+        regular = (self.display_family if large else "") or self.family
+        return (regular, size, "bold" if bold else "normal")
+
+    def scale(self, factor: float) -> None:
+        """Set every size from its 100% base, with a floor that stays legible."""
+        floors = {"display": 12, "hero": 11, "title": 10, "subtitle": 9, "header": 8,
+                  "body": 8, "small": 7, "tiny": 7}
+        for name, base in self.base_sizes.items():
+            setattr(self, f"size_{name}", max(floors[name], int(round(base * factor))))
 
     def display(self, bold: bool = True) -> Tuple[str, int, str]:
-        return (self.family, self.size_display, "bold" if bold else "normal")
+        return self._font(self.size_display, bold)
 
     def hero(self, bold: bool = True) -> Tuple[str, int, str]:
-        return (self.family, self.size_hero, "bold" if bold else "normal")
+        return self._font(self.size_hero, bold)
 
     def title(self, bold: bool = True) -> Tuple[str, int, str]:
-        return (self.family, self.size_title, "bold" if bold else "normal")
+        return self._font(self.size_title, bold)
 
     def subtitle(self, bold: bool = True) -> Tuple[str, int, str]:
-        return (self.family, self.size_subtitle, "bold" if bold else "normal")
+        return self._font(self.size_subtitle, bold)
 
     def header(self, bold: bool = True) -> Tuple[str, int, str]:
-        return (self.family, self.size_header, "bold" if bold else "normal")
+        return self._font(self.size_header, bold)
 
     def body(self, bold: bool = False) -> Tuple[str, int, str]:
-        return (self.family, self.size_body, "bold" if bold else "normal")
+        return self._font(self.size_body, bold)
 
     def small(self, bold: bool = False) -> Tuple[str, int, str]:
-        return (self.family, self.size_small, "bold" if bold else "normal")
+        return self._font(self.size_small, bold)
 
     def tiny(self, bold: bool = False) -> Tuple[str, int, str]:
-        return (self.family, self.size_tiny, "bold" if bold else "normal")
+        return self._font(self.size_tiny, bold)
 
     def mono(self, size: Optional[int] = None) -> Tuple[str, int, str]:
         return (self.mono_family or "Consolas", size or self.size_small, "normal")
 
     def custom(self, size: int, bold: bool = False) -> Tuple[str, int, str]:
-        return (self.family, size, "bold" if bold else "normal")
+        return self._font(size, bold)
+
+
+def _windows_font_installed(file_name: str) -> bool:
+    fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    return os.path.exists(os.path.join(fonts, file_name))
+
+
+def _system_font_families() -> Dict[str, str]:
+    """The UI faces for this platform: text, display and their semibold cuts."""
+    if IS_WINDOWS:
+        # Windows 11 ships Segoe UI Variable with optical sizes. GDI names
+        # faces by at most 31 characters, hence the cut-off display semibold.
+        if _windows_font_installed("SegUIVar.ttf"):
+            return {
+                "family": "Segoe UI Variable Text",
+                "display_family": "Segoe UI Variable Display",
+                "strong_family": "Segoe UI Variable Text Semibold",
+                "display_strong_family": "Segoe UI Variable Display Semib",
+            }
+        return {"family": "Segoe UI", "strong_family": "Segoe UI Semibold"}
+    if IS_MAC:
+        return {"family": "SF Pro Text", "display_family": "SF Pro Display"}
+    return {"family": "DejaVu Sans"}
 
 
 def get_system_font() -> str:
     """Get the best available system font for the platform."""
-    if IS_WINDOWS:
-        return "Segoe UI"
-    if IS_MAC:
-        return "SF Pro Display"
-    return "DejaVu Sans"
+    return _system_font_families()["family"]
 
 
 def get_mono_font() -> str:
@@ -82,7 +139,7 @@ def get_mono_font() -> str:
     return "JetBrains Mono"
 
 
-FONTS = FontConfig(family=get_system_font(), mono_family=get_mono_font())
+FONTS = FontConfig(mono_family=get_mono_font(), **_system_font_families())
 
 
 class DesignTokens:
@@ -108,16 +165,18 @@ class DesignTokens:
     ELEVATION_BORDER_WIDTH = 1
     ELEVATION_INSET = 1
 
-    BUTTON_HEIGHT = 40
-    BUTTON_PAD_X = 14
-    BUTTON_PAD_Y = 8
-    INPUT_HEIGHT = 38
-    ROW_HEIGHT = 36
-    TREEVIEW_ROW_HEIGHT = 64
-    TABLE_HEADER_HEIGHT = 40
-    HEADER_HEIGHT = 70
+    # Controls are 32 px tall: a 17 px line of body text plus 5 px above and
+    # below and a 1 px hairline, the height desktop tools settle on.
+    BUTTON_HEIGHT = 32
+    BUTTON_PAD_X = 12
+    BUTTON_PAD_Y = 5
+    INPUT_HEIGHT = 32
+    ROW_HEIGHT = 32
+    TREEVIEW_ROW_HEIGHT = 56
+    TABLE_HEADER_HEIGHT = 34
+    HEADER_HEIGHT = 60
     SUMMARY_STRIP_HEIGHT = 112
-    STATUS_BAR_HEIGHT = 34
+    STATUS_BAR_HEIGHT = 28
     TOUCH_TARGET_MIN = 44
     FOCUS_RING_WIDTH = 2
 
@@ -125,11 +184,11 @@ class DesignTokens:
     ICON_MD = 20
     ICON_LG = 24
 
-    SIDEBAR_WIDTH = 256
-    SIDEBAR_MIN_WIDTH = 240
-    RIGHT_SIDEBAR_WIDTH = 336
-    CONTENT_PAD_X = 24
-    CONTENT_PAD_Y = 18
+    SIDEBAR_WIDTH = 248
+    SIDEBAR_MIN_WIDTH = 232
+    RIGHT_SIDEBAR_WIDTH = 360
+    CONTENT_PAD_X = 20
+    CONTENT_PAD_Y = 16
     PANEL_PAD = 16
     CARD_PAD = 16
     SECTION_GAP = 24

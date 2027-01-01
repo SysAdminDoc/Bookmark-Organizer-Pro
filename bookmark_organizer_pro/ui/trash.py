@@ -14,6 +14,7 @@ from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
 
 from .foundation import FONTS, truncate_middle
+from .workspace_widgets import wrap_to_width
 from .window_geometry import apply_screen_aware_geometry
 from .widgets import ModernButton, apply_window_chrome, get_theme
 from .tk_interactions import accessible
@@ -169,19 +170,19 @@ class TrashDialog(tk.Toplevel):
 
         self.footer = tk.Frame(self, bg=theme.bg_primary)
         self.footer.pack(fill=tk.X, side=tk.BOTTOM, padx=22, pady=(0, 18))
-        tk.Label(
+        # The buttons are packed first so they keep their width; the status
+        # wraps in whatever room the footer has left.
+        actions = tk.Frame(self.footer, bg=theme.bg_primary)
+        actions.pack(side=tk.RIGHT)
+        wrap_to_width(tk.Label(
             self.footer,
             textvariable=self._status_var,
             bg=theme.bg_primary,
             fg=theme.text_secondary,
             font=FONTS.small(),
-            wraplength=410,
             justify=tk.LEFT,
             anchor="w",
-        ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 12))
-
-        actions = tk.Frame(self.footer, bg=theme.bg_primary)
-        actions.pack(side=tk.RIGHT)
+        )).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 12))
         self.restore_button = ModernButton(
             actions,
             text=_("Restore Selected"),

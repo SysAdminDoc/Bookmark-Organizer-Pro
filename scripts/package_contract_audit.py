@@ -49,7 +49,6 @@ BOOTSTRAP_IMPORT_NAMES = {
     "idna": "idna",
     "pillow": "PIL",
     "defusedxml": "defusedxml",
-    "tksheet": "tksheet",
     "urllib3": "urllib3",
     "lxml": "lxml",
     "lz4": "lz4",

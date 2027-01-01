@@ -297,29 +297,9 @@ class FilterActionsMixin:
 
     def _set_filter_visual(self, filter_name: str, active: bool, hover: bool = False):
         """Apply one consistent visual state to a quick-filter row."""
-        parts = getattr(self, 'filter_button_parts', {}).get(filter_name)
-        if not parts:
-            return
-        theme = get_theme()
-        row, name_lbl, count_lbl = parts
-        bg = theme.bg_tertiary if active else (theme.bg_hover if hover else theme.bg_dark)
-        count_fg = theme.text_primary if active or hover else theme.text_muted
-        for widget in (row, name_lbl):
-            try:
-                widget.configure(bg=bg)
-            except Exception:
-                pass
-        try:
-            row.configure(highlightbackground=bg)
-            count_lbl.configure(bg=bg, fg=count_fg)
-        except Exception:
-            pass
-        marker = getattr(self, 'filter_markers', {}).get(filter_name)
-        if marker is not None:
-            try:
-                marker.configure(bg=theme.accent_primary if active else bg)
-            except tk.TclError:
-                pass
+        parts = getattr(self, "filter_nav_parts", {}).get(filter_name)
+        if parts is not None:
+            self._paint_nav_row(parts, active, hover)
 
     def _refresh_filter_counts(self, library=None):
         """Refresh quick-filter badges so the sidebar feels alive and trustworthy.
@@ -335,7 +315,7 @@ class FilterActionsMixin:
         for name, count in counts.items():
             parts = self.filter_button_parts.get(name)
             if parts:
-                parts[2].configure(text=format_compact_count(count))
+                parts[2].configure(text=format_compact_count(count) if count else "")
 
     def _clear_search(self):
         """Clear search bar and show all bookmarks"""
@@ -488,6 +468,8 @@ class FilterActionsMixin:
             self.quick_filter = None
         elif filter_name == "Pinned":
             self.quick_filter = "pinned"
+        elif filter_name == "Read Later":
+            self.quick_filter = "read_later"
         elif filter_name == "Recent":
             self.quick_filter = "recent"
         elif filter_name == "Broken":

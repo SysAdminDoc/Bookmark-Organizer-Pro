@@ -1218,17 +1218,6 @@ url = "https://files.pythonhosted.org/packages/d7/c1/eb8f9debc45d3b7918a32ab7566
 sha256 = "6095a360c919085f28c6527de529e76a06ad89b23659fa881ae0649b867a9d55"
 
 [[packages]]
-name = "tksheet"
-version = "7.6.0"
-
-[[packages.wheels]]
-name = "tksheet-7.6.0-py3-none-any.whl"
-url = "https://files.pythonhosted.org/packages/51/a2/406016281147857d919c95a9efb6926b8ada683d2fc4de8c1fabc9d5aefa/tksheet-7.6.0-py3-none-any.whl"
-
-[packages.wheels.hashes]
-sha256 = "c586d7d04f93bace45f97888b12ea97cbb48dea4f1c3b7931e89491fdf18f9bb"
-
-[[packages]]
 name = "tokenizers"
 version = "0.23.3"
 

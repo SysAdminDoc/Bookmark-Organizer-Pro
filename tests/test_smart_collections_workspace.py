@@ -184,7 +184,7 @@ def test_an_applied_collection_filters_the_table_until_something_else_does(tmp_p
     app._apply_smart_collection(python)
     assert app.shown() == [1, 2]
     assert app.scope == "Python"
-    assert app.library_context_label.text == "Showing 2 bookmarks in this smart collection."
+    assert (app.count_label.text, app.library_context_label.text) == ("Python", "2 of 3")
 
     # Another program edits it, then the workspace reports a change.
     SmartCollectionManager(manager.filepath).update(

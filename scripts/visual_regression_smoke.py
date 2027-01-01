@@ -1762,7 +1762,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
                     "Bookmark Organizer Pro",
                     "Build a library worth returning to",
                     "Quick start",
-                    "Focus",
+                    "Details",
                     "Select a bookmark",
                 ),
             )
@@ -1977,7 +1977,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
                 root,
                 output_dir,
                 "desktop-main-list-dark",
-                ("Bookmark Organizer Pro", "Visual Regression Guide", "Focus", "Tkinter Reference"),
+                ("Bookmark Organizer Pro", "Visual Regression Guide", "Details", "Tkinter Reference"),
             )
         )
 
@@ -2020,7 +2020,7 @@ def run_desktop_smoke(output_dir: Path, data_dir: Path) -> list[CaptureResult]:
                 root,
                 output_dir,
                 "desktop-main-list-light",
-                ("Bookmark Organizer Pro", "Library", "Focus", "Tkinter Reference"),
+                ("Bookmark Organizer Pro", "All bookmarks", "Details", "Tkinter Reference"),
             )
         )
 

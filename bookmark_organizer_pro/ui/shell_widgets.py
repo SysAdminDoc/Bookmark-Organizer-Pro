@@ -367,16 +367,16 @@ class StyledDropdownMenu(tk.Toplevel):
         self.overrideredirect(True)
         self.configure(
             bg=theme.border,
-            highlightbackground=theme.border_active,
-            highlightthickness=DesignTokens.ELEVATION_BORDER_WIDTH,
+            highlightbackground=theme.border,
+            highlightthickness=1,
         )
         
         # Main frame with border effect
         main_frame = tk.Frame(
             self,
             bg=theme.bg_secondary,
-            padx=DesignTokens.SPACE_XS,
-            pady=DesignTokens.SPACE_XS,
+            padx=scaled_px(self, 4),
+            pady=scaled_px(self, 4),
         )
         main_frame.pack(fill=tk.BOTH, expand=True)
         self._menu_items: list[tuple[tk.Label, Callable]] = []
@@ -386,13 +386,13 @@ class StyledDropdownMenu(tk.Toplevel):
         for label, command in items:
             if label is None:
                 # Separator
-                sep = tk.Frame(main_frame, bg=theme.border, height=1)
-                sep.pack(fill=tk.X, padx=10, pady=5)
+                sep = tk.Frame(main_frame, bg=theme.border_muted, height=1)
+                sep.pack(fill=tk.X, padx=scaled_px(self, 6), pady=scaled_px(self, 4))
             else:
                 item = tk.Label(
                     main_frame, text=label, bg=theme.bg_secondary,
-                    fg=theme.text_primary, font=FONTS.body(),
-                    anchor="w", padx=15, pady=8, cursor="hand2"
+                    fg=theme.text_primary, font=FONTS.small(),
+                    anchor="w", padx=scaled_px(self, 12), pady=scaled_px(self, 6), cursor="hand2"
                 )
                 item.pack(fill=tk.X)
 
@@ -451,7 +451,7 @@ class StyledDropdownMenu(tk.Toplevel):
         for index, (item, _command) in enumerate(self._menu_items):
             selected = index == self._selected_index
             item.configure(
-                bg=theme.bg_hover if selected else theme.bg_secondary,
+                bg=theme.bg_tertiary if selected else theme.bg_secondary,
                 fg=theme.text_primary if selected else theme.text_secondary,
             )
 

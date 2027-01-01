@@ -5,7 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from datetime import date, datetime
 from pathlib import Path
-from tkinter import ttk
+from types import SimpleNamespace
 from typing import Callable, Optional
 from urllib.parse import urlparse
 
@@ -22,9 +22,12 @@ from bookmark_organizer_pro.services.processing_timeline import (
 )
 from bookmark_organizer_pro.services.reader_suitability import ReaderSuitability
 
-from .foundation import FONTS, DesignTokens, display_or_fallback, format_size
+from .drawing import circle_image, favicon_image, is_dark_surface, rounded_rect_image, tile_colors
+from .foundation import FONTS, DesignTokens, display_or_fallback, format_size, scaled_px
+from .icons import icon_label
 from .reader_view import suitability_message
-from .tk_interactions import accessible
+from .shell_widgets import StyledDropdownMenu
+from .tk_interactions import accessible, make_keyboard_activatable, route_pointer_to_control
 from .widget_controls import ModernButton, ThemedWidget
 from .widget_runtime import get_theme
 from .workspace_widgets import wrap_to_width
@@ -59,6 +62,15 @@ def _format_date(value: str) -> str:
     return format_datetime(parsed, separator=" · ")
 
 
+def _format_day(value: str) -> str:
+    """The saved day alone; the time only adds noise in a property row."""
+    try:
+        parsed = datetime.fromisoformat(str(value or "").replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return display_or_fallback(value)
+    return format_date(parsed.date())
+
+
 def _reminder_text(bookmark: Bookmark) -> str:
     """Say when the reminder falls, and whether it's due."""
     if not bookmark.remind_on:
@@ -88,44 +100,6 @@ def _similar_status_text(report: dict) -> str:
     if status == "empty":
         return _("Nothing else in the search index is close to this bookmark yet.")
     return _("Similar bookmarks couldn't be loaded. The log has the details.")
-
-
-def _next_action(bookmark: Bookmark) -> tuple[str, str, str, str]:
-    """Return focused next-step copy plus the action kind to invoke."""
-    if not bookmark.is_valid:
-        return (
-            _("Verify this bookmark"),
-            _("Review the URL and details before returning it to your library."),
-            _("Review details"),
-            "edit",
-        )
-    if bookmark.read_later:
-        return (
-            _("Continue where you left off"),
-            _("Open the source and keep it in your reading queue."),
-            _("Continue reading"),
-            "open",
-        )
-    if getattr(bookmark, "reader_progress_state", "unread") == "in_progress":
-        return (
-            _("Continue where you left off"),
-            _("Resume the saved reader position for this bookmark."),
-            _("Continue reading"),
-            "open",
-        )
-    if not str(bookmark.notes or "").strip():
-        return (
-            _("Add useful context"),
-            _("A short note will make this save easier to rediscover."),
-            _("Add a note"),
-            "edit",
-        )
-    return (
-        _("Revisit the source"),
-        _("Open the original page when you are ready."),
-        _("Open bookmark"),
-        "open",
-    )
 
 
 _TIMELINE_OPERATION_LABELS = {
@@ -172,7 +146,7 @@ def _timeline_artifact_label(event: ProcessingTimelineEvent) -> str:
 
 
 class BookmarkDetailPanel(tk.Frame, ThemedWidget):
-    """Selected-bookmark inspector with actions, metadata, and one next step."""
+    """Selected-bookmark inspector: identity, actions, properties, notes, related."""
 
     def __init__(
         self,
@@ -189,9 +163,12 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         request_similar: Callable[[Bookmark, Callable[[dict], None]], None] | None = None,
         on_select_similar: Callable[[int], None] | None = None,
         on_file_into: Callable[[Bookmark, str], None] | None = None,
+        favicon_for: Callable[[Bookmark], str] | None = None,
+        collection_color: Callable[[str], str] | None = None,
     ):
         theme = get_theme()
-        super().__init__(parent, bg=theme.bg_dark, width=DesignTokens.RIGHT_SIDEBAR_WIDTH)
+        self._bg = theme.bg_primary
+        super().__init__(parent, bg=self._bg, width=DesignTokens.RIGHT_SIDEBAR_WIDTH)
         self.on_edit = on_edit
         self.on_open = on_open
         self.on_open_offline = on_open_offline
@@ -203,142 +180,253 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         self.request_similar = request_similar
         self.on_select_similar = on_select_similar
         self.on_file_into = on_file_into
+        self.favicon_for = favicon_for
+        self.collection_color = collection_color
         self._similar_generation = 0
         self.similar_frame: tk.Frame | None = None
         self.timeline_service = timeline_service or ProcessingTimelineService()
         self.current_bookmark: Optional[Bookmark] = None
-        self.content = tk.Frame(self, bg=theme.bg_dark)
+        self.content = tk.Frame(self, bg=self._bg)
         self.content.pack(fill=tk.BOTH, expand=True, padx=DesignTokens.PANEL_PAD)
         self.clear()
 
+    def _px(self, value: float) -> int:
+        return scaled_px(self, value)
+
     def clear(self, message: str | None = None):
-        """Reset the rail to a useful, non-blank selection prompt."""
+        """Reset the rail to a quiet selection prompt."""
         self.current_bookmark = None
         self._similar_generation += 1
         self.similar_frame = None
         for widget in self.content.winfo_children():
             widget.destroy()
         theme = get_theme()
-        empty = tk.Frame(
-            self.content, bg=theme.bg_card,
-            highlightbackground=theme.card_border, highlightthickness=1,
-        )
-        empty.pack(fill=tk.X, pady=(8, 0))
+        empty = tk.Frame(self.content, bg=self._bg)
+        empty.pack(fill=tk.X, pady=(self._px(28), 0))
+        icon_label(
+            empty, "library", size=FONTS.size_title + 4, fg=theme.text_muted, bg=self._bg,
+        ).pack(anchor="w", pady=(0, self._px(10)))
         tk.Label(
-            empty, text=_("Select a bookmark"), bg=theme.bg_card,
-            fg=theme.text_primary, font=FONTS.body(bold=True),
-        ).pack(anchor="w", padx=14, pady=(14, 4))
+            empty, text=_("Select a bookmark"), bg=self._bg,
+            fg=theme.text_primary, font=FONTS.body(bold=True), anchor="w",
+        ).pack(fill=tk.X, pady=(0, self._px(4)))
         _rail_text(tk.Label(
             empty,
             text=message or _("Choose one row to see notes, saved state, and quick actions."),
-            bg=theme.bg_card, fg=theme.text_secondary, font=FONTS.small(),
-        )).pack(fill=tk.X, padx=14, pady=(0, 14))
+            bg=self._bg, fg=theme.text_secondary, font=FONTS.small(),
+        )).pack(fill=tk.X)
 
     def show_bookmark(self, bookmark: Bookmark, **_context):
         """Render a selected bookmark without opening another window."""
         theme = get_theme()
+        bg = self._bg
         self.current_bookmark = bookmark
         for widget in self.content.winfo_children():
             widget.destroy()
 
-        hero = tk.Frame(self.content, bg=theme.bg_dark)
-        hero.pack(fill=tk.X, pady=(10, 8))
-        domain = display_or_fallback(bookmark.domain, "?")
-        tk.Label(
-            hero, text=domain[0].upper(), bg=theme.bg_tertiary,
-            fg=theme.text_primary, font=FONTS.hero(bold=True), width=3, pady=9,
-        ).pack(side=tk.LEFT, anchor="n", padx=(0, 12))
-        identity = tk.Frame(hero, bg=theme.bg_dark)
+        hero = tk.Frame(self.content, bg=bg)
+        hero.pack(fill=tk.X, pady=(self._px(4), self._px(14)))
+        self._tile(hero, bookmark, self._px(44)).pack(side=tk.LEFT, anchor="n", padx=(0, self._px(12)))
+        identity = tk.Frame(hero, bg=bg)
         identity.pack(side=tk.LEFT, fill=tk.X, expand=True)
         _rail_text(tk.Label(
             identity, text=display_or_fallback(bookmark.title, _("Untitled bookmark")),
-            bg=theme.bg_dark, fg=theme.text_primary, font=FONTS.subtitle(bold=True),
+            bg=bg, fg=theme.text_primary, font=FONTS.title(bold=True),
         )).pack(fill=tk.X)
-        tk.Label(
-            identity, text=domain, bg=theme.bg_dark,
-            fg=theme.text_muted, font=FONTS.small(), anchor="w",
-        ).pack(fill=tk.X, pady=(3, 0))
+        domain = display_or_fallback(bookmark.domain, "")
+        if domain:
+            link = tk.Frame(identity, bg=bg, cursor="hand2")
+            link.pack(anchor="w", pady=(self._px(3), 0))
+            link_text = tk.Label(
+                link, text=domain, bg=bg, fg=theme.text_link, font=FONTS.small(), cursor="hand2",
+            )
+            link_text.pack(side=tk.LEFT)
+            link_icon = icon_label(
+                link, "open", size=FONTS.size_small, fg=theme.text_link, bg=bg, cursor="hand2",
+            )
+            link_icon.pack(side=tk.LEFT, padx=(self._px(5), 0))
+            make_keyboard_activatable(
+                link, self._open_bookmark,
+                accessible_name=format_message("Open {domain}", domain=domain),
+            )
+            route_pointer_to_control(link, link_text, link_icon)
 
-        status_text, status_color = self._status_presentation(bookmark)
-        status = tk.Frame(self.content, bg=theme.bg_dark)
-        status.pack(fill=tk.X, pady=(2, 12))
-        tk.Label(
-            status, text=_("●"), bg=theme.bg_dark, fg=status_color,
-            font=FONTS.tiny(),
+        actions = tk.Frame(self.content, bg=bg)
+        actions.pack(fill=tk.X, pady=(0, self._px(16)))
+        ModernButton(
+            actions, text=_("Open"), style="primary", command=self._open_bookmark,
+            tooltip=_("Open this bookmark"), padx=20, pady=6, font=FONTS.small(bold=True),
         ).pack(side=tk.LEFT)
-        tk.Label(
-            status, text=status_text, bg=theme.bg_dark, fg=theme.text_secondary,
-            font=FONTS.small(),
-        ).pack(side=tk.LEFT, padx=(5, 0))
-        tk.Label(
-            status, text=_("Type: {kind}").format(kind=_bookmark_type(bookmark.url)),
-            bg=theme.bg_dark, fg=theme.text_muted, font=FONTS.tiny(),
-        ).pack(side=tk.RIGHT)
-
         ModernButton(
-            self.content, text=_("Open"), icon="↗", style="primary",
-            command=self._open_bookmark, tooltip=_("Open this bookmark"),
-            padx=12, pady=9,
-        ).pack(fill=tk.X, pady=(0, 8))
-        actions = tk.Frame(self.content, bg=theme.bg_dark)
-        actions.pack(fill=tk.X, pady=(0, 14))
-        ModernButton(
-            actions, text=_("Edit"), icon="✎", command=self._edit_bookmark,
-            tooltip=_("Edit title, collection, tags, notes, and URL"), pady=8,
-        ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
+            actions, text=_("Edit"), command=self._edit_bookmark,
+            tooltip=_("Edit title, collection, tags, notes, and URL"), padx=18, pady=6,
+        ).pack(side=tk.LEFT, padx=(self._px(8), 0))
         self.more_button = ModernButton(
-            actions, text=_("More"), icon="⋮", command=self._show_more_menu,
-            tooltip=_("More bookmark actions"), pady=8,
+            actions, text="", icon="more", command=self._show_more_menu,
+            tooltip=_("More bookmark actions"), accessible_name=_("More bookmark actions"),
+            padx=9, pady=6,
         )
-        self.more_button.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(4, 0))
+        self.more_button.pack(side=tk.LEFT, padx=(self._px(8), 0))
 
-        self._render_next_action(bookmark)
+        description = str(bookmark.description or "").strip()
+        if description:
+            _rail_text(tk.Label(
+                self.content, text=description, bg=bg, fg=theme.text_secondary, font=FONTS.body(),
+            )).pack(fill=tk.X, pady=(0, self._px(16)))
 
-        self._separator()
+        properties = self._property_grid()
+        category = str(bookmark.category or "").strip()
+        self._property(properties, _("Collection"), lambda cell: self._dot_value(
+            cell, display_or_fallback(category.rsplit(" / ", 1)[-1], _("Uncategorized")),
+            self.collection_color(category) if self.collection_color and category else theme.text_muted,
+        ))
+        tags = [*bookmark.tags, *bookmark.ai_tags]
+        self._property(properties, _("Tags"), lambda cell: self._tag_chips(cell, tags))
+        status_text, status_color = self._status_presentation(bookmark)
+        self._property(properties, _("Status"), lambda cell: self._dot_value(cell, status_text, status_color))
+        self._property(properties, _("Saved"), lambda cell: self._text_value(cell, _format_day(bookmark.created_at)))
+        self._property(properties, _("Visits"), lambda cell: self._text_value(cell, str(bookmark.visit_count or 0)))
+        self._property(properties, _("Offline copy"), lambda cell: self._text_value(cell, self._offline_state(bookmark)))
+        kind = _bookmark_type(bookmark.url)
+        if kind != _("Website"):
+            self._property(properties, _("Type"), lambda cell: self._text_value(cell, kind))
+
         self._section_label(_("Notes"))
         notes = str(bookmark.notes or "").strip()
-        _rail_text(tk.Label(
-            self.content,
-            text=notes or _("No notes yet. Edit this bookmark to add context for your future self."),
-            bg=theme.bg_dark, fg=theme.text_secondary if notes else theme.text_muted,
-            font=FONTS.small(),
-        )).pack(fill=tk.X, pady=(0, 12))
-
-        self._separator()
-        self._detail(_("Collection"), display_or_fallback(bookmark.category, _("Uncategorized")))
-        tags = [*bookmark.tags, *bookmark.ai_tags]
-        self._detail(_("Tags"), "  ".join(f"#{tag}" for tag in tags) if tags else _("No tags"))
-        self._detail(_("Saved"), _format_date(bookmark.created_at))
-        progress_labels = {
-            "unread": _("Unread"),
-            "in_progress": _("In progress"),
-            "finished": _("Finished"),
-        }
-        self._detail(
-            _("Reading progress"),
-            progress_labels.get(
-                getattr(bookmark, "reader_progress_state", "unread"),
-                _("Unread"),
-            ),
+        note_box = tk.Frame(
+            self.content, bg=bg, cursor="hand2",
+            highlightbackground=theme.border, highlightthickness=1,
         )
-        self._detail(_("Offline copy"), self._offline_state(bookmark))
-        self._render_reminder(bookmark)
+        note_box.pack(fill=tk.X, pady=(0, self._px(18)))
+        note_text = _rail_text(tk.Label(
+            note_box, text=notes or _("Add a note"), bg=bg,
+            fg=theme.text_secondary if notes else theme.text_muted, font=FONTS.small(),
+            cursor="hand2",
+        ))
+        note_text.pack(fill=tk.X, padx=self._px(10), pady=(self._px(8), self._px(8 if notes else 20)))
+        make_keyboard_activatable(note_box, self._edit_bookmark, accessible_name=_("Edit notes"))
+        route_pointer_to_control(note_box, note_text)
+
         self._render_similar(bookmark)
+        self._render_reminder(bookmark)
 
         structured_fields = structured_metadata_fields(bookmark)
         if structured_fields:
-            self._separator()
             self._section_label(_("Extracted details"))
+            extracted = self._property_grid()
             for key, value in sorted(structured_fields.items())[:6]:
                 label = key.replace("_", " ").title()
-                self._detail(label, format_structured_value(value))
+                self._property(extracted, label, lambda cell, v=value: self._text_value(cell, format_structured_value(v)))
 
         self._render_processing_timeline(bookmark)
 
+    # ----- building blocks ----------------------------------------------------
+
+    def _tile(self, parent, bookmark: Bookmark, size: int) -> tk.Canvas:
+        """The site icon on a plate, or the first letter on a colored tile."""
+        theme = get_theme()
+        canvas = accessible(
+            tk.Canvas(parent, width=size, height=size, bg=self._bg, highlightthickness=0, bd=0),
+            format_message("Site icon for {name}", name=bookmark.domain or bookmark.title or ""),
+            role="Canvas",
+        )
+        canvas.images = []
+        path = self.favicon_for(bookmark) if self.favicon_for else ""
+        radius = max(4, size // 5)
+        icon = favicon_image(canvas, path, max(12, int(size * 0.55))) if path else None
+        if icon is not None:
+            plate = rounded_rect_image(canvas, size, size, radius, theme.bg_tertiary)
+            if plate is not None:
+                canvas.images.append(plate)
+                canvas.create_image(0, 0, image=plate, anchor="nw")
+            canvas.images.append(icon)
+            canvas.create_image(size // 2, size // 2, image=icon)
+            return canvas
+        seed = str(bookmark.domain or bookmark.title or bookmark.id)
+        tile_bg, tile_fg = tile_colors(seed, is_dark_surface(self._bg))
+        plate = rounded_rect_image(canvas, size, size, radius, tile_bg)
+        if plate is not None:
+            canvas.images.append(plate)
+            canvas.create_image(0, 0, image=plate, anchor="nw")
+        else:
+            canvas.create_rectangle(0, 0, size, size, fill=tile_bg, outline="")
+        letter = (display_or_fallback(bookmark.domain, "") or display_or_fallback(bookmark.title, "?"))[:1].upper()
+        canvas.create_text(
+            size // 2, size // 2, text=letter, fill=tile_fg,
+            font=(FONTS.strong_family or FONTS.family, max(8, int(FONTS.size_title * size / scaled_px(self, 44))), "normal"),
+        )
+        return canvas
+
+    def _property_grid(self) -> tk.Frame:
+        grid = tk.Frame(self.content, bg=self._bg)
+        grid.pack(fill=tk.X, pady=(0, self._px(18)))
+        grid.columnconfigure(1, weight=1)
+        grid.rows = 0
+        return grid
+
+    def _property(self, grid: tk.Frame, label: str, fill_value: Callable[[tk.Frame], None]):
+        """One label and value row, with a hairline under it."""
+        theme = get_theme()
+        row = grid.rows
+        tk.Label(
+            grid, text=label, bg=self._bg, fg=theme.text_muted, font=FONTS.small(), anchor="w",
+        ).grid(row=row, column=0, sticky="nw", padx=(0, self._px(12)), pady=self._px(8))
+        cell = tk.Frame(grid, bg=self._bg)
+        cell.grid(row=row, column=1, sticky="ew", pady=self._px(6))
+        fill_value(cell)
+        tk.Frame(grid, bg=theme.border_muted, height=1).grid(row=row + 1, column=0, columnspan=2, sticky="ew")
+        grid.rows = row + 2
+
+    def _text_value(self, cell: tk.Frame, text: str):
+        _rail_text(tk.Label(
+            cell, text=display_or_fallback(text), bg=self._bg,
+            fg=get_theme().text_primary, font=FONTS.small(),
+        )).pack(fill=tk.X, pady=(self._px(2), 0))
+
+    def _dot_value(self, cell: tk.Frame, text: str, color: str):
+        theme = get_theme()
+        dot = tk.Label(cell, bg=self._bg)
+        image = circle_image(cell, self._px(8), color)
+        if image is not None:
+            dot.configure(image=image)
+            dot.image = image
+        else:
+            dot.configure(text=_("●"), fg=color, font=FONTS.tiny())
+        dot.pack(side=tk.LEFT, padx=(0, self._px(8)), pady=(self._px(2), 0))
+        tk.Label(
+            cell, text=text, bg=self._bg, fg=theme.text_primary, font=FONTS.small(), anchor="w",
+        ).pack(side=tk.LEFT, fill=tk.X, expand=True, pady=(self._px(2), 0))
+
+    def _tag_chips(self, cell: tk.Frame, tags: list[str]):
+        theme = get_theme()
+        if not tags:
+            tk.Label(
+                cell, text=_("No tags"), bg=self._bg, fg=theme.text_muted, font=FONTS.small(), anchor="w",
+            ).pack(side=tk.LEFT, pady=(self._px(2), 0))
+            return
+        shown = tags[:4]
+        for tag in shown:
+            tk.Label(
+                cell, text=tag, bg=theme.tag_bg, fg=theme.tag_text, font=FONTS.tiny(),
+                padx=self._px(7), pady=self._px(2),
+            ).pack(side=tk.LEFT, padx=(0, self._px(6)))
+        if len(tags) > len(shown):
+            tk.Label(
+                cell, text=f"+{len(tags) - len(shown)}", bg=self._bg, fg=theme.text_muted, font=FONTS.tiny(),
+            ).pack(side=tk.LEFT)
+
+    def _section_label(self, text: str):
+        theme = get_theme()
+        tk.Label(
+            self.content, text=text, bg=self._bg,
+            fg=theme.text_primary, font=FONTS.body(bold=True), anchor="w",
+        ).pack(fill=tk.X, pady=(0, self._px(8)))
+
+    # ----- sections -----------------------------------------------------------
+
     def _render_processing_timeline(self, bookmark: Bookmark):
         """Show bounded local processing state without source content."""
-        self._separator()
-        self._section_label(_("Processing timeline"))
+        self._section_label(_("Processing"))
         try:
             events = self.timeline_service.list_events(bookmark)
         except Exception:
@@ -347,32 +435,35 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             tk.Label(
                 self.content,
                 text=_("No local processing events yet."),
-                bg=get_theme().bg_dark, fg=get_theme().text_muted,
+                bg=self._bg, fg=get_theme().text_muted,
                 font=FONTS.small(), anchor="w", justify=tk.LEFT,
-            ).pack(fill=tk.X, pady=(0, 12))
+            ).pack(fill=tk.X, pady=(0, self._px(18)))
             return
 
         for event in events[-20:]:
             self._render_processing_event(bookmark, event)
+        tk.Frame(self.content, bg=self._bg, height=self._px(12)).pack(fill=tk.X)
 
     def _render_processing_event(self, bookmark: Bookmark, event: ProcessingTimelineEvent):
         theme = get_theme()
+        surface = theme.bg_card
         row = tk.Frame(
-            self.content, bg=theme.bg_card,
-            highlightbackground=theme.card_border, highlightthickness=1,
+            self.content, bg=surface,
+            highlightbackground=theme.border_muted, highlightthickness=1,
         )
-        row.pack(fill=tk.X, pady=(0, 7))
-        heading = tk.Frame(row, bg=theme.bg_card)
-        heading.pack(fill=tk.X, padx=11, pady=(9, 3))
+        row.pack(fill=tk.X, pady=(0, self._px(6)))
+        inset = self._px(10)
+        heading = tk.Frame(row, bg=surface)
+        heading.pack(fill=tk.X, padx=inset, pady=(self._px(8), self._px(2)))
         tk.Label(
             heading,
             text=_timeline_operation_label(event.operation),
-            bg=theme.bg_card, fg=theme.text_primary,
+            bg=surface, fg=theme.text_primary,
             font=FONTS.small(bold=True), anchor="w",
         ).pack(side=tk.LEFT, fill=tk.X, expand=True)
         tk.Label(
             heading, text=_timeline_state_label(event.state),
-            bg=theme.bg_card, fg=theme.text_secondary,
+            bg=surface, fg=theme.text_secondary,
             font=FONTS.tiny(), anchor="e",
         ).pack(side=tk.RIGHT)
         tk.Label(
@@ -382,79 +473,82 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
                 backend=event.backend or _("local"),
                 time=_timeline_time_label(event.timestamp),
             ),
-            bg=theme.bg_card, fg=theme.text_muted,
+            bg=surface, fg=theme.text_muted,
             font=FONTS.tiny(), anchor="w",
-        ).pack(fill=tk.X, padx=11, pady=(0, 2))
+        ).pack(fill=tk.X, padx=inset, pady=(0, self._px(2)))
         tk.Label(
             row, text=_timeline_artifact_label(event),
-            bg=theme.bg_card, fg=theme.text_secondary,
+            bg=surface, fg=theme.text_secondary,
             font=FONTS.tiny(), anchor="w",
-        ).pack(fill=tk.X, padx=11, pady=(0, 2))
+        ).pack(fill=tk.X, padx=inset, pady=(0, self._px(2)))
         if event.reader_reason and event.state != "success":
             _rail_text(tk.Label(
                 row, text=suitability_message(ReaderSuitability(event.reader_reason)),
-                bg=theme.bg_card, fg=theme.text_secondary, font=FONTS.tiny(),
-            )).pack(fill=tk.X, padx=11, pady=(0, 3))
+                bg=surface, fg=theme.text_secondary, font=FONTS.tiny(),
+            )).pack(fill=tk.X, padx=inset, pady=(0, self._px(3)))
         elif event.error:
             _rail_text(tk.Label(
                 row,
                 text=_("Error: {error}").format(error=event.error),
-                bg=theme.bg_card, fg=theme.accent_warning, font=FONTS.tiny(),
-            )).pack(fill=tk.X, padx=11, pady=(0, 3))
+                bg=surface, fg=theme.accent_warning, font=FONTS.tiny(),
+            )).pack(fill=tk.X, padx=inset, pady=(0, self._px(3)))
         if event.retryable or event.removable:
-            actions = tk.Frame(row, bg=theme.bg_card)
-            actions.pack(fill=tk.X, padx=11, pady=(3, 9))
+            actions = tk.Frame(row, bg=surface)
+            actions.pack(fill=tk.X, padx=inset, pady=(self._px(3), self._px(8)))
             if event.retryable and self.on_retry_processing:
                 ModernButton(
-                    actions, text=_("Retry"), icon="↻",
+                    actions, text=_("Retry"), icon="sync",
                     command=lambda bm=bookmark, item=event: self.on_retry_processing(bm, item),
                     tooltip=_("Retry this local processing step"),
-                    padx=8, pady=5,
-                ).pack(side=tk.LEFT, padx=(0, 5))
+                    padx=8, pady=4,
+                ).pack(side=tk.LEFT, padx=(0, self._px(6)))
             if event.removable and event.state in {"success", "missing", "marginal", "unsuitable"} and self.on_remove_processing:
                 ModernButton(
-                    actions, text=_("Remove"), icon="×",
+                    actions, text=_("Remove"), icon="delete",
                     command=lambda bm=bookmark, item=event: self.on_remove_processing(bm, item),
                     tooltip=_("Remove this derived artifact"),
-                    padx=8, pady=5,
+                    padx=8, pady=4,
                 ).pack(side=tk.LEFT)
 
     def _render_reminder(self, bookmark: Bookmark):
         """A remind-on date, set with one click or typed, cleared the same way."""
         theme = get_theme()
-        self._separator()
+        bg = self._bg
         self._section_label(_("Remind me"))
         self.reminder_label = _rail_text(tk.Label(
-            self.content, text=_reminder_text(bookmark), bg=theme.bg_dark,
+            self.content, text=_reminder_text(bookmark), bg=bg,
             fg=theme.accent_warning if bookmark.reminder_due() else theme.text_secondary,
             font=FONTS.small(),
         ))
-        self.reminder_label.pack(fill=tk.X, pady=(0, 6))
-        quick = tk.Frame(self.content, bg=theme.bg_dark)
-        quick.pack(fill=tk.X, pady=(0, 6))
+        self.reminder_label.pack(fill=tk.X, pady=(0, self._px(8)))
+        quick = tk.Frame(self.content, bg=bg)
+        quick.pack(fill=tk.X, pady=(0, self._px(6)))
         for text, days in ((_("Tomorrow"), 1), (_("In a week"), 7), (_("In a month"), 30)):
             ModernButton(
-                quick, text=text, padx=6, pady=4, font=FONTS.tiny(),
+                quick, text=text, padx=8, pady=3, font=FONTS.tiny(),
                 command=lambda value=f"+{days}": self._set_reminder(value),
-            ).pack(side=tk.LEFT, padx=(0, 4))
+            ).pack(side=tk.LEFT, padx=(0, self._px(6)))
         if bookmark.remind_on:
             ModernButton(
-                quick, text=_("Clear"), padx=6, pady=4, font=FONTS.tiny(),
+                quick, text=_("Clear"), style="ghost", padx=8, pady=3, font=FONTS.tiny(),
                 command=lambda: self._set_reminder(""),
             ).pack(side=tk.LEFT)
-        exact = tk.Frame(self.content, bg=theme.bg_dark)
-        exact.pack(fill=tk.X, pady=(0, 12))
+        exact = tk.Frame(self.content, bg=bg)
+        exact.pack(fill=tk.X, pady=(0, self._px(18)))
         self.reminder_var = tk.StringVar(self, value=bookmark.remind_on)
-        self.reminder_entry = accessible(
-            ttk.Entry(exact, textvariable=self.reminder_var, width=14), _("Remind on date"),
-        )
+        self.reminder_entry = accessible(tk.Entry(
+            exact, textvariable=self.reminder_var, width=14, font=FONTS.small(),
+            bg=theme.bg_secondary, fg=theme.text_primary, insertbackground=theme.text_primary,
+            relief=tk.FLAT, bd=0, highlightthickness=1,
+            highlightbackground=theme.border, highlightcolor=theme.border_active,
+        ), _("Remind on date"))
         self.reminder_entry.bind("<Return>", lambda _event: self._set_reminder(self.reminder_var.get()))
         ModernButton(
-            exact, text=_("Set date"), padx=8, pady=4, font=FONTS.tiny(),
+            exact, text=_("Set date"), padx=10, pady=3, font=FONTS.tiny(),
             command=lambda: self._set_reminder(self.reminder_var.get()),
             tooltip=_("Type a date like 2027-01-15, or +7 for a week from today"),
-        ).pack(side=tk.RIGHT, padx=(6, 0))
-        self.reminder_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        ).pack(side=tk.RIGHT, padx=(self._px(6), 0))
+        self.reminder_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=self._px(4))
 
     def _set_reminder(self, value: str) -> None:
         if not self.current_bookmark or not self.on_set_reminder:
@@ -476,13 +570,12 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         if not self.request_similar:
             return
         theme = get_theme()
-        self._separator()
-        self._section_label(_("Similar bookmarks"))
-        self.similar_frame = tk.Frame(self.content, bg=theme.bg_dark)
-        self.similar_frame.pack(fill=tk.X, pady=(0, 12))
+        self._section_label(_("Related"))
+        self.similar_frame = tk.Frame(self.content, bg=self._bg)
+        self.similar_frame.pack(fill=tk.X, pady=(0, self._px(18)))
         _rail_text(tk.Label(
             self.similar_frame, text=_("Comparing with the search index on this PC…"),
-            bg=theme.bg_dark, fg=theme.text_muted, font=FONTS.small(),
+            bg=self._bg, fg=theme.text_muted, font=FONTS.small(),
         )).pack(fill=tk.X)
         generation = self._similar_generation
         self.request_similar(bookmark, lambda report: self._show_similar(generation, report))
@@ -500,63 +593,70 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         for widget in list(frame.children.values()):
             widget.destroy()
         theme = get_theme()
+        bg = self._bg
         if report.get("status") != "ready":
             _rail_text(tk.Label(
-                frame, text=_similar_status_text(report), bg=theme.bg_dark,
+                frame, text=_similar_status_text(report), bg=bg,
                 fg=theme.text_secondary, font=FONTS.small(),
             )).pack(fill=tk.X)
             return
         for item in report.get("similar") or []:
-            row = tk.Frame(frame, bg=theme.bg_dark)
-            row.pack(fill=tk.X, pady=(0, 3))
+            row = tk.Frame(frame, bg=bg)
+            row.pack(fill=tk.X, pady=(0, self._px(2)))
+            url = str(item.get("url") or "")
+            neighbor = SimpleNamespace(
+                id=item.get("bookmark_id"), title=str(item.get("title") or ""),
+                domain=urlparse(url).netloc.removeprefix("www."),
+            )
+            self._tile(row, neighbor, self._px(28)).pack(side=tk.LEFT, padx=(0, self._px(4)))
             tk.Label(
-                row, text=f"{float(item.get('score') or 0):.2f}", bg=theme.bg_dark,
-                fg=theme.text_muted, font=FONTS.tiny(), width=5, anchor="e",
-            ).pack(side=tk.RIGHT)
+                row, text=f"{float(item.get('score') or 0):.2f}", bg=bg,
+                fg=theme.text_muted, font=FONTS.tiny(), anchor="e",
+            ).pack(side=tk.RIGHT, padx=(self._px(6), 0))
             title = display_or_fallback(item.get("title"), _("Untitled bookmark"))
             if len(title) > 90:
                 title = title[:89] + "…"
             button = ModernButton(
-                row, text=title,
-                padx=6, pady=3, font=FONTS.tiny(),
+                row, text=title, style="ghost", fg=theme.text_primary,
+                padx=6, pady=4, font=FONTS.small(bold=True),
                 command=lambda bookmark_id=int(item["bookmark_id"]): self._select_similar(bookmark_id),
                 tooltip=format_message(
-                    "{category} · {url}", category=item.get("category") or "", url=item.get("url") or "",
+                    "{category} · {url}", category=item.get("category") or "", url=url,
                 ),
             )
             # The title wraps inside the button. Centered on one line, a narrow
             # rail cut off both its ends.
-            button.label.pack_configure(fill=tk.X)
+            button.align_left()
             _rail_text(button.label)
             button.pack(side=tk.LEFT, fill=tk.X, expand=True)
         categories = report.get("categories") or []
         if not categories:
             return
         tk.Label(
-            frame, text=_("Where to file it"), bg=theme.bg_dark,
-            fg=theme.text_muted, font=FONTS.tiny(), anchor="w",
-        ).pack(fill=tk.X, pady=(8, 3))
+            frame, text=_("Where to file it"), bg=bg,
+            fg=theme.text_muted, font=FONTS.small(), anchor="w",
+        ).pack(fill=tk.X, pady=(self._px(10), self._px(4)))
         for item in categories:
-            row = tk.Frame(frame, bg=theme.bg_dark)
-            row.pack(fill=tk.X, pady=(0, 3))
+            row = tk.Frame(frame, bg=bg)
+            row.pack(fill=tk.X, pady=(0, self._px(3)))
             tk.Label(
-                row, text=f"{float(item.get('score') or 0):.0%}", bg=theme.bg_dark,
+                row, text=f"{float(item.get('score') or 0):.0%}", bg=bg,
                 fg=theme.text_muted, font=FONTS.tiny(), width=5, anchor="e",
             ).pack(side=tk.RIGHT)
             if item.get("current"):
                 tk.Label(
-                    row, text=_("Current"), bg=theme.bg_dark,
+                    row, text=_("Current"), bg=bg,
                     fg=theme.text_muted, font=FONTS.tiny(),
-                ).pack(side=tk.RIGHT, padx=(0, 6))
+                ).pack(side=tk.RIGHT, padx=(0, self._px(6)))
             elif self.on_file_into:
                 ModernButton(
-                    row, text=_("File here"), padx=6, pady=2, font=FONTS.tiny(),
+                    row, text=_("File here"), padx=8, pady=2, font=FONTS.tiny(),
                     command=lambda category=str(item["category"]): self._file_into(category),
                     tooltip=format_message("Move this bookmark to {category}", category=item["category"]),
-                ).pack(side=tk.RIGHT, padx=(0, 6))
+                ).pack(side=tk.RIGHT, padx=(0, self._px(6)))
             _rail_text(tk.Label(
                 row, text=display_or_fallback(item.get("category"), _("Uncategorized")),
-                bg=theme.bg_dark, fg=theme.text_primary, font=FONTS.small(),
+                bg=bg, fg=theme.text_primary, font=FONTS.small(),
             )).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
     def _select_similar(self, bookmark_id: int) -> None:
@@ -567,63 +667,12 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         if self.current_bookmark is not None and self.on_file_into:
             self.on_file_into(self.current_bookmark, category)
 
-    def _render_next_action(self, bookmark: Bookmark):
-        """Render one calm, state-aware recommendation instead of analytics."""
-        theme = get_theme()
-        self._separator()
-        self._section_label(_("Next action"))
-        title, detail, action_label, action_kind = _next_action(bookmark)
-        card = tk.Frame(
-            self.content, bg=theme.bg_card,
-            highlightbackground=theme.card_border, highlightthickness=1,
-        )
-        card.pack(fill=tk.X, pady=(0, 14))
-        tk.Label(
-            card, text=title, bg=theme.bg_card,
-            fg=theme.text_primary, font=FONTS.body(bold=True),
-            anchor="w",
-        ).pack(fill=tk.X, padx=13, pady=(12, 4))
-        _rail_text(tk.Label(
-            card, text=detail, bg=theme.bg_card,
-            fg=theme.text_secondary, font=FONTS.small(),
-        )).pack(fill=tk.X, padx=13, pady=(0, 10))
-        command = self._edit_bookmark if action_kind == "edit" else self._open_bookmark
-        # A secondary button, so Open stays the one filled action in the panel.
-        ModernButton(
-            card, text=action_label, icon="→",
-            command=command, tooltip=detail, padx=11, pady=8,
-        ).pack(fill=tk.X, padx=13, pady=(0, 12))
-
-    def _detail(self, label: str, value: str):
-        theme = get_theme()
-        tk.Label(
-            self.content, text=label, bg=theme.bg_dark,
-            fg=theme.text_muted, font=FONTS.tiny(), anchor="w",
-        ).pack(fill=tk.X, pady=(0, 2))
-        _rail_text(tk.Label(
-            self.content, text=display_or_fallback(value), bg=theme.bg_dark,
-            fg=theme.text_primary, font=FONTS.small(),
-        )).pack(fill=tk.X, pady=(0, 10))
-
-    def _section_label(self, text: str):
-        # Small capitals in the muted color, the same as the sidebar's section
-        # labels, so the content under each one carries the weight.
-        theme = get_theme()
-        tk.Label(
-            self.content, text=text.upper(), bg=theme.bg_dark,
-            fg=theme.text_muted, font=FONTS.tiny(bold=True), anchor="w",
-        ).pack(fill=tk.X, pady=(2, 8))
-
-    def _separator(self):
-        theme = get_theme()
-        tk.Frame(self.content, bg=theme.border_muted, height=1).pack(fill=tk.X, pady=(2, 12))
-
     def _status_presentation(self, bookmark: Bookmark) -> tuple[str, str]:
         theme = get_theme()
         if not bookmark.is_valid:
-            return _("Needs review"), theme.accent_warning
+            return _("Needs review"), theme.accent_error
         if bookmark.read_later:
-            return _("Read later"), theme.accent_secondary
+            return _("Read later"), theme.accent_warning
         reader_state = getattr(bookmark, "reader_progress_state", "unread")
         if reader_state == "finished":
             return _("Finished"), theme.accent_success
@@ -631,7 +680,7 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
             return _("In progress"), theme.accent_primary
         if bookmark.visit_count:
             return _("Read"), theme.accent_success
-        return _("Unread"), theme.accent_cyan
+        return _("Unread"), theme.accent_primary
 
     @staticmethod
     def _offline_state(bookmark: Bookmark) -> str:
@@ -659,26 +708,22 @@ class BookmarkDetailPanel(tk.Frame, ThemedWidget):
         return _("Available ({size})").format(size=rendered)
 
     def _show_more_menu(self):
-        theme = get_theme()
-        menu = tk.Menu(
-            self, tearoff=0, bg=theme.bg_secondary, fg=theme.text_primary,
-            activebackground=theme.selection, activeforeground=theme.text_primary,
-            borderwidth=0,
-        )
+        items = []
         if (
             self.current_bookmark
             and self.current_bookmark.snapshot_path
             and self.on_open_offline
         ):
-            menu.add_command(
-                label=_("Open offline copy"),
-                command=self._open_offline_copy,
-            )
-        menu.add_command(label=_("Edit bookmark"), command=self._edit_bookmark)
-        menu.add_separator()
-        menu.add_command(label=_("Move bookmark to Trash"), command=self._delete_bookmark)
+            items.append((_("Open offline copy"), self._open_offline_copy))
+        items.append((_("Edit bookmark"), self._edit_bookmark))
+        items.append((None, None))
+        items.append((_("Move bookmark to Trash"), self._delete_bookmark))
         button = self.more_button
-        menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height() + 3)
+        button.update_idletasks()
+        StyledDropdownMenu(
+            self.winfo_toplevel(), items,
+            button.winfo_rootx(), button.winfo_rooty() + button.winfo_height() + scaled_px(button, 4),
+        )
 
     def _open_bookmark(self):
         if self.current_bookmark and self.on_open:

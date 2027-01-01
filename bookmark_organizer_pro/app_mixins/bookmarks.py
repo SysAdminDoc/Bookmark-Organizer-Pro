@@ -8,7 +8,6 @@ from typing import Dict, List, Set
 
 from bookmark_organizer_pro.i18n import (
     _,
-    collation_key,
     format_date,
     format_message,
     format_month_day,
@@ -16,6 +15,7 @@ from bookmark_organizer_pro.i18n import (
 )
 from bookmark_organizer_pro.logging_config import log
 from bookmark_organizer_pro.models import Bookmark
+from bookmark_organizer_pro.ui.drawing import category_color, is_dark_surface
 from bookmark_organizer_pro.ui.feedback import ToastNotification
 from bookmark_organizer_pro.ui.foundation import (
     DesignTokens,
@@ -98,6 +98,42 @@ def _saved_cell(value: str, now: datetime | None = None) -> str:
     return f"{format_month_day(parsed)}\n{parsed.year}"
 
 
+def _saved_short(value: str, now: datetime | None = None) -> str:
+    """One short line for the list: recent days by name, this year as a month and day."""
+    try:
+        parsed = datetime.fromisoformat(str(value or "").replace("Z", "+00:00"))
+        if parsed.tzinfo is not None:
+            parsed = parsed.replace(tzinfo=None)
+    except (TypeError, ValueError):
+        return "—"
+    now = now or datetime.now()
+    if (now.date() - parsed.date()).days < 7:
+        return _relative_added(value, now)
+    if parsed.year == now.year:
+        return format_month_day(parsed)
+    return format_date(parsed)
+
+
+def _is_unread(bookmark: Bookmark) -> bool:
+    """Never opened and never started in the reader."""
+    return (
+        bookmark.is_valid
+        and not bookmark.visit_count
+        and getattr(bookmark, "reader_progress_state", "unread") == "unread"
+    )
+
+
+def _status_badge(bookmark: Bookmark) -> tuple[str, str]:
+    """The one state worth a word beside the title, or nothing for a plain save."""
+    if not bookmark.is_valid:
+        return "broken", _("Needs review")
+    if bookmark.read_later:
+        return "read_later", _("Read later")
+    if getattr(bookmark, "reader_progress_state", "unread") == "in_progress":
+        return "in_progress", _("In progress")
+    return "", ""
+
+
 def _saved_sort_value(value: str) -> datetime | None:
     """Parse the source timestamp once for typed table ordering."""
     try:
@@ -175,6 +211,8 @@ class BookmarkViewMixin:
         if quick_filter:
             if quick_filter == "pinned":
                 bookmarks = [bm for bm in bookmarks if bm.is_pinned]
+            elif quick_filter == "read_later":
+                bookmarks = [bm for bm in bookmarks if bm.read_later]
             elif quick_filter == "broken":
                 bookmarks = [bm for bm in bookmarks if not bm.is_valid]
             elif quick_filter == "recent":
@@ -210,17 +248,16 @@ class BookmarkViewMixin:
             elif hasattr(self, "_set_search_validation"):
                 self._set_search_validation([])
         
-        if query:
-            bookmarks.sort(key=lambda b: not b.is_pinned)
-        else:
-            # The key a Title column sort uses, so clicking that header after a
-            # refresh keeps names in the same order. sort() calls it once each.
-            bookmarks.sort(key=lambda b: (not b.is_pinned, collation_key(b.title)))
+        if not query:
+            # Newest first, the way a library of saved links is read. Both
+            # sorts are stable, so pinned bookmarks lead in that same order.
+            bookmarks.sort(key=lambda b: b.created_at or "", reverse=True)
+        bookmarks.sort(key=lambda b: not b.is_pinned)
 
         if self.count_label and not bookmarks and not total_bookmarks:
-            self.count_label.configure(text=_("Library"))
+            self.count_label.configure(text=_("All bookmarks"))
             if getattr(self, 'library_context_label', None):
-                self.library_context_label.configure(text=_("Ready for your first save"))
+                self.library_context_label.configure(text="")
             if getattr(self, 'view_hint_label', None):
                 self.view_hint_label.configure(text=_("Local and ready"))
 
@@ -228,7 +265,6 @@ class BookmarkViewMixin:
         self._table_visible_total = len(bookmarks)
         self._table_library_total = total_bookmarks
         self._set_collection_summary_visible(total_bookmarks > 0)
-        self._set_content_header_visible(total_bookmarks > 0)
         if total_bookmarks > 0:
             self._refresh_collection_summary(
                 visible_count=len(bookmarks),
@@ -240,20 +276,20 @@ class BookmarkViewMixin:
         if getattr(self, "collection_filter_btn", None):
             self.collection_filter_btn.set_text(
                 self.current_category
-                or (truncate_middle(collection.name, 28) if collection else "All collections")
+                or (truncate_middle(collection.name, 28) if collection else "Collection")
             )
         if getattr(self, "tag_filter_btn", None):
-            tag_label = "All tags"
+            tag_label = "Tags"
             if query.lower().startswith("tag:"):
                 tag_label = f"#{query.split(':', 1)[1]}"
             self.tag_filter_btn.set_text(tag_label)
         if getattr(self, "type_filter_btn", None):
             type_labels = {
-                "pinned": "Pinned", "recent": "Inbox",
+                "pinned": "Pinned", "read_later": "Read later", "recent": "Inbox",
                 "broken": "Needs review", "untagged": "Untagged",
                 "in_progress": "In progress", "reminders": "Reminders due",
             }
-            self.type_filter_btn.set_text(type_labels.get(quick_filter, "All types"))
+            self.type_filter_btn.set_text(type_labels.get(quick_filter, "Status"))
 
         # Toggle empty state vs list view
         if hasattr(self, 'empty_state'):
@@ -390,6 +426,18 @@ class BookmarkViewMixin:
         if hasattr(self, "_refresh_table_semantic_status"):
             self._refresh_table_semantic_status()
 
+    def _collection_color(self, name: str) -> str:
+        """The collection's own color, or a steady hue picked from its name."""
+        theme = get_theme()
+        if not name:
+            return theme.text_muted
+        manager = getattr(self, "category_manager", None)
+        category = getattr(manager, "categories", {}).get(name)
+        color = str(getattr(category, "color", "") or "").strip()
+        if len(color) == 7 and color.startswith("#"):
+            return color
+        return category_color(name, is_dark_surface(theme.bg_primary))
+
     def _build_table_row(self, position: int, bm: Bookmark) -> dict:
         """Build one calm two-line row with state and pin in their own columns."""
         title_text = display_or_fallback(bm.title, "Untitled bookmark")
@@ -419,6 +467,9 @@ class BookmarkViewMixin:
 
         item_id = str(bm.id)
         self._tree_domains.setdefault(bm.domain, set()).add(item_id)
+        status = _bookmark_status(bm)
+        status_kind, status_label = _status_badge(bm)
+        collection_name = display_or_fallback(bm.category, _("Uncategorized"))
         return {
             "iid": item_id,
             "text": truncate_middle(display_or_fallback(bm.domain, _("Unknown site")), 14),
@@ -426,11 +477,27 @@ class BookmarkViewMixin:
                 f"{truncate_middle(title_text, 54)}\n{subtitle}",
                 f"{category}\n{truncate_middle(tags_str, 28)}",
                 _saved_cell(bm.created_at),
-                _bookmark_status(bm),
+                status,
                 _("Yes") if bm.is_pinned else _("No"),
             ),
             "tags": tuple(row_tags),
             "favicon": self.favicon_manager.get_cached(bm.domain),
+            "display": {
+                "title": title_text,
+                "subtitle": display_or_fallback(bm.description or bm.notes, ""),
+                "domain": display_or_fallback(bm.domain, ""),
+                "url": bm.url,
+                "letter": display_or_fallback(bm.domain, title_text)[:1],
+                "collection": collection_name.rsplit(" / ", 1)[-1],
+                "collection_color": self._collection_color(collection_name),
+                "tags": [*bm.tags, *bm.ai_tags],
+                "saved": _saved_short(bm.created_at),
+                "pinned": bool(bm.is_pinned),
+                "unread": _is_unread(bm),
+                "archived": bool(bm.is_archived),
+                "status_kind": status_kind,
+                "status_label": status_label,
+            },
         }
 
     def _load_more_bookmarks(self):

@@ -3385,7 +3385,7 @@ class TestUIFoundation(unittest.TestCase):
             Bookmark(id=1, url="https://a.com", title="A", is_pinned=True,
                      created_at="2026-04-18T00:00:00", tags=["x"]),
             Bookmark(id=2, url="https://b.com", title="B", is_valid=False,
-                     created_at="2026-01-01T00:00:00"),
+                     created_at="2026-01-01T00:00:00", read_later=True),
             Bookmark(id=3, url="https://c.com", title="C", ai_tags=["ai"],
                      created_at="2026-01-01T00:00:00", reader_progress_state="in_progress"),
         ]
@@ -3393,6 +3393,7 @@ class TestUIFoundation(unittest.TestCase):
         self.assertEqual(counts.as_dict(), {
             "All": 3,
             "Pinned": 1,
+            "Read Later": 1,
             "Recent": 1,
             "Broken": 1,
             "Untagged": 1,

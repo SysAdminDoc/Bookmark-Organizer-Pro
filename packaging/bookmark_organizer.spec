@@ -98,7 +98,6 @@ hidden_imports = [
     'PIL.ImageFont',
     'bs4',
     'requests',
-    'tksheet',
     'lz4.block',
     # v6.0.0 — modular backend package
     'bookmark_organizer_pro',

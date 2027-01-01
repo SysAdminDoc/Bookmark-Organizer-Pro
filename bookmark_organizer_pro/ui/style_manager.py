@@ -489,6 +489,22 @@ class StyleManager:
             ]
         )
         
+        # The same bar on the sidebar's darker surface.
+        self.style.configure("Sidebar.Vertical.TScrollbar",
+            background=colors.scrollbar_bg,
+            troughcolor=colors.bg_dark,
+            borderwidth=0,
+            arrowsize=0,
+            width=8
+        )
+        self.style.map("Sidebar.Vertical.TScrollbar",
+            background=[
+                ("pressed", colors.scrollbar_thumb_hover),
+                ("active", colors.scrollbar_thumb_hover),
+                ("!active", colors.scrollbar_thumb)
+            ]
+        )
+
         self.style.configure("Horizontal.TScrollbar",
             background=colors.scrollbar_bg,
             troughcolor=colors.bg_primary,

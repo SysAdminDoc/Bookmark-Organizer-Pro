@@ -207,15 +207,20 @@ class ReaderViewDialog(tk.Toplevel):
         header = tk.Frame(self, bg=theme.bg_secondary, padx=16, pady=8)
         header.pack(fill=tk.X)
         # The controls on the right go in before the title, so they keep their
-        # room and a long title wraps in what is left.
+        # room and a long title wraps in what is left. When the title would get
+        # less than a short line, the controls move under it instead.
+        tools = tk.Frame(header, bg=theme.bg_secondary)
+        tools.pack(side=tk.RIGHT)
+        self._header_tools = tools
+        self._header_stacked = False
         self.export_button = ModernButton(
-            header,
+            tools,
             text=_("Export highlights"),
             command=self._export_highlights,
             style="primary",
         )
         self.export_button.pack(side=tk.RIGHT, padx=(12, 0))
-        self._build_speech_controls(header)
+        self._build_speech_controls(tools)
         title_stack = tk.Frame(header, bg=theme.bg_secondary)
         title_stack.pack(side=tk.LEFT, fill=tk.X, expand=True)
         wrap_to_width(tk.Label(
@@ -233,6 +238,7 @@ class ReaderViewDialog(tk.Toplevel):
             font=FONTS.small(),
         ))
         self.subtitle_label.pack(fill=tk.X, pady=(3, 0))
+        header.bind("<Configure>", lambda _event: self._fit_header(header, title_stack), add="+")
 
         self._build_notice()
 
@@ -279,8 +285,8 @@ class ReaderViewDialog(tk.Toplevel):
         side.grid_rowconfigure(3, weight=3, minsize=scaled_px(self, 44))
         side.grid_rowconfigure(6, weight=1, minsize=scaled_px(self, 28))
 
-        progress_frame = tk.Frame(header, bg=theme.bg_secondary)
-        progress_frame.pack(side=tk.RIGHT, padx=(8, 0), before=title_stack)
+        progress_frame = tk.Frame(self._header_tools, bg=theme.bg_secondary)
+        progress_frame.pack(side=tk.RIGHT, padx=(8, 0))
         tk.Label(
             progress_frame,
             text=_("Reading progress"),
@@ -448,6 +454,20 @@ class ReaderViewDialog(tk.Toplevel):
             side_width - scaled_px(self, 24),
         )
         self._show_notice()
+
+    def _fit_header(self, header, title_stack) -> None:
+        """Put the header controls beside the title, or under it when it is cramped."""
+        tools = self._header_tools
+        room = header.winfo_width() - tools.winfo_reqwidth() - scaled_px(header, 32)
+        stacked = room < scaled_px(header, 260)
+        if stacked == self._header_stacked:
+            return
+        self._header_stacked = stacked
+        if stacked:
+            tools.pack_configure(side=tk.BOTTOM, anchor="w", pady=(scaled_px(header, 8), 0))
+        else:
+            tools.pack_configure(side=tk.RIGHT, anchor="center", pady=0)
+        tools.pack_configure(before=title_stack)
 
     # ---- read aloud -----------------------------------------------------------
     def _build_speech_controls(self, header) -> None:

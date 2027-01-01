@@ -2,7 +2,7 @@
 
 Bookmark Organizer Pro is a local-first desktop bookmark and research manager. It keeps browser saves, offline copies, highlights, and search indexes on your machine, with optional AI and MCP access when you choose to enable them.
 
-Executable product contract: 74 CLI subcommands, 41 MCP tools, 6 AI providers, 3 extension surfaces, 63 service modules, 54 UI modules, and 61 test files.
+Executable product contract: 74 CLI subcommands, 41 MCP tools, 6 AI providers, 3 extension surfaces, 63 service modules, 57 UI modules, and 61 test files.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-v6.18.0-2dd4bf.svg)
@@ -856,7 +856,6 @@ On first run, the application will:
 - `requests`, `idna`, and `urllib3` for HTTP operations
 - `Pillow` for image processing
 - `defusedxml` and `lxml` for XML and HTML processing
-- `tksheet` for the desktop bookmark table
 - `lz4` for Firefox JSONLZ4 bookmark backups
 - `regex` for categorization and text processing
 
@@ -1661,7 +1660,8 @@ Settings and Tools menus and the link check, and pulls in its data,
 maintenance and research actions from `tools_data.py`, `tools_maintenance.py`
 and `tools_research.py`. The coordinator owns the shared
 managers, the background task runner and the undo stack. The library shows in
-one list view, a tksheet table in `ui/treeview.py`.
+one list view: a virtual canvas list in `ui/bookmark_list.py`, or the native
+Treeview in `ui/treeview.py` when accessible mode is on.
 
 Storage sits behind `BookmarkManager` in `managers/bookmarks.py`. It saves
 through `core/storage_manager.py` (JSON with atomic writes, rolling backups,

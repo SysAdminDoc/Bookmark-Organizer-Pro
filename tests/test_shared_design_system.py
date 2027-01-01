@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import tkinter
 from types import SimpleNamespace
 
 import pytest
 
 from bookmark_organizer_pro.ui import shell_widgets, treeview, widget_controls
+from bookmark_organizer_pro.ui.bookmark_list import BookmarkCanvasList
 from bookmark_organizer_pro.ui.foundation import DesignTokens, FONTS
 from bookmark_organizer_pro.ui.style_manager import StyleManager
 from bookmark_organizer_pro.ui.theme import ThemeColors
@@ -15,7 +17,6 @@ from bookmark_organizer_pro.ui.workflow_detail_panel import (
     BookmarkDetailPanel,
     _bookmark_type,
     _format_date,
-    _next_action,
     _timeline_artifact_label,
     _timeline_operation_label,
     _timeline_state_label,
@@ -60,11 +61,12 @@ class _Configurable:
 def test_desktop_scale_matches_dense_library_workspace():
     assert (DesignTokens.SPACE_XS, DesignTokens.SPACE_SM) == (4, 8)
     assert DesignTokens.RADIUS_LG <= 8
-    assert DesignTokens.TREEVIEW_ROW_HEIGHT == 64
-    assert DesignTokens.TABLE_HEADER_HEIGHT == 40
-    assert DesignTokens.RIGHT_SIDEBAR_WIDTH == 336
+    # Two-line rows: a title over the site and its description.
+    assert DesignTokens.TREEVIEW_ROW_HEIGHT == 56
+    assert DesignTokens.TABLE_HEADER_HEIGHT == 34
+    assert DesignTokens.RIGHT_SIDEBAR_WIDTH == 360
     assert FONTS.size_display < 28
-    assert DesignTokens.BUTTON_PAD_Y == DesignTokens.CONTROL_GAP
+    assert DesignTokens.BUTTON_HEIGHT == DesignTokens.INPUT_HEIGHT == 32
 
 
 def test_tag_suggestions_are_ranked_deterministically_and_dedupe_non_ascii():
@@ -93,7 +95,7 @@ def test_ttk_controls_define_complete_interaction_states(monkeypatch):
 
     manager.apply_theme(colors)
 
-    assert style.configurations["Treeview"]["rowheight"] == 64
+    assert style.configurations["Treeview"]["rowheight"] == DesignTokens.TREEVIEW_ROW_HEIGHT
     assert ("active", colors.bg_hover) in style.maps["Treeview"]["background"]
     assert ("disabled", colors.bg_tertiary) in style.maps["Treeview"]["background"]
     assert ("focus", colors.border_active) in style.maps["Treeview"]["bordercolor"]
@@ -118,6 +120,7 @@ def test_modern_button_focus_and_press_are_distinct_states(monkeypatch):
     button.fg = colors.text_primary
     button.hover_fg = colors.text_primary
     button.label = _Configurable()
+    button._parts = [button.label]
     button.options = {}
     button.command = None
     button.configure = lambda **kwargs: button.options.update(kwargs)
@@ -132,98 +135,81 @@ def test_modern_button_focus_and_press_are_distinct_states(monkeypatch):
     assert button.options["highlightthickness"] == DesignTokens.BORDER_WIDTH
 
 
-class _HoverSheet:
-    def __init__(self):
-        self.highlighted = []
-        self.redraws = 0
-
-    def identify_row(self, _event, **_kwargs):
-        return 1
-
-    def highlight_rows(self, row, **kwargs):
-        self.highlighted.append((row, kwargs))
-
-    def redraw(self):
-        self.redraws += 1
-
-
-class _SelectionSheet:
-    def __init__(self, table):
-        self.table = table
-        self.selected = set()
-        self.events = []
-
-    def deselect(self, *_args, **_kwargs):
-        self.selected.clear()
-        self.table._sync_selection_from_sheet()
-
-    def select_row(self, row, **_kwargs):
-        self.selected.add(row)
-        self.table._sync_selection_from_sheet()
-
-    def get_selected_rows(self, **_kwargs):
-        return self.selected
-
-    def redraw(self):
-        return None
-
-    def event_generate(self, sequence, **_kwargs):
-        self.events.append(sequence)
+@contextlib.contextmanager
+def _canvas_list(rows=()):
+    try:
+        root = tkinter.Tk()
+    except tkinter.TclError as exc:
+        pytest.skip(f"Tk is not available here: {exc}")
+    root.withdraw()
+    try:
+        table = BookmarkCanvasList(root, columns=("title", "saved", "favorite"))
+        table.heading("#0", text="Site")
+        table.heading("title", text="Title")
+        table.heading("saved", text="Saved")
+        table.heading("favorite", text="Pinned")
+        if rows:
+            table.set_bookmark_rows(rows)
+        yield table
+    finally:
+        root.destroy()
 
 
-def test_virtual_table_columns_fit_the_visible_width():
-    table = object.__new__(treeview.VirtualBookmarkSheet)
-    table._column_widths = {"#0": 180, "title": 280, "status": 108, "favorite": 70}
-    table._column_minwidths = {"#0": 130, "title": 210, "status": 98, "favorite": 64}
-    table._column_stretch = {"#0": False, "favorite": False}
-
-    # 638 px of columns in 538: the stretch columns can give 80, the fixed 56.
-    narrow = table._fit_widths(538)
-    assert sum(narrow.values()) == 538
-    # Stretch columns give way first, and nothing drops under its minimum.
-    assert narrow["title"] == 210 and narrow["status"] == 98
-    assert narrow["#0"] >= 130 and narrow["favorite"] >= 64
-
-    wide = table._fit_widths(838)
-    assert sum(wide.values()) == 838
-    assert wide["#0"] == 180 and wide["favorite"] == 70
-    assert wide["title"] > 280 and wide["status"] > 108
+def _row(item_id, title):
+    return {"iid": item_id, "text": "example.com", "values": (title, "Jan 01", "No")}
 
 
-def test_virtual_table_hover_is_quiet_and_row_scoped(monkeypatch):
-    colors = ThemeColors()
-    monkeypatch.setattr(
-        "bookmark_organizer_pro.ui.widget_runtime.get_theme",
-        lambda: colors,
-    )
-    table = object.__new__(treeview.VirtualBookmarkSheet)
-    table._sheet = _HoverSheet()
-    table._row_to_id = ["one", "two"]
-    table._hovered_row = None
-    restored = []
-    table._apply_row_highlights = lambda redraw=True: restored.append(redraw)
-
-    table._on_table_motion(SimpleNamespace())
-
-    assert table._hovered_row == 1
-    assert restored == [False]
-    assert table._sheet.highlighted[0][0] == 1
-    assert table._sheet.highlighted[0][1]["bg"] == colors.bg_hover
+def test_canvas_list_drops_tags_then_collection_as_the_view_narrows():
+    with _canvas_list() as table:
+        name_min = table._u(260)
+        wide = table._compute_layout(table._u(1100))
+        assert wide["tags_x"] is not None and wide["collection_x"] is not None
+        medium = table._compute_layout(table._u(800))
+        assert medium["tags_x"] is None and medium["collection_x"] is not None
+        narrow = table._compute_layout(table._u(560))
+        assert narrow["tags_x"] is None and narrow["collection_x"] is None
+        for layout in (wide, medium, narrow):
+            assert layout["name_right"] - layout["text_x"] >= name_min
 
 
-def test_virtual_table_programmatic_selection_is_atomic():
-    table = object.__new__(treeview.VirtualBookmarkSheet)
-    table._row_to_id = ["1", "2"]
-    table._id_to_row = {"1": 0, "2": 1}
-    table._selected_ids = ["1"]
-    table._suppress_selection_events = False
-    table._sheet = _SelectionSheet(table)
+def test_canvas_list_hover_is_row_scoped():
+    with _canvas_list([_row("1", "One"), _row("2", "Two")]) as table:
+        table._on_motion(SimpleNamespace(x=5, y=table._row_height + 2))
+        assert table._hovered_row == 1
+        table._on_leave()
+        assert table._hovered_row is None
 
-    table.selection_set("2", emit=False)
 
-    assert table.selection() == ("2",)
-    assert table._sheet.selected == {1}
-    assert table._sheet.events == []
+def test_canvas_list_programmatic_selection_is_atomic():
+    with _canvas_list([_row("1", "One"), _row("2", "Two")]) as table:
+        events = []
+        # Recorded here: Tk drops generated events on a window that was never mapped.
+        table.event_generate = lambda sequence, **_kwargs: events.append(sequence)
+
+        table.selection_set("2", emit=False)
+        assert table.selection() == ("2",)
+        assert events == []
+
+        table.selection_set(["1", "missing"])
+        assert table.selection() == ("1",)
+        assert events == ["<<TreeviewSelect>>"]
+
+
+def test_canvas_list_appends_the_next_page_when_the_view_reaches_it():
+    with _canvas_list() as table:
+        table.set_row_source(treeview.TableRowSource(
+            ((index, index) for index in range(450)),
+            build_row=lambda _position, index: {"iid": index, "values": (f"t{index}", "", "No")},
+            sort_value=lambda index, _column: index,
+            page_size=200,
+        ))
+        assert table.get_children()[-1] == "199"
+
+        table._load_ahead(195)
+        table.update()
+
+        assert table.get_children()[-1] == "399"
+        assert table.item("399", "values") == ("t399", "", "No")
 
 
 def test_dropdown_keyboard_selection_wraps(monkeypatch):
@@ -354,44 +340,7 @@ def test_native_table_loads_a_page_at_a_time_and_sorts_the_whole_view():
     assert table.ensure_loaded("missing") is False
 
 
-def test_virtual_table_appends_the_next_page_when_a_redraw_reaches_it():
-    class Sheet:
-        visible_rows = (150, 199)
-
-        def __init__(self):
-            self.inserted = []
-
-        def insert_rows(self, rows, *, idx, heights, **options):
-            assert options["create_selections"] is False
-            self.inserted.append((idx, len(rows), set(heights)))
-
-        def __getattr__(self, _name):
-            return lambda *_args, **_kwargs: None
-
-    table = object.__new__(treeview.VirtualBookmarkSheet)
-    table._columns = ("#0", "title")
-    table._headers, table._column_widths, table._tag_styles = {}, {}, {}
-    table._row_to_id, table._id_to_row, table._selected_ids = [], {}, []
-    table._row_height, table._focused_id = 44, ""
-    table._suppress_selection_events = False
-    table._sheet = Sheet()
-    table.after_idle = lambda callback: callback()
-    table.set_row_source(treeview.TableRowSource(
-        ((index, index) for index in range(450)),
-        build_row=lambda _position, index: {"iid": index, "values": (f"t{index}",)},
-        sort_value=lambda index, _column: index,
-        page_size=200,
-    ))
-    assert table.get_children()[-1] == "199"
-
-    table._on_sheet_redrawn()
-
-    assert table._sheet.inserted == [(200, 200, {44})]
-    assert table.get_children()[-1] == "399"
-    assert table.item("399", "values") == ("t399",)
-
-
-def test_virtual_and_native_tables_share_inspectable_semantic_contract():
+def test_canvas_list_publishes_the_shared_semantic_contract():
     columns = ("#0", "title", "saved", "favorite")
     headers = {
         "#0": "Site",
@@ -413,26 +362,23 @@ def test_virtual_and_native_tables_share_inspectable_semantic_contract():
         sort_reverse=True,
         state="ready",
         message="2 bookmarks",
+        focused_id="10",
     )
 
-    virtual = object.__new__(treeview.VirtualBookmarkSheet)
-    virtual._columns = columns
-    virtual._headers = headers
-    virtual._row_to_id = ["2", "10"]
-    virtual._item_text = {item_id: values[0] for item_id, values in cells.items()}
-    virtual._item_values = {item_id: values[1:] for item_id, values in cells.items()}
-    virtual._selected_ids = ["10"]
-    virtual._sort_column = "saved"
-    virtual._sort_reverse = True
-    virtual._semantic_state = "ready"
-    virtual._semantic_message = "2 bookmarks"
+    with _canvas_list([
+        {"iid": item_id, "text": values[0], "values": values[1:]} for item_id, values in cells.items()
+    ]) as virtual:
+        virtual.selection_set("10", emit=False)
+        # Set directly: restoring a sort would reorder the rows.
+        virtual._sort_column = "saved"
+        virtual._sort_reverse = True
+        virtual.set_semantic_state("ready", "2 bookmarks")
 
-    assert virtual.semantic_snapshot() == expected
-    virtual.set_semantic_state("loading", "Loading bookmarks")
-    assert virtual.semantic_snapshot()["state"] == "loading"
-    virtual.set_semantic_state("error", "Search query has errors")
-    assert virtual.semantic_snapshot()["state"] == "error"
-    virtual.set_semantic_state("ready", "2 bookmarks")
+        assert virtual.semantic_snapshot() == expected
+        virtual.set_semantic_state("loading", "Loading bookmarks")
+        assert virtual.semantic_snapshot()["state"] == "loading"
+        virtual.set_semantic_state("error", "Search query has errors")
+        assert virtual.semantic_snapshot()["state"] == "error"
     assert all(header["label"] for header in expected["headers"])
     assert expected["headers"][2]["sort"] == "descending"
     assert expected["rows"][1]["position"] == 2
@@ -502,6 +448,7 @@ def test_bookmark_table_row_normalization_removes_none_display_sentinels():
         "tags": ("oddrow",),
         "sort_values": {},
         "favicon": "",
+        "display": {},
     }]
 
 
@@ -520,20 +467,6 @@ def test_contextual_inspector_formats_type_time_and_offline_state(tmp_path):
     assert BookmarkDetailPanel._offline_state(bookmark) == "Available (2 KB)"
     bookmark.snapshot_mime_type = "application/pdf"
     assert BookmarkDetailPanel._offline_state(bookmark) == "Available (PDF, 2 KB)"
-
-
-def test_contextual_inspector_recommends_one_state_aware_next_action():
-    bookmark = Bookmark(
-        id=3,
-        url="https://example.com",
-        title="Example",
-        read_later=True,
-    )
-    assert _next_action(bookmark)[2:] == ("Continue reading", "open")
-    bookmark.read_later = False
-    assert _next_action(bookmark)[2:] == ("Add a note", "edit")
-    bookmark.is_valid = False
-    assert _next_action(bookmark)[2:] == ("Review details", "edit")
 
 
 def test_contextual_inspector_processing_timeline_labels_are_bounded():
@@ -709,8 +642,7 @@ def test_detail_panel_lists_similar_bookmarks_and_files_into_a_suggestion(tmp_pa
     )
 
     panel.show_bookmark(manager.get_bookmark(ids[2]))
-    # Section headings are shown in small capitals.
-    assert "SIMILAR BOOKMARKS" in shown_text(panel)
+    assert "Related" in shown_text(panel)
     rows = [row for row in panel.similar_frame.children.values() if row.children]
     lines = [shown_text(row) for row in rows]
     assert lines, shown_text(panel.similar_frame)

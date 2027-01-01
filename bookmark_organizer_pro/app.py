@@ -191,7 +191,6 @@ class FinalBookmarkOrganizerApp(
         self.favicon_manager.set_favicon_ready_callback(self._on_favicon_ready_threadsafe)
         
         # Build UI
-        self._create_menu()
         self._create_main_layout()
         self._create_status_bar()
         

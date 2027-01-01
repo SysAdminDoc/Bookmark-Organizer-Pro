@@ -527,39 +527,31 @@ def test_menus_print_no_accelerator_text_and_manifests_suggest_no_key():
         assert manifest.get("commands", {}) == {}, name
 
 
-def test_every_action_the_keys_reached_is_one_tab_stop_away(monkeypatch):
+def test_every_action_the_keys_reached_is_one_tab_stop_away():
     """Undo, Redo, Select All, Refresh and the palette sit in the More menu."""
-    import tkinter
     from types import SimpleNamespace
 
     from bookmark_organizer_pro.app_mixins.app_shell import AppShellMixin
 
-    labels = []
-
-    class _Menu:
-        def __init__(self, *_args, **_kwargs):
-            pass
-
-        def add_command(self, label, command):
-            assert callable(command)
-            labels.append(label)
-
-        def add_separator(self):
-            pass
-
-        def tk_popup(self, *_args):
-            pass
-
-    monkeypatch.setattr(tkinter, "Menu", _Menu)
-    button = SimpleNamespace(winfo_rootx=lambda: 0, winfo_rooty=lambda: 0, winfo_height=lambda: 20)
-    app = SimpleNamespace(root=None, more_btn=button)
+    shown = []
+    app = SimpleNamespace(
+        more_btn=object(),
+        _right_rail_visible=lambda: True,
+        _show_menu=lambda anchor, items, align_right=False: shown.append((anchor, items)),
+    )
     for name in (
         "_undo", "_redo", "_select_all_bookmarks", "_refresh_all", "_show_command_palette",
-        "_show_export_dialog", "_show_right_rail_assistant", "_show_ai_menu",
-        "_show_tools_menu", "_show_settings_menu",
+        "_show_export_dialog", "_show_restore_dialog", "_show_trash",
+        "_show_right_rail_assistant", "_show_ai_menu", "_show_tools_menu", "_toggle_right_rail",
+        "_show_settings_menu", "_show_search_syntax_help", "_show_keyboard_navigation",
+        "_show_about_dialog",
     ):
         setattr(app, name, lambda: None)
     AppShellMixin._show_shell_actions_menu(app)
+
+    [(anchor, items)] = shown
+    assert anchor is app.more_btn
+    labels = [label for label, command in items if label is not None and callable(command)]
     for label in ("Undo", "Redo", "Select All", "Refresh", "Command Palette", "Export bookmarks…"):
         assert label in labels
 

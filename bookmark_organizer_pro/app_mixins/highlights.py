@@ -69,7 +69,7 @@ class HighlightActionsMixin:
 
         def show(count: int) -> None:
             if check == self._highlights_due_check and self._highlights_due_label is not None:
-                self._highlights_due_label.configure(text=str(count))
+                self._highlights_due_label.configure(text=str(count) if count else "")
 
         def work() -> None:
             try:

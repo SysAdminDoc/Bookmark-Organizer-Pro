@@ -738,9 +738,6 @@ class RefreshHarness(BookmarkViewMixin):
     def _set_collection_summary_visible(self, visible):
         pass
 
-    def _set_content_header_visible(self, visible):
-        pass
-
     def _refresh_collection_summary(self, **kwargs):
         self.collection_summaries.append(kwargs)
 
@@ -752,10 +749,13 @@ class TestBookmarkTableRefresh(unittest.TestCase):
     def _library(self):
         first = bookmark(1, "https://example.com/b", category="Dev")
         first.title = "beta"
+        first.created_at = "2026-12-05T09:00:00"
         second = bookmark(2, "https://example.com/a", category="Dev")
         second.title = "Alpha"
+        second.created_at = "2026-12-03T09:00:00"
         third = bookmark(3, "https://example.com/c", category="Ops")
         third.title = "charlie"
+        third.created_at = "2026-11-01T09:00:00"
         third.is_pinned = True
         return [first, second, third]
 
@@ -796,14 +796,15 @@ class TestBookmarkTableRefresh(unittest.TestCase):
         self.assertEqual(3, len(app.filter_count_library))
         self.assertEqual(1, app.bookmark_manager.snapshot_calls)
 
-    def test_pinned_first_then_case_insensitive_title_order_is_unchanged(self):
+    def test_pinned_first_then_newest_saved_first(self):
         app = RefreshHarness(self._library())
 
         app._refresh_bookmark_list()
 
-        self.assertEqual(["charlie", "Alpha", "beta"], [bm.title for bm in app.populated])
+        # beta was saved after Alpha, and charlie leads because it's pinned.
+        self.assertEqual(["charlie", "beta", "Alpha"], [bm.title for bm in app.populated])
 
-    def test_a_refresh_and_a_title_sort_order_names_alike_with_one_key_each(self):
+    def test_a_title_sort_orders_names_with_one_key_each(self):
         from bookmark_organizer_pro.app_mixins.bookmarks import _table_sort_value
         from bookmark_organizer_pro.i18n import collation_key
         from bookmark_organizer_pro.ui.treeview import TableRowSource
@@ -814,23 +815,15 @@ class TestBookmarkTableRefresh(unittest.TestCase):
         for index, title in enumerate(shuffled, 1):
             library.append(bookmark(index, f"https://example.com/{index}"))
             library[-1].title = title
-        app = RefreshHarness(library)
         source = TableRowSource(
             ((bm.id, bm) for bm in library),
             build_row=lambda _position, bm: bm.title,
             sort_value=_table_sort_value,
         )
 
-        for owner, run in (
-            ("bookmark_organizer_pro.app_mixins.bookmarks", app._refresh_bookmark_list),
-            ("bookmark_organizer_pro.ui.treeview", lambda: source.sort("title")),
-        ):
-            with patch(f"{owner}.collation_key", side_effect=collation_key) as key:
-                run()
-            keyed = sorted(call.args[0] for call in key.call_args_list)
-            self.assertEqual(sorted(shuffled), keyed, owner)
-
-        self.assertEqual(ordered, [bm.title for bm in app.populated])
+        with patch("bookmark_organizer_pro.ui.treeview.collation_key", side_effect=collation_key) as key:
+            source.sort("title")
+        self.assertEqual(sorted(shuffled), sorted(call.args[0] for call in key.call_args_list))
         self.assertEqual(ordered, source.take(source.total))
 
 
@@ -1020,9 +1013,6 @@ class LibraryHarness(
             "status_label", "status_total_label", "status_selected_label",
         ):
             setattr(self, name, StandInWidget())
-
-    def _set_content_header_visible(self, visible):
-        pass
 
     def _update_selection_bar(self):
         pass

@@ -24,7 +24,7 @@
       "python": "3.14",
       "platform": "win32",
       "verified": true,
-      "sha256": "325c61943072933b1a288144b47221aea6bb290e05ae93d901c2e1755998b9ec"
+      "sha256": "ba071af5f50f2fdba245bf41ea760b6e11f64d8e55161803f745b4d83f478387"
     }
   ],
   "unlocked_supported_environments": {
@@ -71,11 +71,6 @@
       "name": "safe_xml",
       "module": "defusedxml",
       "distribution": "defusedxml"
-    },
-    {
-      "name": "virtual_table",
-      "module": "tksheet",
-      "distribution": "tksheet"
     },
     {
       "name": "transport",
