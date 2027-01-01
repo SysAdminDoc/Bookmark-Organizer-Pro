@@ -237,9 +237,10 @@ def check_tk_interactions() -> dict[str, object]:
         from bookmark_organizer_pro.ui.treeview import BookmarkListWidget, SortableTreeview
         from bookmark_organizer_pro.ui.widget_controls import ModernButton
 
-        # Tk activates the window when it maps it. Locked, the window keeps
-        # Tk's own focus for the key checks below without taking the
-        # foreground from the user, or losing focus when they click elsewhere.
+        # Tk activates the window when it maps it. Locked, it can't take the
+        # foreground from the user, so it may never hold the system focus and
+        # focus_get() can be None. The checks read focus_lastfor(), the control
+        # Tk gives focus to whenever the window is active.
         lock_foreground()
         root = tk.Tk()
         root.geometry("520x220+32000+32000")
@@ -261,7 +262,7 @@ def check_tk_interactions() -> dict[str, object]:
             label.focus_set()
             label.event_generate("<Return>")
             root.update()
-            if activations != ["label"] or root.focus_get() is not label:
+            if activations != ["label"] or root.focus_lastfor() is not label:
                 raise AccessibilityContractError("activation must invoke once and restore visible focus")
 
             button_hits: list[str] = []
