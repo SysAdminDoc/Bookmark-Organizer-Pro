@@ -817,7 +817,7 @@ default extraction untouched.
 - **URL Normalization**: RFC 3986 canonicalization for precise deduplication
 - **7,791 Categorization Patterns**: 48 categories with curated domain, keyword, and regex rules
 - **Redirect Detection**: The link checker spots a page that moved for good (every hop a 301 or 308) and offers the new address, for one bookmark or a whole selection you've looked over first. A temporary redirect, such as a sign-in page for signed-out visitors, is never offered, and each hop's status is kept with the link's record
-- **Random Bookmark**: Rediscover forgotten bookmarks
+- **Rediscover**: `bop digest`, the `/digest` endpoint and the MCP `daily_digest` tool list what you saved on this day in past years, a few older bookmarks picked at random, your read later queue and due reminders. The desktop app doesn't have this view yet
 - **Auto-Clean URLs**: Tracking params come off on add, and the rest of the address is kept as you saved it. Names like `ref`, `source` and `si` are real page parameters on many sites, so they only come off on the sites that use them for tracking (YouTube, Medium, X and a few more). **Clean Tracking Parameters** lists every change by site before it writes anything
 
 ## Installation
