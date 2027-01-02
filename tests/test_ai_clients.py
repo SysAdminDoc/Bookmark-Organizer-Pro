@@ -870,14 +870,17 @@ class TestModelCatalog(unittest.TestCase):
         self.assertIn("Sends bookmark data to the Ollama server at", choice.details()[0])
 
     def test_reasoning_models_get_the_request_shape_they_accept(self):
-        from bookmark_organizer_pro.ai import OpenAIClient
+        from bookmark_organizer_pro.ai import DeepSeekClient, OpenAIClient
 
-        for model, expected in (
-            ("gpt-6-luna", {"reasoning_effort": "none", "max_completion_tokens": 50}),
-            ("gpt-4o-mini", {"temperature": 0.2, "max_tokens": 50}),
+        for client_class, model, expected in (
+            (OpenAIClient, "gpt-6-luna", {"reasoning_effort": "none", "max_completion_tokens": 50}),
+            (OpenAIClient, "gpt-4o-mini", {"temperature": 0.2, "max_tokens": 50}),
+            # DeepSeek thinks by default and spends max_tokens on it.
+            (DeepSeekClient, "deepseek-flash", {"temperature": 0.2, "max_tokens": 50, "reasoning_effort": "none"}),
+            (DeepSeekClient, "deepseek-new-model", {"temperature": 0.2, "max_tokens": 50, "reasoning_effort": "none"}),
         ):
             with self.subTest(model=model):
-                client = OpenAIClient("key", model)
+                client = client_class("key", model)
                 client._client = MagicMock()
                 client._client.chat.completions.create.return_value = _json_response("ok")
                 self.assertEqual(client.complete("hi", max_tokens=50), "ok")

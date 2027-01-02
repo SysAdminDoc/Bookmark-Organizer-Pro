@@ -1371,6 +1371,17 @@ class DeepSeekClient(OpenAICompatibleClient):
     def __init__(self, api_key: str, model: str = "deepseek-flash"):
         super().__init__(api_key, model)
 
+    def _output_options(self, max_tokens: Optional[int] = None,
+                        temperature: Optional[float] = None) -> Dict[str, Any]:
+        # DeepSeek thinks at high effort unless told otherwise and counts that
+        # reasoning against max_tokens, so a short limit can run out before the
+        # answer starts. "none" turns thinking off, the only mode where the
+        # temperature takes effect. A catalog entry can ask for more effort.
+        options = super()._output_options(max_tokens, temperature)
+        entry = MODEL_CATALOG.find("deepseek", self.model)
+        options["reasoning_effort"] = entry.reasoning_effort if entry and entry.reasoning_effort else "none"
+        return options
+
     def _client_factory(self):
         openai = ensure_package("openai")
         return openai.OpenAI(

@@ -45,6 +45,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   file and left out its license and third-party notices, along with pywin32's
   adodbapi and Pythonwin licenses. Those packages keep the files beside their
   code rather than in their metadata, and the notices now include them.
+- DeepSeek requests ran in DeepSeek's default thinking mode, which spends the
+  reply's token limit on reasoning first, so tags, categories and summaries
+  could come back cut short or empty, and the temperature setting did
+  nothing. They now ask for a direct answer.
 - Side panels show a scrollbar only when there's something to scroll.
 - Picking a bookmark while the window was still opening scrolled the list until
   that row sat at the very top.
