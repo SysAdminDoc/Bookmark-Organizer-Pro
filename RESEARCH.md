@@ -12,7 +12,7 @@ Method note: code was read at `e75f372`, which is v6.18.0 (released 2027-01-01 1
 
 The field's loudest complaints are about trust and recall. People lose years of saves when a service shuts down (Pocket) or find their "permanent" copies are only permanent while they pay (Raindrop). And they save things they never find again, which came up as often as the shutdowns did. The rivals that answer those well charge for it. Raindrop Pro holds its broken link finder, full-text search and permanent copies, and Pinboard charges $44 a year for its archive. This app already gives all of that away locally. What it lacks is a few last steps: capturing a page on demand, spotting links that died into parked domains, and putting its existing digest of forgotten saves in the desktop window.
 
-The first pass found the redesign's costs were mostly in accessibility, and those items (R-376 to R-385) still lead. This pass fixed three defects (Security, Privacy, and Reliability) and added R-386 to R-391.
+The first pass found the redesign's costs were mostly in accessibility, and those items (R-376 to R-385) still lead. This pass fixed six defects (Security, Privacy, and Reliability) and added R-386 to R-392.
 
 Top opportunities, in order:
 
@@ -25,7 +25,7 @@ Top opportunities, in order:
 7. **R-379** and **R-383** Bulk edit in the details panel, and a compact one-line density. Raindrop's 7.0 beta drew density complaints this pass, and Karakeep users missed bulk move when its button went away.
 8. **R-389** and **R-390** Fold and filter collections in the sidebar, and one switch that turns the Assistant off.
 9. **R-391** Time the canvas list's drawing in the benchmark gate, which today only times a stand-in table.
-10. **R-380** to **R-385** The remaining menu, column, drag and text size work from the first pass.
+10. **R-380** to **R-385** The remaining menu, column, drag and text size work from the first pass, then **R-392**, an importer for Readeck's export file.
 
 ## Product Map
 
@@ -85,7 +85,7 @@ Grid, list, masonry and compact layouts. v0.33.1 made bulk edit "one hover away,
 
 ### Linkwarden, linkding and Readeck
 
-Their trackers show what self-hosters ask for. Linkwarden #587 (export that another system can import) has 52 thumbs up, #499 (read state) 32 and #1572 (MCP) 16. linkding #68 (broken link checks) has 40 and #1362 (MCP) 13. Readeck #424 is the epic for feed subscriptions. This app ships all of those (HTML, XBEL, JSON, CSV and Markdown export, Read and Unread, MCP, RSS ingest in `services/rss_feeds.py`). linkding #68's demand also backs R-387. Linkwarden #1368, a screen reader user asking about accessibility plans, was closed as not planned. #1963 reports an icon-only button with no accessible name.
+Their trackers show what self-hosters ask for. Linkwarden #587 (export that another system can import) has 52 thumbs up, #499 (read state) 32 and #1572 (MCP) 16. linkding #68 (broken link checks) has 40 and #1362 (MCP) 13. Readeck #424 is the epic for feed subscriptions. This app ships all of those (HTML, XBEL, JSON, CSV and Markdown export, Read and Unread, MCP, RSS ingest in `services/rss_feeds.py`). linkding #68's demand also backs R-387. Linkwarden #1368, a screen reader user asking about accessibility plans, was closed as not planned. #1963 reports an icon-only button with no accessible name. Readeck has no browser bookmarks export, only EPUB and a ZIP its docs say "contains all the instance data, including the bookmark contents", and 0.20.0 added "Profile (one user only for now) export and import" so users can make one without the server command. This app can't read that ZIP (R-392).
 
 ### Pocket, Omnivore and the shutdown crowd
 
@@ -136,6 +136,9 @@ The tracker has no issues or pull requests, open or closed (checked 2027-01-01).
 - **Reproduced, fixed in `84aae59`.** Pocket's CSV export didn't import. `PocketExportImporter` read HTML and JSON only, and the mapped CSV importer didn't know `time_added` or `|`-separated tags. Both layouts now import with their tags and dates, the file picker offers `.csv`, and the README's import table says so. Shiori's PR #1112 (merged 2025-06-27) is the source for both headers.
 - **Reproduced, fixed in `84aae59`.** The Import Center's source cards (description, formats, privacy note, duplicate policy, summary, next step and button) were bare English. The literal-string check only looked at widget keywords, so it passed them. The check now covers `ImportSource` fields too. It flagged 89 strings on the old file and none after the fix.
 - **Verified, fixed in `e75f372`.** The README listed a "Random Bookmark" feature that no screen ever offered. `get_random_bookmark` has had no caller since v4.4.0. The line now points to the digest that does exist (R-388 adds it to the desktop).
+- **Reproduced, fixed in `3cc1c48`.** The release's `THIRD-PARTY-NOTICES.txt` said ONNX Runtime "ships no license file". ONNX Runtime keeps its `LICENSE` and `ThirdPartyNotices.txt` in the package folder, not in `.dist-info`, and `scripts/third_party_notices.py` only read `.dist-info`. It now reads license files at the top of a package folder too, which also brings in pywin32's adodbapi and Pythonwin licenses. Run against the release venv, the notices grew from 940,855 to 1,262,236 characters. The published v6.18.0 ZIP still has the old file, and the next release build fixes it.
+- **Verified, fixed in `be89680`.** DeepSeek's API thinks by default ("if reasoning_effort is also omitted, thinking is enabled"), its thinking counts against `max_tokens`, and temperature "Has no effect in thinking mode". The client sent neither, so a short categorize call could spend its limit thinking and return nothing. DeepSeek requests now send `reasoning_effort: "none"` unless the model catalog asks for more. This wasn't run against the live API, since there's no DeepSeek key here (R-290).
+- **Verified, fixed in this pass.** Google's Gemini 3.6 guide says "Gemini 3.5 Flash, Gemini 3.5 Flash-Lite, Gemini 3.6 Flash, Gemini 3.7 Flash, Gemini 3.8 Flash, and all Gemini 4 models deprecate `temperature`", that in-range values are ignored for now, and that "Future models may return HTTP `400` for any custom value." The Gemini client sent `temperature` on every completion (`ai.py:1312` and `:1333`), and three of the catalog's four active Gemini models are on that list, the default `gemini-3.6-flash` among them. Those models now get no temperature, and `gemini-3.1-flash-lite` still does. Not run against the live API (no Google key in this pass).
 - First pass, all fixed: the MCP HTTP header mismatch answer (`ceb09be`), hybrid search ignoring operators (`42e96e1`), the Firefox manifest's missing `searchTerms` consent (`6a4ad1e`), selected-row contrast in three themes (`05df61b`), native menus and a menu bar in accessible mode (`de22cf7`), the quick-start cards' translations (`103bc84`) and the flaky accessibility smoke (`5993be7`).
 
 ### Open risks
@@ -144,10 +147,9 @@ The tracker has no issues or pull requests, open or closed (checked 2027-01-01).
 - **Verified.** `ui/system_theme.py:35-44` reads only `AppsUseLightTheme`, so contrast themes don't reach the app. R-377.
 - **Verified.** A parked domain passes the link check (`link_checker.py:377-392`, `:143-146`). The NDSS 2015 Parking Sensors paper found people who land on parked pages "are exposed to malware, inappropriate content, and elaborate scams". R-387.
 - **Verified, no action.** Pillow GHSA-rr9w-vmjp-9cg9 (ImageMath, `<= 13.0.0`) names 13.1.0 as the fix, and PyPI still lists 13.0.0 as the newest. The app doesn't use ImageMath.
-- **Verified, no action.** The pins already carry the fixes for the other advisories checked. starlette is at 1.11.2, the patched version for GHSA-x93w-7jmp-whwp (StaticFiles serving NTFS alternate data streams), and urllib3 is at 2.8.1, above GHSA-8qhf-47q9-4g2j's `<2.8.1`. anyio 4.17.0 is outside GHSA-g36m-r6gw-cj73's `<= 4.16.0`.
+- **Verified, no action.** The pins already carry the fixes for the other advisories checked. starlette is at 1.11.2, the patched version for GHSA-x93w-7jmp-whwp (StaticFiles serving NTFS alternate data streams), and urllib3 is at 2.8.1, above GHSA-8qhf-47q9-4g2j's `<2.8.1`. anyio 4.17.0 is outside GHSA-g36m-r6gw-cj73's `<= 4.16.0`, and FastMCP 4.2.12 is past GHSA-6hqr-xhrp-282v ("Client-supplied Mcp-Session-Id header can select another user's session data", `>= 4.1.2, < 4.2.11`).
 - **Verified, refresh at the next release.** The lock pins regex 2026.12.23. regex PR 715 (in 2026.12.32) says the timeout "is measured with `clock()`, which is processor time" and checked only every 256 steps. The app bounds user patterns with that timeout (`search.py:906`, `core/pattern_engine.py:39`), so the next lock refresh should take regex 2027.1.1. openai 3.77.0 and fastembed 0.10.1 are also out (pins 3.76.1 and 0.10.0). fastembed 0.10.1 moves to tokenizers 1.x, which "ignores `TOKENIZERS_PARALLELISM` and `RAYON_NUM_THREADS`", and the app sets neither.
 - **Verified, no action.** OpenAI retires gpt-4o, gpt-4o-mini, gpt-4.1 and gpt-4.1-mini on 2027-01-14. The catalog lists all four with that date and a replacement (`model_catalog.json:7-12`), and AI settings warn before the date (`model_catalog.py:232-238`).
-
 ### Recovery and rollback
 
 Nothing new. The 2026-12-31 pass's restore, revision and purge fixes all shipped in v6.18.0.
@@ -160,7 +162,7 @@ Nothing new. The 2026-12-31 pass's restore, revision and purge fixes all shipped
 - **Verified.** The link checker's change reasons are one small table (`link_checker.py:41-48`) shared by the dead links window (`ui/dead_links.py:86-90`) and `bop` (`cli_commands/maintenance.py:231`), so R-387 is a new row plus its detector.
 - **Verified.** Hybrid search fuses with reciprocal rank fusion at k=60 (`services/hybrid_search.py:105`, `services/vector_store.py:1670`) and no reranker. The Fusion Tax paper (2026-10) found "RRF carries the higher tax wherever the dense retriever is clearly stronger" and that a cross-encoder "recovers part of the tax only where it is itself reliable." That's why a reranker is under Rejected Ideas for now.
 - **Test gap, closed this pass.** The literal-string check now reads `ImportSource` fields as well as widget keywords (`i18n.py`, `_UI_LITERAL_CALL_KEYWORDS`). Other dataclasses that carry UI text should be added to that table as they appear.
-- **Dependencies, Verified.** numpy 2.6.0 needs Python 3.12 or newer, so a lock refresh has to keep numpy 2.5 for the 3.11 floor. CPython merged signed Tcl/Tk 9.0.5 into 3.14 on 2026-12-30, and 3.14.12 (due 2027-02-02) is what `Roadmap_Blocked.md` R-374 waits on. Tcl/Tk 9.1.0 came out on 2026-09-29 with "Initial support for bidirectional text / RTL languages," and the tkinter wrapper for its accessibility API is in Python 3.16 only (R-269).
+- **Dependencies, Verified.** numpy 2.5.0 and later need Python 3.12 or newer (2.4.6 is the last for 3.11). numpy isn't a direct dependency, so a 3.11 source install resolves 2.4.x on its own, and the 3.14 release lock's 2.5.5 is fine. CPython merged signed Tcl/Tk 9.0.5 into 3.14 on 2026-12-30, and 3.14.12 (due 2027-02-02) is what `Roadmap_Blocked.md` R-374 waits on. The same change went into 3.15 (PR 165102, merged that day), and PEP 790 puts 3.15.4 on 2027-02-02 too (R-340). Tcl/Tk 9.1.0 came out on 2026-09-29 with "Initial support for bidirectional text / RTL languages," and the tkinter wrapper for its accessibility API is in Python 3.16 only (R-269).
 - **Not covered.** Mobile and multi-user stay out by design (phone access waits on R-02 and R-03 in `Roadmap_Blocked.md`). Observability got no new findings. Performance wasn't measured, and the benchmark can't measure the redesign yet: its `table_refresh` case (`benchmarks/bench_core.py:385-395`) drives a stand-in table through the shared paging mixin, so the canvas list's drawing goes untimed. R-391 adds that case, and v6.18.0's benchmark gate didn't run at all. "linkding is just way faster for daily use" is the kind of comparison that decides a switch.
 
 ## Rejected Ideas
@@ -178,6 +180,7 @@ Nothing new. The 2026-12-31 pass's restore, revision and purge fixes all shipped
 - A knowledge graph view (Linkit, Minne), an in-app browser (BloodmarQ), a social feed (Betula) or sync server support (floccus, Konode). All of them break the single-user, local design or have no evidence of use.
 - Features already shipped that sources suggested this pass: reminders (Karakeep #705), backup and restore (Karakeep #75), feed subscriptions (Readeck #424), read state (Linkwarden #499), MCP (Linkwarden #1572, linkding #1362), read aloud (a Karakeep user's "the one massive feature I'm missing is native text-to-speech"), tag instructions (Memex), Chrome Reading List import, the tab context menu in Chrome 150+ (`browser-extension/background.js:258`) and the already-saved badge.
 - Honoring the IETF AI usage preference vocabulary (draft -09), and WebMCP (a W3C Community Group draft). Nothing to build until they settle.
+- Asking sites for Markdown with `Accept: text/markdown` (Cloudflare's Markdown for Agents). Only Cloudflare zones on paid plans that turned it on answer that way, and the app's own extractor already turns pages into text for search and the reader. A second content path would need its own tests for a small share of pages.
 
 ## Sources
 
@@ -206,6 +209,10 @@ Nothing new. The 2026-12-31 pass's restore, revision and purge fixes all shipped
 - https://api.github.com/repos/sissbruecker/linkding/issues/68
 - https://api.github.com/repos/sissbruecker/linkding/issues/1362
 - https://codeberg.org/api/v1/repos/readeck/readeck/issues/424
+- https://readeck.org/en/docs/backups
+- https://codeberg.org/readeck/readeck/raw/branch/main/CHANGELOG.md
+- https://codeberg.org/readeck/readeck/raw/branch/main/internal/portability/export.go
+- https://codeberg.org/readeck/readeck/raw/branch/main/internal/bookmarks/bookmarks.go
 - https://api.github.com/repos/go-shiori/shiori/releases/latest
 - https://api.github.com/repos/go-shiori/shiori/pulls/1112
 - https://raw.githubusercontent.com/go-shiori/shiori/HEAD/testdata/pocket-new.csv
@@ -336,7 +343,16 @@ Nothing new. The 2026-12-31 pass's restore, revision and purge fixes all shipped
 - https://api.github.com/repos/qdrant/fastembed/releases/tags/v0.9.0
 - https://raw.githubusercontent.com/qdrant/fastembed/v0.10.1/fastembed/text/builtin_sentence_embedding.py
 - https://pypi.org/pypi/numpy/2.6.0/json
+- https://pypi.org/pypi/numpy/2.5.0/json
+- https://pypi.org/pypi/numpy/2.4.6/json
 - https://developers.openai.com/api/docs/deprecations
+- https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6
+- https://api-docs.deepseek.com/guides/thinking_mode
+- https://api-docs.deepseek.com/api/create-chat-completion
+- https://api.github.com/repos/python/cpython/pulls/165102
+- https://raw.githubusercontent.com/python/peps/main/peps/pep-0790.rst
+- https://api.github.com/repos/PrefectHQ/fastmcp/security-advisories/GHSA-6hqr-xhrp-282v
+- https://blog.cloudflare.com/markdown-for-agents/
 
 ## Open Questions
 

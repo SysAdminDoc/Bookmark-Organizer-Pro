@@ -142,6 +142,8 @@ Every control already stores its name and role, and `accessible()` in `bookmark_
 
 **Re-tested 2026-12-31:** lingua-language-detector 2.2.0 and onnxruntime 1.32.0 are still the latest, and neither has a `cp315` wheel.
 
+**New on 2027-01-01:** The signed Tcl/Tk 9.0.5 change that R-374 waits on went into 3.15 as well (CPython PR 165102, merged 2026-12-30), and PEP 790 schedules 3.15.4 for 2027-02-02. So once the wheels above exist, freeze on 3.15.4 or later to get signed Tcl/Tk DLLs there too.
+
 **Recommendation:** Keep freezing the release on 3.14. Its lock stays verified, and the 3.14 build runs everywhere a 3.15 one would, so users lose nothing while this waits. Don't drop the two capabilities from the manifest just to get a 3.15 lock. At the next dependency refresh, check PyPI for cp315 wheels of lingua-language-detector, onnxruntime and lz4. Once all three exist, regenerate the lock on 3.15 with `python scripts/package_contract_audit.py --update-lock`, build with `python scripts/build_release.py` and run the artifact smoke. Fallback if a 3.15 build is wanted sooner: a release profile without `ai`, which gives up local embeddings and lingua's language detection in the packaged app.
 
 ## R-290: Check one live request per provider on the new default models
