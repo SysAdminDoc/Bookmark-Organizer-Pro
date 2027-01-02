@@ -670,6 +670,10 @@ class AppShellMixin:
         # A new heading (a collection's name) changes the room without
         # resizing the toolbar.
         heading.bind("<Configure>", fit_search, add="+")
+        # Tk sizes the buttons at idle, so a fit that just brought their words
+        # back read their old width. Their resize fits the row again with the
+        # real one; dropping and restoring words use the same test, so it settles.
+        actions.bind("<Configure>", fit_search, add="+")
 
     def _nav_row(self, parent, *, text, command, accessible_name, icon=None, dot=None,
                  count="", active=False, tooltip="", indent=0, is_active=None):

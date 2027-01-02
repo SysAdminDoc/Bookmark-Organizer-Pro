@@ -10,7 +10,7 @@ import pytest
 
 from bookmark_organizer_pro.ui import shell_widgets, treeview, widget_controls
 from bookmark_organizer_pro.ui.bookmark_list import BookmarkCanvasList
-from bookmark_organizer_pro.ui.foundation import DesignTokens, FONTS
+from bookmark_organizer_pro.ui.foundation import DesignTokens, FONTS, scaled_px
 from bookmark_organizer_pro.ui.style_manager import StyleManager
 from bookmark_organizer_pro.ui.theme import ThemeColors
 from bookmark_organizer_pro.ui.workflow_detail_panel import (
@@ -721,3 +721,54 @@ def test_detail_panel_lists_similar_bookmarks_and_files_into_a_suggestion(tmp_pa
 
     panel.show_bookmark(manager.get_bookmark(ids[3]))
     assert any(f"bop embed {ids[3]}" in line for line in shown_text(panel.similar_frame))
+
+
+def test_toolbar_refits_the_search_box_once_the_buttons_settle():
+    # Tk sizes the action buttons at idle, after the toolbar's resize has been
+    # handled, so a fit can read their old width. Their own resize has to refit
+    # the row, or the search box stays squeezed until the window changes size.
+    try:
+        root = tkinter.Tk()
+    except tkinter.TclError as exc:
+        pytest.skip(f"Tk is not available here: {exc}")
+    root.withdraw()
+
+    class _Shell(AppShellMixin):
+        def __getattr__(self, name):
+            if name.startswith("_"):
+                return lambda *args, **kwargs: None
+            raise AttributeError(name)
+
+    try:
+        shell = _Shell()
+        shell.content_area = tkinter.Frame(root)
+        shell._create_library_toolbar()
+        toolbar = shell.content_header
+        stack, import_btn = [toolbar], None
+        while stack and import_btn is None:
+            widget = stack.pop()
+            if getattr(widget, "text", None) == "Import" and hasattr(widget, "compact"):
+                import_btn = widget
+            stack.extend(widget.winfo_children())
+        heading, actions = toolbar.winfo_children()[0], import_btn.master
+        # Tk drops a generated event until the widget's window exists, and
+        # asking for the window's id creates it.
+        toolbar.winfo_id()
+        actions.winfo_id()
+
+        def px(value):
+            return scaled_px(toolbar, value)
+
+        # A withdrawn window reports no real size, so the sizes Tk would give are set here.
+        toolbar.winfo_width = lambda: px(900)
+        heading.winfo_reqwidth = lambda: px(300)
+        actions.winfo_reqwidth = lambda: px(280)  # still the old width
+        toolbar.event_generate("<Configure>")
+        assert not import_btn.compact
+
+        actions.winfo_reqwidth = lambda: px(460)  # the width the buttons settle at
+        actions.event_generate("<Configure>")
+        assert import_btn.compact
+        assert int(shell.search_frame.cget("width")) >= px(200)
+    finally:
+        root.destroy()
