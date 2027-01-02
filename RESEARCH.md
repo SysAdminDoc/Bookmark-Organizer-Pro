@@ -12,7 +12,7 @@ Method note: code was read at `e75f372`, which is v6.18.0 (released 2027-01-01 1
 
 The field's loudest complaints are about trust and recall. People lose years of saves when a service shuts down (Pocket) or find their "permanent" copies are only permanent while they pay (Raindrop). And they save things they never find again, which came up as often as the shutdowns did. The rivals that answer those well charge for it. Raindrop Pro holds its broken link finder, full-text search and permanent copies, and Pinboard charges $44 a year for its archive. This app already gives all of that away locally. What it lacks is a few last steps: capturing a page on demand, spotting links that died into parked domains, and putting its existing digest of forgotten saves in the desktop window.
 
-The first pass found the redesign's costs were mostly in accessibility, and those items (R-376 to R-385) still lead. This pass fixed three defects (Security, Privacy, and Reliability) and added R-386 to R-390.
+The first pass found the redesign's costs were mostly in accessibility, and those items (R-376 to R-385) still lead. This pass fixed three defects (Security, Privacy, and Reliability) and added R-386 to R-391.
 
 Top opportunities, in order:
 
@@ -24,7 +24,8 @@ Top opportunities, in order:
 6. **R-388** A Rediscover view in the desktop app for the digest that only the CLI, REST API and MCP show now.
 7. **R-379** and **R-383** Bulk edit in the details panel, and a compact one-line density. Raindrop's 7.0 beta drew density complaints this pass, and Karakeep users missed bulk move when its button went away.
 8. **R-389** and **R-390** Fold and filter collections in the sidebar, and one switch that turns the Assistant off.
-9. **R-380** to **R-385** The remaining menu, column, drag and text size work from the first pass.
+9. **R-391** Time the canvas list's drawing in the benchmark gate, which today only times a stand-in table.
+10. **R-380** to **R-385** The remaining menu, column, drag and text size work from the first pass.
 
 ## Product Map
 
@@ -160,7 +161,7 @@ Nothing new. The 2026-12-31 pass's restore, revision and purge fixes all shipped
 - **Verified.** Hybrid search fuses with reciprocal rank fusion at k=60 (`services/hybrid_search.py:105`, `services/vector_store.py:1670`) and no reranker. The Fusion Tax paper (2026-10) found "RRF carries the higher tax wherever the dense retriever is clearly stronger" and that a cross-encoder "recovers part of the tax only where it is itself reliable." That's why a reranker is under Rejected Ideas for now.
 - **Test gap, closed this pass.** The literal-string check now reads `ImportSource` fields as well as widget keywords (`i18n.py`, `_UI_LITERAL_CALL_KEYWORDS`). Other dataclasses that carry UI text should be added to that table as they appear.
 - **Dependencies, Verified.** numpy 2.6.0 needs Python 3.12 or newer, so a lock refresh has to keep numpy 2.5 for the 3.11 floor. CPython merged signed Tcl/Tk 9.0.5 into 3.14 on 2026-12-30, and 3.14.12 (due 2027-02-02) is what `Roadmap_Blocked.md` R-374 waits on. Tcl/Tk 9.1.0 came out on 2026-09-29 with "Initial support for bidirectional text / RTL languages," and the tkinter wrapper for its accessibility API is in Python 3.16 only (R-269).
-- **Not covered.** Mobile and multi-user stay out by design (phone access waits on R-02 and R-03 in `Roadmap_Blocked.md`). Observability got no new findings.
+- **Not covered.** Mobile and multi-user stay out by design (phone access waits on R-02 and R-03 in `Roadmap_Blocked.md`). Observability got no new findings. Performance wasn't measured, and the benchmark can't measure the redesign yet: its `table_refresh` case (`benchmarks/bench_core.py:385-395`) drives a stand-in table through the shared paging mixin, so the canvas list's drawing goes untimed. R-391 adds that case, and v6.18.0's benchmark gate didn't run at all. "linkding is just way faster for daily use" is the kind of comparison that decides a switch.
 
 ## Rejected Ideas
 
