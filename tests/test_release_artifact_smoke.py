@@ -148,6 +148,40 @@ def test_release_notices_carry_every_locked_package_and_the_runtime_licenses(tmp
         raise AssertionError("a locked package without an entry should fail")
 
 
+def test_notices_read_license_files_kept_beside_the_code(tmp_path: Path):
+    """onnxruntime's wheel keeps LICENSE and ThirdPartyNotices.txt in its package folder only."""
+    import importlib.metadata as metadata
+
+    from scripts import third_party_notices as notices
+
+    package = tmp_path / "fakeort"
+    info = tmp_path / "fakeort-1.0.dist-info"
+    (package / "capi").mkdir(parents=True)
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: fakeort\nVersion: 1.0\nLicense: MIT License\n",
+                                   encoding="utf-8")
+    files = {
+        "fakeort/LICENSE": "MIT License\nCopyright (c) Example Corp.",
+        "fakeort/ThirdPartyNotices.txt": "Redistributions in binary form must reproduce the above copyright notice",
+        "fakeort/copyright.py": "COPYRIGHT_YEAR = 2026",
+        "fakeort/capi/LICENSE": "a vendored module's own license",
+        "fakeort-1.0.dist-info/LICENSE": "MIT License\n  Copyright (c) Example Corp.",
+    }
+    for relative, body in files.items():
+        (tmp_path / relative).write_text(body, encoding="utf-8")
+    (info / "RECORD").write_text("".join(f"{relative},,\n" for relative in files) + "fakeort-1.0.dist-info/RECORD,,\n",
+                                 encoding="utf-8")
+
+    entry = notices.package_entry("fakeort", "1.0", metadata.PathDistribution(info))
+
+    assert "--- fakeort/ThirdPartyNotices.txt ---" in entry
+    assert "Redistributions in binary form must reproduce" in entry
+    assert entry.count("Copyright (c) Example Corp.") == 1
+    assert "COPYRIGHT_YEAR" not in entry
+    assert "vendored module's own license" not in entry
+    assert "ships no license file" not in entry
+
+
 def test_runtime_contract_validates_embedded_categories_lock_and_sbom(tmp_path: Path):
     lock = b'lock-version = "1.0"\n'
     (tmp_path / "pylock.toml").write_bytes(lock)

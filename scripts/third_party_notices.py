@@ -20,7 +20,10 @@ from typing import Iterable, Optional
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "pylock.toml"
 NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
-_LICENSE_FILE = re.compile(r"^(licen[cs]e|copying|notice|authors|copyright)", re.IGNORECASE)
+_LICENSE_FILE = re.compile(
+    r"^(licen[cs]e|copying|notice|authors|copyright|third[-_ ]?party[-_ ]?notices)", re.IGNORECASE
+)
+_CODE_SUFFIXES = (".py", ".pyc", ".pyi", ".pyd", ".so", ".dll", ".exe")
 _RULE = "=" * 78
 
 
@@ -58,19 +61,33 @@ def _license_summary(dist: metadata.Distribution) -> str:
 
 
 def _license_texts(dist: metadata.Distribution) -> list[tuple[str, str]]:
+    """License and notice files from the wheel's metadata and the top of its own package folder.
+
+    Some wheels keep them only beside the code: onnxruntime ships LICENSE and
+    ThirdPartyNotices.txt in ``onnxruntime/`` and nothing in its dist-info.
+    """
     texts = []
+    seen = set()
     for item in dist.files or []:
         parts = item.parts
-        if not parts or not parts[0].endswith(".dist-info"):
+        if not parts:
             continue
-        if not _LICENSE_FILE.match(item.name) or item.name.upper() == "RECORD":
+        in_metadata = parts[0].endswith(".dist-info")
+        at_package_top = len(parts) == 2 and not parts[0].endswith((".data", "__pycache__"))
+        if not (in_metadata or at_package_top):
+            continue
+        name = item.name
+        if (not _LICENSE_FILE.match(name) or name.upper() == "RECORD"
+                or name.lower().endswith(_CODE_SUFFIXES)):
             continue
         try:
             text = Path(dist.locate_file(item)).read_text(encoding="utf-8", errors="replace").strip()
         except OSError:
             continue
-        if text:
-            texts.append(("/".join(parts[1:]), text))
+        key = " ".join(text.split())
+        if text and key not in seen:
+            seen.add(key)
+            texts.append(("/".join(parts[1:]) if in_metadata else "/".join(parts), text))
     if not texts:
         inline = (dist.metadata.get("License") or "").strip()
         if inline and "\n" in inline:

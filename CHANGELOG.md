@@ -41,6 +41,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 - The Import Center's source cards showed their descriptions, accepted formats,
   privacy and duplicate notes, next steps and buttons in English whatever
   language the app was set to.
+- The release's `THIRD-PARTY-NOTICES.txt` said ONNX Runtime ships no license
+  file and left out its license and third-party notices, along with pywin32's
+  adodbapi and Pythonwin licenses. Those packages keep the files beside their
+  code rather than in their metadata, and the notices now include them.
 - Side panels show a scrollbar only when there's something to scroll.
 - Picking a bookmark while the window was still opening scrolled the list until
   that row sat at the very top.
