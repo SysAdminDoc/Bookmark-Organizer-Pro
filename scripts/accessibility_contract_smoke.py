@@ -246,6 +246,12 @@ def check_tk_interactions() -> dict[str, object]:
         root.geometry("520x220+32000+32000")
         root.title("Bookmark Organizer Pro Accessibility Smoke")
         root.update()
+        # Tk hands a process's first window its focus as it maps, but not a
+        # window made after an earlier one ran update(), as the test suite's
+        # canvas list does. Without Tk's focus the generated keys below are
+        # dropped, so claim it. The lock keeps the window behind the user's.
+        root.focus_force()
+        root.update()
         activations: list[str] = []
         try:
             label = tk.Label(root, text="Clear")

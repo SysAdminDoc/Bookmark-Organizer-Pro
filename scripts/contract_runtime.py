@@ -198,9 +198,11 @@ def lock_foreground() -> None:
 
     Tk activates a top-level window when it first maps it, and Windows allows
     that for a process started from the foreground app, such as a terminal in
-    the editor the user is typing in. While locked, a window still gets Tk's
-    own focus, so generated key events and focus checks work, but the
-    foreground stays where the user left it. A click or an Alt press lifts
+    the editor the user is typing in. While locked, a window can still hold
+    Tk's own focus, so generated key events and focus checks work, but the
+    foreground stays where the user left it. Tk gives that focus only to the
+    first window it maps in a process, so a later window claims it with
+    focus_force(), which the lock keeps from raising it. A click or an Alt press lifts
     the lock, so call this again before each new window. Off Windows it does
     nothing, and Windows refuses it only to a process that could not take the
     foreground anyway.
