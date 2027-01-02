@@ -85,3 +85,46 @@ These hold for every item below, so they aren't repeated in each one. New or cha
   Touches: `ui/foundation.py` (font sizes), `app_mixins/zoom.py`, tests.
   Acceptance: At 150% text size, app text is 1.5 times its 100% size and row heights follow, while Fluent icon glyphs keep their size, as Microsoft advises ("disable scaling on these characters"). The app's own zoom multiplies on top. Needs live validation at 100%, 150% and 225%.
   Complexity: M
+
+## Research-Driven Additions (2027-01-01, second pass)
+
+Line numbers refer to commit `e75f372`. The path convention and the rules for every item at the top of the first section apply here too. R-376 to R-385 above still stand, and the second pass added evidence to R-379 and R-383 in `RESEARCH.md` rather than new items. Evidence for each item is in `RESEARCH.md`.
+
+### P1
+
+- [ ] P1: R-386: Save an offline copy now, from the details panel and the row menu
+  Why: A bookmark without an offline copy shows "Not captured" and nothing to do about it. Scheduling it only adds it to a pass that runs once per interval, 24 hours by default, so someone who wants a copy before a page goes away can't get one from the desktop app.
+  Evidence: `ui/workflow_detail_panel.py:686-689` returns "Not captured", and the panel's More menu (`:710-720`) offers Open offline copy only once a copy exists. `_schedule_selected_snapshots` (`app_mixins/tools_research.py:18-56`) adds to the schedule, and `services/auto_snapshot.py:271-281` runs a pass, then sleeps `interval_hours`. `bop snapshot` (`cli_commands/reader.py:186`) and the extension's save (`browser-extension/popup.js:121`) capture at once. "Web archives is my primary use case for Raindrop" (Raindrop 7 beta thread). "Is there an offline mode planned? That's one of the features I miss most from Pocket." (HN). Raindrop keeps permanent copies for Pro, and Pinboard charges $44 a year for its archive.
+  Touches: `ui/workflow_detail_panel.py` (Save offline copy next to the Offline copy property and in the More menu, Save again once a copy exists), `app_mixins/selection.py` (`_show_context_menu`, for one bookmark or a selection), `services/snapshot.py` (`SnapshotArchiver.snapshot` at `:961`), the failure list the retry path uses (`app_mixins/tools_research.py:160-206`), tests.
+  Acceptance: The capture runs off the UI thread with progress in the status bar, and the Offline copy property changes to Available with its type and size without reselecting the bookmark. A selection captures one bookmark at a time and ends with a toast that counts saved and failed. A failure goes into the same failure list as scheduled captures, with its reason. Capturing again keeps the earlier version, as recapture already does (`README.md:1348`).
+  Complexity: S
+
+### P2
+
+- [ ] P2: R-387: Flag parked and for-sale domains in the link check
+  Why: A lapsed domain that's been parked answers 200 with an ad page, so the link checker counts it as live. Drift detection can't catch it for bookmarks that saved only a title, which covers every browser import.
+  Evidence: `link_checker.py:377-392` flags a redirect to the site's front page, a page that reads like an HTTP error (`services/reader_suitability.py:69-72`) or a page that drifted, and `_drifted` gives up when nothing beyond the title was saved (`link_checker.py:143-146`). "pragmatically checking for link rot is nearly impossible (I tried) because all the parked domains respond as a live site" (r/DataHoarder). linkding #68 (broken link checks) has 40 thumbs up. The NDSS 2015 Parking Sensors paper defines a parked domain as one "which has no content other than automatically computed advertising banners and links", and finds that people who land on them "are exposed to malware, inappropriate content, and elaborate scams".
+  Touches: `services/reader_suitability.py` (a `parked-domain` label beside `http-error-page`), `link_checker.py` (a `CHANGE_PARKED` reason in `CHANGE_REASONS`, plus a redirect to a different site that's a domain marketplace), `ui/dead_links.py` (`CHANGE_DETAILS` at `:86-90`), `cli_commands/maintenance.py:231`, tests on saved fixture pages.
+  Acceptance: A bookmark whose sampled page reads as parked or for sale gets the reason "the domain is parked or for sale" and lists with the changed pages in the dead links window, with the archived copy offered. The signal is for-sale wording in the title or the main text ("this domain is for sale", "domain may be for sale") or a parking service's script host in the sampled HTML, all in one table. A page that only mentions buying a domain in its body, such as a registrar's blog post, isn't flagged (a fixture covers it). Tests use saved fixtures and never fetch a live parked page.
+  Complexity: S
+
+- [ ] P2: R-388: A Rediscover view in the desktop app
+  Why: Saving things and never finding them again was the complaint heard most in this pass (10 of the threads read). The app already builds a digest of forgotten saves, but only `bop digest`, `GET /digest` and the MCP `daily_digest` tool show it.
+  Evidence: `services/digest.py:42-140` builds Reminders due, On this day, This week one year ago, Rediscover, Read later and Stale but loved. No module under `ui/` or `app_mixins/` uses it. `get_random_bookmark` (`managers/bookmarks.py:2184`) has had no caller since v4.4.0, and `README.md:820` now says the desktop lacks this view. "I add bookmarks from my smartphone, but by the next day, I can no longer remember what I've saved." (r/selfhosted, Karakeep 0.35 thread). "So a bookmark manager where I can open it and it shows me a next up to read" (r/selfhosted).
+  Touches: the sidebar's Reading group (`app_mixins/app_shell.py:306-330`), a view that lists each digest section with its bookmarks, `services/digest.py`, `README.md:820`, tests.
+  Acceptance: A Rediscover row in the Reading group opens the digest with a header per section, and each bookmark in it opens, pins or goes to Read later like any row. A Shuffle button redraws the Rediscover section with new random picks. Empty sections don't show. Nothing runs in the background, and the digest is built when the view opens.
+  Complexity: M
+
+- [ ] P2: R-389: Fold nested collections in the sidebar and find one by name
+  Why: The sidebar lists every collection that holds a bookmark, one row each, with nested ones only indented. An auto-organized library fills up to 48 built-in categories plus the user's own, so finding one means scrolling.
+  Evidence: `app_mixins/categories.py:47-66` draws each collection with `indent=depth * 12` and nothing to fold a parent or filter the list. `README.md:818` lists the 48 categories. "Please bring back collection groups. I have a lot of collections, and I can't find them easily in the new sidebar." (Raindrop 7 beta thread). Raindrop's web changelog: "Double-clicking a collection in the sidebar now expands or collapses its nested collections." Karakeep: "Lists you unfold in the sidebar now stay unfolded after a refresh or a browser restart".
+  Touches: `app_mixins/categories.py` (`_refresh_category_list`), the Collections header in `app_mixins/app_shell.py:287-304` (a filter field), the settings store (folded parents), tests.
+  Acceptance: A parent with children shows a chevron. Clicking it, or Left and Right on the focused row, folds and unfolds it, folded parents stay folded across launches, and a folded parent's count includes its children. Once there are more than 15 collections, the Collections header has a filter field: typing narrows the list to matching names and keeps their parents, and Escape clears it. The active collection always stays visible.
+  Complexity: M
+
+- [ ] P2: R-390: One switch that turns the Assistant off and hides it
+  Why: Some people choose a bookmark manager because it has no AI. This app shows the Assistant menu and its settings to everyone, with no single way to say no.
+  Evidence: `app_mixins/ai_menu_data.py:29-51` builds the Assistant menu every time, and no setting hides it. "Is there an option to turn off all the AI?" (r/selfhosted, Karakeep 0.35 thread). "Its simplicity appeals to me; no featured image, no excerpt, no AI." (r/selfhosted). Dia's free plan is "A better browser, without the AI."
+  Touches: the settings store, `app_mixins/tools.py` (the switch), `app_mixins/ai_menu_data.py` and every menu that lists Assistant entries, `ui/workflow_detail_panel.py` (Assistant actions), `services/rss_feeds.py` (AI tagging mode), `ai.py` (one gate that every provider call passes, so the CLI, REST API and MCP tools obey it too), the AI section of `README.md`, tests.
+  Acceptance: Settings has Assistant features, On or Off. Off hides the Assistant menu and its entries in other menus, stops AI tagging for feeds, and makes every provider call refuse before any request (a test stubs each provider client and counts zero calls). Tags the Assistant already added stay on bookmarks and stay searchable. Local keyword rules, local meaning search and the MCP server don't change, and the switch's help text says so. Existing installs stay On.
+  Complexity: M
