@@ -14,6 +14,7 @@ from .foundation import FONTS, readable_text_on, scaled_px
 from .icons import icon_font, icon_text
 from .tk_interactions import make_keyboard_activatable, route_pointer_to_control
 from .widgets import ModernButton, get_theme
+from .workspace_widgets import wrap_to_width
 
 
 # =============================================================================
@@ -290,10 +291,15 @@ class EmptyState(tk.Frame):
             card, text=title, bg=theme.bg_card, fg=theme.text_primary,
             font=FONTS.subtitle(bold=True), anchor="w",
         ).pack(fill=tk.X, padx=16)
-        tk.Label(
+        body_label = tk.Label(
             card, text=body, bg=theme.bg_card, fg=theme.text_secondary,
             font=FONTS.small(), anchor="nw", justify=tk.LEFT, wraplength=scaled_px(card, 205),
-        ).pack(fill=tk.X, expand=True, padx=16, pady=(6, 10))
+        )
+        body_label.pack(fill=tk.X, expand=True, padx=16, pady=(6, 10))
+        # A fixed wrap ran past the card when scaled text made three cards narrower
+        # than it. Follow the card's width, and ask for none so the three stay equal.
+        wrap_to_width(body_label, scrolled=True)
+        body_label.configure(anchor="nw")
         action = tk.Label(
             card, text=action_text, bg=theme.bg_card, fg=accent,
             font=FONTS.small(bold=True), anchor="w",
