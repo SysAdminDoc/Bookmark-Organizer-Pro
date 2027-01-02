@@ -131,7 +131,6 @@ class BookmarkCanvasList(PagedTableMixin, tk.Frame):
         self._canvas.bind("<Next>", lambda _e: self._move_focus(self._page_rows(), extend=False))
         self._canvas.bind("<Home>", lambda _e: self._move_to_edge(first=True))
         self._canvas.bind("<End>", lambda _e: self._move_to_edge(first=False))
-        self._canvas.bind("<Control-a>", self._select_all_loaded)
         self._canvas.bind("<Control-c>", self._copy_selection)
         tk.Frame.bind(self, "<<Copy>>", self._copy_selection)
         self._header.bind("<ButtonRelease-1>", self._on_header_release)
@@ -716,10 +715,6 @@ class BookmarkCanvasList(PagedTableMixin, tk.Frame):
         target = 0 if first else len(self._row_to_id) - 1
         current = self._id_to_row.get(self._focused_id, 0)
         return self._move_focus(target - current, extend=False)
-
-    def _select_all_loaded(self, _event=None):
-        self._set_selection(list(self._row_to_id))
-        return "break"
 
     def _copy_selection(self, _event=None):
         urls = [
