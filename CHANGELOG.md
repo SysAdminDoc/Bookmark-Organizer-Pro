@@ -35,6 +35,10 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- Sites behind Anubis, the proof-of-work check in front of many wikis and code
+  forges, weren't recognized as a bot check. A link check could count the
+  challenge page as the site, and saving an offline copy could keep the
+  challenge instead of the page. They're now treated like any other bot check.
 - A Pocket export in CSV, the format Pocket's last exports used, imported
   nothing. It now brings in every link with its tags and saved date, from the
   Pocket card, `bop import-pocket` or the plain CSV importer.

@@ -75,6 +75,8 @@ WALL_PATTERNS = (
     (re.compile(r"\b(?:just\s+a\s+moment|checking\s+your\s+browser|attention\s+required)\b"), "captcha"),
     (re.compile(r"\b(?:are\s+you\s+(?:a\s+)?(?:human|robot)\??|verify\s+you\s+are\s+(?:a\s+)?human)\b"), "captcha"),
     (re.compile(r"\b(?:enable\s+javascript\s+and\s+cookies|please\s+verify\s+you\s+are\s+human)\b"), "captcha"),
+    # Anubis, the proof-of-work wall in front of many wikis and code forges.
+    (re.compile(r"\bmaking\s+sure\s+you\W?re\s+not\s+a\s+bot\b"), "captcha"),
     (re.compile(r"\b(?:accept\s+(?:all\s+)?cookies|(?:we\s+use|this\s+site\s+uses)\s+cookies"
                 r"(?:\s+to\s+[a-z\s]{0,40})?)"), "cookie-wall"),
 )

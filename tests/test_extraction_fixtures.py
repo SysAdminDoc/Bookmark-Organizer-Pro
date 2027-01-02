@@ -184,6 +184,12 @@ class TestReaderSuitability(unittest.TestCase):
 BOT_CHECK = """<!doctype html><html><head><title>Just a moment...</title></head><body>
 <p>Checking your browser before accessing the site.</p></body></html>"""
 
+# The wording of Anubis's own page (lib/localization/locales/en.json).
+ANUBIS = """<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title></head><body>
+<h1>Making sure you&#39;re not a bot!</h1><p>Loading...</p>
+<p>Please wait a moment while we ensure the security of your connection.</p>
+<p>Sadly, you must enable JavaScript to get past this challenge.</p></body></html>"""
+
 
 class _Reply:
     def __init__(self, status, body="", location=""):
@@ -209,6 +215,16 @@ class TestRefusedCaptures(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.bookmark = Bookmark(id=7, url="https://news.example/story", title="Story")
+
+    def test_an_anubis_challenge_is_a_bot_check(self):
+        from bookmark_organizer_pro.services.reader_suitability import refused_capture
+
+        self.assertEqual(refused_capture(200, ANUBIS), "bot_check")
+        article = LONG_ARTICLE.replace(
+            "<title>Structure over wording</title>",
+            "<title>Making sure you're not a bot: how Anubis decides who gets in</title>",
+        )
+        self.assertEqual(refused_capture(200, article), "")
 
     def test_a_recapture_that_hits_an_error_or_a_wall_keeps_the_saved_copy(self):
         from bookmark_organizer_pro.services.snapshot import SnapshotArchiver, SnapshotFailureStore
