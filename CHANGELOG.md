@@ -35,6 +35,12 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
 
 ### Fixed
 
+- A Pocket export in CSV, the format Pocket's last exports used, imported
+  nothing. It now brings in every link with its tags and saved date, from the
+  Pocket card, `bop import-pocket` or the plain CSV importer.
+- The Import Center's source cards showed their descriptions, accepted formats,
+  privacy and duplicate notes, next steps and buttons in English whatever
+  language the app was set to.
 - Side panels show a scrollbar only when there's something to scroll.
 - Picking a bookmark while the window was still opening scrolled the list until
   that row sat at the very top.

@@ -40,7 +40,7 @@ _bop() {
         'feed:Manage RSS/Atom feeds'
         'jobs:Inspect and manage local capture/index jobs'
         'imports:Inspect, retry, cancel, or roll back import sessions'
-        'import-pocket:Import Pocket export (HTML or JSON)'
+        'import-pocket:Import Pocket export (HTML, CSV or JSON)'
         'import-firefox-backup:Import Firefox bookmarkbackups JSON'
         'import-readwise:Import Readwise Reader CSV'
         'import-pinboard:Import Pinboard JSON export'

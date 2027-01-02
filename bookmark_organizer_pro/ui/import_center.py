@@ -202,35 +202,35 @@ def _browser_source(browser: str, detected: bool) -> ImportSource:
     if browser == "safari":
         browser_title = "Safari"
 
-    description = "Bring over browser folders and saved pages."
+    description = _("Bring over browser folders and saved pages.")
     if browser == "zen":
-        description = (
+        description = _(
             "Bring over Zen's bookmarks, plus the spaces, folders, pinned tabs and Essentials in its sidebar."
         )
     if detected and browser in _PROFILE_BROWSERS:
-        accepted = "Detected local profile"
-        action_label = f"Import {browser_title} Profile"
+        accepted = _("Detected local profile")
+        action_label = format_message("Import {browser} Profile", browser=browser_title)
         action_kind = "browser_profile"
-        next_action = "Review imported folders, then run duplicate and tag checks."
+        next_action = _("Review imported folders, then run duplicate and tag checks.")
     else:
         if browser in _PROFILE_BROWSERS:
             description = format_message(
                 "{browser} was not found on this computer. Export its bookmarks to HTML and choose that file.",
                 browser=browser_title,
             )
-        accepted = "Bookmark HTML export (.html/.htm)"
-        action_label = "Choose Export File"
+        accepted = _("Bookmark HTML export (.html/.htm)")
+        action_label = _("Choose Export File")
         action_kind = "file"
-        next_action = "Export bookmarks from the browser, then choose the HTML file here."
+        next_action = _("Export bookmarks from the browser, then choose the HTML file here.")
 
     return ImportSource(
         key=f"browser-{browser}",
         title=format_message('{value_0} bookmarks', value_0=browser_title),
         description=description,
         accepted_formats=accepted,
-        privacy_note="Processed locally; source browser data is read-only and never uploaded.",
-        duplicate_policy="Existing normalized URLs are skipped before saving.",
-        import_summary="Progress shows bookmarks added and duplicates skipped.",
+        privacy_note=_("Processed locally; source browser data is read-only and never uploaded."),
+        duplicate_policy=_("Existing normalized URLs are skipped before saving."),
+        import_summary=_("Progress shows bookmarks added and duplicates skipped."),
         next_action=next_action,
         action_label=action_label,
         action_kind=action_kind,
@@ -243,24 +243,24 @@ def _arc_source(sidebars: List[str]) -> ImportSource:
         description = format_message(
             "Arc's sidebar file was found on this computer: {path}", path=sidebars[0]
         )
-        accepted = "Detected StorableSidebar.json"
-        action_label = "Import Arc Sidebar"
+        accepted = _("Detected StorableSidebar.json")
+        action_label = _("Import Arc Sidebar")
     else:
-        description = (
+        description = _(
             "Arc's sidebar file wasn't found under "
             "%LOCALAPPDATA%\\Packages\\TheBrowserCompany.Arc_*. Choose a copy of StorableSidebar.json."
         )
-        accepted = "StorableSidebar.json"
-        action_label = "Choose Arc JSON"
+        accepted = _("StorableSidebar.json")
+        action_label = _("Choose Arc JSON")
     return ImportSource(
         key="arc",
         title=_("Arc Browser sidebar"),
         description=description,
         accepted_formats=accepted,
-        privacy_note="The local JSON file is parsed without modifying Arc data.",
-        duplicate_policy="Existing normalized URLs are skipped.",
-        import_summary="Result shows added bookmarks, skipped duplicates and tabs that weren't web pages.",
-        next_action="Each link lands in a category named after its space and folders. Review them.",
+        privacy_note=_("The local JSON file is parsed without modifying Arc data."),
+        duplicate_policy=_("Existing normalized URLs are skipped."),
+        import_summary=_("Result shows added bookmarks, skipped duplicates and tabs that weren't web pages."),
+        next_action=_("Each link lands in a category named after its space and folders. Review them."),
         action_label=action_label,
         action_kind="service",
         action_arg="arc",
@@ -273,22 +273,22 @@ def _edge_collections_source(profiles: List[str]) -> ImportSource:
             "Edge kept your Collections after removing them. Found in: {profiles}",
             profiles=", ".join(profiles),
         )
-        action_label = "Import Edge Collections"
+        action_label = _("Import Edge Collections")
     else:
-        description = (
+        description = _(
             "No Edge profile on this computer has a Collections database. "
             "Choose a copied collectionsSQLite file instead."
         )
-        action_label = "Choose collectionsSQLite"
+        action_label = _("Choose collectionsSQLite")
     return ImportSource(
         key="edge-collections",
         title=_("Edge Collections"),
         description=description,
-        accepted_formats="Collections\\collectionsSQLite from any Edge profile",
-        privacy_note="The database is copied and the copy is read; Edge's own file is never opened for writing.",
-        duplicate_policy="Existing normalized URLs are skipped.",
-        import_summary="Result shows added pages, duplicates, and notes or images that had no web address.",
-        next_action="Each collection is a category now, with the notes you typed under a page in its notes.",
+        accepted_formats=_("Collections\\collectionsSQLite from any Edge profile"),
+        privacy_note=_("The database is copied and the copy is read; Edge's own file is never opened for writing."),
+        duplicate_policy=_("Existing normalized URLs are skipped."),
+        import_summary=_("Result shows added pages, duplicates, and notes or images that had no web address."),
+        next_action=_("Each collection is a category now, with the notes you typed under a page in its notes."),
         action_label=action_label,
         action_kind="service",
         action_arg="edge-collections",
@@ -315,85 +315,85 @@ def build_import_sources(
         ImportSource(
             key="omnivore",
             title=_("Omnivore export"),
-            description="Import an Omnivore export archive after the service shut down.",
-            accepted_formats="Export .zip, unpacked folder, or a metadata_*.json file",
-            privacy_note="The archive is read locally; no Omnivore connection is attempted.",
-            duplicate_policy="Repeated URLs across metadata batches are collapsed, then existing library URLs are skipped.",
-            import_summary="Result shows added bookmarks, duplicates, and unusable entries.",
-            next_action="Review imported labels as tags and check the Read Later queue.",
-            action_label="Choose Omnivore Export",
+            description=_("Import an Omnivore export archive after the service shut down."),
+            accepted_formats=_("Export .zip, unpacked folder, or a metadata_*.json file"),
+            privacy_note=_("The archive is read locally; no Omnivore connection is attempted."),
+            duplicate_policy=_("Repeated URLs across metadata batches are collapsed, then existing library URLs are skipped."),
+            import_summary=_("Result shows added bookmarks, duplicates, and unusable entries."),
+            next_action=_("Review imported labels as tags and check the Read Later queue."),
+            action_label=_("Choose Omnivore Export"),
             action_kind="service",
             action_arg="omnivore",
         ),
         ImportSource(
             key="csv",
             title=_("CSV export"),
-            description="Import any CSV with a URL column, including Markwise and start.me.",
-            accepted_formats="CSV with a URL column (.csv)",
-            privacy_note="The file is parsed locally; no service connection is made.",
-            duplicate_policy="Existing normalized URLs are skipped.",
-            import_summary="Result shows added bookmarks, duplicates, and rows without a URL.",
-            next_action="Review mapped categories, then run tag cleanup if needed.",
-            action_label="Choose CSV File",
+            description=_("Import any CSV with a URL column, including Markwise and start.me."),
+            accepted_formats=_("CSV with a URL column (.csv)"),
+            privacy_note=_("The file is parsed locally; no service connection is made."),
+            duplicate_policy=_("Existing normalized URLs are skipped."),
+            import_summary=_("Result shows added bookmarks, duplicates, and rows without a URL."),
+            next_action=_("Review mapped categories, then run tag cleanup if needed."),
+            action_label=_("Choose CSV File"),
             action_kind="service",
             action_arg="csv",
         ),
         ImportSource(
             key="export-folder",
             title=_("Folder of exports"),
-            description="Import a whole folder of accumulated exports in one pass.",
-            accepted_formats="Directory of .html, .json, .csv, .txt, .opml, or .xbel exports",
-            privacy_note="Every file is read locally; nothing is uploaded.",
-            duplicate_policy=(
+            description=_("Import a whole folder of accumulated exports in one pass."),
+            accepted_formats=_("Directory of .html, .json, .csv, .txt, .opml, or .xbel exports"),
+            privacy_note=_("Every file is read locally; nothing is uploaded."),
+            duplicate_policy=_(
                 "Byte-identical files are skipped by digest, entries are merged on the "
                 "canonical URL keeping the newest date and longest title, then existing "
                 "library URLs are skipped."
             ),
-            import_summary="A preview shows files, formats, merged entries, and conflicts before importing.",
-            next_action="Review merged categories, then run duplicate and tag checks.",
-            action_label="Choose Folder",
+            import_summary=_("A preview shows files, formats, merged entries, and conflicts before importing."),
+            next_action=_("Review merged categories, then run duplicate and tag checks."),
+            action_label=_("Choose Folder"),
             action_kind="service",
             action_arg="export-folder",
         ),
         ImportSource(
             key="saved-pages",
             title=_("Saved web pages"),
-            description=(
+            description=_(
                 "Bring in pages saved with SingleFile or a browser's Save Page As. "
                 "Each file becomes the bookmark's offline copy."
             ),
-            accepted_formats="Folder of saved .html or .htm pages",
-            privacy_note="The files are read where they are, never changed and never uploaded.",
-            duplicate_policy="Existing normalized URLs are skipped unless you choose update or merge.",
-            import_summary="The report names every file whose web address couldn't be found.",
-            next_action="Open a few offline copies to check them, then file the new bookmarks.",
-            action_label="Choose Folder",
+            accepted_formats=_("Folder of saved .html or .htm pages"),
+            privacy_note=_("The files are read where they are, never changed and never uploaded."),
+            duplicate_policy=_("Existing normalized URLs are skipped unless you choose update or merge."),
+            import_summary=_("The report names every file whose web address couldn't be found."),
+            next_action=_("Open a few offline copies to check them, then file the new bookmarks."),
+            action_label=_("Choose Folder"),
             action_kind="service",
             action_arg="saved-pages",
         ),
         ImportSource(
             key="firefox-backup",
             title=_("Firefox bookmark backup"),
-            description="Import Firefox bookmarkbackups JSON with folders and tags preserved.",
-            accepted_formats="Firefox bookmarkbackups .json or .jsonlz4",
-            privacy_note="The backup is parsed locally and the Firefox profile is not modified.",
-            duplicate_policy="Existing normalized URLs are skipped; tag-only references are merged.",
-            import_summary="Result shows added, duplicate, and invalid/missing URL counts.",
-            next_action="Review imported folder categories, then run tag cleanup if needed.",
-            action_label="Choose Firefox Backup",
+            description=_("Import Firefox bookmarkbackups JSON with folders and tags preserved."),
+            accepted_formats=_("Firefox bookmarkbackups .json or .jsonlz4"),
+            privacy_note=_("The backup is parsed locally and the Firefox profile is not modified."),
+            duplicate_policy=_("Existing normalized URLs are skipped; tag-only references are merged."),
+            import_summary=_("Result shows added, duplicate, and invalid/missing URL counts."),
+            next_action=_("Review imported folder categories, then run tag cleanup if needed."),
+            action_label=_("Choose Firefox Backup"),
             action_kind="service",
             action_arg="firefox-backup",
         ),
         ImportSource(
             key="pocket",
             title=_("Pocket export"),
-            description="Migrate saved Pocket links after exporting from Pocket.",
-            accepted_formats="Pocket HTML or JSON export",
-            privacy_note="The export file is parsed locally; no Pocket account connection is made.",
-            duplicate_policy="Normalized duplicate URLs are skipped.",
-            import_summary="Result shows added bookmarks and skipped duplicates.",
-            next_action="Review imported tags and add items to Read Later when useful.",
-            action_label="Choose Pocket File",
+            description=_("Migrate saved Pocket links after exporting from Pocket."),
+            accepted_formats=_("Pocket HTML, CSV or JSON export"),
+            privacy_note=_("The export file is parsed locally; no Pocket account connection is made."),
+            duplicate_policy=_("Normalized duplicate URLs are skipped."),
+            import_summary=_("Result shows added bookmarks and skipped duplicates."),
+            next_action=_("Review imported tags and add items to Read Later when useful."),
+            action_label=_("Choose Pocket File"),
             action_kind="service",
             action_arg="pocket",
         ),
@@ -401,65 +401,65 @@ def build_import_sources(
         ImportSource(
             key="linkwarden",
             title=_("Linkwarden export"),
-            description="Preflight Linkwarden links, collections, tags, notes, and state before import.",
-            accepted_formats="Linkwarden JSON export",
-            privacy_note="The export is analyzed locally and never uploaded.",
-            duplicate_policy="The preflight identifies normalized URL duplicates before apply.",
-            import_summary="A field-fidelity report lists preserved, transformed, and unsupported values.",
-            next_action="Review the report, then apply from its restorable safepoint.",
-            action_label="Preflight JSON",
+            description=_("Preflight Linkwarden links, collections, tags, notes, and state before import."),
+            accepted_formats=_("Linkwarden JSON export"),
+            privacy_note=_("The export is analyzed locally and never uploaded."),
+            duplicate_policy=_("The preflight identifies normalized URL duplicates before apply."),
+            import_summary=_("A field-fidelity report lists preserved, transformed, and unsupported values."),
+            next_action=_("Review the report, then apply from its restorable safepoint."),
+            action_label=_("Preflight JSON"),
             action_kind="migration",
             action_arg="linkwarden",
         ),
         ImportSource(
             key="karakeep",
             title=_("Karakeep export"),
-            description="Preflight Karakeep bookmarks, lists, tags, notes, and state before import.",
-            accepted_formats="Karakeep JSON export",
-            privacy_note="The export is analyzed locally and never uploaded.",
-            duplicate_policy="The preflight identifies normalized URL duplicates before apply.",
-            import_summary="A field-fidelity report lists preserved, transformed, and unsupported values.",
-            next_action="Review the report, then apply from its restorable safepoint.",
-            action_label="Preflight JSON",
+            description=_("Preflight Karakeep bookmarks, lists, tags, notes, and state before import."),
+            accepted_formats=_("Karakeep JSON export"),
+            privacy_note=_("The export is analyzed locally and never uploaded."),
+            duplicate_policy=_("The preflight identifies normalized URL duplicates before apply."),
+            import_summary=_("A field-fidelity report lists preserved, transformed, and unsupported values."),
+            next_action=_("Review the report, then apply from its restorable safepoint."),
+            action_label=_("Preflight JSON"),
             action_kind="migration",
             action_arg="karakeep",
         ),
         ImportSource(
             key="raindrop",
             title=_("Raindrop CSV"),
-            description="Bring over Raindrop collections, tags, notes, and saved dates.",
-            accepted_formats="Raindrop CSV export",
-            privacy_note="CSV content stays on this machine.",
-            duplicate_policy="Existing URLs are skipped; imported tags and notes are preserved.",
-            import_summary="Result shows added bookmarks and skipped duplicates.",
-            next_action="Run tag cleanup to normalize imported tag names.",
-            action_label="Preflight CSV",
+            description=_("Bring over Raindrop collections, tags, notes, and saved dates."),
+            accepted_formats=_("Raindrop CSV export"),
+            privacy_note=_("CSV content stays on this machine."),
+            duplicate_policy=_("Existing URLs are skipped; imported tags and notes are preserved."),
+            import_summary=_("Result shows added bookmarks and skipped duplicates."),
+            next_action=_("Run tag cleanup to normalize imported tag names."),
+            action_label=_("Preflight CSV"),
             action_kind="migration",
             action_arg="raindrop",
         ),
         ImportSource(
             key="readwise",
             title=_("Readwise-compatible CSV"),
-            description="Import Readwise Reader document exports and compatible CSV files.",
-            accepted_formats="CSV with URL, Title, Tags, and note/date columns",
-            privacy_note="CSV content is parsed locally and not sent to Readwise.",
-            duplicate_policy="Existing normalized URLs are skipped.",
-            import_summary="Result shows added bookmarks and skipped duplicates.",
-            next_action="Open the reader view for saved articles that need highlights or review.",
-            action_label="Preflight CSV",
+            description=_("Import Readwise Reader document exports and compatible CSV files."),
+            accepted_formats=_("CSV with URL, Title, Tags, and note/date columns"),
+            privacy_note=_("CSV content is parsed locally and not sent to Readwise."),
+            duplicate_policy=_("Existing normalized URLs are skipped."),
+            import_summary=_("Result shows added bookmarks and skipped duplicates."),
+            next_action=_("Open the reader view for saved articles that need highlights or review."),
+            action_label=_("Preflight CSV"),
             action_kind="migration",
             action_arg="readwise",
         ),
         ImportSource(
             key="chrome-reading-list",
             title=_("Chrome Reading List"),
-            description="Use the browser extension side panel to save Reading List entries.",
-            accepted_formats="Chrome Reading List API through the MV3 extension",
-            privacy_note="The extension sends URLs only to the local API using your bearer token.",
-            duplicate_policy="The local API rejects URLs already in the library.",
-            import_summary="The side panel reports how many Reading List items were imported.",
-            next_action="Start the local API, open the extension side panel, then use Add > Reading List.",
-            action_label="Show Steps",
+            description=_("Use the browser extension side panel to save Reading List entries."),
+            accepted_formats=_("Chrome Reading List API through the MV3 extension"),
+            privacy_note=_("The extension sends URLs only to the local API using your bearer token."),
+            duplicate_policy=_("The local API rejects URLs already in the library."),
+            import_summary=_("The side panel reports how many Reading List items were imported."),
+            next_action=_("Start the local API, open the extension side panel, then use Add > Reading List."),
+            action_label=_("Show Steps"),
             action_kind="reading_list_help",
         ),
     ]
@@ -592,9 +592,9 @@ class ImportCenterDialog(tk.Toplevel):
 
         details = [
             (_("Accepts"), source.accepted_formats),
-            ("Privacy", source.privacy_note),
-            ("Duplicates", source.duplicate_policy),
-            ("Summary", source.import_summary),
+            (_("Privacy"), source.privacy_note),
+            (_("Duplicates"), source.duplicate_policy),
+            (_("Summary"), source.import_summary),
             (_("Next step"), source.next_action),
         ]
         grid = tk.Frame(card, bg=theme.bg_secondary)

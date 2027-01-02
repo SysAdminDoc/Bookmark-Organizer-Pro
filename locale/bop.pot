@@ -153,12 +153,21 @@ msgstr ""
 msgid "A feed any reader app can follow."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:408
+#: bookmark_organizer_pro/ui/import_center.py:421
+msgid "A field-fidelity report lists preserved, transformed, and unsupported values."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/bookmarks.py:373
 msgid "A later change came after this one. Use Undo in the More menu."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:98
 msgid "A lot of the text is links to other pages."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:352
+msgid "A preview shows files, formats, merged entries, and conflicts before importing."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:140
@@ -625,6 +634,10 @@ msgstr ""
 msgid "Arc's sidebar file was found on this computer: {path}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:249
+msgid "Arc's sidebar file wasn't found under %LOCALAPPDATA%\\Packages\\TheBrowserCompany.Arc_*. Choose a copy of StorableSidebar.json."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/trash.py:160
 msgid "Archive"
 msgstr ""
@@ -878,6 +891,10 @@ msgstr ""
 msgid "Bookmark Graph"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:221
+msgid "Bookmark HTML export (.html/.htm)"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/bookmark_crud.py:88
 msgid "Bookmark added"
 msgstr ""
@@ -937,6 +954,22 @@ msgstr ""
 #: bookmark_organizer_pro/ui/components.py:326
 #: bookmark_organizer_pro/ui/components.py:398
 msgid "Bring bookmarks in"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:361
+msgid "Bring in pages saved with SingleFile or a browser's Save Page As. Each file becomes the bookmark's offline copy."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:430
+msgid "Bring over Raindrop collections, tags, notes, and saved dates."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:207
+msgid "Bring over Zen's bookmarks, plus the spaces, folders, pinned tabs and Essentials in its sidebar."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:205
+msgid "Bring over browser folders and saved pages."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/feedback.py:333
@@ -1019,9 +1052,21 @@ msgstr ""
 msgid "By type: {groups}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:347
+msgid "Byte-identical files are skipped by digest, entries are merged on the canonical URL keeping the newest date and longest title, then existing library URLs are skipped."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/highlights_workspace.py:481
 #: bookmark_organizer_pro/ui/reader_view.py:1119
 msgid "CSV"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:445
+msgid "CSV content is parsed locally and not sent to Readwise."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:432
+msgid "CSV content stays on this machine."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/import_center.py:330
@@ -1030,6 +1075,14 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:934
 msgid "CSV file"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:444
+msgid "CSV with URL, Title, Tags, and note/date columns"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:332
+msgid "CSV with a URL column (.csv)"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:972
@@ -1232,12 +1285,41 @@ msgstr ""
 msgid "Choose"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:254
+msgid "Choose Arc JSON"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:337
+msgid "Choose CSV File"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:420
 msgid "Choose Categories"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_emoji_picker.py:51
 msgid "Choose Emoji"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:222
+msgid "Choose Export File"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:383
+msgid "Choose Firefox Backup"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:354
+#: bookmark_organizer_pro/ui/import_center.py:370
+msgid "Choose Folder"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:324
+msgid "Choose Omnivore Export"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:396
+msgid "Choose Pocket File"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/management_dialogs.py:543
@@ -1292,6 +1374,10 @@ msgstr ""
 msgid "Choose bookmark files to import"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:282
+msgid "Choose collectionsSQLite"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/components.py:224
 msgid "Choose files"
 msgstr ""
@@ -1322,6 +1408,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/import_center.py:455
 msgid "Chrome Reading List"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:457
+msgid "Chrome Reading List API through the MV3 extension"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:1299
@@ -1483,6 +1573,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/categories.py:39
 msgid "Collections appear after you import or add bookmarks."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:287
+msgid "Collections\\collectionsSQLite from any Edge profile"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/highlights_workspace.py:125
@@ -1900,8 +1994,20 @@ msgstr ""
 msgid "Details"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:246
+msgid "Detected StorableSidebar.json"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:211
+msgid "Detected local profile"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/about.py:396
 msgid "Diagnostics copied to clipboard."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:345
+msgid "Directory of .html, .json, .csv, .txt, .opml, or .xbel exports"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/organization_rules.py:307
@@ -1981,6 +2087,7 @@ msgstr ""
 msgid "Duplicate scan failed: {error}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:596
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:125
 #: bookmark_organizer_pro/ui/widget_dashboard_panel.py:79
 msgid "Duplicates"
@@ -1996,6 +2103,14 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_selective_export.py:75
 msgid "Each bookmark with its saved page, text and screenshot."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:291
+msgid "Each collection is a category now, with the notes you typed under a page in its notes."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:263
+msgid "Each link lands in a category named after its space and folders. Review them."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:755
@@ -2134,6 +2249,10 @@ msgstr ""
 msgid "Every bookmark in this import has been decided."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:346
+msgid "Every file is read locally; nothing is uploaded."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/highlight_review.py:333
 msgid "Every highlight from this bookmark is now shown: {choice}"
 msgstr ""
@@ -2158,6 +2277,29 @@ msgstr ""
 msgid "Exclude everything the group matches"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:433
+msgid "Existing URLs are skipped; imported tags and notes are preserved."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:232
+msgid "Existing normalized URLs are skipped before saving."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:367
+msgid "Existing normalized URLs are skipped unless you choose update or merge."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:261
+#: bookmark_organizer_pro/ui/import_center.py:289
+#: bookmark_organizer_pro/ui/import_center.py:334
+#: bookmark_organizer_pro/ui/import_center.py:446
+msgid "Existing normalized URLs are skipped."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:380
+msgid "Existing normalized URLs are skipped; tag-only references are merged."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/app_shell.py:132
 msgid "Exit"
 msgstr ""
@@ -2177,6 +2319,10 @@ msgstr ""
 #: bookmark_organizer_pro/ui/graph_view.py:172
 #: bookmark_organizer_pro/ui/organization_rules.py:311
 msgid "Export"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:319
+msgid "Export .zip, unpacked folder, or a metadata_*.json file"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:46
@@ -2211,6 +2357,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:1114
 msgid "Export Reader Highlights"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:224
+msgid "Export bookmarks from the browser, then choose the HTML file here."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:127
@@ -2481,6 +2631,10 @@ msgstr ""
 msgid "Firefox bookmark backup"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:378
+msgid "Firefox bookmarkbackups .json or .jsonlz4"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/tools_maintenance.py:627
 msgid "Fix these"
 msgstr ""
@@ -2501,6 +2655,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/import_center.py:343
 msgid "Folder of exports"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:365
+msgid "Folder of saved .html or .htm pages"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/import_center.py:133
@@ -2741,6 +2899,10 @@ msgstr ""
 msgid "Import"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:247
+msgid "Import Arc Sidebar"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/command_palette.py:17
 msgid "Import Bookmarks"
 msgstr ""
@@ -2758,6 +2920,10 @@ msgstr ""
 msgid "Import Complete"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:276
+msgid "Import Edge Collections"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:418
 msgid "Import Error"
 msgstr ""
@@ -2770,9 +2936,17 @@ msgstr ""
 msgid "Import Firefox Bookmark Backup"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:377
+msgid "Import Firefox bookmarkbackups JSON with folders and tags preserved."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:48
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:358
 msgid "Import Learned Patterns"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:443
+msgid "Import Readwise Reader document exports and compatible CSV files."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:580
@@ -2794,6 +2968,18 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:1140
 msgid "Import a folder of saved web pages"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:344
+msgid "Import a whole folder of accumulated exports in one pass."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:318
+msgid "Import an Omnivore export archive after the service shut down."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:331
+msgid "Import any CSV with a URL column, including Markwise and start.me."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/feedback.py:179
@@ -2876,6 +3062,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/feedback.py:163
 msgid "Import your existing bookmarks or add new ones. We'll help you clean up, organize, and rediscover what matters."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:212
+msgid "Import {browser} Profile"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/about.py:277
@@ -3071,6 +3261,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/services/vector_store.py:73
 msgid "Jieba word segmentation (needs the jieba/default model)"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:418
+msgid "Karakeep JSON export"
 msgstr ""
 
 #: bookmark_organizer_pro/ui/import_center.py:416
@@ -3291,6 +3485,10 @@ msgstr ""
 msgid "Links were not added: {error}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:405
+msgid "Linkwarden JSON export"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/import_center.py:403
 msgid "Linkwarden export"
 msgstr ""
@@ -3433,6 +3631,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:992
 msgid "Metadata was unavailable"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:390
+msgid "Migrate saved Pocket links after exporting from Pocket."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:560
@@ -3735,6 +3937,10 @@ msgstr ""
 msgid "No"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:278
+msgid "No Edge profile on this computer has a Collections database. Choose a copied collectionsSQLite file instead."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:1273
 msgid "No Edge profile on this computer has a Collections database. Choose a copied collectionsSQLite file."
 msgstr ""
@@ -3995,6 +4201,10 @@ msgstr ""
 msgid "Normalize to '{value_0}'"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:393
+msgid "Normalized duplicate URLs are skipped."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:123
 msgid "Not an article"
 msgstr ""
@@ -4245,6 +4455,7 @@ msgid "Open Selected Bookmark"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:1162
+#: bookmark_organizer_pro/ui/import_center.py:369
 msgid "Open a few offline copies to check them, then file the new bookmarks."
 msgstr ""
 
@@ -4296,6 +4507,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/highlights_workspace.py:208
 msgid "Open source"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:448
+msgid "Open the reader view for saved articles that need highlights or review."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:92
@@ -4518,6 +4733,10 @@ msgstr ""
 msgid "Please keep the app open while files are processed."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:391
+msgid "Pocket HTML, CSV or JSON export"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/import_center.py:389
 msgid "Pocket export"
 msgstr ""
@@ -4528,6 +4747,24 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:740
 msgid "Prefer existing tags"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:436
+#: bookmark_organizer_pro/ui/import_center.py:449
+msgid "Preflight CSV"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:410
+#: bookmark_organizer_pro/ui/import_center.py:423
+msgid "Preflight JSON"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:417
+msgid "Preflight Karakeep bookmarks, lists, tags, notes, and state before import."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:404
+msgid "Preflight Linkwarden links, collections, tags, notes, and state before import."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:635
@@ -4595,6 +4832,10 @@ msgstr ""
 msgid "Primary Text"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:595
+msgid "Privacy"
+msgstr ""
+
 #: bookmark_organizer_pro/ui/workflow_quick_add.py:423
 msgid "Private or unsupported favicon URLs cannot be downloaded."
 msgstr ""
@@ -4605,6 +4846,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/app_shell.py:1004
 msgid "Private, local and intranet addresses aren't checked, so the link was left unchanged"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:231
+msgid "Processed locally; source browser data is read-only and never uploaded."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:367
@@ -4638,6 +4883,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_categorization.py:100
 msgid "Processing {start}–{end} of {total}… ({provider}/{model})"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:233
+msgid "Progress shows bookmarks added and duplicates skipped."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/filing_plan.py:147
@@ -4714,6 +4963,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/import_center.py:429
 msgid "Raindrop CSV"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:431
+msgid "Raindrop CSV export"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:726
@@ -5129,6 +5382,10 @@ msgstr ""
 msgid "Renamed category to: {name}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:321
+msgid "Repeated URLs across metadata batches are collapsed, then existing library URLs are skipped."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/tools_maintenance.py:521
 msgid "Replace"
 msgstr ""
@@ -5293,6 +5550,32 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:394
+#: bookmark_organizer_pro/ui/import_center.py:434
+#: bookmark_organizer_pro/ui/import_center.py:447
+msgid "Result shows added bookmarks and skipped duplicates."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:335
+msgid "Result shows added bookmarks, duplicates, and rows without a URL."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:322
+msgid "Result shows added bookmarks, duplicates, and unusable entries."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:262
+msgid "Result shows added bookmarks, skipped duplicates and tabs that weren't web pages."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:290
+msgid "Result shows added pages, duplicates, and notes or images that had no web address."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:381
+msgid "Result shows added, duplicate, and invalid/missing URL counts."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:695
 msgid "Results below this confidence retry with the failover provider"
 msgstr ""
@@ -5375,12 +5658,36 @@ msgstr ""
 msgid "Review imported categories, then run duplicate and tag cleanup."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:382
+msgid "Review imported folder categories, then run tag cleanup if needed."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:214
+msgid "Review imported folders, then run duplicate and tag checks."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:1213
 msgid "Review imported folders, then run tag cleanup."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:323
+msgid "Review imported labels as tags and check the Read Later queue."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:1294
 msgid "Review imported references and export notes if needed."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:395
+msgid "Review imported tags and add items to Read Later when useful."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:336
+msgid "Review mapped categories, then run tag cleanup if needed."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:353
+msgid "Review merged categories, then run duplicate and tag checks."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/about.py:427
@@ -5399,6 +5706,11 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:1131
 msgid "Review the merged rows and resolve any reported losses."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:409
+#: bookmark_organizer_pro/ui/import_center.py:422
+msgid "Review the report, then apply from its restorable safepoint."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:811
@@ -5448,6 +5760,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/organization_rules.py:372
 msgid "Run Preview to inspect the next batch."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:435
+msgid "Run tag cleanup to normalize imported tag names."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_detail_panel.py:117
@@ -6075,6 +6391,10 @@ msgstr ""
 msgid "Show"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:462
+msgid "Show Steps"
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/app_shell.py:252
 msgid "Show all bookmarks"
 msgstr ""
@@ -6353,6 +6673,10 @@ msgstr ""
 msgid "Start the address with http:// or https://."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:461
+msgid "Start the local API, open the extension side panel, then use Add > Reading List."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/saved_searches.py:302
 #: bookmark_organizer_pro/ui/smart_collections.py:461
 msgid "Started a new list. The damaged file is kept at {path}"
@@ -6411,6 +6735,10 @@ msgstr ""
 #: bookmark_organizer_pro/ui/live_workflow.py:236
 #: bookmark_organizer_pro/ui/widget_chat_panel.py:211
 msgid "Stopping…"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:253
+msgid "StorableSidebar.json"
 msgstr ""
 
 #: bookmark_organizer_pro/ai.py:289
@@ -6473,6 +6801,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_menu_data.py:39
 msgid "Summarize Selected"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:597
+msgid "Summary"
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_enrichment.py:271
@@ -6691,6 +7023,10 @@ msgstr ""
 msgid "The app will check GitHub for a new version once a day when it starts"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:320
+msgid "The archive is read locally; no Omnivore connection is attempted."
+msgstr ""
+
 #: bookmark_organizer_pro/ui/dead_links.py:591
 msgid "The archived copy could not be opened."
 msgstr ""
@@ -6731,6 +7067,10 @@ msgstr ""
 msgid "The backup holds {backup}. Your library holds {current} now."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:379
+msgid "The backup is parsed locally and the Firefox profile is not modified."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/tools_data.py:375
 msgid "The backup wasn't made: {error}"
 msgstr ""
@@ -6759,9 +7099,26 @@ msgstr ""
 msgid "The check could not finish. {error}"
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:288
+msgid "The database is copied and the copy is read; Edge's own file is never opened for writing."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/categories.py:253
 #: bookmark_organizer_pro/ui/management_dialogs.py:352
 msgid "The default review category cannot be deleted."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:392
+msgid "The export file is parsed locally; no Pocket account connection is made."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:406
+#: bookmark_organizer_pro/ui/import_center.py:419
+msgid "The export is analyzed locally and never uploaded."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:458
+msgid "The extension sends URLs only to the local API using your bearer token."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/workflow_quick_add.py:439
@@ -6772,8 +7129,16 @@ msgstr ""
 msgid "The file is not valid theme JSON."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:333
+msgid "The file is parsed locally; no service connection is made."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/import_export.py:418
 msgid "The file itself is incomplete ({detail}), so this is not all of it."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:366
+msgid "The files are read where they are, never changed and never uploaded."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/import_export.py:1022
@@ -6819,6 +7184,14 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:479
 msgid "The list could not be saved. {error}"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:459
+msgid "The local API rejects URLs already in the library."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:260
+msgid "The local JSON file is parsed without modifying Arc data."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:165
@@ -6873,6 +7246,11 @@ msgstr ""
 msgid "The page no longer matches the title and text you saved."
 msgstr ""
 
+#: bookmark_organizer_pro/ui/import_center.py:407
+#: bookmark_organizer_pro/ui/import_center.py:420
+msgid "The preflight identifies normalized URL duplicates before apply."
+msgstr ""
+
 #: bookmark_organizer_pro/app_mixins/tools.py:195
 msgid "The read aloud settings could not be opened"
 msgstr ""
@@ -6883,6 +7261,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/search.py:91
 msgid "The remind-on date is today or past"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:368
+msgid "The report names every file whose web address couldn't be found."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:649
@@ -6971,6 +7353,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/tools.py:222
 msgid "The setting could not be saved. {error}"
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:460
+msgid "The side panel reports how many Reading List items were imported."
 msgstr ""
 
 #: bookmark_organizer_pro/ui/reader_view.py:105
@@ -7513,6 +7899,10 @@ msgstr ""
 
 #: bookmark_organizer_pro/ui/widget_theme_dialogs.py:380
 msgid "Use six-digit hex colors like #58a6ff before creating the theme."
+msgstr ""
+
+#: bookmark_organizer_pro/ui/import_center.py:456
+msgid "Use the browser extension side panel to save Reading List entries."
 msgstr ""
 
 #: bookmark_organizer_pro/app_mixins/ai_settings.py:786

@@ -3866,6 +3866,53 @@ class TestImportCenterGuidance(unittest.TestCase):
         self.assertEqual(sources["chrome-reading-list"].action_kind, "reading_list_help")
         self.assertIn("side panel", sources["chrome-reading-list"].next_action.lower())
 
+    def test_every_card_field_is_translated(self):
+        from bookmark_organizer_pro import i18n
+        from bookmark_organizer_pro.ui.import_center import build_import_sources
+
+        i18n.setup_locale("qps-ploc")
+        try:
+            sources = build_import_sources(["chrome"], arc_sidebars=[], edge_collections=[])
+        finally:
+            i18n.setup_locale("en")
+        fields = (
+            "title", "description", "accepted_formats", "privacy_note", "duplicate_policy",
+            "import_summary", "next_action", "action_label",
+        )
+        for source in sources:
+            for field in fields:
+                value = getattr(source, field)
+                self.assertTrue(value.startswith("⟦"), f"{source.key}.{field}: {value!r}")
+        chrome = next(source for source in sources if source.key == "browser-chrome")
+        self.assertIn("Chrome", chrome.action_label)
+
+
+class TestPocketCsvImport(unittest.TestCase):
+    """Pocket's final exports were CSV; both header layouts must import."""
+
+    def test_new_and_old_pocket_csv_headers_import_links_tags_and_dates(self):
+        import tempfile
+        from bookmark_organizer_pro.importers_extra import MappedCSVImporter, PocketExportImporter
+
+        exports = {
+            "new": "title,url,time_added,tags,status\n"
+                   "Shiori,https://github.com/go-shiori/shiori,1541343937,go|self-hosted,unread\n",
+            "old": "title,url,time_added,cursor,tags,status\n"
+                   "Shiori,https://github.com/go-shiori/shiori,1541343937,,go|self-hosted,archive\n",
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            for name, content in exports.items():
+                path = Path(folder) / f"part_{name}.csv"
+                path.write_bytes(content.encode("utf-8"))
+                for importer in (PocketExportImporter(), MappedCSVImporter()):
+                    bookmarks = list(importer.from_path(str(path)))
+                    self.assertEqual(len(bookmarks), 1, (name, type(importer).__name__))
+                    bookmark = bookmarks[0]
+                    self.assertEqual(bookmark.url, "https://github.com/go-shiori/shiori")
+                    self.assertEqual(bookmark.title, "Shiori")
+                    self.assertEqual(sorted(bookmark.tags), ["go", "self-hosted"])
+                    self.assertTrue(bookmark.add_date, (name, type(importer).__name__))
+
 
 class TestFaviconServices(unittest.TestCase):
     """Test favicon services extracted from main.py."""

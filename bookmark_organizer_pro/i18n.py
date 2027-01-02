@@ -86,6 +86,14 @@ _PSEUDO_ACCENTS = str.maketrans(
 _FORMAT_TOKEN = re.compile(r"(\{[^{}]+\}|%\([^)]+\)[#0 +\-]?[0-9.]?[a-zA-Z]|%[sdif])")
 _UI_LITERAL_KEYWORDS = {"label", "message", "placeholder", "prompt", "text", "title", "tooltip"}
 _MESSAGE_METHODS = {"askokcancel", "askyesno", "showerror", "showinfo", "showwarning"}
+# Dataclasses whose string fields end up on screen. Their calls are checked
+# like widget calls, so a card built from plain strings can't slip past.
+_UI_LITERAL_CALL_KEYWORDS = {
+    "ImportSource": {
+        "description", "accepted_formats", "privacy_note", "duplicate_policy",
+        "import_summary", "next_action", "action_label",
+    },
+}
 _TRANSLATION_CALLS = {
     "_", "N_", "format_message", "format_plural", "ngettext", "pgettext", "npgettext",
 }
@@ -419,8 +427,9 @@ def _ui_literal_expressions(call):
     """Yield high-confidence user-facing expressions from a UI call."""
     import ast
 
+    extra = _UI_LITERAL_CALL_KEYWORDS.get(_call_name(call.func), ())
     for keyword in call.keywords:
-        if keyword.arg in _UI_LITERAL_KEYWORDS:
+        if keyword.arg in _UI_LITERAL_KEYWORDS or keyword.arg in extra:
             yield keyword.arg, keyword.value
     method = call.func.attr if isinstance(call.func, ast.Attribute) else ""
     if method == "title":

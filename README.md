@@ -532,7 +532,7 @@ be undone from **Tools > Import Sessions** or `bop imports`.
 | Chrome, Firefox, Edge, Brave, Vivaldi, Opera, Zen | Nothing, the local profile is detected | Import Center browser cards |
 | Edge Collections | Nothing, every Edge profile is searched | `bop import-browser edge-collections` |
 | Firefox backups | `bookmarkbackups` .json or .jsonlz4 | `bop import-firefox-backup file.json` |
-| Pocket | HTML or JSON export | `bop import-pocket file.html` |
+| Pocket | HTML, CSV or JSON export | `bop import-pocket file.csv` |
 | Pinboard | `format=json` export | `bop import-pinboard file.json` |
 | Omnivore | Export .zip or unpacked folder | `bop import-omnivore export.zip` |
 | Readwise Reader | CSV export | `bop import-readwise file.csv` |
@@ -923,7 +923,7 @@ Supported paths:
 - Edge Collections: the `collectionsSQLite` database in every Edge profile, one category per collection
 - Firefox bookmark backups: `bookmarkbackups/*.json` or `.jsonlz4`, preserving nested folders and Firefox tags
 - Safari: Bookmark HTML export from File menu
-- Pocket: HTML or JSON export
+- Pocket: HTML, CSV or JSON export
 - Arc: `StorableSidebar.json`, found under `%LOCALAPPDATA%\Packages\TheBrowserCompany.Arc_*` when it's there
 - Raindrop: CSV export with collections, tags, and notes
 - Readwise-compatible CSV: URL/title/tag/note/date columns

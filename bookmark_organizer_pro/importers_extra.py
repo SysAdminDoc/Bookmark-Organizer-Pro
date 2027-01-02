@@ -46,15 +46,46 @@ def _ts(value) -> str:
 
 # ---------------------------------------------------------------------------
 class PocketExportImporter:
-    """Mozilla Pocket export (HTML or JSON)."""
+    """Mozilla Pocket export (HTML, CSV or JSON).
+
+    Pocket's last exports were CSV (``title,url,time_added,tags,status``, older
+    files with a ``cursor`` column too) with tags joined by ``|``. Read as HTML
+    they held no links, so a CSV export used to import nothing.
+    """
 
     def from_path(self, path: str) -> Iterator[Bookmark]:
         p = Path(path)
         if not p.exists():
             return iter(())
-        if p.suffix.lower() == ".json":
+        suffix = p.suffix.lower()
+        if suffix == ".json":
             return self._from_json(p)
+        if suffix == ".csv":
+            return self._from_csv(p)
         return self._from_html(p)
+
+    def _from_csv(self, p: Path) -> Iterator[Bookmark]:
+        out: List[Bookmark] = []
+        with p.open("r", encoding="utf-8-sig", errors="replace", newline="") as handle:
+            reader = csv.DictReader(handle)
+            for row in _iter_csv_rows(reader):
+                row = {str(k or "").strip().lower(): v for k, v in row.items()}
+                url = str(row.get("url") or "").strip()
+                if not url:
+                    continue
+                tags = [t.strip() for t in re.split(r"[|,]", str(row.get("tags") or "")) if t.strip()]
+                try:
+                    out.append(Bookmark(
+                        id=None,
+                        url=url,
+                        title=str(row.get("title") or "").strip() or url,
+                        add_date=_ts(str(row.get("time_added") or "").strip() or None),
+                        tags=tags,
+                        source_file="pocket-export-csv",
+                    ))
+                except ValueError:
+                    continue
+        return iter(out)
 
     def _from_html(self, p: Path) -> Iterator[Bookmark]:
         try:
@@ -170,7 +201,7 @@ class MappedCSVImporter:
         "parent_category": ("main category", "parent category", "group"),
         "tags": ("tags", "labels", "keywords"),
         "notes": ("notes", "note", "comment", "excerpt", "document note"),
-        "add_date": ("added at", "saved date", "created_at", "created", "date", "time"),
+        "add_date": ("added at", "saved date", "created_at", "created", "time_added", "date", "time"),
     }
 
     def __init__(self, mapping: dict | None = None):
@@ -225,7 +256,8 @@ class MappedCSVImporter:
                 if not url.startswith(("http://", "https://")):
                     self.stats.record("row URL was not http(s)")
                     continue
-                tags = [t.strip() for t in re.split(r"[,;]", self._value(row, "tags")) if t.strip()]
+                # Pocket's CSV joins tags with "|".
+                tags = [t.strip() for t in re.split(r"[,;|]", self._value(row, "tags")) if t.strip()]
                 try:
                     out.append(Bookmark(
                         id=None,

@@ -317,7 +317,7 @@ class BookmarkCLI(
             "import-omnivore": "import-omnivore <export.zip|directory|metadata_0.json>",
         }
         for name, helptext in [
-            ("import-pocket", "Import Pocket export (HTML or JSON)"),
+            ("import-pocket", "Import Pocket export (HTML, CSV or JSON)"),
             ("import-firefox-backup", "Import Firefox bookmarkbackups JSON"),
             ("import-readwise", "Import Readwise Reader CSV"),
             ("import-pinboard", "Import Pinboard JSON export"),
@@ -698,7 +698,7 @@ v6.0.0 commands:
   flow {{list|new|add|show}}    Manage research-trail flows
   feed {{list|add|fetch|remove}} Manage RSS/Atom feeds
   jobs {{health|list|retry|clear}} Inspect and manage local capture/index jobs
-  import-pocket <file>          Import Pocket export (HTML or JSON)
+  import-pocket <file>          Import Pocket export (HTML, CSV or JSON)
   import-firefox-backup <file>  Import Firefox bookmarkbackups JSON
   import-readwise <csv>         Import Readwise Reader CSV
   import-pinboard <json>        Import Pinboard JSON export

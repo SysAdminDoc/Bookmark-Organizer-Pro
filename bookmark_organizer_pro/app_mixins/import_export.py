@@ -1165,7 +1165,7 @@ class ImportExportMixin:
     def _import_service_pocket(self):
         from bookmark_organizer_pro.importers_extra import PocketExportImporter
         self._import_service_file(PocketExportImporter, "Pocket",
-                                  [("Pocket Export", "*.html *.json"), ("All", "*.*")])
+                                  [("Pocket Export", "*.html *.csv *.json"), ("All", "*.*")])
 
     def _import_service_omnivore(self):
         from bookmark_organizer_pro.importers_extra import OmnivoreImporter
