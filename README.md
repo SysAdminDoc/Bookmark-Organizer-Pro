@@ -1078,7 +1078,7 @@ Undo, Redo, Select All, Refresh and the Command Palette sit in the **More** menu
 5. Click **Test Provider** to verify
 6. Click **Save Settings**
 
-New settings start each provider on a current model: `gemini-3.6-flash` for Google (the backup provider's default too), `gpt-6-luna` for OpenAI, `claude-sonnet-4-6` for Anthropic, `openai/gpt-oss-120b` on Groq, `deepseek-flash` for DeepSeek and `qwen3.5` for Ollama. Settings that still sit on a provider's previous default move to the current one the next time the app starts, and a notice says so once. Every other model stays as you set it, typed names included. Anthropic's Claude 5 models think before they answer, so the app asks them for a low effort and sends no temperature.
+New settings start each provider on a current model: `gemini-3.6-flash` for Google (the backup provider's default too), `gpt-6-luna` for OpenAI, `claude-sonnet-4-6` for Anthropic, `openai/gpt-oss-120b` on Groq, `deepseek-flash` for DeepSeek and `qwen3.5` for Ollama. Settings that still sit on a provider's previous default move to the current one the next time the app starts, and a notice says so once. Every other model stays as you set it, typed names included. Anthropic's Claude 5 models think before they answer, so the app asks them for a low effort and sends no temperature. Google's Gemini 3.5 and later models don't take a temperature either, so they don't get one.
 
 **Free Options:**
 - **Groq**: Free tier available at [console.groq.com](https://console.groq.com)

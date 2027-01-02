@@ -326,6 +326,22 @@ class TestGoogleGenAIClient(unittest.TestCase):
         self.assertEqual(test_call["contents"], "Say OK")
         self.assertEqual((ok, message), (True, "Connected to Google Gemini (gemini-test)"))
 
+    def test_newer_models_get_no_temperature(self):
+        from bookmark_organizer_pro.ai import GoogleClient
+
+        for model, sends_temperature in (
+            ("gemini-3.1-flash-lite", True), ("gemini-3.5-flash-lite", False),
+            ("gemini-3.6-flash", False), ("gemini-3.8-flash", False),
+            ("models/gemini-4-pro", False),
+        ):
+            with self.subTest(model=model):
+                genai, clients = self._fake_genai("OK")
+                with patch.dict("sys.modules", {"google.genai": genai}):
+                    GoogleClient("key", model).complete("prompt", temperature=0.2)
+                config = clients[0].models.calls[0]["config"]
+                self.assertEqual("temperature" in config, sends_temperature)
+                self.assertEqual(config["max_output_tokens"], 800)
+
     def test_missing_key_and_retired_model_explain_what_to_do(self):
         from bookmark_organizer_pro.ai import GoogleClient
 

@@ -1269,6 +1269,19 @@ class GoogleClient(AIClient):
         return self.client.models.generate_content(
             model=self.model, contents=content, config=self._config(operation, **generation))
 
+    # Gemini 3.5 Flash, 3.5 Flash-Lite and every later model deprecate the
+    # sampling parameters. In-range values are ignored today, and Google says
+    # future models may answer 400 to any custom value, so they never get one.
+    _SAMPLING_FREE_FROM = (3, 5)
+
+    def _sampling(self, temperature: Optional[float]) -> Dict[str, Any]:
+        if temperature is None:
+            return {}
+        match = re.search(r"(?:^|/)gemini-(\d+)(?:\.(\d+))?", self.model or "")
+        if match and (int(match.group(1)), int(match.group(2) or 0)) >= self._SAMPLING_FREE_FROM:
+            return {}
+        return {"temperature": temperature}
+
     def categorize_bookmarks(self, bookmarks: List[Dict], categories: List[str],
                             allow_new: bool = True, suggest_tags: bool = True,
                             operation: Any = None) -> List[Dict]:
@@ -1309,7 +1322,7 @@ class GoogleClient(AIClient):
             full,
             operation=operation,
             max_output_tokens=operation.output_tokens(max_tokens) if operation else max_tokens,
-            temperature=temperature,
+            **self._sampling(temperature),
         ), label="Google complete", operation=operation)
         content = getattr(response, "text", "") or ""
         self._record_output(operation, content)
@@ -1330,7 +1343,7 @@ class GoogleClient(AIClient):
             config=self._config(
                 operation,
                 max_output_tokens=operation.output_tokens(max_tokens) if operation else max_tokens,
-                temperature=temperature,
+                **self._sampling(temperature),
             ),
         )
         try:

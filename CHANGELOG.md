@@ -49,6 +49,9 @@ All notable changes to Bookmark-Organizer-Pro will be documented in this file.
   reply's token limit on reasoning first, so tags, categories and summaries
   could come back cut short or empty, and the temperature setting did
   nothing. They now ask for a direct answer.
+- Gemini 3.5 Flash and later models, the default `gemini-3.6-flash` included,
+  were still sent a temperature. Google has deprecated it for those models and
+  says newer ones may refuse the request, so they no longer get one.
 - Side panels show a scrollbar only when there's something to scroll.
 - Picking a bookmark while the window was still opening scrolled the list until
   that row sat at the very top.
