@@ -4,7 +4,7 @@ Date: 2027-01-01, second pass. Replaces all prior research, including the first 
 
 Confidence labels: **Verified** means read in the source at commit `e75f372`, or stated by a primary source opened on 2027-01-01. **Reproduced** means a test or probe on this machine showed it. **Likely** follows from the source but wasn't exercised. **Needs live validation** depends on a screen reader, a Windows contrast theme or a real display.
 
-Method note: code was read at `e75f372`, which is v6.18.0 (released 2027-01-01 1:26 AM EST) plus the unreleased main window redesign and the fixes both passes made. Every `path:line` refers to that commit. Code paths sit under `bookmark_organizer_pro/` unless they start with `browser-extension/`, `scripts/`, `tests/` or `packaging/`, or name a root file. The first pass looked at what the redesign changed. This one went wide: 48 community threads and issues, about 50 competitor and adjacent products, rival pricing pages, and the platform and dependency changes that touch the pins. Every URL below was opened on 2027-01-01, and GitHub, PyPI and Hacker News times are US Eastern.
+Method note: code was read at `e75f372`, which is v6.18.0 (released 2027-01-01 1:26 AM EST) plus the unreleased main window redesign and the fixes both passes made. Every `path:line` refers to that commit. Code paths sit under `bookmark_organizer_pro/` unless they start with `browser-extension/`, `scripts/`, `tests/` or `packaging/`, or name a root file. The first pass looked at what the redesign changed. This one went wide: 48 community threads and issues, about 50 competitor and adjacent products, rival pricing pages, and the platform and dependency changes that touch the pins. Every URL below was opened on 2027-01-01 (Anubis's strings on 2027-01-02), and GitHub, PyPI and Hacker News times are US Eastern.
 
 ## Executive Summary
 
@@ -12,20 +12,20 @@ Method note: code was read at `e75f372`, which is v6.18.0 (released 2027-01-01 1
 
 The field's loudest complaints are about trust and recall. People lose years of saves when a service shuts down (Pocket) or find their "permanent" copies are only permanent while they pay (Raindrop). And they save things they never find again, which came up as often as the shutdowns did. The rivals that answer those well charge for it. Raindrop Pro holds its broken link finder, full-text search and permanent copies, and Pinboard charges $44 a year for its archive. This app already gives all of that away locally. What it lacks is a few last steps: capturing a page on demand, spotting links that died into parked domains, and putting its existing digest of forgotten saves in the desktop window.
 
-The first pass found the redesign's costs were mostly in accessibility, and those items (R-376 to R-385) still lead. This pass fixed six defects (Security, Privacy, and Reliability) and added R-386 to R-392.
+The first pass found the redesign's costs were mostly in accessibility, and those items (R-376 to R-385) still lead. This pass fixed eight defects (Security, Privacy, and Reliability) and added R-386 to R-393.
 
 Top opportunities, in order:
 
 1. **R-376** Start in accessible mode when Windows reports a screen reader. NVDA sets the system flag at startup, and right now a blind user can't reach the setting that makes the app readable.
-2. **R-386** Save an offline copy now, from the details panel and the row menu. The desktop app captures only on a schedule (once a day by default) or when it retries a failure.
-3. **R-377** Follow Windows contrast themes. The app reads only the light and dark flag.
-4. **R-378** Build the search index from the app instead of sending people to `bop embed`.
-5. **R-387** Flag parked and for-sale domains, which answer 200 and pass the link check today.
-6. **R-388** A Rediscover view in the desktop app for the digest that only the CLI, REST API and MCP show now.
-7. **R-379** and **R-383** Bulk edit in the details panel, and a compact one-line density. Raindrop's 7.0 beta drew density complaints this pass, and Karakeep users missed bulk move when its button went away.
-8. **R-389** and **R-390** Fold and filter collections in the sidebar, and one switch that turns the Assistant off.
-9. **R-391** Time the canvas list's drawing in the benchmark gate, which today only times a stand-in table.
-10. **R-380** to **R-385** The remaining menu, column, drag and text size work from the first pass, then **R-392**, an importer for Readeck's export file.
+2. **R-391** and **R-383** Time the canvas list's drawing in the benchmark gate, and give back a one-line density. Both belong in the release that ships the redesign: the benchmark only times a stand-in table today, and the new two-line rows show about half as many bookmarks as v6.18.0's table did. Raindrop's 7.0 beta drew density complaints this pass.
+3. **R-386** Save an offline copy now, from the details panel and the row menu. The desktop app captures only on a schedule (once a day by default) or when it retries a failure. Fewer people raised offline copies (4 threads) than recall (10), but this is a small change that ends a dead end every uncaptured bookmark shows.
+4. **R-377** Follow Windows contrast themes. The app reads only the light and dark flag.
+5. **R-378** Build the search index from the app instead of sending people to `bop embed`.
+6. **R-387** Flag parked and for-sale domains, which answer 200 and pass the link check today.
+7. **R-388** A Rediscover view in the desktop app for the digest that only the CLI, REST API, MCP and the extension's side panel show now.
+8. **R-379** Bulk edit in the details panel. Karakeep users missed bulk move when its button went away.
+9. **R-389** and **R-390** Fold and filter collections in the sidebar (built from the real parent links, which the sidebar ignores today), and one switch that turns the Assistant off.
+10. **R-380** to **R-385** The remaining menu, column, drag and text size work from the first pass, then **R-392**, an importer for Readeck's export file, and **R-393**, following Windows' animation setting in the one window that animates.
 
 ## Product Map
 
@@ -73,7 +73,7 @@ This is where the app's local, free model stands out most. Everything in the rig
 
 ### Leaflet
 
-Tauri app for Windows, macOS, Linux and Android with an MV3 extension and an MCP server. v0.9.2 shipped at 6:45 PM EST on 2027-01-01, two releases in one day, and its Android build now installs updates by itself. It's the closest thing to this app's architecture. It does well at trust boundaries: the extension talks to the app "only after you approve that browser in Leaflet," and MCP and the local API are "read-only unless you say otherwise." Learn: the per-browser approval step reads better than pasting a token. Avoid: shipping unsigned, which its README admits.
+Tauri app for Windows, macOS, Linux and Android with an MV3 extension and an MCP server. v0.9.2 shipped at 6:45 PM EST on 2027-01-01, two releases in one day, and its Android build now installs updates by itself. It's the closest thing to this app's architecture. It does well at trust boundaries: the extension talks to the app "only after you approve that browser in Leaflet," and MCP and the local API are "read-only unless you say otherwise." Learn: the per-browser approval step reads better than pasting a token, though it doesn't earn a place here (Rejected Ideas). Avoid: shipping unsigned, which its README admits.
 
 ### Raindrop.io
 
@@ -107,7 +107,7 @@ StashDock opens its library in an AI app's sidebar with "Add to chat". OmniBox a
 - **floccus** 5.15.0 syncs tags over Google Drive, Dropbox, WebDAV and Git. **Konode** writes to "storage you already own". **Betula** 1.9.1 hid followers, which "breaks the Betula social graph services". **Servas** fixed a bug where "Logged-in users could rename or delete other users' tags". **Nextcloud Bookmarks** 17.0.3 finds "a bookmark by URL without walking the whole tree". None changes this app's single-user plan.
 - **SingleFile** 1.52.0 uploads saved pages to MCP servers through `get_file_info` and `write_file`, the filesystem server's tools (Rejected Ideas).
 - **Zotero 11** (2026-12-21) takes conditions typed into the search bar with "Date and count ranges". This app's `after:` and `before:` cover the date case.
-- **Browsers.** Firefox 162 "can now import data from the Arc browser". Edge 153 removed Collections ("this policy is obsolete because the Collections feature was removed"). Chrome manages its reading list from the side panel. Arc users and Edge Collections users both need somewhere to go, and this app imports Arc already.
+- **Browsers.** Firefox 162 "can now import data from the Arc browser". Edge 153 removed Collections ("this policy is obsolete because the Collections feature was removed"). Chrome manages its reading list from the side panel. Arc users and Edge Collections users both need somewhere to go, and this app imports both already (Arc's sidebar file, and Edge's `collectionsSQLite` at `importers.py:736`).
 
 ### Community signal
 
@@ -138,7 +138,9 @@ The tracker has no issues or pull requests, open or closed (checked 2027-01-01).
 - **Verified, fixed in `e75f372`.** The README listed a "Random Bookmark" feature that no screen ever offered. `get_random_bookmark` has had no caller since v4.4.0. The line now points to the digest that does exist (R-388 adds it to the desktop).
 - **Reproduced, fixed in `3cc1c48`.** The release's `THIRD-PARTY-NOTICES.txt` said ONNX Runtime "ships no license file". ONNX Runtime keeps its `LICENSE` and `ThirdPartyNotices.txt` in the package folder, not in `.dist-info`, and `scripts/third_party_notices.py` only read `.dist-info`. It now reads license files at the top of a package folder too, which also brings in pywin32's adodbapi and Pythonwin licenses. Run against the release venv, the notices grew from 940,855 to 1,262,236 characters. The published v6.18.0 ZIP still has the old file, and the next release build fixes it.
 - **Verified, fixed in `be89680`.** DeepSeek's API thinks by default ("if reasoning_effort is also omitted, thinking is enabled"), its thinking counts against `max_tokens`, and temperature "Has no effect in thinking mode". The client sent neither, so a short categorize call could spend its limit thinking and return nothing. DeepSeek requests now send `reasoning_effort: "none"` unless the model catalog asks for more. This wasn't run against the live API, since there's no DeepSeek key here (R-290).
-- **Verified, fixed in this pass.** Google's Gemini 3.6 guide says "Gemini 3.5 Flash, Gemini 3.5 Flash-Lite, Gemini 3.6 Flash, Gemini 3.7 Flash, Gemini 3.8 Flash, and all Gemini 4 models deprecate `temperature`", that in-range values are ignored for now, and that "Future models may return HTTP `400` for any custom value." The Gemini client sent `temperature` on every completion (`ai.py:1312` and `:1333`), and three of the catalog's four active Gemini models are on that list, the default `gemini-3.6-flash` among them. Those models now get no temperature, and `gemini-3.1-flash-lite` still does. Not run against the live API (no Google key in this pass).
+- **Verified, fixed in `bf720fa`.** Google's Gemini 3.6 guide says "Gemini 3.5 Flash, Gemini 3.5 Flash-Lite, Gemini 3.6 Flash, Gemini 3.7 Flash, Gemini 3.8 Flash, and all Gemini 4 models deprecate `temperature`", that in-range values are ignored for now, and that "Future models may return HTTP `400` for any custom value." The Gemini client sent `temperature` on every completion (`ai.py:1312` and `:1333`), and three of the catalog's four active Gemini models are on that list, the default `gemini-3.6-flash` among them. Those models now get no temperature, and `gemini-3.1-flash-lite` still does. Not run against the live API (no Google key in this pass).
+- **Verified, fixed in `5901bd3`.** Anubis, the proof-of-work wall many wikis and code forges put in front of their pages, titles its challenge "Making sure you're not a bot!" None of the bot-check patterns matched it (`services/reader_suitability.py:75-77`), so a link check could take the challenge for the site and a capture could keep it as the offline copy. It's now a bot check like Cloudflare's, and a title that only discusses Anubis still passes. A test covers both.
+- **Verified, fixed in `66054d7`.** The redesigned list answered Ctrl+A with select all, the one shortcut key in an app whose README says it has none (`README.md:1060`). Select All stays in the More menu and the command palette. The list never shipped with it.
 - First pass, all fixed: the MCP HTTP header mismatch answer (`ceb09be`), hybrid search ignoring operators (`42e96e1`), the Firefox manifest's missing `searchTerms` consent (`6a4ad1e`), selected-row contrast in three themes (`05df61b`), native menus and a menu bar in accessible mode (`de22cf7`), the quick-start cards' translations (`103bc84`) and the flaky accessibility smoke (`5993be7`).
 
 ### Open risks
@@ -158,12 +160,12 @@ Nothing new. The 2026-12-31 pass's restore, revision and purge fixes all shipped
 
 - **Verified.** Two list widgets exist for one job: `ui/bookmark_list.py` (canvas, normal mode) and `SortableTreeview` in `ui/treeview.py` (accessible mode). TIP 733 says "the canvas widget is not exposed as an accessible object except by name," so the Treeview stays the only list a screen reader will read, even on Tk 9.1. Features added to one (R-382's column drag, R-383's density) have to say what the other does.
 - **Verified.** Menus come in three kinds: `popup_menu` in `ui/shell_widgets.py` (themed, or native in accessible mode), 12 direct `tk.Menu` popups, and the accessible menu bar. R-380 folds the popups into `popup_menu`.
-- **Verified.** Several features live in services with no desktop surface. The digest (`services/digest.py`) reaches only `bop digest`, `GET /digest` and the MCP `daily_digest` tool. An immediate capture reaches only `bop snapshot` and the extension. R-386 and R-388 bring them to the window, and both reuse the service as it is.
+- **Verified.** Several features live in services with no desktop surface. The digest (`services/digest.py`) reaches only `bop digest`, `GET /digest`, the MCP `daily_digest` tool and five picks in the extension's side panel (`browser-extension/sidepanel.js:227`). An immediate capture reaches only `bop snapshot` and the extension. R-386 and R-388 bring them to the window, and both reuse the service as it is.
 - **Verified.** The link checker's change reasons are one small table (`link_checker.py:41-48`) shared by the dead links window (`ui/dead_links.py:86-90`) and `bop` (`cli_commands/maintenance.py:231`), so R-387 is a new row plus its detector.
 - **Verified.** Hybrid search fuses with reciprocal rank fusion at k=60 (`services/hybrid_search.py:105`, `services/vector_store.py:1670`) and no reranker. The Fusion Tax paper (2026-10) found "RRF carries the higher tax wherever the dense retriever is clearly stronger" and that a cross-encoder "recovers part of the tax only where it is itself reliable." That's why a reranker is under Rejected Ideas for now.
 - **Test gap, closed this pass.** The literal-string check now reads `ImportSource` fields as well as widget keywords (`i18n.py`, `_UI_LITERAL_CALL_KEYWORDS`). Other dataclasses that carry UI text should be added to that table as they appear.
 - **Dependencies, Verified.** numpy 2.5.0 and later need Python 3.12 or newer (2.4.6 is the last for 3.11). numpy isn't a direct dependency, so a 3.11 source install resolves 2.4.x on its own, and the 3.14 release lock's 2.5.5 is fine. CPython merged signed Tcl/Tk 9.0.5 into 3.14 on 2026-12-30, and 3.14.12 (due 2027-02-02) is what `Roadmap_Blocked.md` R-374 waits on. The same change went into 3.15 (PR 165102, merged that day), and PEP 790 puts 3.15.4 on 2027-02-02 too (R-340). Tcl/Tk 9.1.0 came out on 2026-09-29 with "Initial support for bidirectional text / RTL languages," and the tkinter wrapper for its accessibility API is in Python 3.16 only (R-269).
-- **Not covered.** Mobile and multi-user stay out by design (phone access waits on R-02 and R-03 in `Roadmap_Blocked.md`). Observability got no new findings. Performance wasn't measured, and the benchmark can't measure the redesign yet: its `table_refresh` case (`benchmarks/bench_core.py:385-395`) drives a stand-in table through the shared paging mixin, so the canvas list's drawing goes untimed. R-391 adds that case, and v6.18.0's benchmark gate didn't run at all. "linkding is just way faster for daily use" is the kind of comparison that decides a switch.
+- **Not covered.** Mobile and multi-user stay out by design (phone access waits on R-02 and R-03 in `Roadmap_Blocked.md`). Observability got no new findings. Performance wasn't measured, and the benchmark can't measure the redesign yet: its `table_refresh` case (`benchmarks/bench_core.py:385-395`) drives a stand-in table through the shared paging mixin, so the canvas list's drawing goes untimed. R-391 adds that case, and it has to size the canvas, since an unmapped canvas draws nothing (`ui/bookmark_list.py:794`) and would time as fast. v6.18.0's benchmark gate didn't run at all. "linkding is just way faster for daily use" is the kind of comparison that decides a switch.
 
 ## Rejected Ideas
 
@@ -174,11 +176,14 @@ Nothing new. The 2026-12-31 pass's restore, revision and purge fixes all shipped
 - WACZ export of offline copies (py-wacz 0.6.0). No user asked for it, and the recovery bundle already carries every copy.
 - Grid, Moodboard or masonry views (Raindrop, Linkwarden, Karakeep). Density (R-383) answers the scanning need, and the Raindrop and r/selfhosted users quoted above prefer lists.
 - Type-ahead by first letter in the list and menus. The app answers only navigation keys by design (`app_mixins/app_shell.py:86-87`), and native menus in accessible mode do it on their own.
-- A Reduce Motion setting (Pond). The app animates one indeterminate progress bar (`ui/components.py:104`) and nothing else.
+- A Reduce Motion setting of the app's own (Pond). Windows already has one, and R-393 follows it. The motion is in one window: the Assistant's live workflow reveals results on a timer (`ui/live_workflow.py:347-378`), and the indeterminate progress bar (`ui/components.py:104`) moves.
 - A pixel baseline in the visual smoke. Font and DPI differences would churn it.
 - Driving the extension popup through Chrome's experimental `Extensions.triggerAction` CDP command. `scripts/extension_e2e_smoke.py` already loads the popup page itself.
-- A knowledge graph view (Linkit, Minne), an in-app browser (BloodmarQ), a social feed (Betula) or sync server support (floccus, Konode). All of them break the single-user, local design or have no evidence of use.
-- Features already shipped that sources suggested this pass: reminders (Karakeep #705), backup and restore (Karakeep #75), feed subscriptions (Readeck #424), read state (Linkwarden #499), MCP (Linkwarden #1572, linkding #1362), read aloud (a Karakeep user's "the one massive feature I'm missing is native text-to-speech"), tag instructions (Memex), Chrome Reading List import, the tab context menu in Chrome 150+ (`browser-extension/background.js:258`) and the already-saved badge.
+- An in-app browser (BloodmarQ) or a social feed (Betula). Both break the single-user, local design.
+- Syncing the library through storage the user owns (floccus over WebDAV or Git, Konode). Two PCs writing one library would need merge rules, and nobody in this pass asked to share a library between Windows PCs. Phone capture, which people did ask for, waits on R-02 and R-03 in `Roadmap_Blocked.md`.
+- Leaflet's "approve that browser" step in place of a pasted token. The extension already pairs on its first authenticated save, and a different extension ID has to use Replace Pairing (`README.md:125-127`), so approval would trade one paste for one click and add a second pairing path to secure.
+- A read-only default for MCP, as Leaflet has. The server runs only when an AI client's config starts it (`README.md:25-38`), HTTP MCP refuses to listen beyond loopback without tokens (`mcp_server.py:1311`), and read-only tokens already exist (`README.md:77`).
+- Features already shipped that sources suggested this pass: a bookmark graph of tags, collections and sites (Linkit and Minne's knowledge graph; `services/bookmark_graph.py:85`, drawn by `ui/graph_view.py`), Edge Collections import (`importers.py:736`), bot-check detection in link checks and captures (`services/reader_suitability.py:75-77`, `link_checker.py:103`), reminders (Karakeep #705), backup and restore (Karakeep #75), feed subscriptions (Readeck #424), read state (Linkwarden #499), MCP (Linkwarden #1572, linkding #1362), read aloud (a Karakeep user's "the one massive feature I'm missing is native text-to-speech"), tag instructions (Memex), Chrome Reading List import, the tab context menu in Chrome 150+ (`browser-extension/background.js:258`) and the already-saved badge.
 - Honoring the IETF AI usage preference vocabulary (draft -09), and WebMCP (a W3C Community Group draft). Nothing to build until they settle.
 - Asking sites for Markdown with `Accept: text/markdown` (Cloudflare's Markdown for Agents). Only Cloudflare zones on paid plans that turned it on answer that way, and the app's own extractor already turns pages into text for search and the reader. A second content path would need its own tests for a small share of pages.
 
@@ -328,6 +333,7 @@ Nothing new. The 2026-12-31 pass's restore, revision and purge fixes all shipped
 - https://www.ndss-symposium.org/ndss2015/ndss-2015-programme/parking-sensors-analyzing-and-detecting-parked-domains/
 - https://www.pewresearch.org/data-labs/2024/05/17/when-online-content-disappears/
 - https://arxiv.org/abs/2610.30612
+- https://raw.githubusercontent.com/TecharoHQ/anubis/main/lib/localization/locales/en.json
 
 ### Advisories and dependencies
 
